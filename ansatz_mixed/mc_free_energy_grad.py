@@ -57,7 +57,6 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     
     # der_loc_vals = vjp_fun(jnp.conj(O_locs) / n_samples_diag)[0]
     der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
-    
     der_loc_vals = jax.tree_map(
         lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
         der_loc_vals,

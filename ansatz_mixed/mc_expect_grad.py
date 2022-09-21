@@ -48,6 +48,9 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
 
     # The first part of the gradient: compute the vjp.
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
+    
+    O_locs = O_locs.reshape(-1) # added
+    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
     _, vjp_fun = nkjax.vjp(
         lambda w: vstate._apply_fun({"params": w}, σ_σp),
@@ -69,8 +72,8 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
         conjugate=True
         #conjugate=False
     )
-    # der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
+    # der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
     der_logs_diag_ave = jax.tree_map(
         lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
         der_logs_diag_ave,
