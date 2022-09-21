@@ -81,9 +81,9 @@ class _EPSconv(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        
         x_indices = self.hilbert.states_to_local_indices(x)
-        if len(kernel_size)==2:
+        
+        if len(kernel_size)==2: # 2D 
             N = self.hilbert.size
             L = math.isqrt(N) # currently only support square lattice
             x_indices = x_indices.reshape(x_shape[0], L, L)
@@ -146,18 +146,18 @@ class _EPSconv(nn.Module):
             return tensor[index.astype(int)]
 
         if self.shared_weights:
-            selected_tensors = vmap(select_tensor, (None, 0))(EPS, patches)
+            out = vmap(select_tensor, (None, 0))(EPS, patches)
         else:
             if len(kernel_size)==1:
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
-                selected_tensors = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(selected_tensors), axis=-1)
+                out = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
+                logpsi = jnp.sum(jnp.log(out), axis=-1)
             elif len(kernel_size)==2:
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
-                selected_tensors = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(selected_tensors), axis=(-1,-2))
+                out = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
+                logpsi = jnp.sum(jnp.log(out), axis=(-1,-2))
                 
         return logpsi
     
