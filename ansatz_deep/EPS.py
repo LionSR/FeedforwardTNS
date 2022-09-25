@@ -60,7 +60,7 @@ class _EPSconv(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
-        in_features = jnp.shape(inputs)[-1]
+        
         
         if isinstance(self.kernel_size, int):
             raise TypeError('Expected Conv kernel_size to be a'
@@ -82,6 +82,9 @@ class _EPSconv(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         x_indices = self.hilbert.states_to_local_indices(x)
+        
+        # in_features = jnp.shape(x)[-1]
+        in_features = 1
         
         if len(kernel_size)==2: # 2D 
             N = self.hilbert.size
@@ -123,7 +126,7 @@ class _EPSconv(nn.Module):
             ).shape  
             
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] +(d**(sum(kernel_size)),)
+            EPS_shape = conv_output_shape[1:-1] +(d**(prod(kernel_size)),)
 
         initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)

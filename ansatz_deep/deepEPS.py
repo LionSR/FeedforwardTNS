@@ -271,7 +271,7 @@ class _EPSConvMiddleLayer(nn.Module):
             
         initializer = normal(stddev=1/jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
-        EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
+        EPS = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
         
         patches = lax.conv_general_dilated_patches(inputs,
                                                    kernel_size, strides, padding_lax,
@@ -414,7 +414,7 @@ class _EPSConvFinalLayer(nn.Module):
             
         initializer = normal(stddev=1/jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
-        EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
+        EPS = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
         
         patches = lax.conv_general_dilated_patches(inputs,
                                                    kernel_size, strides, padding_lax,
