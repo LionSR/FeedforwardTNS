@@ -9,7 +9,6 @@ from netket.hilbert import AbstractHilbert
 
 import math
 
-#
 import flax
 from jax import lax
 
@@ -35,7 +34,8 @@ class _EPSconv(nn.Module):
     """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)
-    strides: int = 1
+    strides: Sequence[int] = (1,)
+    # strides: int = 1
     padding: PaddingLike = 'VALID'
     input_dilation: Union[None, int, Sequence[int]] = 1
     kernel_dilation: Union[None, int, Sequence[int]] = 1
@@ -59,8 +59,8 @@ class _EPSconv(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-        
         d = self.hilbert.local_size
+        in_features = jnp.shape(inputs)[-1]
         
         if isinstance(self.kernel_size, int):
             raise TypeError('Expected Conv kernel_size to be a'
@@ -104,11 +104,9 @@ class _EPSconv(nn.Module):
             padding_lax = 'VALID'
         
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        in_features = jnp.shape(inputs)[-1]
         
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            kernel_shape = kernel_size + (in_features, self.features)
             EPS_shape = (d**(prod(kernel_size)),)    
         else:
             conv_output_shape = eval_shape(lambda lhs, rhs: lax.conv_general_dilated(
@@ -125,7 +123,6 @@ class _EPSconv(nn.Module):
             ).shape  
             
             # One (unshared) convolutional kernel per each pixel in the output.
-            kernel_shape = conv_output_shape[1:-1] + (prod(kernel_size) * in_features, self.features)
             EPS_shape = conv_output_shape[1:-1] +(d**(sum(kernel_size)),)
 
         initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
