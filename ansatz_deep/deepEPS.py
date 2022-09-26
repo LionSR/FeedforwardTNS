@@ -81,6 +81,7 @@ class _EPSConvFirstLayer(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         x_indices = self.hilbert.states_to_local_indices(x)
+        # x_indices = jnp.asarray(x_indices, dtype=jnp.float32) # for gpu
             
         if len(kernel_size)==2: # 2D 
             N = self.hilbert.size

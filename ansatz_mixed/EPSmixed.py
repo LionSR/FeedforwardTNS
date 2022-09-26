@@ -95,6 +95,9 @@ class _EPSmixed_conv(nn.Module):
         xr_indices = jnp.expand_dims(xr_indices, axis=-1)
         xc_indices = jnp.expand_dims(xc_indices, axis=-1)
         
+        xr_indices = jnp.asarray(xr_indices, dtype=jnp.float32) # for gpu
+        xc_indices = jnp.asarray(xc_indices, dtype=jnp.float32) # for gpu
+        
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
         input_dilation = maybe_broadcast(self.input_dilation)
