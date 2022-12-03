@@ -23,23 +23,32 @@ from callbacks import mycb
 import flax
 import netket.nn as nknn
 
+
+from EPSmixed import EPSmixed_conv
+
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}",)
 
 ### Parameters
 import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument('--n', required=False, type=int, default=10, dest="N",help="system size")
-parser.add_argument('--alpha', required=False, type=float, default=1.0, dest="alpha",help="alpha")
-parser.add_argument('--beta', required=False, type=float, default=1.0, dest="beta",help="beta")
-parser.add_argument('--var', required=False, type=float, default=-1, dest="var",help="var")
+
+# parser.add_argument('--alpha', required=False, type=float, default=1.0, dest="alpha",help="alpha")
+# parser.add_argument('--beta', required=False, type=float, default=1.0, dest="beta",help="beta")
+# parser.add_argument('--var', required=False, type=float, default=-1, dest="var",help="var")
+parser.add_argument('--width', required=False, type=int, default=2, dest="width",help="width of EP kernel")
+parser.add_argument('--strides', required=False, type=int, default=1, dest="strides",help="strides of EP kernel")
+parser.add_argument('--dilation', required=False, type=int, default=1, dest="dilation",help="dilation of EP kernel")
+parser.add_argument('--kraus_dim', required=False, type=int, default=3, dest="kraus_dim",help="kraus_dim of EP kernel")
+
 parser.add_argument('--problem', required=False, type=str, default='niIsing', dest="problem",help="problem Hamiltonian: Ising, niIsing")
-parser.add_argument('--nsamples', required=False, type=int, default=40000, dest="n_samples",help="number of samples")
-parser.add_argument('--nsamplesdiag', required=False, type=int, default=10000, dest="n_samples_diag",help="number of diagonal samples")
+parser.add_argument('--nsamples', required=False, type=int, default=4096, dest="n_samples",help="number of samples")
+parser.add_argument('--nsamplesdiag', required=False, type=int, default=2048, dest="n_samples_diag",help="number of diagonal samples")
 parser.add_argument('--nchains', required=False, type=int, default=16, dest="n_chains",help="number of chains per rank")
 parser.add_argument('--lr', required=False, type=float, default=0.03, dest="lr",help="learning rate")
 parser.add_argument('--scheduler', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="scheduler",help="use scheduler for adjusting learning rate")
 parser.add_argument('--niters', required=False, type=int, default=5, dest="n_iters",help="Number of iterations")
-parser.add_argument('--real', required=False, type=lambda x: (str(x).lower() == 'true'), default=True, dest="real",help="real or complex parameters")
+parser.add_argument('--real', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="real",help="real or complex parameters")
 parser.add_argument('--sym', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="sym",help="symmetric NDM")
 parser.add_argument('--custom_sampler', required=False, type=lambda x: (str(x).lower() == 'true'), default=True, dest="custom",help="customized MetropolosLocal sampler")
 parser.add_argument('--exchange_sampler', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="exchange",help="MetropolosExchange sampler")
@@ -48,27 +57,22 @@ parser.add_argument('--hamiltonian_diagsampler', required=False, type=lambda x: 
 parser.add_argument('--exact_sampler', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="exact",help="Exact sampler")
 parser.add_argument('--exact_mode', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="exact_mode",help="Exact mode")
 parser.add_argument('--twolocaldiag_sampler', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="twolocaldiag",help="Using two local diagnoal sampler")
-parser.add_argument('--start_from_identity', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="start_from_identity",help="start from identity matrix")
+# parser.add_argument('--start_from_identity', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="start_from_identity",help="start from identity matrix")
 parser.add_argument('--pbc', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="pbc",help="pbc(true) or apc(false)")
-parser.add_argument('--vb', required=False, type=lambda x: (str(x).lower() == 'true'), default=True, dest="use_visible_bias",help="use visible bias (true) or not (false)")
-parser.add_argument('--hb', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_hidden_bias",help="use hidden bias (true) or not (false)")
-parser.add_argument('--ab', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_ancilla_bias",help="use ancilla bias (true) or not (false)")
+# parser.add_argument('--vb', required=False, type=lambda x: (str(x).lower() == 'true'), default=True, dest="use_visible_bias",help="use visible bias (true) or not (false)")
+# parser.add_argument('--hb', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_hidden_bias",help="use hidden bias (true) or not (false)")
+# parser.add_argument('--ab', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_ancilla_bias",help="use ancilla bias (true) or not (false)")
 parser.add_argument('--signrule', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="signrule",help="sign rule")
 parser.add_argument('--totalsz', required=False, type=lambda x: float(x), default=None, dest="totalsz",help="constraint totalsz = 0 (0) or not (None)")
 parser.add_argument('--sr', required=False, type=lambda x: (str(x).lower() == 'true'), default=True, dest="sr",help="stochastif reconfiguration")
 parser.add_argument('--sgd', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="sgd",help="stochastif gradient descent")
-parser.add_argument('--cholesky)', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="cholesky",help="SR: cholesky)")
 parser.add_argument('--diagshift', required=False, type=float, default=0.01, dest="diag_shift",help="diag_shift in the stochastic reconfiguration")
 parser.add_argument('--monitorentropy', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="monitor_entropy",help="monitor_entropy")
 parser.add_argument('--filename', required=False, type=str, default=None, dest="filename_loadfrom", help='load from file')
 
-parser.add_argument('--change_to_sr', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="change_to_sr",help="change to stochastif reconfiguration")
-parser.add_argument('--decrease_lr', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="decrease_lr",help="change to stochastif reconfiguration")
-parser.add_argument('--noisy', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="noisy",help="noisy?")
-
 ### Hams
-parser.add_argument('--h', required=False, type=float, default=1, dest="h",help="h of the transverse field Ising model")
-parser.add_argument('--J', required=False, type=float, default=1, dest="J",help="J of Ising model")
+parser.add_argument('--h', required=False, type=float, default=1.0, dest="h",help="h of the transverse field Ising model")
+parser.add_argument('--J', required=False, type=float, default=1.0, dest="J",help="J of Ising model")
 parser.add_argument('--hx', required=False, type=float, default=-1.05, dest="hx",help="hx of the non-integrable Ising model")
 parser.add_argument('--hz', required=False, type=float, default=0.5, dest="hz",help="hz of the non-integrable Ising model")
 
@@ -87,10 +91,17 @@ args = parser.parse_args()
 print(args)
 
 problem = args.problem
-method = 'NDM';
+method = 'EPDO';
 N = args.N
-alpha = args.alpha; beta = args.beta; 
-var = args.var
+
+# alpha = args.alpha; beta = args.beta; 
+# var = args.var
+
+width = args.width
+strides = args.strides
+dilation = args.dilation
+kraus_dim = args.kraus_dim
+
 sym = args.sym
 n_samples = args.n_samples; n_samples_diag = args.n_samples_diag
 lr = args.lr;
@@ -100,19 +111,19 @@ n_chains = args.n_chains
 n_chains_per_rank = n_chains // nk.utils.mpi.n_nodes
 
 preconditioner = args.sr
-change_to_sr = args.change_to_sr
-decrease_lr = args.decrease_lr
+# change_to_sr = args.change_to_sr
+# decrease_lr = args.decrease_lr
 sgd = args.sgd
-noisy = args.noisy
-cholesky = args.cholesky
+# noisy = args.noisy
+# cholesky = args.cholesky
 diag_shift = args.diag_shift
 
 total_sz = args.totalsz
 use_scheduler = args.scheduler
 pbc = args.pbc
-use_visible_bias = args.use_visible_bias
-use_hidden_bias = args.use_hidden_bias
-use_ancilla_bias = args.use_ancilla_bias
+# use_visible_bias = args.use_visible_bias
+# use_hidden_bias = args.use_hidden_bias
+# use_ancilla_bias = args.use_ancilla_bias
 sign_rule = args.signrule
 customSampler = args.custom
 hamiltonianSampler = args.hamiltonian
@@ -122,8 +133,7 @@ exactSampler = args.exact
 exactMode = args.exact_mode
 twolocaldiagSampler = args.twolocaldiag
 
-start_from_identity = args.start_from_identity
-
+# start_from_identity = args.start_from_identity
 
 #### for beta
 monitor_entropy = args.monitor_entropy
@@ -144,7 +154,6 @@ else:
 lamda = args.lamda
 monitor_finite_energy = args.monitor_finite_energy
 
-
 if lamda==1001:
     print("beta mode")
     task = "invT"
@@ -154,7 +163,7 @@ else:
     task = "lamda"
     multiplier = lamda
     
-
+    
 ### Ham
 hi = nk.hilbert.Spin(s=1 / 2, N=N)
 if problem == 'niIsing':
@@ -164,6 +173,7 @@ if problem == 'niIsing':
 elif problem == 'Ising':
     lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=total_sz)
+    print(args.J, args.h)
     ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
 elif problem == 'Ising2D':
     L = math.isqrt(N)
@@ -207,10 +217,13 @@ elif problem == 'CSL2D':
 print(ham)
 
 if N<=20:
-    evals = nk.exact.lanczos_ed(ham, compute_eigenvectors=False)
+    sp_h=ham.to_sparse()
+    from scipy.sparse.linalg import eigsh
+    evals, eig_vecs = eigsh(sp_h, k=2, which="SA")
+    print("eigenvalues with scipy sparse:", evals)
     exact_gs_energy = evals[0]
     print(f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}")
-
+    
 ### Observables
 from netket.operator.spin import sigmax, sigmay, sigmaz
 
@@ -227,6 +240,7 @@ corrxx = sum([sigmax(hi,i)*sigmax(hi,j) for (i,j) in lattice.edges()])
 corryy = sum([sigmay(hi,i)*sigmay(hi,j) for (i,j) in lattice.edges()])
 corrzz = sum([sigmaz(hi,i)*sigmaz(hi,j) for (i,j) in lattice.edges()])
 
+
 if problem in ['Heis2D', 'J1J22D']:
     structure_factor = nk.operator.LocalOperator(hi)
     for i in range(0, L):
@@ -239,8 +253,9 @@ if problem == 'XY2D':
 if problem in ['Heis1D', 'Heis2D','CSL2D']:
     obs={'energy': ham, 'mx_tot': mx_tot, 'my_tot': my_tot, 'mz_tot': mz_tot, 'mx_tot_sign': mx_tot_sign, 'my_tot_sign': my_tot_sign, 'mz_tot_sign': mz_tot_sign, "corrxx": corrxx, "corryy": corryy, "corrzz": corrzz}
 
-### RBM model
 
+    
+### Sampler
 
 sa_diag = None
 hi_hi = nk.hilbert.DoubledHilbert(hi);
@@ -290,81 +305,38 @@ else:
 if hamiltonianDiagSampler:
     print("Using Hamiltonian diagsampler")
     sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=n_chains_per_rank, machine_pow = 1)
-        
-## RBM model
-
-if start_from_identity==False:
-    kernel_init = jax.nn.initializers.normal(stddev=2/(alpha+beta)/N/N)
-    hidden_bias_init = jax.nn.initializers.normal(stddev=0.05/(alpha+beta)/N)
-    visible_bias_init = jax.nn.initializers.normal(stddev=0.05/(alpha+beta)/N)
-    # kernel_init = jax.nn.initializers.normal(stddev=0.1)
-elif start_from_identity:
-    kernel_init = jax.nn.initializers.normal(stddev=0.1)
-    hidden_bias_init = jax.nn.initializers.normal(stddev=0.1)
-    visible_bias_init = jax.nn.initializers.normal(stddev=0.1)
-
-if args.sym:
-    print("Using real symmetric NDM")
-    from ndmSym import NDMSym
-    # print(lattice.translation_group())
-    # print(lattice.automorphisms())
-    # 1D
-    if problem in ['niIsing','Ising', 'Heis1D', 'J1J21D','XY1D']:
-        symmetries = lattice.translation_group() 
-    # 2D
-    else:
-        symmetries = lattice.automorphisms()
-    print("The number of symmetries is ", len(symmetries))
-    ma = NDMSym(symmetries=symmetries, alpha=alpha, beta=beta, use_visible_bias=use_visible_bias, use_hidden_bias=use_hidden_bias, use_ancilla_bias=use_ancilla_bias, kernel_init=kernel_init, bias_init=hidden_bias_init, visible_bias_init=visible_bias_init) 
-elif args.real:
-    print("Using real NDM")
-    ma = nk.models.NDM(alpha=alpha, beta=beta, use_visible_bias=use_visible_bias, use_hidden_bias=use_hidden_bias, use_ancilla_bias=use_ancilla_bias, kernel_init=kernel_init, bias_init=hidden_bias_init, visible_bias_init=visible_bias_init)
-else:
-    print("Using complex NDM")
-    from complexNDM_activ import complexNDM
-    # ma = complexNDM(alpha=alpha, beta=beta, param_dtype=np.complex128, use_visible_bias=use_visible_bias, use_hidden_bias=use_hidden_bias, use_ancilla_bias=use_ancilla_bias, kernel_init=kernel_init, bias_init=hidden_bias_init, visible_bias_init=visible_bias_init)
-    # ma = complexNDM(alpha=alpha, beta=beta, param_dtype=np.complex128, use_visible_bias=use_visible_bias, use_hidden_bias=use_hidden_bias, use_ancilla_bias=use_ancilla_bias, kernel_init=kernel_init, bias_init=hidden_bias_init, visible_bias_init=visible_bias_init, activation=nknn.reim_selu) # not working
-    ma = complexNDM(alpha=alpha, beta=beta, param_dtype=np.complex128, use_visible_bias=use_visible_bias, use_hidden_bias=use_hidden_bias, use_ancilla_bias=use_ancilla_bias, kernel_init=kernel_init, bias_init=hidden_bias_init, visible_bias_init=visible_bias_init, activation=nknn.softplus)
-
     
+## EPDO model
+
+kernel_size = (width,)
+if '2D' in problem:
+    kernel_size = (width,width)
+    strides = (strides,strides)
+    dilation = (dilation, dilation)
+    
+    
+ma = EPSmixed_conv(hilbert=hi, 
+                   kernel_size=kernel_size, strides=strides, 
+                   input_dilation=dilation, kernel_dilation=dilation, 
+                   kraus_dim=kraus_dim, param_dtype=jnp.complex128)
+# ma = EPSmixed_conv(hilbert=hi, kernel_size=width, strides=strides, dilation=dilation, 
+#                    kraus_dim=kraus_dim, param_dtype=jnp.complex128)
+
+# Variational state
 vs = nk.vqs.MCMixedState(sa, ma, n_samples=n_samples, n_samples_diag=n_samples_diag, sampler_diag=sa_diag)
-
-# vs.init_parameters(jax.nn.initializers.normal(stddev=2/(alpha+beta)/N/N))
-if var>0:
-    vs.init_parameters(jax.nn.initializers.normal(stddev=var))
-print(f"\n### RBM calculation has {vs.n_parameters} parameters")
-
-if start_from_identity:
-    # import flax
-    pars = flax.core.unfreeze(vs.parameters)
-    if args.real:
-        if args.sym == False:
-            print(type(pars["Mixed"]["Symm"]['kernel']))
-            pars["Mixed"]["Symm"]['kernel'] = pars["Mixed"]["Symm"]['kernel'].at[0:N,0:N].set(jnp.pi*jnp.eye(N)/2)
-            pars["Mixed"]["ASymm"]['kernel'] = pars["Mixed"]["ASymm"]['kernel'].at[0:N,0:N].set(jnp.pi*jnp.eye(N)/2)
-            vs.parameters = pars
-        elif args.sym == True:
-            pars["Mixed"]["Symm"]['kernel'] = pars["Mixed"]["Symm"]['kernel'].at[0,0,0].set(jnp.pi/2)
-            pars["Mixed"]["ASymm"]['kernel'] = pars["Mixed"]["ASymm"]['kernel'].at[0,0,0].set(jnp.pi/2)
-    elif args.real==False:
-        pars["Mixed"]["Dense"]['kernel'] = pars["Mixed"]["Dense"]['kernel'].at[0:N,0:N].set(1j*jnp.pi/4*jnp.eye(N))
-        # pars['hidden']['visible_bias'] = jnp.zeros([N])
-        # pars['hidden']["Dense"]['kernel'] = jnp.zeros([N,N])
-    vs.parameters = pars
 
 if args.filename_loadfrom is not None:
     import flax
     with open(f'{args.filename_loadfrom}.mpack', 'rb') as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
 
-        
 if lamda==1001:
     # beta mode
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}alpha{alpha}beta{beta}sym{sym}real{args.real}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}_vb{use_visible_bias}_hb{use_hidden_bias}_ab{use_ancilla_bias}_identity{start_from_identity}";
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
 else:
     # lamda mode
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}_alpha{alpha}beta{beta}sym{sym}real{args.real}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}_vb{use_visible_bias}_hb{use_hidden_bias}_ab{use_ancilla_bias}_identity{start_from_identity}";        
-
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";   
+    
 print(f"The filename is {filename}")
 fullfilename = 'Data/'+filename+'.mpack'
 import os.path
@@ -379,24 +351,13 @@ if os.path.exists(fullfilename):
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
         
     n_iters = n_iters+1
-    if change_to_sr:
-        print("changed to sr")
-        preconditioner = True
-    if decrease_lr:
-        # print("lr decreased to 0.003")
-        # lr = 0.003;
-        print("lr decreased to 0.001")
-        lr = 0.001;
-        diag_shift = 0.001;
-    
     
 # Gradients
 
 if exactMode:
     from exact_grads import expect_and_grad, entropy_grad, free_energy_and_grad
     print("Using exact mode")
-
-### Gradient 
+    
 print(f"\n### Testings gradients")
 for i in range(2):
     start = time.time();
@@ -407,6 +368,7 @@ for i in range(2):
     end = time.time()
     print('The gradient calculation took',end-start,'seconds')
     
+    
 ### Optimization
 
 import optax
@@ -416,12 +378,12 @@ if use_scheduler:
     lr_schedule = modulus_schedule
 else:
     lr_schedule = lr
-
+    
 if preconditioner:
     print("Using SGD + Stochastic Reconfiguration")
     op = optax.sgd(lr_schedule)
-    if noisy:
-        op = optax.noisy_sgd(lr_schedule, eta=0.001)
+    # if noisy:
+    #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
     sr = nk.optimizer.SR(diag_shift=diag_shift)
     # sr = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
 else:
@@ -435,20 +397,17 @@ if sgd:
     op = optax.sgd(lr_schedule)
     sr = None
 
-if cholesky:
-    print("Using cholesky")
-    sr = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
-    
+
 if lamda==1001:
     # beta mode
     gs = VMC_Mixed(ham, op, free_energy_and_grad, variational_state=vs, invT = multiplier, monitor_entropy=monitor_entropy, monitor_free_energy=monitor_free_energy, preconditioner=sr)
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}alpha{alpha}beta{beta}sym{sym}real{args.real}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}_vb{use_visible_bias}_hb{use_hidden_bias}_ab{use_ancilla_bias}_identity{start_from_identity}";
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
 else:
     # lamda mode
     gs = VMC_Mixed(ham, op, finite_energy_and_grad, variational_state=vs, invT = None, lamda = multiplier, E=E, monitor_entropy=monitor_entropy, monitor_finite_energy=monitor_finite_energy, preconditioner=sr)
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}_alpha{alpha}beta{beta}sym{sym}real{args.real}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}_vb{use_visible_bias}_hb{use_hidden_bias}_ab{use_ancilla_bias}_identity{start_from_identity}";
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
+    
 print(filename)
-
 
 print("\n### Before the optimization")
 entropy, purity = entropy_sample(vs)
@@ -465,9 +424,6 @@ else:
 
 print("\n### Optimization started")
 
-
-
-
 start = time.time();
 if exactSampler:
     gs.run(n_iters, out='Data/'+filename, obs=obs)
@@ -475,8 +431,6 @@ else:
     gs.run(n_iters, out='Data/'+filename, obs=obs, callback=mycb)
 end = time.time()
 print('The RBM calculation took',end-start,'seconds')
-
-
 
 print("\n### After the optimization")
 entropy, purity = entropy_sample(vs)
@@ -512,5 +466,3 @@ if monitor_free_energy and lamda==1001:
     for k in range(5):
         ind = np.argsort(free_energy_NDM)[k]
         print(f"{k}: F(rho)={free_energy_NDM[ind]}, mz_tot={mz_tot_NDM[ind]}, mx_tot={mx_tot_NDM[ind]}")
-
-
