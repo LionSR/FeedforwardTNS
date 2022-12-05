@@ -309,18 +309,18 @@ if hamiltonianDiagSampler:
 ## EPDO model
 
 kernel_size = (width,)
+strides_size = (strides,)
+dilation_size = (dilation,)
 if '2D' in problem:
     kernel_size = (width,width)
-    strides = (strides,strides)
-    dilation = (dilation, dilation)
+    strides_size = (strides,strides)
+    dilation_size = (dilation, dilation)
     
     
 ma = EPSmixed_conv(hilbert=hi, 
-                   kernel_size=kernel_size, strides=strides, 
-                   input_dilation=dilation, kernel_dilation=dilation, 
+                   kernel_size=kernel_size, strides=strides_size, 
+                   input_dilation=dilation_size, kernel_dilation=dilation_size, 
                    kraus_dim=kraus_dim, param_dtype=jnp.complex128)
-# ma = EPSmixed_conv(hilbert=hi, kernel_size=width, strides=strides, dilation=dilation, 
-#                    kraus_dim=kraus_dim, param_dtype=jnp.complex128)
 
 # Variational state
 vs = nk.vqs.MCMixedState(sa, ma, n_samples=n_samples, n_samples_diag=n_samples_diag, sampler_diag=sa_diag)
@@ -332,10 +332,10 @@ if args.filename_loadfrom is not None:
 
 if lamda==1001:
     # beta mode
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}width{width}strides{strides}dilation{dilation}krausdim{kraus_dim}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
 else:
     # lamda mode
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";   
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}width{width}strides{strides}dilation{dilation}krausdim{kraus_dim}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";   
     
 print(f"The filename is {filename}")
 fullfilename = 'Data/'+filename+'.mpack'
@@ -401,11 +401,11 @@ if sgd:
 if lamda==1001:
     # beta mode
     gs = VMC_Mixed(ham, op, free_energy_and_grad, variational_state=vs, invT = multiplier, monitor_entropy=monitor_entropy, monitor_free_energy=monitor_free_energy, preconditioner=sr)
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}width{width}strides{strides}dilation{dilation}krausdim{kraus_dim}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
 else:
     # lamda mode
     gs = VMC_Mixed(ham, op, finite_energy_and_grad, variational_state=vs, invT = None, lamda = multiplier, E=E, monitor_entropy=monitor_entropy, monitor_finite_energy=monitor_finite_energy, preconditioner=sr)
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}width{width}strides{strides}dilation{dilation}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
+    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_Edensity{E_density}_{method}width{width}strides{strides}dilation{dilation}krausdim{kraus_dim}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}";
     
 print(filename)
 
