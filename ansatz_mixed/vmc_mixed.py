@@ -188,6 +188,9 @@ class VMC_Mixed(AbstractVariationalDriver):
             # default: energy minimization
             self._loss_stats, self._loss_grad = self._expect_and_grad(self.state, self._ham)
             
+        # if real!!!
+        # self._loss_grad = jnp.real(self._loss_grad)+0j
+            
             
         # if it's the identity it does
         # self._dp = self._loss_grad

@@ -171,4 +171,5 @@ class MPSPeriodic(nn.Module):
             return jnp.trace(edge)
 
         # trace the matrix multiplication
-        return jnp.log(jax.vmap(trace_mps)(selected_tensors, edges))
+        ψ = jax.vmap(trace_mps)(selected_tensors, edges)
+        return jnp.log(ψ)

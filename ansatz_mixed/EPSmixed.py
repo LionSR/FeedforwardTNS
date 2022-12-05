@@ -139,6 +139,8 @@ class _EPSmixed_conv(nn.Module):
 
         initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
+        # if real
+        # EPS = jnp.real(EPS)+0j
         
         patches_r = lax.conv_general_dilated_patches(xr_indices, kernel_size,
                                                    strides,padding_lax,

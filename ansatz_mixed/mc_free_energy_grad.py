@@ -110,6 +110,18 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
         grads,
         vstate.parameters)
     
+    # if real
+    # grads = jax.tree_map(
+    #     lambda x, target: (x if jnp.iscomplexobj(target) else (x.real).astype(jnp.complex128)),
+    #     grads,
+    #     vstate.parameters)
+    
+    # if real
+    # grads = jax.tree_map(
+    #     lambda x: (x.real).astype(
+    #     x.dtype),
+    #     grads)
+    
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads)
 
 # Mixed state, Hermitian operator, Renyi free energy
