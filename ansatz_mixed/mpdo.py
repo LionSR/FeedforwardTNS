@@ -103,47 +103,25 @@ class MPDOPeriodic(nn.Module):
         
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-            
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
         
-        σr, σc = jax.numpy.split(x, 2, axis=-1)
-        qn_r = self.hilbert.states_to_local_indices(σr)
-        qn_c = self.hilbert.states_to_local_indices(σc)
+        qn = self.hilbert.states_to_local_indices(x)
         
-        def select_tensor(tensor, index):
-            return tensor[index]
-
-        def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
-        
-        selected_tensors_r = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_r)
-        selected_tensors_c = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_c)
-        
-        def contract_tensors(up_tensor, down_tensor):
-            return jnp.einsum("ijk,lmk->iljm", up_tensor, jnp.conj(down_tensor))
-
-        def contract_all_tensors(all_tensors_r, all_tensors_c):
-            return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
-
-        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
-        contracted_tensors = contracted_tensors.reshape([-1, self._L, self._D**2, self._D**2])
-        
-        edges = jnp.repeat(
-            jnp.eye(self._D**2, dtype=contracted_tensors.dtype)[jnp.newaxis, :, :],
-            contracted_tensors.shape[0],
-            axis=0,)
-        
-        def trace_mpdo(tensors, edge):
-            def multiply_tensors(left_tensor, right_tensor):
-                return jnp.einsum("ij,jk->ik", left_tensor, right_tensor), None
-
-            edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
-
+        def trace_mpdo(tensors, qns):
+            edge = jnp.eye(self._D**2, dtype=tensors.dtype)
+            def scan_func(edge, pair):
+                tensor, qn_r, qn_c = pair
+                tensor_up = tensor[qn_r, :]
+                tensor_down = tensor[qn_c, :]
+                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down))
+                matrix = tensor_contracted.reshape(self._D**2, self._D**2)
+                edge = edge @ matrix
+                return edge, None
+            qn_r, qn_c = jax.numpy.split(qns, 2, axis=-1)
+            edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c))
             return jnp.trace(edge)
         
-        ρ = jax.vmap(trace_mpdo)(contracted_tensors, edges)
+        ρ = jax.vmap(trace_mpdo, (None, 0))(all_tensors, qn)
+        
         return jnp.log(ρ)
         
         
