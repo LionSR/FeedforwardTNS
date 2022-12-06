@@ -13,19 +13,17 @@ from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 
-# from wdphy16
 
-
-class MPS(nn.Module):
+class MPSPeriodic(nn.Module):
     r"""
-    A Matrix Product State (MPS) for a quantum state of discrete
+    A periodic Matrix Product State (MPS) for a quantum state of discrete
     degrees of freedom, wrapped as Jax machine.
     The MPS is defined as
     .. math:: \Psi(s_1,\dots s_N) = \mathrm{Tr} \left[ A[s_1]\dots A[s_N] \right] ,
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
-    
+
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     graph: AbstractGraph
@@ -41,95 +39,110 @@ class MPS(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    param_dtype: Any = jnp.complex128
+    kernel_init: NNInitFunc = normal(
+        stddev=0.01
+    )  # default standard deviation equals 1e-2
+    """the initializer for the MPS weights."""
+    param_dtype: Any = np.complex64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
-    
-    no_phase: bool = False
-    
+
     def setup(self):
         L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        
+        phys_dim = self.hilbert.local_size
+
         self._L = L
-        self._phys_dim = d
-        
-        self.left_boundary = jnp.ones((D,), dtype=self.param_dtype)
-        self.right_boundary = jnp.ones((D,), dtype=self.param_dtype)
-        
-        A_init = normal(stddev=1 / sqrt(D))
-        self.A = self.param("A", A_init, (L, d, D, D), self.param_dtype)
-        
-    def _preprocess_dim(self, inputs):
-        if inputs.ndim == 1:
-            inputs = jnp.expand_dims(inputs, axis=0)
-        return inputs
+        self._phys_dim = phys_dim
+
+        # determine transformation from local states to indices
+        local_states = np.array(self.hilbert.local_states)
+        loc_vals_spacing = np.roll(local_states, -1)[0:-1] - local_states[0:-1]
+        if np.max(loc_vals_spacing) == np.min(loc_vals_spacing):
+            self._loc_vals_spacing = jnp.array(loc_vals_spacing[0])
+        else:
+            raise AssertionError(
+                "JaxMpsPeriodic can only be used with evenly spaced hilbert local values"
+            )
+        self._loc_vals_bias = jnp.min(local_states)
+
+        # check whether graph is periodic chain
+        chain_graph = Chain(self.graph.n_edges).to_igraph()
+        if not ig.Graph(edges=self.graph.edges()).isomorphic(chain_graph):
+            warnings.warn(
+                "Warning: graph is not isomorphic to chain with periodic boundary conditions",
+                UserWarning,
+            )
+
+        # determine shape of unit cell
+        if self.symperiod is None:
+            self._symperiod = L
+        else:
+            self._symperiod = self.symperiod
+
+        if L % self._symperiod == 0 and self._symperiod > 0:
+            if self.diag:
+                unit_cell_shape = (self._symperiod, phys_dim, self.bond_dim)
+            else:
+                unit_cell_shape = (
+                    self._symperiod,
+                    phys_dim,
+                    self.bond_dim,
+                    self.bond_dim,
+                )
+        else:
+            raise AssertionError(
+                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
+            )
+
+        # define diagonal tensors with correct unit cell shape
+        if self.diag:
+            iden_tensors = jnp.ones(
+                (self._symperiod, phys_dim, self.bond_dim), dtype=self.param_dtype
+            )
+        else:
+            iden_tensors = jnp.repeat(
+                jnp.eye(self.bond_dim, dtype=self.param_dtype)[jnp.newaxis, :, :],
+                self._symperiod * phys_dim,
+                axis=0,
+            )
+            iden_tensors = iden_tensors.reshape(
+                self._symperiod, phys_dim, self.bond_dim, self.bond_dim
+            )
+
+        self.kernel = (
+            self.param("kernel", self.kernel_init, unit_cell_shape, self.param_dtype)
+            + iden_tensors
+        )
         
     @nn.compact
-    def __call__(self, inputs):
-        inputs = self._preprocess_dim(inputs)
-        return _call(self, inputs)
+    def __call__(self, x):
+        # expand diagonal to square matrices if diagonal mps
+        if self.diag:
+            params = jnp.einsum(
+                "ijk,kl->ijkl", self.kernel, jnp.eye(self.kernel.shape[-1])
+            )
+        else:
+            params = self.kernel
+
+        # create all tensors in mps from unit cell
+        all_tensors = jnp.tile(params, (self._L // self._symperiod, 1, 1, 1))
+
+        # transform input to indices
+        if len(x.shape) == 1:  # batch size is one
+            x = jnp.expand_dims(x, 0)
         
+        qn = self.hilbert.states_to_local_indices(x)
         
+        def trace_mps(tensors, qns):
+            edge = jnp.eye(self.bond_dim, dtype=tensors.dtype)
+            def scan_func(edge, pair):
+                tensor, qn = pair
+                edge = edge @ tensor[qn, :]
+                return edge, None
 
+            edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qns))
+            
+            return jnp.trace(edge)
         
+        ψ = jax.vmap(trace_mps, (None, 0))(all_tensors, qn)
         
-
-def _update_h_p_single(model, inputs, i, h, counts):
-    L = model.hilbert.size
-    qn = model.hilbert.states_to_local_indices(inputs)
-
-    qn_i = qn[model.reorder_prev[i]]
-    h = h[qn_i]
-    h = _get_new_h(model, h, i)
-    h = _normalize_h(h)
-
-    p = _get_p(model, h, i)
-
-    counts = gpu_cond(
-        i != model.reorder_idx[0],
-        lambda _: counts.at[qn_i].add(1),
-        lambda _: counts,
-        None,
-    )
-    
-    # if model.zero_mag:
-    # p = jnp.where(counts < L // 2, p, model.eps)
-
-    return p, h, counts
-
-@dispatch
-def _call_single(model: MPS, inputs):
-    qn = model.hilbert.states_to_local_indices(inputs)
-
-    def scan_func(carry, i):
-        h, log_psi, counts = carry
-        p_i, h, counts = _update_h_p_single(model, inputs, i, h, counts)
-        p_i /= p_i.sum()
-        p_i = p_i[qn[i]]
-        log_psi += jnp.log(p_i) / 2
-        return (h, log_psi, counts), None
-    
-    L = self.hilbert.size
-    d = model.hilbert.local_size
-    D = model.bond_dim
-
-    h = jnp.full((d, D), model.left_boundary)
-    if model.no_phase:
-        log_psi = jnp.zeros((), dtype=dtype_real(model.param_dtype))
-    else:
-        log_psi = jnp.zeros((), dtype=dtype_complex(model.param_dtype))
-    counts = jnp.zeros((d,), dtype=jnp.int32)
-
-    # (h, log_psi, _), _ = lax.scan(scan_func, (h, log_psi, counts), model.reorder_idx)
-    (h, log_psi, _), _ = lax.scan(scan_func, (h, log_psi, counts), jnp.arange(L))
-
-    if not model.no_phase:
-        i = model.reorder_idx[-1]
-        phi = h[qn[i]] @ model.right_boundary
-        log_psi += jnp.angle(phi) * 1j
-
-    return log_psi
-
-# inputs: (batch_size, L)
-_call = jax.vmap(_call_single, in_axes=(None, 0))
+        return jnp.log(ψ)

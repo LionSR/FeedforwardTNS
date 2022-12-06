@@ -22,13 +22,11 @@ from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 
 
-@deprecate_dtype
 class MPSPeriodic(nn.Module):
     r"""
     A periodic Matrix Product State (MPS) for a quantum state of discrete
@@ -142,10 +140,11 @@ class MPSPeriodic(nn.Module):
         all_tensors = jnp.tile(params, (self._L // self._symperiod, 1, 1, 1))
 
         # transform input to indices
-        x = (x - self._loc_vals_bias) / self._loc_vals_spacing
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
+        
+        qn = self.hilbert.states_to_local_indices(x)
+        
         def select_tensor(tensor, index):
             return tensor[index.astype(int)]
 
@@ -153,7 +152,7 @@ class MPSPeriodic(nn.Module):
             return jax.vmap(select_tensor)(all_tensors, indices)
 
         # select right tensors using input for matrix multiplication
-        selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, x)
+        selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn)
 
         # create loop carry, in this case a unit matrix
         edges = jnp.repeat(
