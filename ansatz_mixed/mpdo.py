@@ -106,20 +106,24 @@ class MPDOPeriodic(nn.Module):
         
         qn = self.hilbert.states_to_local_indices(x)
         
+        
         def trace_mpdo(tensors, qns):
             edge = jnp.eye(self._D**2, dtype=tensors.dtype)
+            edge = edge.reshape([self._D**2, self._D, self._D]);
             def scan_func(edge, pair):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
                 tensor_down = tensor[qn_c, :]
-                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down))
-                matrix = tensor_contracted.reshape(self._D**2, self._D**2)
-                edge = edge @ matrix
+
+                triangle_tensor = jnp.einsum("ijk,nil->nljk", tensor_up, edge)
+                edge = jnp.einsum("nljk,lmk->njm", triangle_tensor, jnp.conj(tensor_down))
+
                 return edge, None
             qn_r, qn_c = jax.numpy.split(qns, 2, axis=-1)
             edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c))
+            edge = edge.reshape([self._D**2, self._D**2]);
             return jnp.trace(edge)
-        
+                
         ρ = jax.vmap(trace_mpdo, (None, 0))(all_tensors, qn)
         
         return jnp.log(ρ)
