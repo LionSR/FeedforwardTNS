@@ -103,11 +103,14 @@ class MPDOPeriodic(nn.Module):
         
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
+            
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
         
         qn_x = self.hilbert.states_to_local_indices(x)
         
         def trace_mpdo(qn):
-            edge = jnp.eye(self._bond_dim**2, dtype=self.param_dtype)
+            edge = jnp.eye(self._D**2, dtype=self.param_dtype)
             def scan_func(edge, pair):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
@@ -214,6 +217,9 @@ class MPDOPeriodic_triangle(nn.Module):
         
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
+            
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
         
         qn_x = self.hilbert.states_to_local_indices(x)
         
@@ -259,13 +265,6 @@ class MPDOOpen(nn.Module):
     """Virtual dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    symperiod: bool = None
-    """
-    Periodicity in the chain of MPDO tensors.
-    The chain of MPDO tensors is constructed as a sequence of identical
-    unit cells consisting of symperiod tensors. if None, symperiod equals the
-    number of physical degrees of freedom.
-    """
     kernel_init: NNInitFunc = normal(
         stddev=0.01
     )  # default standard deviation equals 1e-2
@@ -324,6 +323,9 @@ class MPDOOpen(nn.Module):
                     
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
+            
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
         
         qn_x = self.hilbert.states_to_local_indices(x)
         
@@ -341,7 +343,7 @@ class MPDOOpen(nn.Module):
                 tensor_up = tensor[qn_r, :]
                 tensor_down = tensor[qn_c, :]
                 tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down))
-                matrix = tensor_contracted.reshape(self._D**2, self._D**2)
+                matrix = tensor_contracted.reshape([self._D**2, self._D**2])
                 edge = matrix @ edge
                 return edge, None
 
@@ -378,13 +380,6 @@ class MPDOOpen_triangle(nn.Module):
     """Virtual dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    symperiod: bool = None
-    """
-    Periodicity in the chain of MPDO tensors.
-    The chain of MPDO tensors is constructed as a sequence of identical
-    unit cells consisting of symperiod tensors. if None, symperiod equals the
-    number of physical degrees of freedom.
-    """
     kernel_init: NNInitFunc = normal(
         stddev=0.01
     )  # default standard deviation equals 1e-2
@@ -443,6 +438,9 @@ class MPDOOpen_triangle(nn.Module):
                     
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
+            
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
         
         qn_x = self.hilbert.states_to_local_indices(x)
         
