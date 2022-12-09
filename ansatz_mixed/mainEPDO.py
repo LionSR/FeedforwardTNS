@@ -24,7 +24,7 @@ import flax
 import netket.nn as nknn
 
 
-from EPSmixed import EPSmixed_conv
+from EPDO import EPDO_conv
 
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}",)
 
@@ -317,7 +317,7 @@ if '2D' in problem:
     dilation_size = (dilation, dilation)
     
     
-ma = EPSmixed_conv(hilbert=hi, 
+ma = EPDO_conv(hilbert=hi, 
                    kernel_size=kernel_size, strides=strides_size, 
                    input_dilation=dilation_size, kernel_dilation=dilation_size, 
                    kraus_dim=kraus_dim, param_dtype=jnp.complex128)
