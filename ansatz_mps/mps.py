@@ -319,6 +319,10 @@ class MPSDiagonal(nn.Module):
         # transform input to indices
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
+            
         qn_x = self.hilbert.states_to_local_indices(x)
         
         def select_tensor(tensor, index):

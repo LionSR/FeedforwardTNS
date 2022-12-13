@@ -11,13 +11,14 @@ from netket.hilbert import AbstractHilbert
 class nonlocal_dSBS(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
+    features: int = 1
+    """The number of strings"""
+    bond_dim: Union[float, int] = 3
+    """Virtual dimension of the MPDO tensors."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
-    alpha: Union[float, int] = 2
-    features: int = 1
-    bond_dim: Union[float, int] = 3
     
     # def setup(self):
         # self.features = int(self.features)
