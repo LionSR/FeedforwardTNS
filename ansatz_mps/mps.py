@@ -26,8 +26,6 @@ class MPSPeriodic(nn.Module):
 
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
-    graph: AbstractGraph
-    """The graph on which the system is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
     diag: bool = False
@@ -103,23 +101,42 @@ class MPSPeriodic(nn.Module):
         all_tensors = jnp.tile(tensor, (self._L // self._symperiod, 1, 1, 1))
 
         # transform input to indices
+        
+        
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
+            
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
         
         qn_x = self.hilbert.states_to_local_indices(x)
         
-        def trace_mps(tensors, qn):
-            edge = jnp.eye(self._D, dtype=tensors.dtype)
+#         def trace_mps(tensors, qn):
+#             edge = jnp.eye(self._D, dtype=tensors.dtype)
+#             def scan_func(edge, pair):
+#                 tensor, qn = pair
+#                 edge = edge @ tensor[qn, :]
+#                 return edge, None
+
+#             edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qn))
+            
+#             return jnp.trace(edge)
+        
+#         ψ = jax.vmap(trace_mps, (None, 0))(all_tensors, qn_x)
+        
+        def trace_mps(qn):
+            edge = jnp.eye(self._D, dtype=self.param_dtype)
             def scan_func(edge, pair):
                 tensor, qn = pair
                 edge = edge @ tensor[qn, :]
                 return edge, None
-
+            
             edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qn))
+            
             
             return jnp.trace(edge)
         
-        ψ = jax.vmap(trace_mps, (None, 0))(all_tensors, qn_x)
+        ψ = jax.vmap(trace_mps)(qn_x)
         
         return jnp.log(ψ)
     
@@ -154,10 +171,17 @@ class MPSOpen(nn.Module):
         self._d = d
         self._D = D
         
+        
+         
+        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
+        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
+        
+        iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype) 
+        self.left_tensors = (self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors)
+        self.right_tensors = (self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors)
+        
+        
         # determine shape of unit cell
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
-
         if self.diag:
             unit_cell_shape = (L-2, d, D)
         else:
@@ -197,12 +221,27 @@ class MPSOpen(nn.Module):
         # transform input to indices
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
+            
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
         
         qn_x = self.hilbert.states_to_local_indices(x)
         
-        def trace_mps(tensors, qn):
-            #edge = jnp.ones((self._D,), dtype=self.param_dtype)
-            left_tensors, middle_tensors, right_tensors = tensors
+#         def trace_mps(tensors, qn):
+#             left_tensors, middle_tensors, right_tensors = tensors
+#             edge = left_tensors[qn[1], :]
+#             def scan_func(edge, pair):
+#                 tensor, qn = pair
+#                 edge = edge @ tensor[qn, :]
+#                 return edge, None
+
+#             edge, _  = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
+#             edge = right_tensors[qn[-1], :] @ edge
+#             return edge
+        
+#         ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
+        
+        def trace_mps(qn):
             edge = left_tensors[qn[1], :]
             def scan_func(edge, pair):
                 tensor, qn = pair
@@ -213,7 +252,7 @@ class MPSOpen(nn.Module):
             edge = right_tensors[qn[-1], :] @ edge
             return edge
         
-        ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
+        ψ = jax.vmap(trace_mps)(qn_x)
         return jnp.log(ψ)
     
     

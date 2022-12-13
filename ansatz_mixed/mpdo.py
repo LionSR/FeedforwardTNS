@@ -284,8 +284,12 @@ class MPDOOpen(nn.Module):
         self._Χ = Χ
         
         # determine shape of unit cell
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+        
+        iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype) 
+        self.left_tensors = (self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors)
+        self.right_tensors = (self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors)
         
         
         if self.diag:
@@ -399,8 +403,12 @@ class MPDOOpen_triangle(nn.Module):
         self._Χ = Χ
         
         # determine shape of unit cell
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+        
+        iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype) 
+        self.left_tensors = (self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors)
+        self.right_tensors = (self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors)
         
         
         if self.diag:
