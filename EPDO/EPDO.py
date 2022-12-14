@@ -152,6 +152,8 @@ class _EPDO_conv(nn.Module):
                                            input_dilation,kernel_dilation,
                                            dimension_numbers)
         
+        # maybe do the \sigma to indice conversion after the convolution
+        
         d_powered = d**jnp.arange(prod(kernel_size))[::-1]
         patches_r = patches_r.dot(d_powered)
         patches_c = patches_c.dot(d_powered)
