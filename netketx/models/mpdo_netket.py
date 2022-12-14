@@ -14,7 +14,7 @@ from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 
 
-class MPDOPeriodic(nn.Module):
+class MPDOPeriodicNK(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.
@@ -152,7 +152,7 @@ class MPDOPeriodic(nn.Module):
         return jnp.log(ρ)
 
 
-class MPDODiagonal(nn.Module):
+class MPDODiagonalNK(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.

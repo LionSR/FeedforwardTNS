@@ -27,7 +27,7 @@ from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 
 
-class MPSPeriodic(nn.Module):
+class MPSPeriodicNK(nn.Module):
     r"""
     A periodic Matrix Product State (MPS) for a quantum state of discrete
     degrees of freedom, wrapped as Jax machine.
