@@ -142,9 +142,9 @@ class MPSPeriodic(nn.Module):
         # transform input to indices
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-        
+
         qn = self.hilbert.states_to_local_indices(x)
-        
+
         def select_tensor(tensor, index):
             return tensor[index.astype(int)]
 

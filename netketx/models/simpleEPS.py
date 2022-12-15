@@ -9,6 +9,7 @@ from netket.hilbert import AbstractHilbert
 
 import math
 
+
 class EPS_conv1d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
@@ -19,54 +20,54 @@ class EPS_conv1d(nn.Module):
     width: int = 3
     strides: int = 1
     dilation: int = 1
-        
+
     @nn.compact
     def __call__(self, x: Array):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        
+
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.expand_dims(qn_x, axis=-1)
-        
+
         N = self.hilbert.size
         d = self.hilbert.local_size
         w = self.width
-        
-        EPS_shape = (N-w+self.strides, d**w)
-        
+
+        EPS_shape = (N - w + self.strides, d**w)
+
         # initializer = normal(stddev=1/jnp.sqrt(d**w))
         EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
-        
-        dn = lax.conv_dimension_numbers(qn_x.shape, (w, 1, 1),
-                                ('NWC', 'WIO', 'NWC'))
-        
-        out = lax.conv_general_dilated_patches(qn_x,   # lhs = image tensor
-                                           (w,),
-                                           (self.strides,),   # window strides
-                                           # 'SAME', # padding mode
-                                           'VALID', # padding mode
-                                           (self.dilation,),   # lhs/image dilation
-                                           (self.dilation,),   # rhs/kernel dilation
-                                           dn)     # dimension_numbers = lhs, rhs, out dimension permutation
 
-        
-        two_powered = 2**jnp.arange(w)[::-1]
+        dn = lax.conv_dimension_numbers(qn_x.shape, (w, 1, 1), ("NWC", "WIO", "NWC"))
+
+        out = lax.conv_general_dilated_patches(
+            qn_x,  # lhs = image tensor
+            (w,),
+            (self.strides,),  # window strides
+            # 'SAME', # padding mode
+            "VALID",  # padding mode
+            (self.dilation,),  # lhs/image dilation
+            (self.dilation,),  # rhs/kernel dilation
+            dn,
+        )  # dimension_numbers = lhs, rhs, out dimension permutation
+
+        two_powered = 2 ** jnp.arange(w)[::-1]
         out = out.dot(two_powered)
-        
+
         def select_tensor(tensor, index):
             return tensor[index.astype(int)]
-        
+
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
 
-#         def logpsi_all_tensors(all_tensors, indices):
-#             return jnp.sum(jnp.log(vmap(vmap(select_tensor), (0, None))(all_tensors, out), axis=-1))
+        #         def logpsi_all_tensors(all_tensors, indices):
+        #             return jnp.sum(jnp.log(vmap(vmap(select_tensor), (0, None))(all_tensors, out), axis=-1))
         selected_tensors = vmap(select_all_tensors, (None, 0))(EPS, out)
         y = jnp.sum(jnp.log(selected_tensors), axis=-1)
         return y
-    
-    
+
+
 class EPS_conv2d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
@@ -78,52 +79,55 @@ class EPS_conv2d(nn.Module):
     height: int = 3
     strides: int = 1
     dilation: int = 1
-        
+
     @nn.compact
     def __call__(self, x: Array):
         N = self.hilbert.size
-        L = math.isqrt(N) # currently only support square lattice
+        L = math.isqrt(N)  # currently only support square lattice
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         x_shape = x.shape
-        
+
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = qn_x.reshape(x_shape[0], L, L, 1)
         # print("qn_x.shape=",qn_x.shape)
         d = self.hilbert.local_size
         h = self.height
         w = self.width
-        
-        EPS_shape = (L-h+self.strides, L-w+self.strides, d**(w+h))
+
+        EPS_shape = (L - h + self.strides, L - w + self.strides, d ** (w + h))
         # print("EPS_shape=",EPS_shape)
-        
+
         # initializer = normal(stddev=1/jnp.sqrt(d**(w+h)))
         EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
-        
-        dn = lax.conv_dimension_numbers(qn_x.shape, (h, w, 1, 1),
-                                ('NHWC', 'HWIO', 'NHWC'))
-        
-        out = lax.conv_general_dilated_patches(qn_x,   # lhs = image tensor
-                                           (h,w),
-                                           (self.strides,self.strides),   # window strides
-                                           # 'SAME', # padding mode
-                                           'VALID', # padding mode
-                                           (self.dilation,self.dilation),   # lhs/image dilation
-                                           (self.dilation,self.dilation),   # rhs/kernel dilation
-                                           dn)     # dimension_numbers = lhs, rhs, out dimension permutation
+
+        dn = lax.conv_dimension_numbers(
+            qn_x.shape, (h, w, 1, 1), ("NHWC", "HWIO", "NHWC")
+        )
+
+        out = lax.conv_general_dilated_patches(
+            qn_x,  # lhs = image tensor
+            (h, w),
+            (self.strides, self.strides),  # window strides
+            # 'SAME', # padding mode
+            "VALID",  # padding mode
+            (self.dilation, self.dilation),  # lhs/image dilation
+            (self.dilation, self.dilation),  # rhs/kernel dilation
+            dn,
+        )  # dimension_numbers = lhs, rhs, out dimension permutation
 
         # print("out.shape=",out.shape)
-        two_powered = 2**jnp.arange(w*h)[::-1]
+        two_powered = 2 ** jnp.arange(w * h)[::-1]
         out = out.dot(two_powered)
         # print("out.shape=",out.shape)
-        
+
         def select_tensor(tensor, index):
             return tensor[index.astype(int)]
-        
+
         def select_all_tensors(all_tensors, indices):
             return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
         selected_tensors = vmap(select_all_tensors, (None, 0))(EPS, out)
-        y = jnp.sum(jnp.log(selected_tensors), axis=[-1,-2])
+        y = jnp.sum(jnp.log(selected_tensors), axis=[-1, -2])
         return y

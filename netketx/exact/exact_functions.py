@@ -11,9 +11,7 @@ from jax import numpy as jnp
 
 
 def central_diff_grad(func, x, eps, *args, dtype=None):
-    """
-
-    """
+    """ """
     if dtype is None:
         dtype = x.dtype
 

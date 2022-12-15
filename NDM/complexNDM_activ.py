@@ -53,12 +53,15 @@ class PureRBM(nn.Module):
         )
         xr = self.activation(W(σr)).sum(axis=-1)
         xc = self.activation(jnp.conj(W(σc))).sum(axis=-1)
-        
+
         y = xr + xc
 
         if self.use_visible_bias:
             v_bias = self.param(
-                "visible_bias", self.visible_bias_init, (σr.shape[-1],), self.param_dtype
+                "visible_bias",
+                self.visible_bias_init,
+                (σr.shape[-1],),
+                self.param_dtype,
             )
             out_bias = jnp.dot(σr, v_bias) + jnp.dot(σc, jnp.conj(v_bias))
             y = y + out_bias
@@ -98,7 +101,7 @@ class MixedRBM(nn.Module):
             kernel_init=self.kernel_init,
             precision=self.precision,
         )
-        
+
         V = nn.Dense(
             name="DenseV",
             features=int(σr.shape[-1]),
@@ -107,9 +110,9 @@ class MixedRBM(nn.Module):
             kernel_init=self.kernel_init,
             precision=self.precision,
         )
-        
+
         xr = nknn.reim_relu(V(σr)) + σr
-        xc = nknn.reim_relu(V(σc)) + σc        
+        xc = nknn.reim_relu(V(σc)) + σc
         y = U(xr) + jnp.conjugate(U(xc))
 
         if self.use_bias:
@@ -120,14 +123,13 @@ class MixedRBM(nn.Module):
                 nkjax.dtype_real(self.param_dtype),
             )
             # y = y + bias + jnp.conj(bias)
-            y = y + 2*bias # doubled gradient
+            y = y + 2 * bias  # doubled gradient
 
         # y = self.activation(y)
         # y = nknn.reim_selu(y)
         y = nknn.softplus(y)
         return y.sum(axis=-1)
 
-    
 
 class complexNDM(nn.Module):
     """
@@ -140,7 +142,7 @@ class complexNDM(nn.Module):
 
     param_dtype: Any = np.float64
     """The param_dtype of the weights."""
-    activation: Any = nknn.log_cosh    
+    activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
     alpha: Union[float, int] = 1
     """The feature density for the pure-part of the ansatz.
@@ -195,7 +197,5 @@ class complexNDM(nn.Module):
             bias_init=self.bias_init,
             precision=self.precision,
         )
-        
-        return (
-            ψ(σr, σc) + Π(σr, σc)
-        )
+
+        return ψ(σr, σc) + Π(σr, σc)

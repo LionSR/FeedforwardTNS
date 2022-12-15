@@ -37,7 +37,9 @@ class MPSPeriodic(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    kernel_init: NNInitFunc = normal(stddev=0.01)  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(
+        stddev=0.01
+    )  # default standard deviation equals 1e-2
     """the initializer for the MPS weights."""
     param_dtype: Any = np.complex64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
@@ -61,7 +63,12 @@ class MPSPeriodic(nn.Module):
             if self.diag:
                 unit_cell_shape = (self._symperiod, d, D)
             else:
-                unit_cell_shape = (self._symperiod, d, D, D,)
+                unit_cell_shape = (
+                    self._symperiod,
+                    d,
+                    D,
+                    D,
+                )
         else:
             raise AssertionError(
                 "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
@@ -69,24 +76,20 @@ class MPSPeriodic(nn.Module):
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
-            iden_tensors = jnp.ones(
-                (self._symperiod, d, D), dtype=self.param_dtype
-            )
+            iden_tensors = jnp.ones((self._symperiod, d, D), dtype=self.param_dtype)
         else:
             iden_tensors = jnp.repeat(
                 jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :],
                 self._symperiod * d,
                 axis=0,
             )
-            iden_tensors = iden_tensors.reshape(
-                self._symperiod, d, D, D
-            )
+            iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D)
 
         self.tensor = (
             self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
             + iden_tensors
         )
-        
+
     @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
@@ -101,46 +104,45 @@ class MPSPeriodic(nn.Module):
         all_tensors = jnp.tile(tensor, (self._L // self._symperiod, 1, 1, 1))
 
         # transform input to indices
-        
-        
+
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-            
+
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        
-        qn_x = self.hilbert.states_to_local_indices(x)
-        
-#         def trace_mps(tensors, qn):
-#             edge = jnp.eye(self._D, dtype=tensors.dtype)
-#             def scan_func(edge, pair):
-#                 tensor, qn = pair
-#                 edge = edge @ tensor[qn, :]
-#                 return edge, None
 
-#             edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qn))
-            
-#             return jnp.trace(edge)
-        
-#         ψ = jax.vmap(trace_mps, (None, 0))(all_tensors, qn_x)
-        
+        qn_x = self.hilbert.states_to_local_indices(x)
+
+        #         def trace_mps(tensors, qn):
+        #             edge = jnp.eye(self._D, dtype=tensors.dtype)
+        #             def scan_func(edge, pair):
+        #                 tensor, qn = pair
+        #                 edge = edge @ tensor[qn, :]
+        #                 return edge, None
+
+        #             edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qn))
+
+        #             return jnp.trace(edge)
+
+        #         ψ = jax.vmap(trace_mps, (None, 0))(all_tensors, qn_x)
+
         def trace_mps(qn):
             edge = jnp.eye(self._D, dtype=self.param_dtype)
+
             def scan_func(edge, pair):
                 tensor, qn = pair
                 edge = edge @ tensor[qn, :]
                 return edge, None
-            
-            edge, _  = jax.lax.scan(scan_func, edge, (all_tensors, qn))
-            
-            
+
+            edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn))
+
             return jnp.trace(edge)
-        
+
         ψ = jax.vmap(trace_mps)(qn_x)
-        
+
         return jnp.log(ψ)
-    
-    
+
+
 class MPSOpen(nn.Module):
     r"""
     An open Matrix Product State (MPS) for a quantum state of discrete
@@ -157,7 +159,9 @@ class MPSOpen(nn.Module):
     """Virtual dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
-    kernel_init: NNInitFunc = normal(stddev=0.01)  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(
+        stddev=0.01
+    )  # default standard deviation equals 1e-2
     """the initializer for the MPS weights."""
     param_dtype: Any = np.complex64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
@@ -166,50 +170,56 @@ class MPSOpen(nn.Module):
         L = self.hilbert.size
         d = self.hilbert.local_size
         D = self.bond_dim
-        
+
         self._L = L
         self._d = d
         self._D = D
-        
-        
-         
+
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
-        
-        iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype) 
-        self.left_tensors = (self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors)
-        self.right_tensors = (self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors)
-        
-        
+
+        iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype)
+        self.left_tensors = (
+            self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
+            + iden_LRtensors
+        )
+        self.right_tensors = (
+            self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
+            + iden_LRtensors
+        )
+
         # determine shape of unit cell
         if self.diag:
-            unit_cell_shape = (L-2, d, D)
+            unit_cell_shape = (L - 2, d, D)
         else:
-            unit_cell_shape = (L-2, d, D, D)
-            
-        
+            unit_cell_shape = (L - 2, d, D, D)
+
         # define diagonal tensors with correct unit cell shape
         if self.diag:
             iden_tensors = jnp.ones((L, d, D), dtype=self.param_dtype)
         else:
             iden_tensors = jnp.repeat(
                 jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :],
-                (L-2) * d,
+                (L - 2) * d,
                 axis=0,
             )
-            iden_tensors = iden_tensors.reshape(L-2, d, D, D)
+            iden_tensors = iden_tensors.reshape(L - 2, d, D, D)
 
         self.middle_tensors = (
-            self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
+            self.param(
+                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
+            )
             + iden_tensors
         )
-        
+
     @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
             middle_tensors = jnp.einsum(
-                "ijk,kl->ijkl", self.middle_tensors, jnp.eye(self.middle_tensors.shape[-1])
+                "ijk,kl->ijkl",
+                self.middle_tensors,
+                jnp.eye(self.middle_tensors.shape[-1]),
             )
         else:
             middle_tensors = self.middle_tensors
@@ -221,41 +231,42 @@ class MPSOpen(nn.Module):
         # transform input to indices
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-            
+
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        
-        qn_x = self.hilbert.states_to_local_indices(x)
-        
-#         def trace_mps(tensors, qn):
-#             left_tensors, middle_tensors, right_tensors = tensors
-#             edge = left_tensors[qn[1], :]
-#             def scan_func(edge, pair):
-#                 tensor, qn = pair
-#                 edge = edge @ tensor[qn, :]
-#                 return edge, None
 
-#             edge, _  = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
-#             edge = right_tensors[qn[-1], :] @ edge
-#             return edge
-        
-#         ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
-        
+        qn_x = self.hilbert.states_to_local_indices(x)
+
+        #         def trace_mps(tensors, qn):
+        #             left_tensors, middle_tensors, right_tensors = tensors
+        #             edge = left_tensors[qn[1], :]
+        #             def scan_func(edge, pair):
+        #                 tensor, qn = pair
+        #                 edge = edge @ tensor[qn, :]
+        #                 return edge, None
+
+        #             edge, _  = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
+        #             edge = right_tensors[qn[-1], :] @ edge
+        #             return edge
+
+        #         ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
+
         def trace_mps(qn):
             edge = left_tensors[qn[1], :]
+
             def scan_func(edge, pair):
                 tensor, qn = pair
                 edge = edge @ tensor[qn, :]
                 return edge, None
 
-            edge, _  = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
+            edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
             edge = right_tensors[qn[-1], :] @ edge
             return edge
-        
+
         ψ = jax.vmap(trace_mps)(qn_x)
         return jnp.log(ψ)
-    
-    
+
+
 class MPSDiagonal(nn.Module):
     r"""
     A diagonal Matrix Product State (MPS) for a quantum state of discrete
@@ -277,7 +288,9 @@ class MPSDiagonal(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    kernel_init: NNInitFunc = normal(stddev=0.01)  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(
+        stddev=0.01
+    )  # default standard deviation equals 1e-2
     """the initializer for the MPS weights."""
     param_dtype: Any = np.complex64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
@@ -311,7 +324,7 @@ class MPSDiagonal(nn.Module):
             + iden_tensors
         )
         # self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
-        
+
     def __call__(self, x):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(self.tensor, (self._L // self._symperiod, 1, 1))
@@ -322,9 +335,9 @@ class MPSDiagonal(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-            
+
         qn_x = self.hilbert.states_to_local_indices(x)
-        
+
         def select_tensor(tensor, index):
             return tensor[index]
 
@@ -334,9 +347,9 @@ class MPSDiagonal(nn.Module):
         def psi_all_tensors(all_tensor, indices):
             selected_tensor = jax.vmap(select_tensor)(all_tensor, indices)
             return jnp.sum(jnp.prod(selected_tensor, axis=-2), axis=-1)
-        
+
         # selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_x)
         # ψ = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
         ψ = vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
-        
+
         return jnp.log(ψ)

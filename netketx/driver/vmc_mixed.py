@@ -70,7 +70,7 @@ class VMC_Mixed(AbstractVariationalDriver):
         Args:
             hamiltonian: The Hamiltonian of the system.
             optimizer: Determines how optimization steps are performed given the
-                bare energy gradient.    
+                bare energy gradient.
             expect_and_grad: Function that computes the expectation value and the gradient of cost function
             variational_state: The variational state that is being optimized.
             preconditioner: Determines which preconditioner to use for the loss gradient.
@@ -78,7 +78,7 @@ class VMC_Mixed(AbstractVariationalDriver):
                 `preconditioners` in the documentation. The standard preconditioner
                 included with NetKet is Stochastic Reconfiguration. By default, no
                 preconditioner is used and the bare gradient is passed to the optimizer.
-            
+
         """
         if variational_state is None:
             variational_state = MCMixedState(*args, **kwargs)

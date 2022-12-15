@@ -5,7 +5,7 @@ import numpy as np
 
 def quantum_ising(N, hx=-1.05, hz=0.5, J=1.0, pbc=False):
     """
-    The Hamiltonian of the quantum Ising model with transverse and tilted field 
+    The Hamiltonian of the quantum Ising model with transverse and tilted field
     """
     hi = nk.hilbert.Spin(s=1 / 2, N=N)
     ham = sum([hx * sigmax(hi, i) for i in range(N)])
@@ -133,7 +133,6 @@ class XY(GraphOperator):
 
     def __repr__(self):
         return f"XY(J={self._J}; dim={self.hilbert.size})"
-
 
 
 from netket.operator.spin import sigmax, sigmay, sigmaz

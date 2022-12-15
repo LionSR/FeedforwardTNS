@@ -24,7 +24,7 @@ class SBDODiagonal(nn.Module):
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
-    
+
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -39,7 +39,7 @@ class SBDODiagonal(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
-    
+
     def setup(self):
         L = self.hilbert.size
         d = self.hilbert.local_size
@@ -58,47 +58,56 @@ class SBDODiagonal(nn.Module):
             self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
             + iden_tensors
         )
-            
-    def __call__(self, x):                        
+
+    def __call__(self, x):
         all_tensors = self.tensors
-        
+
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-            
+
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         σr, σc = jax.numpy.split(x, 2, axis=-1)
         qn_r = self.hilbert.states_to_local_indices(σr)
         qn_c = self.hilbert.states_to_local_indices(σc)
-        
+
         def select_tensor(tensor, index):
             return tensor[index]
 
         def select_all_tensors(all_tensors, indices):
             return jax.vmap(select_tensor)(all_tensors, indices)
 
-        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_r)
-        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_c)
-        
+        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(
+            all_tensors, qn_r
+        )
+        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(
+            all_tensors, qn_c
+        )
+
         def contract_tensors(up_tensor, down_tensor):
             return jnp.einsum("mik,mlk->mil", up_tensor, jnp.conj(down_tensor))
 
         def contract_all_tensors(all_tensors_r, all_tensors_c):
             return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
 
-        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
-        
-        edges = jnp.repeat(jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],
-            contracted_tensors.shape[1], axis=0,)
-        
+        contracted_tensors = jax.vmap(contract_all_tensors)(
+            selected_tensors_r, selected_tensors_c
+        )
+
+        edges = jnp.repeat(
+            jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],
+            contracted_tensors.shape[1],
+            axis=0,
+        )
+
         def trace_mpdo(tensors, edge):
             def multiply_tensors(left_tensor, right_tensor):
                 return jnp.multiply(left_tensor, right_tensor), None
 
             edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
             return jnp.sum(edge)
-        
+
         ρ = jax.vmap(jax.vmap(trace_mpdo), (0, None))(contracted_tensors, edges)
         log_ρ = jnp.sum(jnp.log(ρ), axis=0)
-        return log_ρ 
+        return log_ρ
