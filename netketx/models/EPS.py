@@ -41,7 +41,7 @@ class _EPSconv(nn.Module):
     kernel_dilation: Union[None, int, Sequence[int]] = 1
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     
     @property
@@ -81,9 +81,9 @@ class _EPSconv(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        x_indices = self.hilbert.states_to_local_indices(x)
-        # x_indices = jnp.asarray(x_indices, dtype=jnp.int8)
-        x_indices = jnp.asarray(x_indices, dtype=jnp.float32)
+        qn_x = self.hilbert.states_to_local_indices(x)
+        # qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
+        qn_x = jnp.asarray(qn_x, dtype=jnp.float32)
         
         # in_features = jnp.shape(x)[-1]
         in_features = 1
@@ -91,9 +91,9 @@ class _EPSconv(nn.Module):
         if len(kernel_size)==2: # 2D 
             N = self.hilbert.size
             L = math.isqrt(N) # currently only support square lattice
-            x_indices = x_indices.reshape(x_shape[0], L, L)
+            qn_x = qn_x.reshape(x_shape[0], L, L)
         
-        inputs = jnp.expand_dims(x_indices, axis=-1)
+        inputs = jnp.expand_dims(qn_x, axis=-1)
         
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
@@ -130,8 +130,8 @@ class _EPSconv(nn.Module):
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] +(d**(prod(kernel_size)),)
 
-        initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
-        EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
+        # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
+        EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
         
         patches = lax.conv_general_dilated_patches(inputs,       
                                                kernel_size,

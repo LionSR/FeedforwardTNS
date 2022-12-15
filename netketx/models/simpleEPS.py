@@ -14,7 +14,7 @@ class EPS_conv1d(nn.Module):
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     width: int = 3
     strides: int = 1
@@ -26,8 +26,8 @@ class EPS_conv1d(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         
-        x_indices = self.hilbert.states_to_local_indices(x)
-        x_indices = jnp.expand_dims(x_indices, axis=-1)
+        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = jnp.expand_dims(qn_x, axis=-1)
         
         N = self.hilbert.size
         d = self.hilbert.local_size
@@ -35,13 +35,13 @@ class EPS_conv1d(nn.Module):
         
         EPS_shape = (N-w+self.strides, d**w)
         
-        initializer = normal(stddev=1/jnp.sqrt(d**w))
-        EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
+        # initializer = normal(stddev=1/jnp.sqrt(d**w))
+        EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
         
-        dn = lax.conv_dimension_numbers(x_indices.shape, (w, 1, 1),
+        dn = lax.conv_dimension_numbers(qn_x.shape, (w, 1, 1),
                                 ('NWC', 'WIO', 'NWC'))
         
-        out = lax.conv_general_dilated_patches(x_indices,   # lhs = image tensor
+        out = lax.conv_general_dilated_patches(qn_x,   # lhs = image tensor
                                            (w,),
                                            (self.strides,),   # window strides
                                            # 'SAME', # padding mode
@@ -72,7 +72,7 @@ class EPS_conv2d(nn.Module):
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     width: int = 3
     height: int = 3
@@ -88,9 +88,9 @@ class EPS_conv2d(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         x_shape = x.shape
         
-        x_indices = self.hilbert.states_to_local_indices(x)
-        x_indices = x_indices.reshape(x_shape[0], L, L, 1)
-        # print("x_indices.shape=",x_indices.shape)
+        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = qn_x.reshape(x_shape[0], L, L, 1)
+        # print("qn_x.shape=",qn_x.shape)
         d = self.hilbert.local_size
         h = self.height
         w = self.width
@@ -98,13 +98,13 @@ class EPS_conv2d(nn.Module):
         EPS_shape = (L-h+self.strides, L-w+self.strides, d**(w+h))
         # print("EPS_shape=",EPS_shape)
         
-        initializer = normal(stddev=1/jnp.sqrt(d**(w+h)))
-        EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
+        # initializer = normal(stddev=1/jnp.sqrt(d**(w+h)))
+        EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
         
-        dn = lax.conv_dimension_numbers(x_indices.shape, (h, w, 1, 1),
+        dn = lax.conv_dimension_numbers(qn_x.shape, (h, w, 1, 1),
                                 ('NHWC', 'HWIO', 'NHWC'))
         
-        out = lax.conv_general_dilated_patches(x_indices,   # lhs = image tensor
+        out = lax.conv_general_dilated_patches(qn_x,   # lhs = image tensor
                                            (h,w),
                                            (self.strides,self.strides),   # window strides
                                            # 'SAME', # padding mode
