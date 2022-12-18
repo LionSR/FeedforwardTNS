@@ -107,12 +107,15 @@ class SBSDiagLayer(nn.Module):
         D = self.bond_dim
                 
         SBSDiag_tensors_shape = (self. features, L, d, D)
-        iden_tensors = jnp.ones(SBSDiag_tensors_shape, dtype=self.param_dtype)
         
-        SBSDiag_tensors = (
-            self.param("tensor", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
-            + iden_tensors
-        )
+        
+        SBSDiag_tensors =  self.param("tensor", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
+        
+        # iden_tensors = jnp.ones(SBSDiag_tensors_shape, dtype=self.param_dtype)
+        # SBSDiag_tensors = (
+        #     self.param("tensor", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
+        #     + iden_tensors
+        # )
         
         def contract_tensor_diagonal(vec, tensor):
             return vec @ tensor
