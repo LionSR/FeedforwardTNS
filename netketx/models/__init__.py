@@ -20,6 +20,11 @@ from .simpleEPDO import EPDO_conv1d
 from .EPS import EPSconv, EPSconv_shared
 from .EPDO import EPDO_conv, EPDO_conv_shared
 
+from .deepEPS import EPSConvFirstLayer, EPSConvSharedFirstLayer
+from .deepEPS import EPSConvMiddleLayer, EPSConvSharedMiddleLayer
+from .deepEPS import EPSConvFinalLayer, EPSConvSharedFinalLayer
+
+
 from .ndmSym import NDMSym
 
 from .complexNDM import complexNDM
