@@ -42,7 +42,7 @@ class _EPDO_conv(nn.Module):
     kraus_dim: int = 2
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
 
     @property
@@ -60,7 +60,8 @@ class _EPDO_conv(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
-        D = self.kraus_dim
+        Χ = self.kraus_dim
+        # D = self.kraus_dim
 
         if isinstance(self.kernel_size, int):
             raise TypeError(
@@ -70,7 +71,7 @@ class _EPDO_conv(nn.Module):
             )
         else:
             kernel_size = tuple(self.kernel_size)
-
+            
         def maybe_broadcast(
             x: Optional[Union[int, Sequence[int]]]
         ) -> (Tuple[int, ...]):
@@ -81,6 +82,11 @@ class _EPDO_conv(nn.Module):
             if isinstance(x, int):
                 return (x,) * len(kernel_size)
             return tuple(x)
+        
+        # self.strides or (1,) * (inputs.ndim - 2)
+        strides = maybe_broadcast(self.strides)
+        input_dilation = maybe_broadcast(self.input_dilation)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation)
 
         x_shape = x.shape
         if jnp.ndim(x) != 2:
@@ -100,11 +106,6 @@ class _EPDO_conv(nn.Module):
 
         xr_indices = jnp.asarray(xr_indices, dtype=jnp.float32)  # for gpu
         xc_indices = jnp.asarray(xc_indices, dtype=jnp.float32)  # for gpu
-
-        # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -150,10 +151,10 @@ class _EPDO_conv(nn.Module):
                 prod(kernel_size) * in_features,
                 self.features,
             )
-            EPS_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), D)
+            EPS_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), Χ)
 
-        initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
-        EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
+        # initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
+        EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
         # if real
         # EPS = jnp.real(EPS)+0j
 
@@ -187,6 +188,7 @@ class _EPDO_conv(nn.Module):
             return tensor[index.astype(int), :]
 
         if self.shared_weights:
+            # here it is wrong
             selected_tensors = vmap(select_tensor, (None, 0))(EPS, patches)
         else:
             if len(kernel_size) == 1:
