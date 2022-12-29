@@ -1,4 +1,6 @@
 import netket as nk
+
+import jax
 from jax import numpy as jnp
 import numpy as np
 from jax import vmap
@@ -11,7 +13,6 @@ def gamma(vstate, x, y):
     logσp_σp = vstate.log_value(jnp.hstack((y, y)))
 
     return jnp.exp(jnp.real(logσp_σ + logσ_σp - logσ_σ - logσp_σp))
-
 
 def entropy_sample(vstate):
     """
@@ -280,6 +281,6 @@ def entropy_offdiagonal_sample(vstate):
 
     inv_puritys = jnp.exp(logσ_σ + logσp_σp - logσ_σp - logσp_σ)
     inv_purity = jnp.mean(inv_puritys)
-    purity = np.real(1 / inv_purity)
-    entropy = -np.log(purity)
+    purity = jnp.real(1 / inv_purity)
+    entropy = -jnp.log(purity)
     return entropy, purity

@@ -3,16 +3,14 @@ import jax.numpy as jnp
 from jax import tree_map
 from functools import partial
 
-import numpy as np
 
 from netket.vqs import MCMixedState
-from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 
 
-def entropy_grad(vstate: MCMixedState):
+def entropy_and_grad(vstate: MCMixedState):
     """
     Computes the gradient of the entropy of the variational state
     """
@@ -77,7 +75,7 @@ def entropy_grad(vstate: MCMixedState):
     return jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads)
 
 
-def entropy_grad1(vstate: MCMixedState):
+def entropy_and_grad1(vstate: MCMixedState):
 
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
     logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)

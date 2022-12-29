@@ -2,6 +2,7 @@ import jax
 import jax.numpy as jnp
 from jax import tree_map
 from functools import partial
+from typing import Union
 
 import numpy as np
 
@@ -22,7 +23,7 @@ def local_values_op_op_cost(logpsi, pars, σ, σp, mel):
 
 
 # Mixed state, Hermitian operator, Renyi free energy
-def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
+def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union[float, int]):
     """
     Computes the gradient of the free energy of the variational state
     """
@@ -138,7 +139,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
 
 
 # Mixed state, Hermitian operator, Renyi free energy
-def free_energy_and_grad1(vstate: MCMixedState, Ô: DiscreteOperator, beta):
+def free_energy_and_grad1(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union[float, int]):
 
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
     logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)

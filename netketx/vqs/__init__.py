@@ -16,7 +16,8 @@
 # from .moniotoracceptanceratio import MonitorAcceptanceRatio
 from . import mc_mixed_state
 from .mc_mixed_state import (
-    entropy_grad,
+    MCMixedStateThermal,
+    entropy_and_grad,
     entropy_sample,
     expect_and_grad,
     finite_energy_and_grad,

@@ -13,11 +13,16 @@
 # limitations under the License.
 
 
-from .mc_entropy_grad import entropy_grad
-from .mc_entropy import entropy_sample
-from .mc_expect_grad import expect_and_grad
-from .mc_finite_energy_grad import finite_energy_and_grad
-from .mc_free_energy_grad import free_energy_and_grad
+from .entropy_grad import entropy_and_grad
+from .entropy import entropy_sample
+from .expect_grad import expect_and_grad
+from .finite_energy_grad import finite_energy_and_grad
+from .free_energy_grad import free_energy_and_grad
+
+from .state import MCMixedStateThermal
+
+# from . import expect
+# from . import expect_chunked
 
 from netket.utils import _hide_submodules
 
