@@ -4,7 +4,44 @@ from jax import numpy as jnp
 import netket as nk
 from flax import struct
 
-from netket.sampler.metropolis import MetropolisRule
+from netket.hilbert.random import flip_state
+
+# from netket.sampler.metropolis import MetropolisRule
+# from netketx.sampler.metropolis import MetropolisRule
+from .base import MetropolisRule
+
+
+@struct.dataclass
+class LocalRule(MetropolisRule):
+    r"""
+    A transition rule acting on the local degree of freedom.
+
+    This transition acts locally only on one local degree of freedom :math:`s_i`,
+    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s_N`,
+    where :math:`s^\prime_i \neq s_i`.
+
+    The transition probability associated to this
+    sampler can be decomposed into two steps:
+
+    1. One of the site indices :math:`i = 1\dots N` is chosen
+    with uniform probability.
+    2. Among all the possible (:math:`m`) values that :math:`s_i` can take,
+    one of them is chosen with uniform probability.
+    """
+
+    def transition(rule, sampler, machine, parameters, state, key, σ):
+        key1, key2 = jax.random.split(key, 2)
+
+        n_chains = σ.shape[0]
+        hilb = sampler.hilbert
+
+        indxs = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=hilb.size)
+        σp, _ = flip_state(hilb, key2, σ, indxs)
+
+        return σp, None
+
+    def __repr__(self):
+        return "LocalRule()"
 
 
 @struct.dataclass
@@ -19,14 +56,14 @@ class CustomLocalRule(MetropolisRule):
         hilb = sampler.hilbert
 
         indxs = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=hilb.size)
-        σp_s, _ = nk.hilbert.random.flip_state(hilb, key2, σ, indxs)
+        σp_s, _ = flip_state(hilb, key2, σ, indxs)
 
         indxs_s = jax.random.randint(
             key3, shape=(n_chains,), minval=0, maxval=hilb.size // 2
         )
 
-        σp_ss, _ = nk.hilbert.random.flip_state(hilb, key4, σ, indxs_s)
-        σp_ss, _ = nk.hilbert.random.flip_state(
+        σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
+        σp_ss, _ = flip_state(
             hilb, key4, σp_ss, indxs_s + hilb.size // 2
         )
 
@@ -62,7 +99,7 @@ class TwoLocalRule(MetropolisRule):
         )
 
         # flip those sites
-        σp, _ = nk.hilbert.random.flip_state(hilb, key_flip, σ, indxs)
+        σp, _ = flip_state(hilb, key_flip, σ, indxs)
 
         # If this transition had a correcting factor L, it's possible
         # to return it as a vector in the second value
@@ -88,15 +125,15 @@ class CustomTwoLocalRule(MetropolisRule):
         indxs = jax.random.randint(
             key1, shape=(n_chains, 2), minval=0, maxval=hilb.size
         )
-        σp_s, _ = nk.hilbert.random.flip_state(hilb, key2, σ, indxs)
+        σp_s, _ = flip_state(hilb, key2, σ, indxs)
 
         # two flips: two spins
         indxs_s = jax.random.randint(
             key3, shape=(n_chains, 2), minval=0, maxval=hilb.size // 2
         )
 
-        σp_ss, _ = nk.hilbert.random.flip_state(hilb, key4, σ, indxs_s)
-        σp_ss, _ = nk.hilbert.random.flip_state(
+        σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
+        σp_ss, _ = flip_state(
             hilb, key4, σp_ss, indxs_s + hilb.size // 2
         )
 

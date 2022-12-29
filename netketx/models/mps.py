@@ -103,14 +103,13 @@ class MPSPeriodic(nn.Module):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(tensor, (self._L // self._symperiod, 1, 1, 1))
 
-        # transform input to indices
-
-        if len(x.shape) == 1:  # batch size is one
+        x_shape = x.shape
+        if len(x_shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
+        # transform input to indices of local quantum numbers
         qn_x = self.hilbert.states_to_local_indices(x)
 
         #         def trace_mps(tensors, qn):
@@ -227,13 +226,13 @@ class MPSOpen(nn.Module):
         left_tensors = self.left_tensors
         right_tensors = self.right_tensors
 
-        # transform input to indices
-        if len(x.shape) == 1:  # batch size is one
+        x_shape = x.shape
+        if len(x_shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
+        # transform input to indices 
         qn_x = self.hilbert.states_to_local_indices(x)
 
         #         def trace_mps(tensors, qn):
@@ -328,13 +327,13 @@ class MPSDiagonal(nn.Module):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(self.tensor, (self._L // self._symperiod, 1, 1))
 
-        # transform input to indices
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
         x_shape = x.shape
+        if len(x_shape) == 1:  # batch size is one
+            x = jnp.expand_dims(x, 0)
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
+        # transform input to indices
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):

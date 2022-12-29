@@ -25,5 +25,6 @@ from .mc_mixed_state import (
 
 from netket.utils import _hide_submodules
 
+from .mc import MCStatePsi, MCMixedStateRho
 
 _hide_submodules(__name__)
