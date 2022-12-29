@@ -21,6 +21,8 @@ from .free_energy_grad import free_energy_and_grad
 
 from .state import MCMixedStateThermal
 
+from .kernels import local_values_op_op_cost
+
 # from . import expect
 # from . import expect_chunked
 

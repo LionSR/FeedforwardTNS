@@ -23,9 +23,10 @@ from .mc_mixed_state import (
     finite_energy_and_grad,
     free_energy_and_grad,
 )
+from .mc_mixed_state_jit import MCMixedStateThermalJIT
 
 from netket.utils import _hide_submodules
 
-from .mc import MCStatePsi, MCMixedStateRho
+# from .mc import MCStatePsi, MCMixedStateRho
 
 _hide_submodules(__name__)
