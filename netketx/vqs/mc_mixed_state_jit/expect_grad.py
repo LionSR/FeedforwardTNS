@@ -1,7 +1,9 @@
+from typing import Callable, Tuple
+from functools import partial
+
 import jax
 import jax.numpy as jnp
 from jax import tree_map
-from functools import partial
 
 import numpy as np
 
@@ -10,7 +12,7 @@ from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
-
+from netket.utils.types import PyTree, Array
 
 from .kernels import local_values_op_op_cost
 
@@ -91,3 +93,47 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     )
 
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad)
+
+def expect_and_grad(
+    vstate: MCMixedState,
+    Ô: DiscreteOperator,
+) -> Tuple[Stats, PyTree]:
+    O_stat, O_grad, new_model_state = _expect_and_grad(
+        Ô,
+        local_value_kernel,
+        vstate._apply_fun,
+        vstate.chunk_size,
+        vstate.sampler.machine_pow,
+        vstate.parameters,
+        vstate.diagonal.samples,
+    )
+
+    return O_stat, O_grad
+
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
+def _expect_and_grad(
+    Ô: DiscreteOperator,
+    local_value_kernel: Callable,
+    apply_fun: Callable,
+    apply_fun_diag: Callable,
+    # chunk_size: int,
+    machine_pow: int,
+    parameters: PyTree,
+    σ: Array,
+) -> Tuple[Stats, PyTree, PyTree]:
+
+    logpsi = lambda w, σ: apply_fun({"params": w}, σ)
+    logpsi_diag = lambda w, σ: apply_fun_diag({"params": w}, σ)
+
+    σp, mels = Ô.get_conn_padded(np.asarray(σ.reshape((-1, σ.shape[-1]))))
+
+    σ_shape = σ.shape
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ_shape[-1]))
+
+    O_locs = local_value_kernel(parameters, σ, σp, mels)
+
+
+    return O_stat, O_grad, new_model_state
+
+def local_value_kernel()
