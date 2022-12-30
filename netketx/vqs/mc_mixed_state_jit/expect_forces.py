@@ -34,28 +34,39 @@ from netket.vqs.mc import (
     get_local_kernel,
 )
 
-from .state import MCStatePsi
+from netket.vqs import MCMixedState
+
+from . import kernels
+# from .kernels import local_values_op_op_cost
 
 
 @dispatch
 def expect_and_forces(  # noqa: F811
-    vstate: MCStatePsi,
+    vstate: MCMixedState,
     Ô: AbstractOperator,
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    σ, args = get_local_kernel_arguments(vstate, Ô)
-
-    local_estimator_fun = get_local_kernel(vstate, Ô)
-
+    
+    # σ, args = get_local_kernel_arguments(vstate, Ô)
+    σ = vstate.diagonal.samples
+    σp, mels = Ô.get_conn_padded(σ)
+    
+    # local_estimator_fun = get_local_kernel(vstate, Ô)
+    # local_estimator_fun = local_value_op_op_cost
+    local_estimator_fun = kernels.local_value_op_op_cost
+    
+    
     Ō, Ō_grad, new_model_state = forces_expect_hermitian(
         local_estimator_fun,
         vstate._apply_fun,
+        vstate.diagonal._apply_fun,
         mutable,
         vstate.parameters,
         vstate.model_state,
         σ,
-        args,
+        σp, 
+        mels
     )
 
     if mutable is not False:
@@ -64,15 +75,17 @@ def expect_and_forces(  # noqa: F811
     return Ō, Ō_grad
 
 
-@partial(jax.jit, static_argnums=(0, 1, 2))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3))
 def forces_expect_hermitian(
     local_value_kernel: Callable,
     model_apply_fun: Callable,
+    model_apply_fun_diag: Callable,
     mutable: CollectionFilter,
     parameters: PyTree,
     model_state: PyTree,
     σ: jnp.ndarray,
-    local_value_args: PyTree,
+    σp: jnp.ndarray,
+    mels: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
 
     σ_shape = σ.shape
@@ -80,12 +93,14 @@ def forces_expect_hermitian(
         σ = σ.reshape((-1, σ_shape[-1]))
 
     n_samples = σ.shape[0] * mpi.n_nodes
-
+    print("σ_shape: ", σ_shape)
+    # print("local_value_args[0].shape=", local_value_args[0].shape, "local_value_args[1].shape=", local_value_args[1].shape)
     O_loc = local_value_kernel(
         model_apply_fun,
         {"params": parameters, **model_state},
         σ,
-        local_value_args,
+        σp,
+        mels
     )
 
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
@@ -97,7 +112,7 @@ def forces_expect_hermitian(
     # mutable state (if it's there)
     is_mutable = mutable is not False
     _, vjp_fun, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable),
+        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,
         has_aux=is_mutable,

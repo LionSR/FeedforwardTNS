@@ -10,9 +10,10 @@ from jax import vmap
 
 from netket.stats import Stats, statistics as mpi_statistics
 # from netket.stats import mean
+from netket.vqs import MCMixedState
 
 
-def entropy_sample(vstate) -> Tuple[Stats, Stats]:
+def entropy_sample(vstate: MCMixedState) -> Tuple[Stats, Stats]:
     purity_stats = _purity(
         purity_value_kernel, 
         vstate._apply_fun,
@@ -30,7 +31,7 @@ def entropy_sample(vstate) -> Tuple[Stats, Stats]:
     return entropy_stats, purity_stats
 
 
-def purity_sample(vstate) -> Stats:
+def purity_sample(vstate: MCMixedState) -> Stats:
     return _purity(
         purity_value_kernel, 
         vstate._apply_fun,

@@ -13,9 +13,9 @@ from netket.vqs import MCMixedState
 from . import entropy_sample
 from . import purity_sample
 from . import entropy_and_grad
-from . import expect_and_grad
 from . import free_energy_and_grad
 from . import finite_energy_and_grad
+from . import expect_and_grad_operator
 
 
 class MCMixedStateThermalJIT(MCMixedState):
@@ -52,7 +52,7 @@ class MCMixedStateThermalJIT(MCMixedState):
             An estimate of the gradient of the quantum expectation value <O>.
         """
 
-        return expect_and_grad(self, Ô)
+        return expect_and_grad_operator(self, Ô)
 
     # override to use chunks
     def entropy_grad(self) -> Tuple[Stats, PyTree]:

@@ -101,9 +101,9 @@ class MPDOPeriodic(nn.Module):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(tensors, (self._L // self._symperiod, 1, 1, 1, 1))
 
-        if len(x.shape) == 1:  # batch size is one
+        x_shape = x.shape
+        if len(x_shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
@@ -217,11 +217,11 @@ class MPDOPeriodic_triangle(nn.Module):
             tensors = self.tensors
 
         # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(params, (self._L // self._symperiod, 1, 1, 1, 1))
+        all_tensors = jnp.tile(tensors, (self._L // self._symperiod, 1, 1, 1, 1))
 
-        if len(x.shape) == 1:  # batch size is one
+        x_shape = x.shape
+        if len(x_shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
@@ -341,12 +341,11 @@ class MPDOOpen(nn.Module):
         left_tensors = self.left_tensors
         right_tensors = self.right_tensors
 
-        if len(x.shape) == 1:  # batch size is one
+        x_shape = x.shape
+        if len(x_shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-
         qn_x = self.hilbert.states_to_local_indices(x)
 
         # def trace_mpdo(tensors, qn):
@@ -476,12 +475,12 @@ class MPDOOpen_triangle(nn.Module):
         left_tensors = self.left_tensors
         right_tensors = self.right_tensors
 
+        x_shape = x.shape
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-
+        print("x_shape is=", x_shape)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def trace_mpdo(qn):
