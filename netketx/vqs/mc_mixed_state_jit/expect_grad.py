@@ -37,12 +37,10 @@ def expect_and_grad_operator(vstate: MCMixedState, Ô: DiscreteOperator):
     )
 
     σ = vstate.diagonal.samples
-    σp, mels = Ô.get_conn_padded(np.asarray(σ.reshape((-1, σ.shape[-1]))))
-
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
+    σp, mels = Ô.get_conn_padded(σ)
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     O_locs = local_values_vmap(vstate.parameters, σ, σp, mels)
@@ -87,8 +85,8 @@ def expect_and_grad_operator(vstate: MCMixedState, Ô: DiscreteOperator):
     )
 
     # add two terms together
-    # Ō_grad = tree_map(lambda x, y: x - Ō.mean*y, der_loc_vals, der_logs_diag_ave)
-    Ō_grad = tree_map(lambda x, y: x - Ō.mean.real * y, der_loc_vals, der_logs_diag_ave)
+    Ō_grad = tree_map(lambda x, y: x - Ō.mean*y, der_loc_vals, der_logs_diag_ave)
+    # Ō_grad = tree_map(lambda x, y: x - Ō.mean.real * y, der_loc_vals, der_logs_diag_ave)
 
     Ō_grad = jax.tree_map(
         lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
@@ -104,7 +102,7 @@ def expect_and_grad_operator(vstate: MCMixedState, Ô: DiscreteOperator):
 # from netketx.vqs.mc_mixed_state_jit import expect_and_forces
 # from netketx.vqs import expect_and_forces
 
-from .expect_forces import expect_and_forces
+from .expect_forces import expect_and_forces_operator
 
 from netket.operator import AbstractOperator
 from netket.utils.dispatch import Bool
@@ -121,7 +119,7 @@ def expect_and_grad_covariance(
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
 
-    Ō, Ō_grad = expect_and_forces(vstate, operator, mutable=mutable)
+    Ō, Ō_grad = expect_and_forces_operator(vstate, operator, mutable=mutable)
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad
 
@@ -135,7 +133,7 @@ def _force_to_grad(Ō_grad, parameters):
     is 2 Re[F].
     """
     Ō_grad = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else 2 * x.real).astype(
+        lambda x, target: (x/2 if jnp.iscomplexobj(target) else x.real).astype(
             target.dtype
         ),
         Ō_grad,

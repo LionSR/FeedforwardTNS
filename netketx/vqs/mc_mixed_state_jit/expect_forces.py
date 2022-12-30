@@ -27,6 +27,7 @@ from netket.utils.dispatch import dispatch
 
 from netket.operator import (
     AbstractOperator,
+    DiscreteOperator,
 )
 
 from netket.vqs.mc import (
@@ -41,24 +42,25 @@ from . import kernels
 
 
 @dispatch
-def expect_and_forces(  # noqa: F811
+def expect_and_forces_operator(  # noqa: F811
     vstate: MCMixedState,
-    Ô: AbstractOperator,
+    Ô: DiscreteOperator,
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
     
-    # σ, args = get_local_kernel_arguments(vstate, Ô)
     σ = vstate.diagonal.samples
-    σp, mels = Ô.get_conn_padded(σ)
+    σ_shape = σ.shape
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ_shape[-1]))
+
+    σp, mels = Ô.get_conn_padded(σ)
     
     # local_estimator_fun = get_local_kernel(vstate, Ô)
-    # local_estimator_fun = local_value_op_op_cost
-    local_estimator_fun = kernels.local_value_op_op_cost
-    
+    # local_estimator_fun = kernels.local_value_op_op_cost
     
     Ō, Ō_grad, new_model_state = forces_expect_hermitian(
-        local_estimator_fun,
+        kernels.local_values_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -77,7 +79,7 @@ def expect_and_forces(  # noqa: F811
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))
 def forces_expect_hermitian(
-    local_value_kernel: Callable,
+    local_values_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     mutable: CollectionFilter,
@@ -90,35 +92,53 @@ def forces_expect_hermitian(
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
+        print("(-1, σ_shape[-1])=", -1, σ_shape[-1])
         σ = σ.reshape((-1, σ_shape[-1]))
-
-    n_samples = σ.shape[0] * mpi.n_nodes
     print("σ_shape: ", σ_shape)
-    # print("local_value_args[0].shape=", local_value_args[0].shape, "local_value_args[1].shape=", local_value_args[1].shape)
-    O_loc = local_value_kernel(
-        model_apply_fun,
-        {"params": parameters, **model_state},
-        σ,
-        σp,
-        mels
-    )
+    n_samples_diag = σ.shape[0] * mpi.n_nodes
 
+    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    local_values_vmap = jax.vmap(
+        partial(local_values_kernel, logpsi),
+        in_axes=(None, 0, 0, 0),
+        out_axes=0,
+    )
+    O_locs = local_values_vmap(parameters, σ, σp, mels)
+
+    O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 
-    O_loc -= Ō.mean
-
+    # The first part of the gradient: compute the vjp of logpsi
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
+        σp, σ
+    )
+    O_locs = O_locs.reshape(-1)  # added
+    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1])) # added
     # Then compute the vjp.
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
     is_mutable = mutable is not False
     _, vjp_fun, *new_model_state = nkjax.vjp(
+        lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
+        parameters,
+        conjugate=True,
+        has_aux=is_mutable,
+    )
+    new_model_state = new_model_state[0] if is_mutable else None
+    der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
+
+
+    # The second part of the gradient: compute the vjp of logpsi_diag    
+    is_mutable = mutable is not False
+    _, vjp_fun_diag, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,
         has_aux=is_mutable,
     )
-    Ō_grad = vjp_fun(jnp.conjugate(O_loc) / n_samples)[0]
-
     new_model_state = new_model_state[0] if is_mutable else None
+    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
+
+    Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

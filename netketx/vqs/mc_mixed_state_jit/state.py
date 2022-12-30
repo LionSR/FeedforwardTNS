@@ -16,6 +16,7 @@ from . import entropy_and_grad
 from . import free_energy_and_grad
 from . import finite_energy_and_grad
 from . import expect_and_grad_operator
+from . import expect_and_forces_operator
 
 
 class MCMixedStateThermalJIT(MCMixedState):
@@ -53,6 +54,20 @@ class MCMixedStateThermalJIT(MCMixedState):
         """
 
         return expect_and_grad_operator(self, Ô)
+
+    # override to use chunks
+    def expect_and_forces_operator(self, Ô: AbstractOperator) -> Tuple[Stats, PyTree]:
+        r"""Estimates the quantum expectation value and its gradient for a given operator O.
+
+        Args:
+            Ô: The operator Ô for which expectation value and gradient are computed.
+
+        Returns:
+            An estimate of the quantum expectation value <O>.
+            An estimate of the gradient of the quantum expectation value <O>.
+        """
+
+        return expect_and_forces_operator(self, Ô)
 
     # override to use chunks
     def entropy_grad(self) -> Tuple[Stats, PyTree]:

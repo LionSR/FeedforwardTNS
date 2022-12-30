@@ -15,9 +15,10 @@
 
 from .entropy_grad import entropy_and_grad
 from .entropy import entropy_sample, purity_sample
-from .expect_grad import expect_and_grad
+# from .expect_grad import expect_and_grad
+# from .expect_grad import expect_and_forces
 from .expect_grad import expect_and_grad_operator
-from .expect_forces import expect_and_forces
+from .expect_forces import expect_and_forces_operator
 
 from .finite_energy_grad import finite_energy_and_grad
 from .free_energy_grad import free_energy_and_grad
