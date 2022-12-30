@@ -2,7 +2,7 @@ from functools import partial
 from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 from netket.stats import Stats, statistics as mpi_statistics
-from netket.operator import AbstractOperator
+from netket.operator import AbstractOperator, DiscreteOperator
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
 
@@ -10,14 +10,15 @@ from netket.vqs import MCMixedState
 
 # from netketx.vqs.base import entropy_sample
 # from netketx.vqs.mc_mixed_state import entropy_sample
+
 from . import entropy_sample
 from . import purity_sample
 from . import entropy_and_grad
 from . import free_energy_and_grad
 from . import finite_energy_and_grad
-from . import expect_and_grad_operator
+# from . import expect_and_grad
 from . import expect_and_forces_operator
-
+from . import expect_and_grad_operator
 
 class MCMixedStateThermalJIT(MCMixedState):
 
@@ -42,7 +43,7 @@ class MCMixedStateThermalJIT(MCMixedState):
         return purity_sample(self)
 
     # override to use chunks
-    def expect_and_grad_operator(self, Ô: AbstractOperator) -> Tuple[Stats, PyTree]:
+    def expect_and_grad_operator(self, Ô: DiscreteOperator) -> Tuple[Stats, PyTree]:
         r"""Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -56,7 +57,7 @@ class MCMixedStateThermalJIT(MCMixedState):
         return expect_and_grad_operator(self, Ô)
 
     # override to use chunks
-    def expect_and_forces_operator(self, Ô: AbstractOperator) -> Tuple[Stats, PyTree]:
+    def expect_and_forces_operator(self, Ô: DiscreteOperator) -> Tuple[Stats, PyTree]:
         r"""Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -80,7 +81,7 @@ class MCMixedStateThermalJIT(MCMixedState):
         return entropy_and_grad(self)
 
     # override to use chunks
-    def free_energy_and_grad(self, Ô: AbstractOperator, beta: Union[float, int]) -> Tuple[Stats, PyTree]:
+    def free_energy_and_grad(self, Ô: DiscreteOperator, beta: Union[float, int]) -> Tuple[Stats, PyTree]:
         r"""Estimates the free energy and its gradient for a given operator O.
 
         Args:
@@ -94,7 +95,7 @@ class MCMixedStateThermalJIT(MCMixedState):
         return free_energy_and_grad(self, Ô, beta)
 
     # override to use chunks
-    def finite_energy_and_grad(self, Ô: AbstractOperator, E: Union[float, int], lamda: Union[float, int]) -> Tuple[Stats, PyTree]:
+    def finite_energy_and_grad(self, Ô: DiscreteOperator, E: Union[float, int], lamda: Union[float, int]) -> Tuple[Stats, PyTree]:
         r"""Estimates the finite energy and its gradient for a given operator O.
 
         Args:
