@@ -16,12 +16,12 @@ from .expect_forces import expect_and_forces_operator
 
 def expect_and_grad_operator(
     vstate: MCMixedState,
-    operator: DiscreteOperator,
+    Ô: DiscreteOperator,
     *,
     mutable: CollectionFilter = False,
 ) -> Tuple[Stats, PyTree]:
 
-    Ō, Ō_grad = expect_and_forces_operator(vstate, operator, mutable=mutable)
+    Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, mutable=mutable)
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad
 

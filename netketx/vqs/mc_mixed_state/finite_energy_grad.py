@@ -15,7 +15,7 @@ from netket.stats import Stats, statistics, mean
 from .kernels import local_values_op_op_cost
 
 # Mixed state, Hermitian operator, Renyi free energy
-def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, E: Union[float, int], lamda: Union[float, int]):
+def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, Etarget: Union[float, int], lamda: Union[float, int]):
     """
     Computes the gradient of the finite energy of the variational state
     """
@@ -96,8 +96,10 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, E: Union[
     )
 
     ## add two parts (energy, entropy) together
+    # Ōmean = Ō.mean.real
+    # print("Etarget=", Etarget.mean, "Ōmean=", Ōmean)
     grads = tree_map(
-        lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - E) * (x - Ō.mean * y),
+        lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget)*(x - Ō.mean * y),
         der_loc_vals,
         der_logs_diag_ave,
         der_logs_ave,

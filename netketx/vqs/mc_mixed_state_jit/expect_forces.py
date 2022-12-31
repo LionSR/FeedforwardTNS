@@ -37,11 +37,10 @@ from netket.vqs.mc import (
 
 from netket.vqs import MCMixedState
 
-from . import kernels
-# from .kernels import local_values_op_op_cost
+# from . import kernels
+from .kernels import local_values_op_op_cost
 
 
-@dispatch
 def expect_and_forces_operator(  # noqa: F811
     vstate: MCMixedState,
     Ô: DiscreteOperator,
@@ -55,12 +54,9 @@ def expect_and_forces_operator(  # noqa: F811
         σ = σ.reshape((-1, σ_shape[-1]))
 
     σp, mels = Ô.get_conn_padded(σ)
-    
-    # local_estimator_fun = get_local_kernel(vstate, Ô)
-    # local_estimator_fun = kernels.local_value_op_op_cost
-    
-    Ō, Ō_grad, new_model_state = forces_expect_hermitian(
-        kernels.local_values_op_op_cost,
+        
+    Ō, Ō_grad, new_model_state = _forces_expect_hermitian(
+        local_values_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -78,7 +74,7 @@ def expect_and_forces_operator(  # noqa: F811
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))
-def forces_expect_hermitian(
+def _forces_expect_hermitian(
     local_values_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
@@ -90,25 +86,24 @@ def forces_expect_hermitian(
     mels: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
 
+    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
-        print("(-1, σ_shape[-1])=", -1, σ_shape[-1])
         σ = σ.reshape((-1, σ_shape[-1]))
-    print("σ_shape: ", σ_shape)
+
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, logpsi),
         in_axes=(None, 0, 0, 0),
         out_axes=0,
     )
     O_locs = local_values_vmap(parameters, σ, σp, mels)
-
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 
-    # The first part of the gradient: compute the vjp of logpsi
+    # The first part of the energy gradient: compute the vjp of logpsi
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
         σp, σ
     )
@@ -128,8 +123,7 @@ def forces_expect_hermitian(
     der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
 
 
-    # The second part of the gradient: compute the vjp of logpsi_diag    
-    is_mutable = mutable is not False
+    # The second part of the energy gradient: compute the vjp of logpsi_diag    
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
