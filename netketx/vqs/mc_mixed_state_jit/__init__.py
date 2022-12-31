@@ -25,7 +25,7 @@ from .expect_forces import expect_and_forces_operator
 from .finite_energy_grad import finite_energy_and_grad
 from .free_energy_grad import free_energy_and_grad
 
-from .state import MCMixedStateThermalJIT
+from .state import MCMixedState
 
 from .kernels import local_values_op_op_cost
 

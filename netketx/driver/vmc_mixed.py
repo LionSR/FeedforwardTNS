@@ -33,9 +33,9 @@ from netket.utils import warn_deprecation
 from netket.driver.vmc_common import info
 from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 
-from netketx.vqs.mc_mixed_state import entropy_sample
+# from netketx.vqs.mc_mixed_state import entropy_sample
+from netketx.vqs import entropy_sample
 
-# from .mc_entropy import entropy_sample
 from scipy import sparse
 import flax
 import numpy as np
@@ -227,17 +227,6 @@ class VMC_Mixed(AbstractVariationalDriver):
             self._dp,
             self.state.parameters,
         )
-        #         if self._use_mask==True:
-        #             grads = flax.core.unfreeze(self._dp)
-        #             N = self._ham.hilbert.size
-        #             # mask_bool = sparse.diags([np.ones(N),np.ones(N-1),np.ones(N-1)],[0,-1,1]).toarray()
-        #             mask_bool = sparse.diags([np.ones(N)],[0]).toarray()
-        #             mask = mask_bool==0
-        #             data = np.array(grads["Mixed"]["Dense"]['kernel'])
-        #             data[mask] = 0
-
-        #             grads["Mixed"]["Dense"]['kernel'] = grads["Mixed"]["Dense"]['kernel'].at[0:N,0:N].set(data)
-        #             self._dp = flax.core.freeze(grads)
 
         return self._dp
 

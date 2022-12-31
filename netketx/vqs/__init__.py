@@ -12,20 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
-# from .moniotoracceptanceratio import MonitorAcceptanceRatio
-from . import mc_mixed_state
-from .mc_mixed_state import (
-    MCMixedStateThermal,
+from .mc_mixed_state_nojit import (
+    MCMixedStateNoJIT,
     entropy_and_grad,
     entropy_sample,
     expect_and_grad,
     finite_energy_and_grad,
     free_energy_and_grad,
 )
-from .mc_mixed_state_jit import MCMixedStateThermalJIT
+from .mc_mixed_state_jit import MCMixedState
 from netket.utils import _hide_submodules
 
-# from .mc import MCStatePsi, MCMixedStateRho
 
 _hide_submodules(__name__)

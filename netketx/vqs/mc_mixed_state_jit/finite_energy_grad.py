@@ -148,6 +148,7 @@ def _finite_energy_and_grad(
         der_logs_ave,
     )
 
+
     grads = jax.tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(
             target.dtype

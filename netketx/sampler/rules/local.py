@@ -6,9 +6,7 @@ from flax import struct
 
 from netket.hilbert.random import flip_state
 
-# from netket.sampler.metropolis import MetropolisRule
-# from netketx.sampler.metropolis import MetropolisRule
-from .base import MetropolisRule
+from netket.sampler.metropolis import MetropolisRule
 
 
 @struct.dataclass

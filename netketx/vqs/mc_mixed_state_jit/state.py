@@ -20,7 +20,7 @@ from . import finite_energy_and_grad
 from . import expect_and_forces_operator
 from . import expect_and_grad_operator
 
-class MCMixedStateThermalJIT(MCMixedState):
+class MCMixedState(MCMixedState):
 
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.

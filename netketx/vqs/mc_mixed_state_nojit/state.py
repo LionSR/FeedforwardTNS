@@ -17,7 +17,7 @@ from . import free_energy_and_grad
 from . import finite_energy_and_grad
 
 
-class MCMixedStateThermal(MCMixedState):
+class MCMixedStateNoJIT(MCMixedState):
 
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.
