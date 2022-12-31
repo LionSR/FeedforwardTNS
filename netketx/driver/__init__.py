@@ -15,8 +15,9 @@
 
 # from .abstract_variational_driver import AbstractVariationalDriver
 # from .vmc import VMC
-# from .steady_state import SteadyState
-from .vmc_mixed import VMC_Mixed
+
+from .vmc_renyi import VMC_Renyi
+from .vmc_renyi_nojit import VMC_Renyi_NoJIT
 
 from netket.utils import _hide_submodules
 

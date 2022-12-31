@@ -20,7 +20,7 @@ from .mc_mixed_state_nojit import (
     finite_energy_and_grad,
     free_energy_and_grad,
 )
-from .mc_mixed_state_jit import MCMixedState
+from .mc_mixed_state import MCMixedState
 from netket.utils import _hide_submodules
 
 

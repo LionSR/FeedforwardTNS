@@ -17,8 +17,6 @@ from typing import Callable, Optional, Tuple
 import jax
 import jax.numpy as jnp
 
-from textwrap import dedent
-
 from netket.utils.types import PyTree
 from netket.operator import AbstractOperator
 from netket.stats import Stats
@@ -27,8 +25,6 @@ from netket.optimizer import (
     identity_preconditioner,
     PreconditionerT,
 )
-from netket.utils import warn_deprecation
-
 
 from netket.driver.vmc_common import info
 from netket.driver.abstract_variational_driver import AbstractVariationalDriver
@@ -36,12 +32,8 @@ from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 # from netketx.vqs.mc_mixed_state import entropy_sample
 from netketx.vqs import entropy_sample
 
-from scipy import sparse
-import flax
-import numpy as np
 
-
-class VMC_Mixed(AbstractVariationalDriver):
+class VMC_Renyi_NoJIT(AbstractVariationalDriver):
     """
     Variational Monte Carlo driver for a mixed state
     """
@@ -61,9 +53,7 @@ class VMC_Mixed(AbstractVariationalDriver):
         monitor_free_energy=False,
         monitor_finite_energy=False,
         variational_state=None,
-        preconditioner: PreconditionerT = None,
-        sr: PreconditionerT = None,
-        sr_restart: bool = None,
+        preconditioner: PreconditionerT = identity_preconditioner,
         use_mask: bool = False,
         **kwargs,
     ):
@@ -84,50 +74,7 @@ class VMC_Mixed(AbstractVariationalDriver):
         """
         if variational_state is None:
             variational_state = MCMixedState(*args, **kwargs)
-
-        # if variational_state.hilbert != hamiltonian.hilbert:
-        #     raise TypeError(
-        #         dedent(
-        #             f"""the variational_state has hilbert space {variational_state.hilbert}
-        #             (this is normally defined by the hilbert space in the sampler), but
-        #             the hamiltonian has hilbert space {hamiltonian.hilbert}.
-        #             The two should match.
-        #             """
-        #         )
-        #     )
-
-        if sr is not None:
-            if preconditioner is not None:
-                raise ValueError(
-                    "sr is deprecated in favour of preconditioner kwarg. You should not pass both"
-                )
-            else:
-                preconditioner = sr
-                warn_deprecation(
-                    (
-                        "The `sr` keyword argument is deprecated in favour of `preconditioner`."
-                        "Please update your code to `VMC(.., precondioner=your_sr)`"
-                    )
-                )
-        if sr_restart is not None:
-            if preconditioner is None:
-                raise ValueError(
-                    "sr_restart only makes sense if you have a preconditioner/SR."
-                )
-            else:
-                preconditioner.solver_restart = sr_restart
-                warn_deprecation(
-                    (
-                        "The `sr_restart` keyword argument is deprecated in favour of specifiying "
-                        "`solver_restart` in the constructor of the SR object."
-                        "Please update your code to `VMC(.., preconditioner=nk.optimizer.SR(..., solver_restart=True/False))`"
-                    )
-                )
-
-        # move as kwarg once deprecations are removed
-        if preconditioner is None:
-            preconditioner = identity_preconditioner
-
+        
         self._entropy_mode = entropy_mode
         self._monitor_free_energy = monitor_free_energy
         self._monitor_finite_energy = monitor_finite_energy

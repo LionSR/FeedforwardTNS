@@ -17,7 +17,7 @@ __all__ = [
     # "hilbert",
     # "operator",
     # "optimizer",
-    # "sampler",
+    "sampler",
     # "stats",
     "utils",
     "vqs",
@@ -46,7 +46,6 @@ from . import (
 
 
 # Main applications
-from .driver import VMC_Mixed
+from .driver import VMC_Renyi
+from .driver import VMC_Renyi_NoJIT
 
-# from .driver import VMC
-# from .driver import SteadyState
