@@ -1,29 +1,20 @@
-# Copyright 2021 The NetKet Authors - All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#    http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-from typing import Callable, Optional, Tuple
+from typing import Optional
 
 import jax
 import jax.numpy as jnp
 
+from inspect import signature
+
 from netket.utils.types import PyTree
 from netket.operator import AbstractOperator
 from netket.stats import Stats
-from netket.vqs import MCMixedState
+# from netket.vqs import MCMixedState
+from netketx.vqs import MCMixedState
+
 from netket.optimizer import (
     identity_preconditioner,
     PreconditionerT,
+    _DeprecatedPreconditionerSignature,
 )
 
 from netket.driver.vmc_common import info
@@ -32,13 +23,14 @@ from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 # from netketx.vqs.mc_mixed_state import entropy_sample
 from netketx.vqs import entropy_sample
 
+from scipy import sparse
+import numpy as np
 
 class VMC_Renyi_NoJIT(AbstractVariationalDriver):
     """
     Variational Monte Carlo driver for a mixed state
     """
 
-    # TODO docstring
     def __init__(
         self,
         hamiltonian: AbstractOperator,
@@ -74,7 +66,7 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
         """
         if variational_state is None:
             variational_state = MCMixedState(*args, **kwargs)
-        
+
         self._entropy_mode = entropy_mode
         self._monitor_free_energy = monitor_free_energy
         self._monitor_finite_energy = monitor_finite_energy
@@ -166,7 +158,7 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
 
         # if it's the identity it does
         # self._dp = self._loss_grad
-        self._dp = self.preconditioner(self.state, self._loss_grad)
+        self._dp = self.preconditioner(self.state, self._loss_grad, self.step_count)
 
         # If parameters are real, then take only real part of the gradient (if it's complex)
         self._dp = jax.tree_map(
@@ -176,6 +168,39 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
         )
 
         return self._dp
+
+    @property
+    def preconditioner(self):
+        """
+        The preconditioner used to modify the gradient.
+
+        This is a function with the following signature
+
+        .. code-block:: python
+
+            precondtioner(vstate: VariationalState,
+                        grad: PyTree,
+                        step: Optional[Scalar] = None)
+
+        Where the first argument is a variational state, the second argument
+        is the PyTree of the gradient to precondition and the last optional
+        argument is the step, used to change some parameters along the
+        optimisation.
+
+        Often, this is taken to be :func:`nk.optimizer.SR`. If it is set to
+        `None`, then the identity is used.
+        """
+        return self._preconditioner
+
+    @preconditioner.setter
+    def preconditioner(self, val: Optional[PreconditionerT]):
+        if val is None:
+            val = identity_preconditioner
+
+        if len(signature(val).parameters) == 2:
+            val = _DeprecatedPreconditionerSignature(val)
+
+        self._preconditioner = val
 
     @property
     def energy(self) -> Stats:
@@ -197,6 +222,9 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
             "{}: {}".format(name, info(obj, depth=depth + 1))
             for name, obj in [
                 ("Hamiltonian    ", self._ham),
+                ("lamda          ", self._lamda),
+                ("invT           ", self._invT),
+                ("E              ", self._E),
                 ("Optimizer      ", self._optimizer),
                 ("Preconditioner ", self.preconditioner),
                 ("State          ", self.state),
