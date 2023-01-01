@@ -100,6 +100,7 @@ class VMC_Renyi(AbstractVariationalDriver):
 
         self._lamda = lamda
         self._E = E
+        self._entropy_stats = 0
         
 
     def _forward_and_backward(self):
@@ -116,32 +117,32 @@ class VMC_Renyi(AbstractVariationalDriver):
             # by default this function returns the *energy* as _loss_stats, not the *free energy(Beta)* (F=beta*H-S)
             self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(self._ham, self._beta)
             if self._monitor_entropy:
-                entropy_stats, _ = self.state.entropy_sample()
-                self._loss_stats = entropy_stats
+                self._entropy_stats, _ = self.state.entropy_sample()
+                self._loss_stats = self._entropy_stats
             elif self._monitor_free_energy:
-                entropy_stats, _ = self.state.entropy_sample()
+                self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = (
-                    self._beta * self._loss_stats.mean - entropy_stats.mean
+                    self._beta * self._loss_stats.mean - self._entropy_stats.mean
                 ).real
         elif self._finite_energy_mode:
             # lambda mode
             # by default this function returns the *energy* as _loss_stats, not the *free energy(Lamda)* (F=beta*H-S)
             self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._E, self._lamda)
             if self._monitor_entropy:
-                entropy_stats, _ = self.state.entropy_sample()
-                self._loss_stats = entropy_stats
+                self._entropy_stats, _ = self.state.entropy_sample()
+                self._loss_stats = self._entropy_stats
             elif self._monitor_finite_energy:
-                entropy_stats, _ = self.state.entropy_sample()
+                self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = (
                     (self._lamda**2) / 2 * (self._loss_stats.mean - self._E) ** 2
-                    - entropy_stats.mean
+                    - self._entropy_stats.mean
                 ).real
         elif self._entropy_mode:
             # log purity minimization/entropy maximization
             self._loss_grad = self.state.entropy_and_grad()
             if self._monitor_entropy:
-                entropy_stats, _ = self.state.entropy_sample()
-                self._loss_stats = entropy_stats
+                self._entropy_stats, _ = self.state.entropy_sample()
+                self._loss_stats = self._entropy_stats
         elif self._energy_mode:
             # energy minimization
             self._loss_stats, self._loss_grad = self.state.expect_and_grad_operator(self._ham)
@@ -259,3 +260,18 @@ class VMC_Renyi(AbstractVariationalDriver):
                 ]
             ]
         return "\n{}".format(" " * 3 * (depth + 1)).join([str(self)] + lines)
+
+    def _log_additional_data(self, log_dict, step):
+        """
+        Method to be implemented in sub-classes of AbstractVariationalDriver to
+        log additional data at every step.
+        This method is called at every iteration when executing with `run`.
+        Args:
+            `log_dict`: The dictionary containing all logged data. It must be
+                modified in-place adding new keys.
+            `step`: the current step number.
+        Returns:
+            Nothing. The log dictionary should be modified in place.
+        """
+        log_dict["Entropy"] = self._entropy_stats
+
