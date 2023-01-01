@@ -12,7 +12,7 @@ from netket.hilbert import AbstractHilbert
 class nonlocal_dSBS(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
-    features: int = 1
+    num_strings: int = 1
     """The number of strings"""
     bond_dim: Union[float, int] = 3
     """Virtual dimension of the MPDO tensors."""
@@ -20,10 +20,6 @@ class nonlocal_dSBS(nn.Module):
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
-
-    # def setup(self):
-    # self.features = int(self.features)
-    # self.features = int(self.alpha * self.hilbert.size)
 
     @nn.compact
     def __call__(self, x: Array):
@@ -37,19 +33,13 @@ class nonlocal_dSBS(nn.Module):
         d = self.hilbert.local_size
         D = self.bond_dim
 
-        # A_init = normal(stddev=1/jnp.sqrt(self.bond_dim))
-        # A_init = normal(stddev=0.01)
-
-        iden_tensors = jnp.ones((self.features, N, d, D), dtype=self.param_dtype)
+        iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
         all_tensors = (
             self.param(
-                "tensor", self.kernel_init, (self.features, N, d, D), self.param_dtype
+                "tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype
             )
             + iden_tensors
         )
-
-        # A_init = constant(1.0)
-        # all_tensors = self.param("tensor", A_init, (self.features, N, d, D), self.param_dtype)
 
         def select_tensor(tensor, index):
             return tensor[index]

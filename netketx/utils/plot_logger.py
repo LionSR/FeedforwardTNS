@@ -6,7 +6,38 @@ def plot_logger_energy(log, log_name, Egs=None):
     plt.figure()
     plt.errorbar(log.data["Energy"].iters, log.data["Energy"].Mean.real, yerr=log.data["Energy"].Sigma,label=log_name)
     if Egs is not None:
-        plt.axhline(y=Egs, xmin=0, xmax=log.data["Energy"].iters[-1], linewidth=2, color="k", label="Exact")
+        plt.axhline(y=Egs, xmin=0, xmax=log.data["Energy"].iters[-1], linewidth=2, color="k", label="Exact GS")
+        
+    plt.xlabel("Iterations")
+    plt.ylabel("Energy")
+    plt.legend(frameon=False)
+    plt.tight_layout()
+
+def plot_logger_energy(log1, log_name1, log2, log_name2, Egs=None, title=None):
+    plt.figure()
+    if title is not None:
+        plt.title(title)
+
+    plt.errorbar(log1.data["Energy"].iters, log1.data["Energy"].Mean.real, yerr=log1.data["Energy"].Sigma,label=log_name1)
+    plt.errorbar(log2.data["Energy"].iters, log2.data["Energy"].Mean.real, yerr=log2.data["Energy"].Sigma,label=log_name2)
+    if Egs is not None:
+        plt.axhline(y=Egs, xmin=0, xmax=log1.data["Energy"].iters[-1], linewidth=2, color="k", label="Exact GS")
+        
+    plt.xlabel("Iterations")
+    plt.ylabel("Energy")
+    plt.legend(frameon=False)
+    plt.tight_layout()
+
+def plot_logger_energy(log1, log_name1, log2, log_name2, log3, log_name3,  Egs=None, title=None):
+    plt.figure()
+    if title is not None:
+        plt.title(title)
+
+    plt.errorbar(log1.data["Energy"].iters, log1.data["Energy"].Mean.real, yerr=log1.data["Energy"].Sigma,label=log_name1)
+    plt.errorbar(log2.data["Energy"].iters, log2.data["Energy"].Mean.real, yerr=log2.data["Energy"].Sigma,label=log_name2)
+    plt.errorbar(log3.data["Energy"].iters, log3.data["Energy"].Mean.real, yerr=log3.data["Energy"].Sigma,label=log_name3)
+    if Egs is not None:
+        plt.axhline(y=Egs, xmin=0, xmax=log1.data["Energy"].iters[-1], linewidth=2, color="k", label="Exact GS")
         
     plt.xlabel("Iterations")
     plt.ylabel("Energy")
