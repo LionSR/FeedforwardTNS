@@ -501,7 +501,6 @@ print(ham)
 if N <= 20:
     sp_h = ham.to_sparse()
     from scipy.sparse.linalg import eigsh
-
     evals, eig_vecs = eigsh(sp_h, k=2, which="SA")
     print("eigenvalues with scipy sparse:", evals)
     exact_gs_energy = evals[0]
