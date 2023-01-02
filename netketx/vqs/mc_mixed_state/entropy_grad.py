@@ -26,7 +26,7 @@ def entropy_and_grad(
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
-    
+
     σ = vstate.diagonal.samples
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -39,13 +39,14 @@ def entropy_and_grad(
         vstate.parameters,
         vstate.model_state,
         σ,
-        σσp, 
+        σσp,
     )
-    
+
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return grads
+
 
 @partial(jax.jit, static_argnums=(0, 1, 2))
 def _entropy_grad(
@@ -72,7 +73,9 @@ def _entropy_grad(
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
+        lambda w: model_apply_fun_diag(
+            {"params": w, **model_state}, σ, mutable=mutable
+        ),
         parameters,
         conjugate=True,
         has_aux=is_mutable,

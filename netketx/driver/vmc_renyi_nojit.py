@@ -8,6 +8,7 @@ from inspect import signature
 from netket.utils.types import PyTree
 from netket.operator import AbstractOperator
 from netket.stats import Stats
+
 # from netket.vqs import MCMixedState
 from netketx.vqs import MCMixedState
 
@@ -25,6 +26,7 @@ from netketx.vqs import entropy_sample
 
 from scipy import sparse
 import numpy as np
+
 
 class VMC_Renyi_NoJIT(AbstractVariationalDriver):
     """

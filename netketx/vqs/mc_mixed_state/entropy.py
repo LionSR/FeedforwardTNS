@@ -9,13 +9,14 @@ from jax import numpy as jnp
 from jax import vmap
 
 from netket.stats import Stats, statistics as mpi_statistics
+
 # from netket.stats import mean
 from netket.vqs import MCMixedState
 
 
 def entropy_sample(vstate: MCMixedState) -> Tuple[Stats, Stats]:
     purity_stats = _purity(
-        purity_value_kernel, 
+        purity_value_kernel,
         vstate._apply_fun,
         vstate.parameters,
         vstate.diagonal.samples,
@@ -33,11 +34,12 @@ def entropy_sample(vstate: MCMixedState) -> Tuple[Stats, Stats]:
 
 def purity_sample(vstate: MCMixedState) -> Stats:
     return _purity(
-        purity_value_kernel, 
+        purity_value_kernel,
         vstate._apply_fun,
         vstate.parameters,
         vstate.diagonal.samples,
     )
+
 
 # Does it re-compiling for every iteration?
 @partial(jax.jit, static_argnums=(0, 1))
@@ -46,8 +48,7 @@ def _purity(
     model_apply_fun: Callable,
     parameters: PyTree,
     σ0: jnp.ndarray,
-)  -> Stats: # -> Tuple[Stats, Stats]:
-
+) -> Stats:  # -> Tuple[Stats, Stats]:
     def logpsi(w, σ):
         return model_apply_fun({"params": w}, σ)
 
@@ -81,5 +82,3 @@ def purity_value_kernel(
     f = lambda x, y: gamma(logpsi, pars, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
     return mp(σ, σp)
-
-

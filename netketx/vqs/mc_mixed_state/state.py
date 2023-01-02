@@ -16,12 +16,13 @@ from . import purity_sample
 from . import entropy_and_grad
 from . import free_energy_and_grad
 from . import finite_energy_and_grad
+
 # from . import expect_and_grad
 from . import expect_and_forces_operator
 from . import expect_and_grad_operator
 
-class MCMixedState(MCMixedState):
 
+class MCMixedState(MCMixedState):
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.
             For a mixed state $\rho$, this is defined as the negative logarithm of the purity
@@ -81,7 +82,9 @@ class MCMixedState(MCMixedState):
         return entropy_and_grad(self)
 
     # override to use chunks
-    def free_energy_and_grad(self, Ô: DiscreteOperator, beta: Union[float, int]) -> Tuple[Stats, PyTree]:
+    def free_energy_and_grad(
+        self, Ô: DiscreteOperator, beta: Union[float, int]
+    ) -> Tuple[Stats, PyTree]:
         r"""Estimates the free energy and its gradient for a given operator O.
 
         Args:
@@ -95,7 +98,9 @@ class MCMixedState(MCMixedState):
         return free_energy_and_grad(self, Ô, beta)
 
     # override to use chunks
-    def finite_energy_and_grad(self, Ô: DiscreteOperator, E: Union[float, int], lamda: Union[float, int]) -> Tuple[Stats, PyTree]:
+    def finite_energy_and_grad(
+        self, Ô: DiscreteOperator, E: Union[float, int], lamda: Union[float, int]
+    ) -> Tuple[Stats, PyTree]:
         r"""Estimates the finite energy and its gradient for a given operator O.
 
         Args:

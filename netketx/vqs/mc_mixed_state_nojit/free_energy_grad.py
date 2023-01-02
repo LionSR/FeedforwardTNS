@@ -16,7 +16,9 @@ from .kernels import local_values_op_op_cost
 
 
 # Mixed state, Hermitian operator, Renyi free energy
-def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union[float, int]):
+def free_energy_and_grad(
+    vstate: MCMixedState, Ô: DiscreteOperator, beta: Union[float, int]
+):
     """
     Computes the gradient of the free energy of the variational state
     """
@@ -132,7 +134,9 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union
 
 
 # Mixed state, Hermitian operator, Renyi free energy
-def free_energy_and_grad1(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union[float, int]):
+def free_energy_and_grad1(
+    vstate: MCMixedState, Ô: DiscreteOperator, beta: Union[float, int]
+):
 
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
     logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)

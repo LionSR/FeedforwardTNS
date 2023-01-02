@@ -14,6 +14,7 @@ def gamma(vstate, x, y):
 
     return jnp.exp(jnp.real(logσp_σ + logσ_σp - logσ_σ - logσp_σp))
 
+
 def entropy_sample(vstate):
     """
     Entropy of the variational state

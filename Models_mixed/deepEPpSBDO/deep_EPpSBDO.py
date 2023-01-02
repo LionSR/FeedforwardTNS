@@ -30,7 +30,6 @@ from math import prod
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
-
 from typing import Union, Any
 import jax.numpy as jnp
 import jax
@@ -95,7 +94,7 @@ class _EPDOFirstLayer(nn.Module):
         d = self.hilbert.local_size
         D = self.bond_dim
         Χ = self.kraus_dim
-        
+
         in_features = 1
 
         if isinstance(self.kernel_size, int):
@@ -106,8 +105,10 @@ class _EPDOFirstLayer(nn.Module):
             )
         else:
             kernel_size = tuple(self.kernel_size)
-            
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
+
+        def maybe_broadcast(
+            x: Optional[Union[int, Sequence[int]]]
+        ) -> (Tuple[int, ...]):
             if x is None:
                 # backward compatibility with using None as sentinel for
                 # broadcast 1
@@ -128,10 +129,10 @@ class _EPDOFirstLayer(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         xr, xc = jnp.split(x, 2, axis=-1)
-        
+
         xr_indices = self.hilbert.states_to_local_indices(xr)
         xc_indices = self.hilbert.states_to_local_indices(xc)
-        
+
         xr_indices = jnp.asarray(xr_indices, dtype=jnp.float32)  # for gpu
         xc_indices = jnp.asarray(xc_indices, dtype=jnp.float32)  # for gpu
         if len(kernel_size) == 2:  # 2D
@@ -214,16 +215,32 @@ class _EPDOFirstLayer(nn.Module):
         if self.shared_weights:
             selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO, patches_r)
             selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO, patches_c)
-            out = jnp.einsum("ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c))
+            out = jnp.einsum(
+                "ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c)
+            )
         else:
             if len(kernel_size) == 1:
-                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_c)
-                out = jnp.einsum("ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c))
+                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(
+                    EPDO, patches_r
+                )
+                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(
+                    EPDO, patches_c
+                )
+                out = jnp.einsum(
+                    "ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c)
+                )
             elif len(kernel_size) == 2:
-                selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(EPDO, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(EPDO, patches_c)
-                out = jnp.einsum("ipqkm,ipqkn->ipqmn", selected_tensors_r, jnp.conj(selected_tensors_c))
+                selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(
+                    EPDO, patches_r
+                )
+                selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(
+                    EPDO, patches_c
+                )
+                out = jnp.einsum(
+                    "ipqkm,ipqkn->ipqmn",
+                    selected_tensors_r,
+                    jnp.conj(selected_tensors_c),
+                )
         return out
 
 
@@ -272,9 +289,8 @@ class EPDOFirstLayer_shared(_EPDOFirstLayer):
     @property
     def shared_weights(self) -> bool:
         return True
-    
-    
-    
+
+
 class MPSDiagLayer(nn.Module):
     # num_strings: int = 2
     """The number of strings"""
@@ -284,24 +300,28 @@ class MPSDiagLayer(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPS are real or complex."""
-            
+
     @nn.compact
     def __call__(self, x):
         x_shape = x.shape
         L = x_shape[-3]
         d = x_shape[-1]
         D = self.bond_dim
-                
+
         # MPSDiag_tensors_shape = (self.num_strings, L, d, D)
         MPSDiag_tensors_shape = (L, d, D)
-        # MPSDiag_tensors =  self.param("tensor", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype)        
+        # MPSDiag_tensors =  self.param("tensor", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype)
         iden_tensors = jnp.ones(MPSDiag_tensors_shape, dtype=self.param_dtype)
         MPSDiag_tensors = (
-            self.param("tensor", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype)
+            self.param(
+                "tensor", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype
+            )
             + iden_tensors
         )
-        
-        out = jnp.einsum("ijkl,jkm,jln->ijmn", x, MPSDiag_tensors, jnp.conj(MPSDiag_tensors))
+
+        out = jnp.einsum(
+            "ijkl,jkm,jln->ijmn", x, MPSDiag_tensors, jnp.conj(MPSDiag_tensors)
+        )
         out1 = jnp.prod(out, axis=-3)
-        log_ρ = jnp.log(jnp.sum(out1, axis=(-1,-2)))
+        log_ρ = jnp.log(jnp.sum(out1, axis=(-1, -2)))
         return log_ρ

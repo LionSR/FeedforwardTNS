@@ -1,4 +1,5 @@
 import os, json, time
+
 os.environ["JAX_PLATFORM_NAME"] = "cpu"
 import jax
 import jax.numpy as jnp
@@ -18,6 +19,7 @@ ham = nk.operator.Ising(hilbert=hi, graph=g, h=1.0)
 if N <= 20:
     sp_h = ham.to_sparse()
     from scipy.sparse.linalg import eigsh
+
     eig_vals, eig_vecs = eigsh(sp_h, k=2, which="SA")
     print("eigenvalues with scipy sparse:", eig_vals)
 
@@ -37,6 +39,7 @@ sa_diag = nk.sampler.MetropolisLocal(hi)
 from netketx.vqs import MCMixedStateThermalJIT
 
 from netketx.models import MPDOOpen_triangle
+
 D = 4
 Χ = 2
 # ma_mpdo = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, symperiod=N, param_dtype=np.complex128)

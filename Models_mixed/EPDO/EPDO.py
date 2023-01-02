@@ -71,7 +71,7 @@ class _EPDO(nn.Module):
             )
         else:
             kernel_size = tuple(self.kernel_size)
-            
+
         def maybe_broadcast(
             x: Optional[Union[int, Sequence[int]]]
         ) -> (Tuple[int, ...]):
@@ -82,7 +82,7 @@ class _EPDO(nn.Module):
             if isinstance(x, int):
                 return (x,) * len(kernel_size)
             return tuple(x)
-        
+
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
         input_dilation = maybe_broadcast(self.input_dilation)

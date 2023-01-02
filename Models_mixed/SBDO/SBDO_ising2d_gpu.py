@@ -231,7 +231,7 @@ log_sbdo = nk.logging.RuntimeLog()
 gs_sbdo = VMC_Mixed(
     ham,
     op,
-    beta_mode = True, 
+    beta_mode=True,
     variational_state=vs_sbdo,
     multiplier=invT,
     entropy_mode=False,

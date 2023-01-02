@@ -228,7 +228,7 @@ class MPSOpen(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
-        # transform input to indices 
+        # transform input to indices
         qn_x = self.hilbert.states_to_local_indices(x)
 
         #         def trace_mps(tensors, qn):

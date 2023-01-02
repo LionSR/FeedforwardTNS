@@ -7,6 +7,7 @@ import jax.numpy as jnp
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
 
+
 def local_values_op_op_cost(logpsi, pars, σ, σp, mel):
     """
     local_value kernel for MCMixedState and generic operators

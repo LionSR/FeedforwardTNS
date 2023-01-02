@@ -36,7 +36,10 @@ class SBSDiagonal(nn.Module):
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
         all_tensors = (
             self.param(
-                "tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype
+                "tensor",
+                self.kernel_init,
+                (self.num_strings, N, d, D),
+                self.param_dtype,
             )
             + iden_tensors
         )

@@ -13,7 +13,6 @@
 # limitations under the License.
 
 
-
 from .entropy import entropy_sample, purity_sample
 
 from .entropy_grad import entropy_and_grad

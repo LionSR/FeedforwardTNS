@@ -18,7 +18,6 @@ from . import finite_energy_and_grad
 
 
 class MCMixedStateNoJIT(MCMixedState):
-
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.
             For a mixed state $\rho$, this is $<O> = \Tr[\rho \hat{O}/\Tr[\rho]$.
@@ -54,7 +53,9 @@ class MCMixedStateNoJIT(MCMixedState):
         return entropy_and_grad(self)
 
     # override to use chunks
-    def free_energy_and_grad(self, Ô: AbstractOperator, beta: Union[float, int]) -> Tuple[Stats, PyTree]:
+    def free_energy_and_grad(
+        self, Ô: AbstractOperator, beta: Union[float, int]
+    ) -> Tuple[Stats, PyTree]:
         r"""Estimates the free energy and its gradient for a given operator O.
 
         Args:
@@ -68,7 +69,9 @@ class MCMixedStateNoJIT(MCMixedState):
         return free_energy_and_grad(self, Ô, beta)
 
     # override to use chunks
-    def finite_energy_and_grad(self, Ô: AbstractOperator, E: Union[float, int], lamda: Union[float, int]) -> Tuple[Stats, PyTree]:
+    def finite_energy_and_grad(
+        self, Ô: AbstractOperator, E: Union[float, int], lamda: Union[float, int]
+    ) -> Tuple[Stats, PyTree]:
         r"""Estimates the finite energy and its gradient for a given operator O.
 
         Args:

@@ -13,7 +13,9 @@ def MonitorAcceptanceRatio(step, logged_data, driver):
     logged_data["acceptance_diag"] = float(
         driver.state.diagonal.sampler_state.acceptance
     )
-    if step>1 and (logged_data["acceptance"] < 0.01 or logged_data["acceptance_diag"] < 0.01):
+    if step > 1 and (
+        logged_data["acceptance"] < 0.01 or logged_data["acceptance_diag"] < 0.01
+    ):
         print('logged_data["acceptance"]=', logged_data["acceptance"])
         print('logged_data["acceptance_diag"]=', logged_data["acceptance_diag"])
         print(f"Acceptance ratio is too low! Quitting")

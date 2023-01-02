@@ -1,5 +1,6 @@
 # Import
 import os, json, time
+
 os.environ["JAX_PLATFORM_NAME"] = "cpu"
 
 import numpy as np

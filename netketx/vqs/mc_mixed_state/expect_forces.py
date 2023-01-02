@@ -47,14 +47,14 @@ def expect_and_forces_operator(  # noqa: F811
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    
+
     σ = vstate.diagonal.samples
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
     σp, mels = Ô.get_conn_padded(σ)
-        
+
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian(
         local_values_op_op_cost,
         vstate._apply_fun,
@@ -63,8 +63,8 @@ def expect_and_forces_operator(  # noqa: F811
         vstate.parameters,
         vstate.model_state,
         σ,
-        σp, 
-        mels
+        σp,
+        mels,
     )
 
     if mutable is not False:
@@ -86,7 +86,9 @@ def _forces_expect_hermitian(
     mels: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
 
-    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    logpsi = lambda w, σ: model_apply_fun(
+        {"params": w, **model_state}, σ, mutable=mutable
+    )
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -108,7 +110,7 @@ def _forces_expect_hermitian(
         σp, σ
     )
     O_locs = O_locs.reshape(-1)  # added
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1])) # added
+    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
     # Then compute the vjp.
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
@@ -122,10 +124,11 @@ def _forces_expect_hermitian(
     new_model_state = new_model_state[0] if is_mutable else None
     der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
 
-
-    # The second part of the energy gradient: compute the vjp of logpsi_diag    
+    # The second part of the energy gradient: compute the vjp of logpsi_diag
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
+        lambda w: model_apply_fun_diag(
+            {"params": w, **model_state}, σ, mutable=mutable
+        ),
         parameters,
         conjugate=True,
         has_aux=is_mutable,

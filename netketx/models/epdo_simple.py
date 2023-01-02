@@ -7,6 +7,7 @@ from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import AbstractHilbert
 
+
 class EPDO_1d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""

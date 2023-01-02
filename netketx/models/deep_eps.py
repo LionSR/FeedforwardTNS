@@ -199,7 +199,7 @@ def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...])
         # broadcast 1
         x = 1
     if isinstance(x, int):
-        return (x,) * len(kernel_size) # BUG
+        return (x,) * len(kernel_size)  # BUG
     return tuple(x)
 
 

@@ -14,6 +14,7 @@ from netket.utils.dispatch import TrueT
 from netket.vqs import expect_and_grad
 from .expect_forces import expect_and_forces_operator
 
+
 def expect_and_grad_operator(
     vstate: MCMixedState,
     Ô: DiscreteOperator,

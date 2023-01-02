@@ -61,9 +61,7 @@ class CustomLocalRule(MetropolisRule):
         )
 
         σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
-        σp_ss, _ = flip_state(
-            hilb, key4, σp_ss, indxs_s + hilb.size // 2
-        )
+        σp_ss, _ = flip_state(hilb, key4, σp_ss, indxs_s + hilb.size // 2)
 
         condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
         σp = jnp.transpose((jnp.transpose(σp_s) * (condition))) + jnp.transpose(
@@ -131,9 +129,7 @@ class CustomTwoLocalRule(MetropolisRule):
         )
 
         σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
-        σp_ss, _ = flip_state(
-            hilb, key4, σp_ss, indxs_s + hilb.size // 2
-        )
+        σp_ss, _ = flip_state(hilb, key4, σp_ss, indxs_s + hilb.size // 2)
 
         condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
         σp = jnp.transpose((jnp.transpose(σp_s) * (condition))) + jnp.transpose(

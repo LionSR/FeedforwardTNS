@@ -16,7 +16,6 @@ from netket.utils.types import NNInitFunc
 from functools import partial
 
 
-
 class MPSOpen(nn.Module):
     r"""
     An open Matrix Product State (MPS) for a quantum state of discrete
@@ -83,7 +82,7 @@ class MPSOpen(nn.Module):
             )
             + iden_tensors
         )
-    
+
     # @partial(static_argnums=(2,))
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
@@ -106,7 +105,7 @@ class MPSOpen(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
-        # transform input to indices 
+        # transform input to indices
         qn_x = self.hilbert.states_to_local_indices(x)
 
         #         def trace_mps(tensors, qn):
@@ -137,7 +136,7 @@ class MPSOpen(nn.Module):
 
         ψ = jax.vmap(trace_mps)(qn_x)
         return ψ
-    
+
         # if log:
         #     return jnp.log(ψ)
         # else:

@@ -48,4 +48,3 @@ from . import (
 # Main applications
 from .driver import VMC_Renyi
 from .driver import VMC_Renyi_NoJIT
-

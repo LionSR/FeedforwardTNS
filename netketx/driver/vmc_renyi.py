@@ -7,6 +7,7 @@ from inspect import signature
 from netket.utils.types import PyTree
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
+
 # from netket.vqs import MCMixedState
 from netketx.vqs import MCMixedState
 
@@ -76,7 +77,9 @@ class VMC_Renyi(AbstractVariationalDriver):
             )
         elif self._monitor_finite_energy:
             super().__init__(
-                variational_state, optimizer, minimized_quantity_name="FreeEnergy(Lambda)"
+                variational_state,
+                optimizer,
+                minimized_quantity_name="FreeEnergy(Lambda)",
             )
         elif self._entropy_mode:
             super().__init__(
@@ -86,7 +89,6 @@ class VMC_Renyi(AbstractVariationalDriver):
             super().__init__(
                 variational_state, optimizer, minimized_quantity_name="Energy"
             )
-
 
         self._ham = hamiltonian.collect()  # type: DiscreteOperator
 
@@ -99,7 +101,6 @@ class VMC_Renyi(AbstractVariationalDriver):
 
         self._Etarget = Etarget
         self._entropy_stats = 0
-        
 
     def _forward_and_backward(self):
         """
@@ -113,7 +114,9 @@ class VMC_Renyi(AbstractVariationalDriver):
         if self._beta_mode:
             # beta mode
             # by default this function returns the *energy* as _loss_stats, not the *free energy(Beta)* (F=beta*H-S)
-            self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(self._ham, self._multiplier)
+            self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(
+                self._ham, self._multiplier
+            )
             if self._monitor_entropy:
                 self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = self._entropy_stats
@@ -125,7 +128,9 @@ class VMC_Renyi(AbstractVariationalDriver):
         elif self._lamda_mode:
             # lambda mode
             # by default this function returns the *energy* as _loss_stats, not the *free energy(Lamda)
-            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._E, self._multiplier)
+            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(
+                self._ham, self._E, self._multiplier
+            )
             if self._monitor_entropy:
                 self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = self._entropy_stats
@@ -143,7 +148,9 @@ class VMC_Renyi(AbstractVariationalDriver):
                 self._loss_stats = self._entropy_stats
         elif self._energy_mode:
             # energy minimization
-            self._loss_stats, self._loss_grad = self.state.expect_and_grad_operator(self._ham)
+            self._loss_stats, self._loss_grad = self.state.expect_and_grad_operator(
+                self._ham
+            )
         else:
             print("Error: No mode is selected!")
 
@@ -272,4 +279,3 @@ class VMC_Renyi(AbstractVariationalDriver):
             Nothing. The log dictionary should be modified in place.
         """
         log_dict["Entropy"] = self._entropy_stats
-

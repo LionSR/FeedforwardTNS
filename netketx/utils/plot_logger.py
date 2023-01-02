@@ -8,16 +8,29 @@ plt.rcParams["font.size"] = 12
 plt.rcParams["font.family"] = "serif"
 plt.rcParams["lines.markersize"] = 4
 
+
 def plot_logger_energy(*log_args, title=None, Egs=None):
     plt.figure()
     if title is not None:
         plt.title(title)
     for log, log_name in log_args:
-        plt.errorbar(log.data["Energy"].iters, log.data["Energy"].Mean.real, yerr=log.data["Energy"].Sigma,label=log_name)
+        plt.errorbar(
+            log.data["Energy"].iters,
+            log.data["Energy"].Mean.real,
+            yerr=log.data["Energy"].Sigma,
+            label=log_name,
+        )
 
     if Egs is not None:
-        plt.axhline(y=Egs, xmin=0, xmax=log.data["Energy"].iters[-1], linewidth=2, color="k", label="Exact GS")
-        
+        plt.axhline(
+            y=Egs,
+            xmin=0,
+            xmax=log.data["Energy"].iters[-1],
+            linewidth=2,
+            color="k",
+            label="Exact GS",
+        )
+
     plt.xlabel("Iterations")
     plt.ylabel("Energy")
     plt.legend(frameon=False)
@@ -32,10 +45,24 @@ def plot_logger_renyi(*log_args, title=None, Egs=None):
         plt.suptitle(title)
 
     for log, log_name in log_args:
-        axs[0].errorbar(log.data["FreeEnergy(Beta)"].iters, log.data["FreeEnergy(Beta)"]["value"],label=log_name)
-        axs[1].errorbar(log.data["energy"].iters, log.data["energy"].Mean.real, yerr=log.data["energy"].Sigma, label=log_name)
-        axs[2].errorbar(log.data["Entropy"].iters, log.data["Entropy"].Mean.real, yerr=log.data["Entropy"].Sigma,label=log_name)
-    
+        axs[0].errorbar(
+            log.data["FreeEnergy(Beta)"].iters,
+            log.data["FreeEnergy(Beta)"]["value"],
+            label=log_name,
+        )
+        axs[1].errorbar(
+            log.data["energy"].iters,
+            log.data["energy"].Mean.real,
+            yerr=log.data["energy"].Sigma,
+            label=log_name,
+        )
+        axs[2].errorbar(
+            log.data["Entropy"].iters,
+            log.data["Entropy"].Mean.real,
+            yerr=log.data["Entropy"].Sigma,
+            label=log_name,
+        )
+
     ax = axs[0]
     ax.set_xlabel("Iterations")
     ax.set_ylabel("FreeEnergy(Beta)")
@@ -43,7 +70,14 @@ def plot_logger_renyi(*log_args, title=None, Egs=None):
 
     ax = axs[1]
     if Egs is not None:
-        plt.axhline(y=Egs, xmin=0, xmax=log_mpdo.data["energy"].iters[-1], linewidth=2, color="k", label="GS")
+        plt.axhline(
+            y=Egs,
+            xmin=0,
+            xmax=log_mpdo.data["energy"].iters[-1],
+            linewidth=2,
+            color="k",
+            label="GS",
+        )
     ax.set_xlabel("Iterations")
     ax.set_ylabel("Energy")
     ax.legend(frameon=False)
@@ -54,4 +88,3 @@ def plot_logger_renyi(*log_args, title=None, Egs=None):
     ax.legend(frameon=False)
 
     plt.tight_layout()
-

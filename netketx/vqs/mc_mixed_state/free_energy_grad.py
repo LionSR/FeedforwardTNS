@@ -18,6 +18,7 @@ from netket.utils.dispatch import TrueT
 
 from .kernels import local_values_op_op_cost
 
+
 def free_energy_and_grad(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
@@ -30,14 +31,14 @@ def free_energy_and_grad(
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
-    
+
     σ = vstate.diagonal.samples
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
     σp, mels = Ô.get_conn_padded(σ)
-    
+
     Ō, grads, new_model_state = _free_energy_and_grad(
         beta,
         local_values_op_op_cost,
@@ -46,17 +47,16 @@ def free_energy_and_grad(
         mutable,
         vstate.parameters,
         vstate.model_state,
-        σσp, 
+        σσp,
         σ,
         σp,
-        mels
+        mels,
     )
-    
+
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return Ō, grads
-
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
@@ -74,8 +74,10 @@ def _free_energy_and_grad(
     mels: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
 
-    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    
+    logpsi = lambda w, σ: model_apply_fun(
+        {"params": w, **model_state}, σ, mutable=mutable
+    )
+
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -97,7 +99,7 @@ def _free_energy_and_grad(
         σp, σ
     )
     O_locs = O_locs.reshape(-1)  # added
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1])) # added
+    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
     # Then compute the vjp.
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
@@ -111,9 +113,11 @@ def _free_energy_and_grad(
     new_model_state = new_model_state[0] if is_mutable else None
     der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
 
-    # The second part of the energy gradient: compute the vjp of logpsi_diag    
+    # The second part of the energy gradient: compute the vjp of logpsi_diag
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
+        lambda w: model_apply_fun_diag(
+            {"params": w, **model_state}, σ, mutable=mutable
+        ),
         parameters,
         conjugate=True,
         has_aux=is_mutable,
@@ -141,7 +145,6 @@ def _free_energy_and_grad(
         der_logs_diag_ave,
         der_logs_ave,
     )
-
 
     grads = jax.tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(

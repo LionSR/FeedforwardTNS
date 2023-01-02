@@ -8,13 +8,27 @@ def get_parser_mixed():
     ### Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
-    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="system size")
-    group.add_argument("--problem", 
-        required=False, 
-        type=str, 
-        default="niIsing1D", 
-        dest="problem", 
-        choices=["niIsing1D", "Ising1D", "Ising2D", "Heis1D", "Heis2D", "J1J21D", "J1J22D", "XY1D", "XY2D", "CSL2D"],
+    group.add_argument(
+        "--n", required=False, type=int, default=10, dest="N", help="system size"
+    )
+    group.add_argument(
+        "--problem",
+        required=False,
+        type=str,
+        default="niIsing1D",
+        dest="problem",
+        choices=[
+            "niIsing1D",
+            "Ising1D",
+            "Ising2D",
+            "Heis1D",
+            "Heis2D",
+            "J1J21D",
+            "J1J22D",
+            "XY1D",
+            "XY2D",
+            "CSL2D",
+        ],
         help="problem Hamiltonian",
     )
     group.add_argument(
@@ -26,7 +40,12 @@ def get_parser_mixed():
         help="h of the transverse field Ising model",
     )
     group.add_argument(
-        "--J", required=False, type=float, default=1.0, dest="J", help="J of Ising model"
+        "--J",
+        required=False,
+        type=float,
+        default=1.0,
+        dest="J",
+        help="J of Ising model",
     )
     group.add_argument(
         "--hx",
@@ -102,11 +121,12 @@ def get_parser_mixed():
         dest="filename_loadfrom",
         help="load from file",
     )
-    
 
     ### Variational state model parameters
-    subparsers = parser.add_subparsers(help="variational state model parameters", dest="model", required=True)
-    sp_epdo = subparsers.add_parser('EPDO', help='EPDO parameters')
+    subparsers = parser.add_subparsers(
+        help="variational state model parameters", dest="model", required=True
+    )
+    sp_epdo = subparsers.add_parser("EPDO", help="EPDO parameters")
     sp_epdo.add_argument(
         "--width",
         required=False,
@@ -131,30 +151,50 @@ def get_parser_mixed():
         dest="dilation",
         help="dilation of EPDO",
     )
-    
-    sp_ndm = subparsers.add_parser('NDM', help='NDM parameters')
+
+    sp_ndm = subparsers.add_parser("NDM", help="NDM parameters")
     sp_ndm.add_argument(
-        '--alpha_ndm', 
-        required=False, 
-        type=float, 
-        default=1.0, 
-        dest="alpha_ndm", 
-        help="alpha of NDM"
+        "--alpha_ndm",
+        required=False,
+        type=float,
+        default=1.0,
+        dest="alpha_ndm",
+        help="alpha of NDM",
     )
     sp_ndm.add_argument(
-        '--beta_ndm', 
-        required=False, 
-        type=float, 
-        default=1.0, 
+        "--beta_ndm",
+        required=False,
+        type=float,
+        default=1.0,
         dest="beta_ndm",
-        help="beta of NDM"
+        help="beta of NDM",
     )
-    sp_ndm.add_argument('--vb', required=False, type=lambda x: (str(x).lower() == 'true'), default=True, dest="use_visible_bias",help="use visible bias (true) or not (false)")
-    sp_ndm.add_argument('--hb', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_hidden_bias",help="use hidden bias (true) or not (false)")
-    sp_ndm.add_argument('--ab', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_ancilla_bias",help="use ancilla bias (true) or not (false)")
+    sp_ndm.add_argument(
+        "--vb",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=True,
+        dest="use_visible_bias",
+        help="use visible bias (true) or not (false)",
+    )
+    sp_ndm.add_argument(
+        "--hb",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="use_hidden_bias",
+        help="use hidden bias (true) or not (false)",
+    )
+    sp_ndm.add_argument(
+        "--ab",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="use_ancilla_bias",
+        help="use ancilla bias (true) or not (false)",
+    )
 
-
-    sp_mpdo = subparsers.add_parser('MPDO', help='MPDO parameters')
+    sp_mpdo = subparsers.add_parser("MPDO", help="MPDO parameters")
     sp_mpdo.add_argument(
         "--bond_dim_mpdo",
         required=False,
@@ -164,7 +204,7 @@ def get_parser_mixed():
         help="bond_dim of MPDO",
     )
 
-    sp_sbdo = subparsers.add_parser('SBDO', help='SBDO parameters')
+    sp_sbdo = subparsers.add_parser("SBDO", help="SBDO parameters")
     sp_sbdo.add_argument(
         "--bond_dim_sbdo",
         required=False,
@@ -181,9 +221,8 @@ def get_parser_mixed():
         dest="num_strings_sbdo",
         help="number of strings in SBDO",
     )
-    
 
-    sp_sbdo_diag = subparsers.add_parser('SBDODiagonal', help='SBDODiagonal parameters')
+    sp_sbdo_diag = subparsers.add_parser("SBDODiagonal", help="SBDODiagonal parameters")
     sp_sbdo_diag.add_argument(
         "--bond_dim_sbdo_diag",
         required=False,
@@ -203,12 +242,22 @@ def get_parser_mixed():
 
     ## Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
-    group_mode.add_argument('--energy_mode', action='store_true', dest="energy_mode",help='energy_mode')
-    group_mode.add_argument('--entropy_mode', action='store_true', dest="entropy_mode",help='entropy_mode')
-    group_mode.add_argument('--beta_mode', action='store_true', dest="beta_mode",help='beta_mode')
-    group_mode.add_argument('--lamda_mode', action='store_true', dest="lamda_mode",help='lamda_mode')
+    group_mode.add_argument(
+        "--energy_mode", action="store_true", dest="energy_mode", help="energy_mode"
+    )
+    group_mode.add_argument(
+        "--entropy_mode", action="store_true", dest="entropy_mode", help="entropy_mode"
+    )
+    group_mode.add_argument(
+        "--beta_mode", action="store_true", dest="beta_mode", help="beta_mode"
+    )
+    group_mode.add_argument(
+        "--lamda_mode", action="store_true", dest="lamda_mode", help="lamda_mode"
+    )
 
-    group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
+    group = parser.add_argument_group(
+        "choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)"
+    )
 
     ### entropy mode
     group.add_argument(
@@ -246,7 +295,6 @@ def get_parser_mixed():
         help="monitor free_energy (True) or not (False, default)",
     )
 
-
     ### lamda mode
     group.add_argument(
         "--lamda",
@@ -280,7 +328,6 @@ def get_parser_mixed():
         dest="monitor_finite_energy",
         help="monitor finite energy (True) or not (False, default)",
     )
-    
 
     ### Sampler parameters
     group = parser.add_argument_group("sampler parameters")
@@ -361,7 +408,12 @@ def get_parser_mixed():
     ## Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
     group.add_argument(
-        "--lr", required=False, type=float, default=0.03, dest="lr", help="learning rate"
+        "--lr",
+        required=False,
+        type=float,
+        default=0.03,
+        dest="lr",
+        help="learning rate",
     )
     group.add_argument(
         "--niters",
@@ -395,7 +447,6 @@ def get_parser_mixed():
         dest="diag_shift",
         help="diag_shift in the stochastic reconfiguration",
     )
-
 
     return parser
 

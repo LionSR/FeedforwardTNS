@@ -9,6 +9,7 @@ import netket.jax as nkjax
 
 # from netket.vqs.mc import batch_discrete_kernel
 
+
 def local_values_op_op_cost(logpsi: Callable, pars: PyTree, σ: Array, σp, mel):
     """
     local_value kernel for MCMixedState and generic operators

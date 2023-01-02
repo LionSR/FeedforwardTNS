@@ -132,9 +132,7 @@ class _EPDO(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 xr_indices,
-                ShapedArray(
-                    kernel_size + (in_features, 1), xr_indices.dtype
-                ),
+                ShapedArray(kernel_size + (in_features, 1), xr_indices.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
@@ -217,11 +215,21 @@ class _EPDO(nn.Module):
         # Get a list of all the attributes of the object
         attributes = vars(self)
         # Filter out the special attributes
-        attributes = [a for a in attributes if not a.startswith('__')]
-        attributes = [a for a in attributes if not a.startswith('_')]
+        attributes = [a for a in attributes if not a.startswith("__")]
+        attributes = [a for a in attributes if not a.startswith("_")]
         # Generate the attribute string
-        attribute_string = 'EPDO(\n    # attributes\n' + '\n'.join([f'    {attribute} = {getattr(self, attribute)}' for attribute in attributes]) + '\n)'
+        attribute_string = (
+            "EPDO(\n    # attributes\n"
+            + "\n".join(
+                [
+                    f"    {attribute} = {getattr(self, attribute)}"
+                    for attribute in attributes
+                ]
+            )
+            + "\n)"
+        )
         return attribute_string
+
 
 class EPDO(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
@@ -233,14 +241,13 @@ class EPDO(_EPDO):
     def __str__(self):
         # return super().__str__() + " + shared: False"
         return super().__str__() + "\n+  shared: False"
-        
 
 
 class EPDO_shared(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
-    def shared_weights(self) -> bool: 
+    def shared_weights(self) -> bool:
         return True
 
     def __str__(self):
