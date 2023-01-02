@@ -165,7 +165,6 @@ import os.path
 print("\n\n## VMC Driver:")
 n_iters = args.n_iters
 
-# filename = get_filename(args)
 
 log = nk.logging.RuntimeLog()
 

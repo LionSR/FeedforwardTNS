@@ -31,7 +31,7 @@ class SBDODiagonal(nn.Module):
     """Virtual dimension of the MPDO tensors."""
     kraus_dim: int
     """Purification dimension of the MPDO tensors."""
-    features: int = 1
+    num_strings: int = 1
     """The number of strings"""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
