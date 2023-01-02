@@ -226,14 +226,14 @@ print(vs_sbdo.n_parameters)
 niters = 200
 
 log_sbdo = nk.logging.RuntimeLog()
-# gs_mpdo = VMC_Mixed(ham, op, free_energy_and_grad, variational_state=vs_mpdo, invT=invT,
+# gs_mpdo = VMC_Mixed(ham, op, beta_mode = True,  variational_state=vs_mpdo, multiplier=invT,
 #                entropy_mode = False, monitor_free_energy=False, preconditioner=sr)
 gs_sbdo = VMC_Mixed(
     ham,
     op,
-    free_energy_and_grad,
+    beta_mode = True, 
     variational_state=vs_sbdo,
-    invT=invT,
+    multiplier=invT,
     entropy_mode=False,
     monitor_free_energy=True,
     preconditioner=sr,

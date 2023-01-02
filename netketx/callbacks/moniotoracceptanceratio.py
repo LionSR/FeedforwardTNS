@@ -4,7 +4,8 @@ from typing import Optional, Union
 import numpy as np
 
 
-def MonitorAcceptanceRatio(self, step, logged_data, driver):
+# def MonitorAcceptanceRatio(self, step, logged_data, driver):
+def MonitorAcceptanceRatio(step, logged_data, driver):
     """
     Monitor the acceptance ratio of the sampler.
     """
@@ -12,8 +13,10 @@ def MonitorAcceptanceRatio(self, step, logged_data, driver):
     logged_data["acceptance_diag"] = float(
         driver.state.diagonal.sampler_state.acceptance
     )
-    if logged_data["acceptance"] < 0.01 or logged_data["acceptance_diag"] < 0.01:
-        print("Acceptance ratio is too low! Quitting")
+    if step>1 and (logged_data["acceptance"] < 0.01 or logged_data["acceptance_diag"] < 0.01):
+        print('logged_data["acceptance"]=', logged_data["acceptance"])
+        print('logged_data["acceptance_diag"]=', logged_data["acceptance_diag"])
+        print(f"Acceptance ratio is too low! Quitting")
         return False
     else:
         return True

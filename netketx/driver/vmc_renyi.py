@@ -30,13 +30,12 @@ class VMC_Renyi(AbstractVariationalDriver):
         hamiltonian: DiscreteOperator,
         optimizer,
         *args,
-        beta=None,
-        lamda=None,
-        E=None,
+        multiplier=None,
+        Etarget=None,
         energy_mode=False,
         entropy_mode=False,
-        free_energy_mode=False,
-        finite_energy_mode=False,
+        beta_mode=False,
+        lamda_mode=False,
         monitor_entropy=False,
         monitor_free_energy=False,
         monitor_finite_energy=False,
@@ -64,8 +63,8 @@ class VMC_Renyi(AbstractVariationalDriver):
 
         self._energy_mode = energy_mode
         self._entropy_mode = entropy_mode
-        self._free_energy_mode = free_energy_mode
-        self._finite_energy_mode = finite_energy_mode
+        self._beta_mode = beta_mode
+        self._lamda_mode = lamda_mode
 
         self._monitor_free_energy = monitor_free_energy
         self._monitor_finite_energy = monitor_finite_energy
@@ -96,10 +95,9 @@ class VMC_Renyi(AbstractVariationalDriver):
         self._dp = None  # type: PyTree
         self._S = None
         self._sr_info = None
-        self._beta = beta
+        self._multiplier = multiplier
 
-        self._lamda = lamda
-        self._E = E
+        self._Etarget = Etarget
         self._entropy_stats = 0
         
 
@@ -112,29 +110,29 @@ class VMC_Renyi(AbstractVariationalDriver):
 
         self.state.reset()
 
-        if self._free_energy_mode:
+        if self._beta_mode:
             # beta mode
             # by default this function returns the *energy* as _loss_stats, not the *free energy(Beta)* (F=beta*H-S)
-            self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(self._ham, self._beta)
+            self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(self._ham, self._multiplier)
             if self._monitor_entropy:
                 self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = self._entropy_stats
             elif self._monitor_free_energy:
                 self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = (
-                    self._beta * self._loss_stats.mean - self._entropy_stats.mean
+                    self._multiplier * self._loss_stats.mean - self._entropy_stats.mean
                 ).real
-        elif self._finite_energy_mode:
+        elif self._lamda_mode:
             # lambda mode
-            # by default this function returns the *energy* as _loss_stats, not the *free energy(Lamda)* (F=beta*H-S)
-            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._E, self._lamda)
+            # by default this function returns the *energy* as _loss_stats, not the *free energy(Lamda)
+            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._E, self._multiplier)
             if self._monitor_entropy:
                 self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = self._entropy_stats
             elif self._monitor_finite_energy:
                 self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = (
-                    (self._lamda**2) / 2 * (self._loss_stats.mean - self._E) ** 2
+                    (self._multiplier**2) / 2 * (self._loss_stats.mean - self._E) ** 2
                     - self._entropy_stats.mean
                 ).real
         elif self._entropy_mode:
@@ -215,24 +213,24 @@ class VMC_Renyi(AbstractVariationalDriver):
 
     def info(self, depth=0):
 
-        if self._free_energy_mode:
+        if self._beta_mode:
             lines = [
                 "{}: {}".format(name, info(obj, depth=depth + 1))
                 for name, obj in [
                     ("Hamiltonian    ", self._ham),
-                    ("beta           ", self._beta),
+                    ("multiplier     ", self._multiplier),
                     ("Optimizer      ", self._optimizer),
                     ("Preconditioner ", self.preconditioner),
                     ("State          ", self.state),
                 ]
             ]
-        elif self._finite_energy_mode:
+        elif self._lamda_mode:
             lines = [
                 "{}: {}".format(name, info(obj, depth=depth + 1))
                 for name, obj in [
                     ("Hamiltonian    ", self._ham),
-                    ("lamda          ", self._lamda),
-                    ("E              ", self._E),
+                    ("multiplier     ", self._multiplier),
+                    ("Etarget        ", self._Etarget),
                     ("Optimizer      ", self._optimizer),
                     ("Preconditioner ", self.preconditioner),
                     ("State          ", self.state),

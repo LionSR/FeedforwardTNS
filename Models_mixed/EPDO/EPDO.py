@@ -229,7 +229,7 @@ class _EPDO(nn.Module):
         return logpsi
 
 
-class EPDO_(_EPDO_):
+class EPDO(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -237,7 +237,7 @@ class EPDO_(_EPDO_):
         return False
 
 
-class EPDO_shared(_EPDO_):
+class EPDO_shared(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property

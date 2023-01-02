@@ -52,7 +52,7 @@ def get_ham(args):
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
-        ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=-1.0)
+        ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=args.J) # more interesting for -1.0
     elif problem == "CSL2D":
         L = math.isqrt(N)
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, args.total_sz)
@@ -237,7 +237,7 @@ def get_model_mixed(hi, args):
             use_visible_bias=args.use_visible_bias, 
             use_hidden_bias=args.use_hidden_bias, 
             use_ancilla_bias=args.use_ancilla_bias,
-            param_dtype=args.dtype
+            # param_dtype=args.dtype
         )
     elif args.model == "MPDO":
         if args.pbc:
@@ -267,7 +267,13 @@ def get_model_mixed(hi, args):
 
 
 
-def get_filename(args):
-
-    filename = f"{problem}pbc{pbc}sign{sign_rule}sz{total_sz}N{N}_{task}{multiplier}_{method}width{width}strides{strides}dilation{dilation}krausdim{kraus_dim}sym{sym}_niters{n_iters}_lr{lr}scheduler{use_scheduler}_sr{preconditioner}diagshift{diag_shift}_sgd{sgd}_ns{n_samples}_nsd{n_samples_diag}_nchains{n_chains}_samplerCustom{customSampler}Ham{hamiltonianSampler}Ex{exchangeSampler}"
+def get_filename_mixed(args):
+    filename = "test"
+    # if args.beta_mode:
+    #     args.task = "BETA"
+    #     filename = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}sz{args.total_sz}N{args.N}_{args.task}{args.multiplier}_{args.model}width{args.width}strides{args.strides}dilation{args.dilation}krausdim{args.kraus_dim}sym{args.sym}_niters{args.n_iters}_lr{args.lr}_sr{args.preconditioner}diagshift{args.diag_shift}_sgd{args.sgd}_ns{args.n_samples}_nsd{args.n_samples_diag}_nchains{args.n_chains}_samplerCustom{args.custom_sampler}Ham{args.ham_sampler}Ex{args.exchange_sampler}"
+    # elif args.lamda_mode:
+    #     args.task = "LAMDA"
+    #     filename = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}sz{args.total_sz}N{args.N}_{args.task}{args.multiplier}_{args.model}width{args.width}strides{args.strides}dilation{args.dilation}krausdim{args.kraus_dim}sym{args.sym}_niters{args.n_iters}_lr{args.lr}_sr{args.preconditioner}diagshift{args.diag_shift}_sgd{args.sgd}_ns{args.n_samples}_nsd{args.n_samples_diag}_nchains{args.n_chains}_samplerCustom{args.custom_sampler}Ham{args.ham_sampler}Ex{args.exchange_sampler}"
+    
     return filename

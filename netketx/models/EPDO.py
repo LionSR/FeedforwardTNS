@@ -9,20 +9,14 @@ from netket.hilbert import AbstractHilbert
 
 import math
 
-#
-import flax
 from jax import lax
-
 from jax import eval_shape
-from jax import lax
 from jax import ShapedArray
-
-from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
 # create the unshared convolution kernel.
 
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Any, List, Optional, Sequence, Tuple, Union
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 from math import prod
@@ -33,7 +27,6 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPDO(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
-    features: int = 1
     kernel_size: Sequence[int] = (3,)
     strides: int = 1
     padding: PaddingLike = "VALID"
@@ -126,7 +119,6 @@ class _EPDO(nn.Module):
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            kernel_shape = kernel_size + (in_features, self.features)
             EPS_shape = (d ** (prod(kernel_size)),)
         else:
             conv_output_shape = eval_shape(
@@ -141,15 +133,11 @@ class _EPDO(nn.Module):
                 ),
                 xr_indices,
                 ShapedArray(
-                    kernel_size + (in_features, self.features), xr_indices.dtype
+                    kernel_size + (in_features, 1), xr_indices.dtype
                 ),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            kernel_shape = conv_output_shape[1:-1] + (
-                prod(kernel_size) * in_features,
-                self.features,
-            )
             EPS_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), D)
 
         initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
@@ -224,10 +212,6 @@ class _EPDO(nn.Module):
                 )
                 logpsi = jnp.sum(jnp.log(y), axis=(-1, -2))
         return logpsi
-
-    # def __str__(self):
-    #     # return super().__str__() + " + shared: False"
-    #     return f"EPDO(\n #attributes\n param_dtype={self.param_dtype}\n kernel_size={self.kernel_size}, kraus_dim={self.kraus_dim}\n)"
 
     def __str__(self):
         # Get a list of all the attributes of the object

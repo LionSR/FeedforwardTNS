@@ -49,7 +49,7 @@ def get_parser_mixed():
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
-        dest="signrule",
+        dest="sign_rule",
         help="sign rule",
     )
     group.add_argument(
@@ -57,7 +57,7 @@ def get_parser_mixed():
         required=False,
         type=lambda x: float(x),
         default=None,
-        dest="totalsz",
+        dest="total_sz",
         help="constraint totalsz = 0 (0) or not (None)",
     )
     group.add_argument(
@@ -75,7 +75,7 @@ def get_parser_mixed():
         "--kraus_dim",
         required=False,
         type=int,
-        default=3,
+        default=2,
         dest="kraus_dim",
         help="kraus_dim",
     )
@@ -90,9 +90,17 @@ def get_parser_mixed():
     group.add_argument(
         "--dtype",
         type=str,
-        default="float32",
+        default="complex64",
         choices=["complex64", "complex128"],
         help="parameter data type",
+    )
+    group.add_argument(
+        "--filename",
+        required=False,
+        type=str,
+        default=None,
+        dest="filename_loadfrom",
+        help="load from file",
     )
     
 
@@ -103,7 +111,7 @@ def get_parser_mixed():
         "--width",
         required=False,
         type=int,
-        default=2,
+        default=3,
         dest="width",
         help="width of EPDO",
     )
@@ -195,26 +203,26 @@ def get_parser_mixed():
 
     ## Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
-    group_mode.add_argument('--energymode', action='store_true', dest="energy_mode",help='energy_mode')
-    group_mode.add_argument('--entropymode', action='store_true', dest="entropy_mode",help='entropy_mode')
-    group_mode.add_argument('--betamode', action='store_true', dest="beta_mode",help='beta_mode')
-    group_mode.add_argument('--lamdamode', action='store_true', dest="lamda_mode",help='lamda_mode')
+    group_mode.add_argument('--energy_mode', action='store_true', dest="energy_mode",help='energy_mode')
+    group_mode.add_argument('--entropy_mode', action='store_true', dest="entropy_mode",help='entropy_mode')
+    group_mode.add_argument('--beta_mode', action='store_true', dest="beta_mode",help='beta_mode')
+    group_mode.add_argument('--lamda_mode', action='store_true', dest="lamda_mode",help='lamda_mode')
 
     group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
 
     ### entropy mode
     group.add_argument(
-        "--monitorentropy",
+        "--monitor_entropy",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="monitor_entropy",
-        help="monitor entropy (True) or not (False, default)",
+        help="only monitor entropy (True) or not (False, default)",
     )
 
     ### beta mode
     group.add_argument(
-        "--tenbeta",
+        "--ten_beta",
         required=False,
         type=float,
         default=5,
@@ -222,7 +230,7 @@ def get_parser_mixed():
         help="10 * beta (1/tempeature)",
     )
     group.add_argument(
-        "--hundredbeta",
+        "--hundred_beta",
         required=False,
         type=float,
         default=-1,
@@ -230,7 +238,7 @@ def get_parser_mixed():
         help="100 * beta (1/tempeature)",
     )
     group.add_argument(
-        "--monitorfreeenergy",
+        "--monitor_freeenergy",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
@@ -249,15 +257,7 @@ def get_parser_mixed():
         help="lagrange multiplier",
     )
     group.add_argument(
-        "--monitorfiniteenergy",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="monitor_finite_energy",
-        help="monitor finite energy (True) or not (False, default)",
-    )
-    group.add_argument(
-        "--energydensity",
+        "--energy_density",
         required=False,
         type=float,
         default=5,
@@ -271,6 +271,14 @@ def get_parser_mixed():
         default=5,
         dest="ten_energy_density",
         help="minus 10 * targeted energy",
+    )
+    group.add_argument(
+        "--monitor_finite_energy",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="monitor_finite_energy",
+        help="monitor finite energy (True) or not (False, default)",
     )
     
 
