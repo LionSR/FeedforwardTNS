@@ -31,11 +31,9 @@ class SBDODiagonal(nn.Module):
     """Virtual dimension of the MPDO tensors."""
     kraus_dim: int
     """Purification dimension of the MPDO tensors."""
-    features: int = 1
+    num_strings: int = 1
     """The number of strings"""
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
@@ -52,7 +50,7 @@ class SBDODiagonal(nn.Module):
         self._Χ = Χ
 
         # define diagonal tensors with correct unit cell shape
-        unit_cell_shape = (self.features, L, d, D, Χ)
+        unit_cell_shape = (self.num_strings, L, d, D, Χ)
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
         self.tensors = (
             self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)

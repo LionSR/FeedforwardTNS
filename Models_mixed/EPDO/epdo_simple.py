@@ -15,7 +15,7 @@ class EPDO_1d(nn.Module):
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     width: int = 3
     strides: int = 1

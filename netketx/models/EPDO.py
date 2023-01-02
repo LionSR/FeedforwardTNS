@@ -42,7 +42,7 @@ class _EPDO(nn.Module):
     kraus_dim: int = 2
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
 
     @property
@@ -225,6 +225,19 @@ class _EPDO(nn.Module):
                 logpsi = jnp.sum(jnp.log(y), axis=(-1, -2))
         return logpsi
 
+    # def __str__(self):
+    #     # return super().__str__() + " + shared: False"
+    #     return f"EPDO(\n #attributes\n param_dtype={self.param_dtype}\n kernel_size={self.kernel_size}, kraus_dim={self.kraus_dim}\n)"
+
+    def __str__(self):
+        # Get a list of all the attributes of the object
+        attributes = vars(self)
+        # Filter out the special attributes
+        attributes = [a for a in attributes if not a.startswith('__')]
+        attributes = [a for a in attributes if not a.startswith('_')]
+        # Generate the attribute string
+        attribute_string = 'EPDO(\n    # attributes\n' + '\n'.join([f'    {attribute} = {getattr(self, attribute)}' for attribute in attributes]) + '\n)'
+        return attribute_string
 
 class EPDO(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
@@ -233,10 +246,18 @@ class EPDO(_EPDO):
     def shared_weights(self) -> bool:
         return False
 
+    def __str__(self):
+        # return super().__str__() + " + shared: False"
+        return super().__str__() + "\n+  shared: False"
+        
+
 
 class EPDO_shared(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
-    def shared_weights(self) -> bool:
+    def shared_weights(self) -> bool: 
         return True
+
+    def __str__(self):
+        return super().__str__() + " + shared: True"

@@ -41,7 +41,7 @@ class _EPSFirstLayer(nn.Module):
     kernel_dilation: Union[None, int, Sequence[int]] = 1
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
 
     @property
@@ -214,7 +214,7 @@ class _EPSMiddleLayer(nn.Module):
     kernel_dilation: Union[None, int, Sequence[int]] = 1
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
 
     @property
@@ -386,7 +386,7 @@ class _EPSFinalLayer(nn.Module):
     kernel_dilation: Union[None, int, Sequence[int]] = 1
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
-    kernel_init: NNInitFunc = normal()
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
 
     @nn.compact

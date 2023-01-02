@@ -213,9 +213,7 @@ def get_optimizer(args):
     return op, preconditioner
 
 def get_model_mixed(hi, args):
-    print(f"Model is {args.model}")
     if args.model == "EPDO":
-        
         kernel_size = (args.width,)
         strides_size = (args.strides,)
         dilation_size = (args.dilation,)
@@ -223,7 +221,7 @@ def get_model_mixed(hi, args):
             kernel_size = (args.width, args.width)
             strides_size = (args.strides, args.strides)
             dilation_size = (args.dilation, args.dilation)
-        ma = nkx.models.EPDO_(
+        ma = nkx.models.EPDO(
             hilbert=hi,
             kernel_size=kernel_size,
             strides=strides_size,
@@ -239,7 +237,32 @@ def get_model_mixed(hi, args):
             use_visible_bias=args.use_visible_bias, 
             use_hidden_bias=args.use_hidden_bias, 
             use_ancilla_bias=args.use_ancilla_bias,
-            param_dtype=args.dtype)
+            param_dtype=args.dtype
+        )
+    elif args.model == "MPDO":
+        if args.pbc:
+            ma = nkx.models.MPDOPeriodic(
+                hilbert=hi,
+                bond_dim=args.bond_dim_mpdo,
+                kraus_dim=args.kraus_dim,
+                param_dtype=args.dtype
+            )
+        else:
+            ma = nkx.models.MPDOOpen_triangle(
+                hilbert=hi,
+                bond_dim=args.bond_dim_mpdo,
+                kraus_dim=args.kraus_dim,
+                param_dtype=args.dtype
+            )
+    elif args.model == "SBDODiagonal":
+        ma = nkx.models.SBDODiagonal(
+            hilbert=hi,
+            num_strings=args.num_strings_sbdo_diag,
+            bond_dim=args.bond_dim_sbdo_diag,
+            kraus_dim=args.kraus_dim,
+            param_dtype=args.dtype
+        )
+    # elif args.model == "SBDO":
     return ma
 
 

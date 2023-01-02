@@ -39,9 +39,7 @@ class MPDOPeriodic(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
@@ -157,9 +155,7 @@ class MPDOPeriodic_triangle(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
@@ -272,9 +268,7 @@ class MPDOOpen(nn.Module):
     """Virtual dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
@@ -406,9 +400,7 @@ class MPDOOpen_triangle(nn.Module):
     """Virtual dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
@@ -545,9 +537,7 @@ class MPDODiagonal(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""

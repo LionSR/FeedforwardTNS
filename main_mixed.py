@@ -114,13 +114,18 @@ print("Preconditioner: ", preconditioner)
 
 ## Model
 print("\n\n## Models:")
-
-### EPDO
-
 ma = get_model_mixed(hi, args)
 print("Model: ", ma)
+
+
 ## Variational state model
 print("\n\n## Variational State:")
+vs = nkx.vqs.MCMixedState(
+    sampler=sa, model=ma, sampler_diag=sa_diag, n_samples=args.n_samples, n_samples_diag=args.n_samples_diag, 
+)
+print("Offdiagonal vqs:\n", vs)
+print("Diagonal vqs:\n", vs.diagonal)
+
 
 ## Driver
 print("\n\n## VMC Driver:")
@@ -128,16 +133,79 @@ n_iters = args.n_iters
 
 # filename = get_filename(args)
 
+log = nk.logging.RuntimeLog()
+gs = nkx.VMC_Renyi(ham, op, beta=multiplier, variational_state=vs,
+               free_energy_mode = True, monitor_free_energy=True, preconditioner=preconditioner)
+
+# if args.energy_mode:
+    
+
 print("\n\n## Before the optimization")
 
-print(f"\n\n### Testings gradients")
+print("\n### Time it")
+for i in range(2):
+    start = time.time()
+    energy = vs.expect(ham)
+    end = time.time()
+    print(f"vs.expect(ham) took {end - start} seconds")
 
-print("\n\n## Optimization started")
+    start = time.time()
+    entropy, purity = vs.entropy_sample()
+    end = time.time()
+    print(f"vs.entropy_sample() took {end - start} seconds")
+
+    start = time.time()
+    _, grad_ham = vs.expect_and_grad_operator(ham)
+    end = time.time()
+    print("vs.expect_and_grad_operator(ham) took", end - start, "seconds")
+
+    start = time.time()
+    grad_entropy = vs.entropy_grad()
+    end = time.time()
+    print("vs.entropy_grad() took", end - start, "seconds")
+
+    if args.beta_mode:
+        start = time.time()
+        _, grad_free_energy = vs.free_energy_and_grad(ham, multiplier)
+        end = time.time()
+        print("vs.free_energy_and_grad(ham, multiplier) took", end - start, "seconds")
+    elif args.lamda_mode:
+        start = time.time()
+        _, grad_finite_energy = vs.finite_energy_and_grad(ham, multiplier, E)
+        end = time.time()
+        print("vs.finite_energy_and_grad(ham, multiplier, E) took", end - start, "seconds")
+    print("\n")
+
+print("\n### Expectation values")
+print(f"energy={energy}")
+print(f"entropy={entropy}, purity={purity}")
+if args.beta_mode:
+    free_energy = multiplier*energy.mean - entropy.mean
+    print("FreeEnergy(Beta): ", free_energy)
+elif args.lamda_mode:
+    free_energy = -entropy.mean + (multiplier**2)*(args.E-energy.mean)**2/2
+    print("FreeEnergy(Lamda): ", free_energy)
 
 
+
+print("\n\n## Optimization started\n")
 start = time.time()
-
+gs.run(n_iters, out=log, obs=obs)
 end = time.time()
 
+print("The optimization took", end - start, "seconds")
 
-print("The calculation took", end - start, "seconds")
+print("\n## After the optimization")
+
+print("\n### Expectation values")
+energy = vs.expect(ham)
+entropy, purity = vs.entropy_sample()
+
+print(f"energy={energy}")
+print(f"entropy={entropy}, purity={purity}")
+if args.beta_mode:
+    free_energy = multiplier*energy.mean - entropy.mean
+    print("FreeEnergy(Beta): ", free_energy)
+elif args.lamda_mode:
+    free_energy = -entropy.mean + (multiplier**2)*(args.E-energy.mean)**2/2
+    print("FreeEnergy(Lamda): ", free_energy)

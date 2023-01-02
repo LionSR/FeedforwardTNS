@@ -94,11 +94,10 @@ def get_parser_mixed():
         choices=["complex64", "complex128"],
         help="parameter data type",
     )
-
+    
 
     ### Variational state model parameters
     subparsers = parser.add_subparsers(help="variational state model parameters", dest="model", required=True)
-
     sp_epdo = subparsers.add_parser('EPDO', help='EPDO parameters')
     sp_epdo.add_argument(
         "--width",
@@ -149,21 +148,48 @@ def get_parser_mixed():
 
     sp_mpdo = subparsers.add_parser('MPDO', help='MPDO parameters')
     sp_mpdo.add_argument(
-        "--bond_dim",
+        "--bond_dim_mpdo",
         required=False,
         type=int,
         default=3,
-        dest="bond_dim",
+        dest="bond_dim_mpdo",
         help="bond_dim of MPDO",
     )
 
     sp_sbdo = subparsers.add_parser('SBDO', help='SBDO parameters')
     sp_sbdo.add_argument(
-        "--num_strs",
+        "--bond_dim_sbdo",
         required=False,
         type=int,
         default=3,
-        dest="num_strs",
+        dest="bond_dim_sbdo",
+        help="bond_dim of MPDO",
+    )
+    sp_sbdo.add_argument(
+        "--num_strings_sbdo",
+        required=False,
+        type=int,
+        default=3,
+        dest="num_strings_sbdo",
+        help="number of strings in SBDO",
+    )
+    
+
+    sp_sbdo_diag = subparsers.add_parser('SBDODiagonal', help='SBDODiagonal parameters')
+    sp_sbdo_diag.add_argument(
+        "--bond_dim_sbdo_diag",
+        required=False,
+        type=int,
+        default=3,
+        dest="bond_dim_sbdo_diag",
+        help="bond_dim of MPDO",
+    )
+    sp_sbdo_diag.add_argument(
+        "--num_strings_sbdo_diag",
+        required=False,
+        type=int,
+        default=3,
+        dest="num_strings_sbdo_diag",
         help="number of strings in SBDO",
     )
 

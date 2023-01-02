@@ -52,9 +52,7 @@ class MPSPeriodic(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = np.complex64
     """complex or float, whether the variational parameters of the MPS are real or complex."""

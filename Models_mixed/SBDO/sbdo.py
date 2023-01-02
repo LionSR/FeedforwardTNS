@@ -33,9 +33,7 @@ class SBDODiagonal(nn.Module):
     """Purification dimension of the MPDO tensors."""
     features: int = 1
     """The number of strings"""
-    kernel_init: NNInitFunc = normal(
-        stddev=0.01
-    )  # default standard deviation equals 1e-2
+    kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
