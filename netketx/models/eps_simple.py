@@ -10,7 +10,7 @@ from netket.hilbert import AbstractHilbert
 import math
 
 
-class EPS_conv1d(nn.Module):
+class EPS_1d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.complex128
@@ -68,7 +68,7 @@ class EPS_conv1d(nn.Module):
         return y
 
 
-class EPS_conv2d(nn.Module):
+class EPS_2d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.complex128

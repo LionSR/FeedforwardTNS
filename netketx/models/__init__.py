@@ -8,26 +8,25 @@ from .mpdo import (
     MPDOOpen_triangle,
     MPDODiagonal,
 )
-
 from .mpdo_netket import MPDOPeriodicNK, MPDODiagonalNK
 
-from .dSBS import nonlocal_dSBS
+from .sbs_diag import SBSDiagonal
 from .sbdo import SBDODiagonal
 
-from .simpleEPS import EPS_conv1d, EPS_conv2d
-from .simpleEPDO import EPDO_conv1d
+from .eps_simple import EPS_1d, EPS_2d
+from .epdo_simple import EPDO_1d
 
-from .EPS import EPSconv, EPSconv_shared
-from .EPDO import EPDO_conv, EPDO_conv_shared
+from .eps import EPS, EPS_shared
+from .epdo import EPDO, EPDO_shared
 
-from .deepEPS import EPSConvFirstLayer, EPSConvSharedFirstLayer
-from .deepEPS import EPSConvMiddleLayer, EPSConvSharedMiddleLayer
-from .deepEPS import EPSConvFinalLayer, EPSConvSharedFinalLayer
+from .deep_eps import EPSFirstLayer, EPSSharedFirstLayer
+from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
+from .deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
 
-from .ndmSym import NDMSym
+from .ndm_sym import NDMSym
 
-from .complexNDM import complexNDM
+from .ndm_complex import complexNDM
 
 from netket.utils import _hide_submodules
 

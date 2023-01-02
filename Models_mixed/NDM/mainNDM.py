@@ -721,7 +721,7 @@ elif args.real:
     )
 else:
     print("Using complex NDM")
-    from complexNDM_activ import complexNDM
+    from ndm_complex_activ import complexNDM
 
     # ma = complexNDM(alpha=alpha, beta=beta, param_dtype=np.complex128, use_visible_bias=use_visible_bias, use_hidden_bias=use_hidden_bias, use_ancilla_bias=use_ancilla_bias, kernel_init=kernel_init, bias_init=hidden_bias_init, visible_bias_init=visible_bias_init)
     # ma = complexNDM(alpha=alpha, beta=beta, param_dtype=np.complex128, use_visible_bias=use_visible_bias, use_hidden_bias=use_hidden_bias, use_ancilla_bias=use_ancilla_bias, kernel_init=kernel_init, bias_init=hidden_bias_init, visible_bias_init=visible_bias_init, activation=nknn.reim_selu) # not working

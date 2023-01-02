@@ -9,7 +9,7 @@ from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import AbstractHilbert
 
 
-class nonlocal_dSBS(nn.Module):
+class SBSDiagonal(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1

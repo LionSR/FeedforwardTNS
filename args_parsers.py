@@ -3,7 +3,7 @@ import argparse
 _parser_locked = False
 
 
-def get_parser():
+def get_parser_mixed():
     parser = argparse.ArgumentParser()
     ### Hamiltonian parameters
 
@@ -12,7 +12,7 @@ def get_parser():
     group.add_argument("--problem", 
         required=False, 
         type=str, 
-        default="niIsing", 
+        default="niIsing1D", 
         dest="problem", 
         choices=["niIsing1D", "Ising1D", "Ising2D", "Heis1D", "Heis2D", "J1J21D", "J1J22D", "XY1D", "XY2D", "CSL2D"],
         help="problem Hamiltonian",
@@ -87,6 +87,13 @@ def get_parser():
         dest="sym",
         help="symmetric variational state",
     )
+    group.add_argument(
+        "--dtype",
+        type=str,
+        default="float32",
+        choices=["complex64", "complex128"],
+        help="parameter data type",
+    )
 
 
     ### Variational state model parameters
@@ -120,21 +127,25 @@ def get_parser():
     
     sp_ndm = subparsers.add_parser('NDM', help='NDM parameters')
     sp_ndm.add_argument(
-        '--alpha', 
+        '--alpha_ndm', 
         required=False, 
         type=float, 
         default=1.0, 
-        dest="alpha", 
-        help="alpha"
+        dest="alpha_ndm", 
+        help="alpha of NDM"
     )
     sp_ndm.add_argument(
-        '--beta', 
+        '--beta_ndm', 
         required=False, 
         type=float, 
         default=1.0, 
-        dest="beta",
-        help="beta"
+        dest="beta_ndm",
+        help="beta of NDM"
     )
+    sp_ndm.add_argument('--vb', required=False, type=lambda x: (str(x).lower() == 'true'), default=True, dest="use_visible_bias",help="use visible bias (true) or not (false)")
+    sp_ndm.add_argument('--hb', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_hidden_bias",help="use hidden bias (true) or not (false)")
+    sp_ndm.add_argument('--ab', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="use_ancilla_bias",help="use ancilla bias (true) or not (false)")
+
 
     sp_mpdo = subparsers.add_parser('MPDO', help='MPDO parameters')
     sp_mpdo.add_argument(
@@ -269,7 +280,7 @@ def get_parser():
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=True,
-        dest="custom",
+        dest="custom_sampler",
         help="customized MetropolosLocal sampler",
     )
     group.add_argument(
@@ -277,23 +288,23 @@ def get_parser():
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
-        dest="exchange",
+        dest="exchange_sampler",
         help="MetropolosExchange sampler",
     )
     group.add_argument(
-        "--hamiltonian_sampler",
+        "--ham_sampler",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
-        dest="hamiltonian",
+        dest="ham_sampler",
         help="MetropolosHamiltonian sampler",
     )
     group.add_argument(
-        "--hamiltonian_diagsampler",
+        "--ham_diagsampler",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
-        dest="hamiltoniandiag",
+        dest="ham_diagsampler",
         help="MetropolosHamiltonian diagonal sampler",
     )
     group.add_argument(
@@ -301,15 +312,15 @@ def get_parser():
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
-        dest="exact",
+        dest="exact_sampler",
         help="Exact sampler",
     )
     group.add_argument(
-        "--twolocaldiag_sampler",
+        "--twolocal_diagsampler",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
-        dest="twolocaldiag",
+        dest="twolocal_diagsampler",
         help="Using two local diagnoal sampler",
     )
 
@@ -327,11 +338,11 @@ def get_parser():
         help="Number of iterations",
     )
     group.add_argument(
-        "--sr",
+        "--preconditioner",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=True,
-        dest="sr",
+        dest="preconditioner",
         help="stochastif reconfiguration",
     )
     group.add_argument(
@@ -351,7 +362,6 @@ def get_parser():
         help="diag_shift in the stochastic reconfiguration",
     )
 
-    
 
     return parser
 

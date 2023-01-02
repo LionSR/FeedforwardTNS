@@ -30,7 +30,7 @@ from math import prod
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
-class _EPDO_conv(nn.Module):
+class _EPDO(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
@@ -229,7 +229,7 @@ class _EPDO_conv(nn.Module):
         return logpsi
 
 
-class EPDO_conv(_EPDO_conv):
+class EPDO_(_EPDO_):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -237,7 +237,7 @@ class EPDO_conv(_EPDO_conv):
         return False
 
 
-class EPDO_conv_shared(_EPDO_conv):
+class EPDO_shared(_EPDO_):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property

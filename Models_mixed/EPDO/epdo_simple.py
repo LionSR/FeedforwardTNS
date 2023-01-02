@@ -10,7 +10,7 @@ from netket.hilbert import AbstractHilbert
 import math
 
 
-class EPDO_conv1d(nn.Module):
+class EPDO_1d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.complex128

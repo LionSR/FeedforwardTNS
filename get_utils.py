@@ -2,9 +2,9 @@ import netket as nk
 import netketx as nkx
 import math
 
-
-def get_ham(problem, N, args):
-
+def get_ham(args):
+    N = args.N
+    problem = args.problem
     hi = nk.hilbert.Spin(s=1 / 2, N=N)
     if problem == "niIsing1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
@@ -78,7 +78,7 @@ def get_obs(problem, hi, lattice):
     corryy = sum([sigmay(hi, i) * sigmay(hi, j) for (i, j) in lattice.edges()])
     corrzz = sum([sigmaz(hi, i) * sigmaz(hi, j) for (i, j) in lattice.edges()])
 
-    if problem == "XY2D":
+    if problem == ["XY1D","XY2D"]:
         obs = {
             "mx_tot": mx_tot,
             "my_tot": my_tot,
@@ -93,7 +93,7 @@ def get_obs(problem, hi, lattice):
             "corryy": corryy,
             "corrzz": corrzz,
         }
-    elif problem in ["Heis1D", "Heis2D", "CSL2D"]:
+    elif problem in ["Heis1D", "Heis2D", "CSL2D","J1J22D","J1J21D"]:
         obs = {
             "mx_tot": mx_tot,
             "my_tot": my_tot,
@@ -111,48 +111,52 @@ def get_obs(problem, hi, lattice):
         "mx_tot": mx_tot,
         "mx_tot_sign": mx_tot_sign,
         "mz_tot_sign": mz_tot_sign,
+        "corrxx": corrxx,
+        "corrzz": corrzz,
     }
     return obs
 
-def get_sampler(hi, hi_hi, lattice, args, ham=None):
+def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
+    # TODO: add GPU sampler support by setting n_chains_per_rank to proper value
+
     sa_diag = None
-    
-    if args.exchangeSampler and N % 2 == 0:
+    N = lattice.n_nodes
+    if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler")
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
         sa = nk.sampler.MetropolisSampler(
             hi_hi,
             nkx.sampler.rules.CustomExchangeRule(graph=sa_graph, d_max=2),
-            n_chains_per_rank=n_chains_per_rank,
+            n_chains_per_rank=args.n_chains_per_rank,
         )
         sa_diag = nk.sampler.MetropolisExchange(
-            hi, graph=lattice, n_chains_per_rank=n_chains_per_rank, d_max=2, machine_pow=1
+            hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank, d_max=2, machine_pow=1
         )
-    elif args.customSampler:
-        print("Using custom local sampler")
+    elif args.custom_sampler:
+        print("Using customized local sampler")
         if nk.utils.mpi.n_nodes * 2 >= 16:
             sa = nk.sampler.MetropolisSampler(
-                hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains_per_rank=n_chains_per_rank
+                hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains_per_rank=args.n_chains_per_rank
             )
-            if args.twolocaldiagSampler:
-                print("Using custom two local diag sampler")
+            if args.twolocal_diagsampler:
+                print("Using customized two local diag sampler")
                 sa_diag = nk.sampler.MetropolisSampler(
-                    hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=n_chains_per_rank, machine_pow=1
+                    hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
                 )
             else:
                 sa_diag = nk.sampler.MetropolisLocal(
-                    hi, n_chains_per_rank=n_chains_per_rank, machine_pow=1
+                    hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
                 )
         else:
             sa = nk.sampler.MetropolisSampler(hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains=16)
-            if args.twolocaldiagSampler:
+            if args.twolocal_diagsampler:
                 print("Using custom two local diag sampler")
                 sa_diag = nk.sampler.MetropolisSampler(
-                    hi, nkx.sampler.rules.TwoLocalRule(), n_chains=16, machine_pow=1
+                    hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
                 )
             else:
-                sa_diag = nk.sampler.MetropolisLocal(hi, n_chains=16, machine_pow=1)
-    elif args.hamiltonianSampler:
+                sa_diag = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
+    elif args.ham_sampler:
         print("Using Hamiltonian sampler")
         ham_left = nk.operator.LocalOperator(hi_hi, ham.operators, ham.acting_on)
         ham_right = nk.operator.LocalOperator(
@@ -160,37 +164,84 @@ def get_sampler(hi, hi_hi, lattice, args, ham=None):
         )
         hamham = ham_left - ham_right.H
         sa = nk.sampler.MetropolisHamiltonian(
-            hi_hi, hamiltonian=hamham, n_chains_per_rank=n_chains_per_rank, machine_pow=2
+            hi_hi, hamiltonian=hamham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=2
         )
         sa_diag = nk.sampler.MetropolisHamiltonian(
-            hi, ham, n_chains_per_rank=n_chains_per_rank, machine_pow=1
+            hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
         )
-    elif args.exactSampler:
+    elif args.exact_sampler:
         print("Using exact sampler")
         sa = nk.sampler.ExactSampler(
-            hi_hi, n_chains_per_rank=n_chains_per_rank, machine_pow=2
+            hi_hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=2
         )
         sa_diag = nk.sampler.ExactSampler(
-            hi, n_chains_per_rank=n_chains_per_rank, machine_pow=1
+            hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
         )
-        mycb = None
     else:
         # default: MetropolisLocal
         print("Using Local sampler")
-        sa = nk.sampler.MetropolisLocal(hi_hi, n_chains_per_rank=n_chains_per_rank)
+        sa = nk.sampler.MetropolisLocal(hi_hi, n_chains_per_rank=args.n_chains_per_rank)
 
-    if args.hamiltonianDiagSampler:
+    if args.ham_diagsampler:
         print("Using Hamiltonian diagsampler")
         sa_diag = nk.sampler.MetropolisHamiltonian(
-            hi, ham, n_chains_per_rank=n_chains_per_rank, machine_pow=1
+            hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
         )
     return sa, sa_diag
 
 import optax
-def get_optimizer(lr, args):
-    op = optax.sgd(lr)
-    preconditioner = None,
+def get_optimizer(args):
+    lr_schedule = args.lr
+
+    if args.preconditioner:
+        print("Using SGD + Stochastic Reconfiguration")
+        op = optax.sgd(lr_schedule)
+        # if noisy:
+        #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
+        preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
+        # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
+    else:
+        print("Using Adam")
+        op = optax.adam(lr_schedule)
+        preconditioner = None
+
+    if args.sgd:
+        print("Using SGD")
+        op = optax.sgd(lr_schedule)
+        preconditioner = None
+
     return op, preconditioner
+
+def get_model_mixed(hi, args):
+    print(f"Model is {args.model}")
+    if args.model == "EPDO":
+        
+        kernel_size = (args.width,)
+        strides_size = (args.strides,)
+        dilation_size = (args.dilation,)
+        if "2D" in args.problem:
+            kernel_size = (args.width, args.width)
+            strides_size = (args.strides, args.strides)
+            dilation_size = (args.dilation, args.dilation)
+        ma = nkx.models.EPDO_(
+            hilbert=hi,
+            kernel_size=kernel_size,
+            strides=strides_size,
+            input_dilation=dilation_size,
+            kernel_dilation=dilation_size,
+            kraus_dim=args.kraus_dim,
+            param_dtype=args.dtype,
+        )
+    elif args.model == "NDM":
+        ma = nk.models.NDM(
+            alpha=args.alpha_ndm, 
+            beta=args.beta_ndm, 
+            use_visible_bias=args.use_visible_bias, 
+            use_hidden_bias=args.use_hidden_bias, 
+            use_ancilla_bias=args.use_ancilla_bias,
+            param_dtype=args.dtype)
+    return ma
+
 
 
 def get_filename(args):

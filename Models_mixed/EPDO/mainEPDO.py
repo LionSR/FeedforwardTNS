@@ -25,7 +25,7 @@ import flax
 import netket.nn as nknn
 
 
-from EPDO import EPDO_conv
+from epdo import EPDO_
 
 print(
     f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}",
@@ -661,7 +661,7 @@ if "2D" in problem:
     dilation_size = (dilation, dilation)
 
 
-ma = EPDO_conv(
+ma = EPDO_(
     hilbert=hi,
     kernel_size=kernel_size,
     strides=strides_size,

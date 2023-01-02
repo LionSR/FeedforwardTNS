@@ -30,7 +30,7 @@ from math import prod
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
-class _EPSConvFirstLayer(nn.Module):
+class _EPSFirstLayer(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
@@ -157,7 +157,7 @@ class _EPSConvFirstLayer(nn.Module):
         return out
 
 
-class EPSConvFirstLayer(_EPSConvFirstLayer):
+class EPSFirstLayer(_EPSFirstLayer):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -165,7 +165,7 @@ class EPSConvFirstLayer(_EPSConvFirstLayer):
         return False
 
 
-class EPSConvSharedFirstLayer(_EPSConvFirstLayer):
+class EPSSharedFirstLayer(_EPSFirstLayer):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -199,11 +199,11 @@ def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...])
         # broadcast 1
         x = 1
     if isinstance(x, int):
-        return (x,) * len(kernel_size)
+        return (x,) * len(kernel_size) # BUG
     return tuple(x)
 
 
-class _EPSConvMiddleLayer(nn.Module):
+class _EPSMiddleLayer(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
@@ -360,7 +360,7 @@ def contract_all_tensors_shared_2d(all_tensors, vecs):
     return vmap(vmap(contract_tensor, (None, 0)), (None, 0))(all_tensors, vecs)
 
 
-class EPSConvMiddleLayer(_EPSConvMiddleLayer):
+class EPSMiddleLayer(_EPSMiddleLayer):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -368,7 +368,7 @@ class EPSConvMiddleLayer(_EPSConvMiddleLayer):
         return False
 
 
-class EPSConvSharedMiddleLayer(_EPSConvMiddleLayer):
+class EPSSharedMiddleLayer(_EPSMiddleLayer):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -376,7 +376,7 @@ class EPSConvSharedMiddleLayer(_EPSConvMiddleLayer):
         return True
 
 
-class _EPSConvFinalLayer(nn.Module):
+class _EPSFinalLayer(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
@@ -490,7 +490,7 @@ class _EPSConvFinalLayer(nn.Module):
         return logpsi
 
 
-class EPSConvFinalLayer(_EPSConvFinalLayer):
+class EPSFinalLayer(_EPSFinalLayer):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -498,7 +498,7 @@ class EPSConvFinalLayer(_EPSConvFinalLayer):
         return False
 
 
-class EPSConvSharedFinalLayer(_EPSConvFinalLayer):
+class EPSSharedFinalLayer(_EPSFinalLayer):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property

@@ -9,62 +9,35 @@ import netket as nk
 import netketx as nkx
 import flax
 
-from get_utils import get_obs, get_ham, get_sampler, get_optimizer, get_variational_state, get_filename
+print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n",)
 
-print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n",)
+from get_utils import get_obs, get_ham, get_optimizer
+from get_utils import get_sampler_mixed
+from get_utils import get_model_mixed
+# from get_utils improt get_variational_state_mixed
 
-## Parameters
-import argparse
 
 ## Parser
-from args_parser_mixed import get_parser
-parser = get_parser()
+from args_parsers import get_parser_mixed
+parser = get_parser_mixed()
 args = parser.parse_args()
-print(args)
+print("## Arguments:\n", args, "\n\n")
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
+if args.dtype in ["complex64", np.complex64]:
+    args.dtype = np.complex64
+elif args.dtype in ["complex128", np.complex128]:
+    args.dtype = np.complex128
 
-### Hamiltonian 
-problem = args.problem
-N = args.N
-total_sz = args.totalsz
-pbc = args.pbc
-sign_rule = args.signrule
 
-### Variational state: EPDO
-width = args.width
-strides = args.strides
-dilation = args.dilation
-kraus_dim = args.kraus_dim
-sym = args.sym
-
-### Sampler
-n_samples = args.n_samples
-n_samples_diag = args.n_samples_diag
-n_chains = args.n_chains
-n_chains_per_rank = n_chains // nk.utils.mpi.n_nodes
-
-customSampler = args.custom
-hamiltonianSampler = args.hamiltonian
-hamiltonianDiagSampler = args.hamiltoniandiag
-exchangeSampler = args.exchange
-exactSampler = args.exact
-twolocaldiagSampler = args.twolocaldiag
-
-### Optimizer
-lr = args.lr
-n_iters = args.n_iters
-preconditioner = args.sr
-sgd = args.sgd
-diag_shift = args.diag_shift
-
+## Mode
 if args.entropy_mode:
-    print("entropy mode")
-    task = "entropy"
+    print("## Mode: entropy maximization")
+    task = "ENTROPY"
     monitor_finite_energy = False
     monitor_free_energy = False
     monitor_entropy = True
 elif args.beta_mode:
-    print("beta mode")
+    print("## Mode: FreeEnergy(Beta) minimization")
     task = "BETA"
     
     # monitor_entropy = args.monitor_entropy
@@ -80,7 +53,7 @@ elif args.beta_mode:
     multiplier = invT
     
 elif args.lamda_mode:
-    print("lamda mode")
+    print("## Mode: FreeEnergy(LAMDA) minimization")
     task = "LAMDA"
     lamda = args.lamda
     multiplier = lamda
@@ -97,37 +70,74 @@ elif args.lamda_mode:
         E = -args.energy
 
 elif args.energy_mode:
-    print("energy mode")
-    task = "energy"
+    print("## Mode: Energy minimization")
+    task = "ENERGY"
     monitor_finite_energy = False
     monitor_free_energy = False
     monitor_entropy = False
 
 
-### Problem
-ham, hi, lattice = get_ham(problem, N, args)
-hi_hi = nk.hilbert.DoubledHilbert(hi)
-print(ham)
+## Problem
+N = args.N
+problem = args.problem
 
+ham, hi, lattice = get_ham(args)
+hi_hi = nk.hilbert.DoubledHilbert(hi)
+
+print("## Problem: ", problem)
+print("### Hamiltonian: ",ham)
 if N <= 20:
     evals = nk.exact.lanczos_ed(ham, k=2, compute_eigenvectors=False)
-    print("eigenvalues with netket:", evals)
+    print("Eigenvalues with lanczos:", evals)
     exact_gs_energy = evals[0]
     print(f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}")
+print("Hilbert space: ", hi)
 
-### Observables
+
+## Observables
+print("\n\n### Observables:")
 obs = get_obs(problem, hi, lattice)
-print(obs)
+print(obs.keys())
 
-### Sampler
-sa, sa_diag = get_sampler(args)
+## Sampler
+print("\n\n## Samplers:")
+sa, sa_diag = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+print("Offdiagonal sampler: ", sa)
+print("Diagonal sampler: ", sa_diag)
 
-### Optimizer
-
+## Optimizer
+print("\n\n## Optimizers:")
 op, preconditioner = get_optimizer(args)
+print("Optimizer: ", op)
+print("Preconditioner: ", preconditioner)
 
 
-### Variational state: EPDO
+## Model
+print("\n\n## Models:")
 
-filename = get_filename(args)
+### EPDO
 
+ma = get_model_mixed(hi, args)
+print("Model: ", ma)
+## Variational state model
+print("\n\n## Variational State:")
+
+## Driver
+print("\n\n## VMC Driver:")
+n_iters = args.n_iters
+
+# filename = get_filename(args)
+
+print("\n\n## Before the optimization")
+
+print(f"\n\n### Testings gradients")
+
+print("\n\n## Optimization started")
+
+
+start = time.time()
+
+end = time.time()
+
+
+print("The calculation took", end - start, "seconds")

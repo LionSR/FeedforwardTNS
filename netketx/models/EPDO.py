@@ -30,7 +30,7 @@ from math import prod
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
-class _EPDO_conv(nn.Module):
+class _EPDO(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
@@ -185,6 +185,7 @@ class _EPDO_conv(nn.Module):
             return tensor[index.astype(int), :]
 
         if self.shared_weights:
+            # NOT SUPPORTED YET
             selected_tensors = vmap(select_tensor, (None, 0))(EPS, patches)
         else:
             if len(kernel_size) == 1:
@@ -225,7 +226,7 @@ class _EPDO_conv(nn.Module):
         return logpsi
 
 
-class EPDO_conv(_EPDO_conv):
+class EPDO(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property
@@ -233,7 +234,7 @@ class EPDO_conv(_EPDO_conv):
         return False
 
 
-class EPDO_conv_shared(_EPDO_conv):
+class EPDO_shared(_EPDO):
     """Convolution Module wrapping `lax.conv_general_dilated`."""
 
     @property

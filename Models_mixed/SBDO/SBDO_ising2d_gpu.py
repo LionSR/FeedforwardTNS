@@ -30,7 +30,7 @@ from mc_entropy import entropy_offdiagonal_sample
 
 import flax
 
-from EPDO import EPDO_conv
+from epdo import EPDO_
 
 
 L = 4
