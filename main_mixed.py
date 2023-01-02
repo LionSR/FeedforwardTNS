@@ -21,6 +21,7 @@ from args_parser_mixed import get_parser
 parser = get_parser()
 args = parser.parse_args()
 print(args)
+args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 
 ### Hamiltonian 
 problem = args.problem
@@ -64,7 +65,7 @@ if args.entropy_mode:
     monitor_entropy = True
 elif args.beta_mode:
     print("beta mode")
-    task = "invT"
+    task = "BETA"
     
     # monitor_entropy = args.monitor_entropy
     # monitor_free_energy = True
@@ -78,10 +79,9 @@ elif args.beta_mode:
         invT = args.tenbeta / 10.0
     multiplier = invT
     
-
 elif args.lamda_mode:
     print("lamda mode")
-    task = "lamda"
+    task = "LAMDA"
     lamda = args.lamda
     multiplier = lamda
     monitor_finite_energy = True
