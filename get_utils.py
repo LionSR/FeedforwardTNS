@@ -7,26 +7,31 @@ def get_ham(args):
     N = args.N
     problem = args.problem
     hi = nk.hilbert.Spin(s=1 / 2, N=N)
+    
     if problem == "niIsing1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         ham, hi = nkx.operator.quantum_ising(
             N, hx=args.hx, hz=args.hz, J=args.J, pbc=args.pbc
         )
+        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
     elif problem == "Ising1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
+        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Ising2D":
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
+        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Heis1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nk.operator.Heisenberg(
             hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J
         )
+        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.total_sz}J{args.J}N{args.N}"
     elif problem == "Heis2D":
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
@@ -34,12 +39,14 @@ def get_ham(args):
         ham = nk.operator.Heisenberg(
             hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J
         )
+        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.total_sz}J{args.J}N{args.N}"
     elif problem == "J1J21D":
         lattice = nk.graph.Square(N, max_neighbor_order=2)
         hi = nk.hilbert.Spin(s=1 / 2, total_sz=args.total_sz, N=lattice.n_nodes)
         ham = nk.operator.Heisenberg(
             hilbert=hi, graph=lattice, J=[1.0, 0.5], sign_rule=args.sign_rule
         )
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{args.J}h{args.h}N{args.N}"
     elif problem == "J1J22D":
         L = math.isqrt(N)
         lattice = nk.graph.Square(L, max_neighbor_order=2)
@@ -47,10 +54,12 @@ def get_ham(args):
         ham = nk.operator.Heisenberg(
             hilbert=hi, graph=lattice, J=[1.0, 0.5], sign_rule=args.sign_rule
         )
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{1.0}J2{0.5}N{args.N}"
     elif problem == "XY1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice)
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{args.J}N{args.N}"
     elif problem == "XY2D":
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
@@ -58,11 +67,13 @@ def get_ham(args):
         ham = nkx.operator.XY(
             hilbert=hi, graph=lattice, J=args.J
         )  # more interesting for -1.0
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{args.J}N{args.N}"
     elif problem == "CSL2D":
         L = math.isqrt(N)
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, args.total_sz)
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{1.0}N{args.N}"
 
-    return ham, hi, lattice
+    return ham, hi, lattice, ham_name
 
 
 from netket.operator.spin import sigmax, sigmay, sigmaz
@@ -126,6 +137,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     # TODO: add GPU sampler support by setting n_chains_per_rank to proper value
 
     sa_diag = None
+    
     N = lattice.n_nodes
     if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler")
@@ -142,42 +154,30 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
             d_max=2,
             machine_pow=1,
         )
+        sa_name = "CustomEx"
+        sa_diag_name = "DiagEx"
     elif args.custom_sampler:
         print("Using customized local sampler")
-        if nk.utils.mpi.n_nodes * 2 >= 16:
-            sa = nk.sampler.MetropolisSampler(
-                hi_hi,
-                nkx.sampler.rules.CustomLocalRule(),
+        sa = nk.sampler.MetropolisSampler(
+            hi_hi,
+            nkx.sampler.rules.CustomLocalRule(),
+            n_chains_per_rank=args.n_chains_per_rank,
+        )
+        sa_name = "CustomLocal"
+        if args.twolocal_diagsampler:
+            print("Using customized two local diag sampler")
+            sa_diag = nk.sampler.MetropolisSampler(
+                hi,
+                nkx.sampler.rules.TwoLocalRule(),
                 n_chains_per_rank=args.n_chains_per_rank,
+                machine_pow=1,
             )
-            if args.twolocal_diagsampler:
-                print("Using customized two local diag sampler")
-                sa_diag = nk.sampler.MetropolisSampler(
-                    hi,
-                    nkx.sampler.rules.TwoLocalRule(),
-                    n_chains_per_rank=args.n_chains_per_rank,
-                    machine_pow=1,
-                )
-            else:
-                sa_diag = nk.sampler.MetropolisLocal(
-                    hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
-                )
+            sa_diag_name = "DiagTwoLocal"
         else:
-            sa = nk.sampler.MetropolisSampler(
-                hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains=16
+            sa_diag = nk.sampler.MetropolisLocal(
+                hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
             )
-            if args.twolocal_diagsampler:
-                print("Using custom two local diag sampler")
-                sa_diag = nk.sampler.MetropolisSampler(
-                    hi,
-                    nkx.sampler.rules.TwoLocalRule(),
-                    n_chains_per_rank=args.n_chains_per_rank,
-                    machine_pow=1,
-                )
-            else:
-                sa_diag = nk.sampler.MetropolisLocal(
-                    hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
-                )
+            sa_diag_name = "DiagLocal"
     elif args.ham_sampler:
         print("Using Hamiltonian sampler")
         ham_left = nk.operator.LocalOperator(hi_hi, ham.operators, ham.acting_on)
@@ -194,6 +194,8 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_diag = nk.sampler.MetropolisHamiltonian(
             hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
         )
+        sa_name = "Ham"
+        sa_diag_name = "DiagHam"
     elif args.exact_sampler:
         print("Using exact sampler")
         sa = nk.sampler.ExactSampler(
@@ -202,17 +204,24 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_diag = nk.sampler.ExactSampler(
             hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
         )
+        sa_name = "Exact"
+        sa_diag_name = "DiagExact"
     else:
         # default: MetropolisLocal
         print("Using Local sampler")
         sa = nk.sampler.MetropolisLocal(hi_hi, n_chains_per_rank=args.n_chains_per_rank)
+        sa_name = "Local"
+        sa_diag_name = "DiagLocal"
 
     if args.ham_diagsampler:
         print("Using Hamiltonian diagsampler")
         sa_diag = nk.sampler.MetropolisHamiltonian(
             hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
         )
-    return sa, sa_diag
+        sa_diag_name = "SamplerLocal_DiagLocal"
+
+    sampler_name = f"{sa_name}{sa_diag_name}_nchains{args.n_chains}_ns{args.n_samples}_nsd{args.n_samples_diag}"
+    return sa, sa_diag, sampler_name
 
 
 import optax
@@ -228,17 +237,20 @@ def get_optimizer(args):
         #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
         preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
+        op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:
         print("Using Adam")
         op = optax.adam(lr_schedule)
         preconditioner = None
+        op_name = f"Adamlr{args.lr}"
 
     if args.sgd:
         print("Using SGD")
         op = optax.sgd(lr_schedule)
         preconditioner = None
+        op_name = f"SGDlr{args.lr}"
 
-    return op, preconditioner
+    return op, preconditioner, op_name
 
 
 def get_model_mixed(hi, args):
@@ -259,6 +271,7 @@ def get_model_mixed(hi, args):
             kraus_dim=args.kraus_dim,
             param_dtype=args.dtype,
         )
+        ma_name = f"{args.model}w{args.width}s{args.strides}d{args.dilation}kd{args.kraus_dim}"
     elif args.model == "NDM":
         ma = nk.models.NDM(
             alpha=args.alpha_ndm,
@@ -266,8 +279,8 @@ def get_model_mixed(hi, args):
             use_visible_bias=args.use_visible_bias,
             use_hidden_bias=args.use_hidden_bias,
             use_ancilla_bias=args.use_ancilla_bias,
-            # param_dtype=args.dtype
         )
+        ma_name = f"{args.model}a{args.alpha_ndm}b{args.beta_ndm}vb{args.use_visible_bias}hb{args.use_hidden_bias}ab{args.use_ancilla_bias}"
     elif args.model == "MPDO":
         if args.pbc:
             ma = nkx.models.MPDOPeriodic(
@@ -283,6 +296,7 @@ def get_model_mixed(hi, args):
                 kraus_dim=args.kraus_dim,
                 param_dtype=args.dtype,
             )
+        ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "SBDODiagonal":
         ma = nkx.models.SBDODiagonal(
             hilbert=hi,
@@ -291,17 +305,43 @@ def get_model_mixed(hi, args):
             kraus_dim=args.kraus_dim,
             param_dtype=args.dtype,
         )
+        ma_name = f"{args.model}ns{args.num_strings_sbdo_diag}bd{args.bond_dim_sbdo_diag}kd{args.kraus_dim}"
     # elif args.model == "SBDO":
-    return ma
+    return ma, ma_name
 
 
-def get_filename_mixed(args):
-    filename = "test"
-    # if args.beta_mode:
-    #     args.task = "BETA"
-    #     filename = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}sz{args.total_sz}N{args.N}_{args.task}{args.multiplier}_{args.model}width{args.width}strides{args.strides}dilation{args.dilation}krausdim{args.kraus_dim}sym{args.sym}_niters{args.n_iters}_lr{args.lr}_sr{args.preconditioner}diagshift{args.diag_shift}_sgd{args.sgd}_ns{args.n_samples}_nsd{args.n_samples_diag}_nchains{args.n_chains}_samplerCustom{args.custom_sampler}Ham{args.ham_sampler}Ex{args.exchange_sampler}"
-    # elif args.lamda_mode:
-    #     args.task = "LAMDA"
-    #     filename = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}sz{args.total_sz}N{args.N}_{args.task}{args.multiplier}_{args.model}width{args.width}strides{args.strides}dilation{args.dilation}krausdim{args.kraus_dim}sym{args.sym}_niters{args.n_iters}_lr{args.lr}_sr{args.preconditioner}diagshift{args.diag_shift}_sgd{args.sgd}_ns{args.n_samples}_nsd{args.n_samples_diag}_nchains{args.n_chains}_samplerCustom{args.custom_sampler}Ham{args.ham_sampler}Ex{args.exchange_sampler}"
+def get_mixed_task_name(args):
+    if args.entropy_mode:
+        print("## Mode: entropy maximization")
+        task_name = "ENTROPY"
+    elif args.beta_mode:
+        print("## Mode: FreeEnergy(Beta) minimization")
+        if args.hundredbeta > 0:
+            args.multiplier = args.hundredbeta / 100.0
+        else:
+            args.multiplier = args.tenbeta / 10.0
+        task_name = f"BETA{args.multiplier}"
+    elif args.lamda_mode:
+        print("## Mode: FreeEnergy(LAMDA) minimization")
+        args.multiplier = args.lamda
+        if args.ten_energy_density >= 0:
+            args.E_density = -args.ten_energy_density / 10.0
+            args.E = -args.ten_energy_density / 10.0 * args.N
+        else:
+            args.E_density = -args.energy / args.N
+            args.E = -args.energy
+        task_name = f"modeLAMDA{args.multiplier}Edensity{args.E_density}"
+    elif args.energy_mode:
+        print("## Mode: Energy minimization")
+        task_name = "ENERGY"
 
-    return filename
+    return args, task_name
+
+import os
+def ensure_dir(filename):
+    dirname = os.path.dirname(filename)
+    if dirname:
+        try:
+            os.makedirs(dirname)
+        except OSError:
+            pass
