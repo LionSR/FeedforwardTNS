@@ -176,17 +176,18 @@ print("gs: ", gs)
 # filename
 
 # filename = get_filename_mixed(args)
-DirName = f"Ham{ham_name}"
+DirName = f"{ham_name}"
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
-fullfilename = f"Ham{ham_name}/{filename}"
+# fullfilename = f"{DirName}/Data/{filename}"
+fullfilename = f"Data/{filename}"
 ensure_dir(fullfilename)
 
 print("\n\n## Optimization started\n")
 start = time.time()
+
 # log = nk.logging.RuntimeLog()
 # gs.run(n_iters, out=log, obs=obs)
-
 
 gs.run(
     args.n_iters,
