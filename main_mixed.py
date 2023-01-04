@@ -66,7 +66,7 @@ print("Hilbert space: ", hi)
 
 ## Observables
 print("\n\n### Observables:")
-obs = get_obs(problem, hi, lattice)
+obs = get_obs(problem, ham, hi, lattice)
 print(obs.keys())
 
 ## Sampler

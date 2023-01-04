@@ -79,7 +79,7 @@ def get_ham(args):
 from netket.operator.spin import sigmax, sigmay, sigmaz
 
 
-def get_obs(problem, hi, lattice):
+def get_obs(problem, ham, hi, lattice):
     N = lattice.n_nodes
     mx_tot = sum([sigmax(hi, i) for i in range(N)])
     my_tot = sum([sigmay(hi, i) for i in range(N)])
@@ -108,6 +108,7 @@ def get_obs(problem, hi, lattice):
             "corrxx": corrxx,
             "corryy": corryy,
             "corrzz": corrzz,
+            "Energy": ham,
         }
     elif problem in ["Heis1D", "Heis2D", "CSL2D", "J1J22D", "J1J21D"]:
         obs = {
@@ -120,6 +121,7 @@ def get_obs(problem, hi, lattice):
             "corrxx": corrxx,
             "corryy": corryy,
             "corrzz": corrzz,
+            "Energy": ham,
         }
     else:
         obs = {
@@ -129,6 +131,7 @@ def get_obs(problem, hi, lattice):
             "mz_tot_sign": mz_tot_sign,
             "corrxx": corrxx,
             "corrzz": corrzz,
+            "Energy": ham,
         }
     return obs
 
