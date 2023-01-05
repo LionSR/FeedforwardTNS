@@ -7,8 +7,9 @@ import matplotlib.pyplot as plt
 
 
 def observables_min(dirName, filename, invT, k=3):
-    data = json.load(open(f"{dirName}/Data/{filename}.log"))
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    # data = json.load(open(f"{dirName}/Data/{filename}.log"))
+    data = json.load(open(f"Data/{filename}.log"))
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     print("R_hat^max=", np.max(R_hat_NDM))
     goodIndices = R_hat_NDM < 1.1
 
@@ -23,13 +24,13 @@ def observables_min(dirName, filename, invT, k=3):
     )[goodIndices]
 
     energy_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Mean"]["real"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Mean"]["real"]]
     )[goodIndices]
     energy_sigma_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Sigma"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Sigma"]]
     )[goodIndices]
     energy_var_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Variance"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Variance"]]
     )[goodIndices]
 
     mx_tot_NDM = np.array(
@@ -88,8 +89,9 @@ def observables_min(dirName, filename, invT, k=3):
 
 
 def observables_XY2D_min(dirName, filename, k=3):
-    data = json.load(open(f"{dirName}/Data/{filename}.log"))
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    # data = json.load(open(f"{dirName}/Data/{filename}.log"))
+    data = json.load(open(f"Data/{filename}.log"))
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     print("R_hat^max=", np.max(R_hat_NDM))
     goodIndices = R_hat_NDM < 1.1
 
@@ -103,7 +105,7 @@ def observables_XY2D_min(dirName, filename, k=3):
         [np.Inf if v is None else v for v in data["Entropy"]["Variance"]]
     )[goodIndices]
 
-    energy_NDM = np.array(data["energy"]["Mean"]["real"])[goodIndices]
+    energy_NDM = np.array(data["Energy"]["Mean"]["real"])[goodIndices]
 
     mx_tot_NDM = np.array(
         [np.Inf if v is None else v for v in data["mx_tot"]["Mean"]["real"]]
@@ -156,8 +158,9 @@ def observables_XY2D_min(dirName, filename, k=3):
 
 
 def observables_last(dirName, filename, k=3):
-    data = json.load(open(f"{dirName}/Data/{filename}.log"))
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    # data = json.load(open(f"{dirName}/Data/{filename}.log"))
+    data = json.load(open(f"Data/{filename}.log"))
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     print("R_hat^max=", np.max(R_hat_NDM))
     goodIndices = R_hat_NDM < 1.1
 
@@ -172,13 +175,13 @@ def observables_last(dirName, filename, k=3):
     )[goodIndices]
 
     energy_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Mean"]["real"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Mean"]["real"]]
     )[goodIndices]
     energy_sigma_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Sigma"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Sigma"]]
     )[goodIndices]
     energy_var_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Variance"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Variance"]]
     )[goodIndices]
 
     mx_tot_NDM = np.array(
@@ -234,8 +237,9 @@ def observables_last(dirName, filename, k=3):
 
 
 def observables_Heis2D_last(dirName, filename, k=3):
-    data = json.load(open(f"{dirName}/Data/{filename}.log"))
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    # data = json.load(open(f"{dirName}/Data/{filename}.log"))
+    data = json.load(open(f"Data/{filename}.log"))
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     goodIndices = R_hat_NDM < 1.1
 
     entropy_NDM = np.array(
@@ -249,13 +253,13 @@ def observables_Heis2D_last(dirName, filename, k=3):
     )[goodIndices]
 
     energy_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Mean"]["real"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Mean"]["real"]]
     )[goodIndices]
     energy_sigma_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Sigma"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Sigma"]]
     )[goodIndices]
     energy_var_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Variance"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Variance"]]
     )[goodIndices]
 
     corrxx_NDM = np.array(
@@ -422,8 +426,9 @@ def observables_Heis2D_last(dirName, filename, k=3):
 
 
 def observables_Heis2D_last_old(dirName, filename, k=3):
-    data = json.load(open(f"{dirName}/Data/{filename}.log"))
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    # data = json.load(open(f"{dirName}/Data/{filename}.log"))
+    data = json.load(open(f"Data/{filename}.log"))
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     goodIndices = R_hat_NDM < 1.1
 
     entropy_NDM = np.array(
@@ -437,13 +442,13 @@ def observables_Heis2D_last_old(dirName, filename, k=3):
     )[goodIndices]
 
     energy_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Mean"]["real"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Mean"]["real"]]
     )[goodIndices]
     energy_sigma_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Sigma"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Sigma"]]
     )[goodIndices]
     energy_var_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Variance"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Variance"]]
     )[goodIndices]
 
     corrxx_NDM = np.array(
@@ -563,8 +568,9 @@ def observables_Heis2D_last_old(dirName, filename, k=3):
 
 
 def observables_Heis2D_last_oldold(dirName, filename, k=3):
-    data = json.load(open(f"{dirName}/Data/{filename}.log"))
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    # data = json.load(open(f"{dirName}/Data/{filename}.log"))
+    data = json.load(open(f"Data/{filename}.log"))
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     goodIndices = R_hat_NDM < 1.1
 
     entropy_NDM = np.array(
@@ -578,13 +584,13 @@ def observables_Heis2D_last_oldold(dirName, filename, k=3):
     )[goodIndices]
 
     energy_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Mean"]["real"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Mean"]["real"]]
     )[goodIndices]
     energy_sigma_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Sigma"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Sigma"]]
     )[goodIndices]
     energy_var_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Variance"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Variance"]]
     )[goodIndices]
 
     mx_tot_NDM = np.array(
@@ -660,8 +666,9 @@ def observables_Heis2D_last_oldold(dirName, filename, k=3):
 
 
 def observables_XY2D_last(dirName, filename, k=3):
-    data = json.load(open(f"{dirName}/Data/{filename}.log"))
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    # data = json.load(open(f"{dirName}/Data/{filename}.log"))
+    data = json.load(open(f"Data/{filename}.log"))
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     print("R_hat^max=", np.max(R_hat_NDM))
     goodIndices = R_hat_NDM < 1.1
 
@@ -675,12 +682,12 @@ def observables_XY2D_last(dirName, filename, k=3):
         [np.Inf if v is None else v for v in data["Entropy"]["Variance"]]
     )[goodIndices]
 
-    energy_NDM = np.array(data["energy"]["Mean"]["real"])[goodIndices]
+    energy_NDM = np.array(data["Energy"]["Mean"]["real"])[goodIndices]
     energy_sigma_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Sigma"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Sigma"]]
     )[goodIndices]
     energy_var_NDM = np.array(
-        [np.Inf if v is None else v for v in data["energy"]["Variance"]]
+        [np.Inf if v is None else v for v in data["Energy"]["Variance"]]
     )[goodIndices]
 
     mx_tot_NDM = np.array(
@@ -941,8 +948,8 @@ def plot_optimization(invT, show=False):
     title_str = f"{problem}(N={N}, $J$={J}, $h_x$={hx}, $h_z$={hz}, $\\beta$={invT}), RBM(sr={preconditioner}, alpha={alpha}, beta={beta})"
 
     data = json.load(open(f"Data/{filename}.log"))
-    iters_NDM = np.array(data["energy"]["iters"])
-    energy_NDM = np.array(data["energy"]["Mean"]["real"])
+    iters_NDM = np.array(data["Energy"]["iters"])
+    energy_NDM = np.array(data["Energy"]["Mean"]["real"])
     mz_tot_NDM = np.array(data["mz_tot"]["Mean"]["real"])
     # mx_tot_NDM = np.array(data['mx_tot']["Mean"]["real"])
     mx_tot_NDM = np.array(
@@ -951,7 +958,7 @@ def plot_optimization(invT, show=False):
     freeEnergy_NDM = np.array(
         [np.Inf if v is None else v for v in data["FreeEnergy"]["value"]]
     )
-    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["energy"]["R_hat"]])
+    R_hat_NDM = np.array([np.Inf if v is None else v for v in data["Energy"]["R_hat"]])
     entropy_NDM = -freeEnergy_NDM + invT * energy_NDM
 
     title_str = f"{problem}(N={N}, $\\beta$={invT}), RBM(sr={preconditioner}, alpha={alpha}, beta={beta})"

@@ -269,6 +269,7 @@ def get_model_mixed(hi, args):
             hilbert=hi,
             kernel_size=kernel_size,
             strides=strides_size,
+            padding="SAME",
             input_dilation=dilation_size,
             kernel_dilation=dilation_size,
             kraus_dim=args.kraus_dim,
