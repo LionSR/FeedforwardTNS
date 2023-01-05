@@ -137,7 +137,8 @@ class MPSPeriodic(nn.Module):
             return jnp.trace(edge)
 
         ψ = jax.vmap(trace_mps)(qn_x)
-
+        # ψ = ψ.astype(jnp.complex64)
+        ψ = ψ.astype(jnp.complex128)
         return jnp.log(ψ)
 
 
@@ -184,6 +185,7 @@ class MPSOpen(nn.Module):
             + iden_LRtensors
         )
 
+
         # determine shape of unit cell
         if self.diag:
             unit_cell_shape = (L - 2, d, D)
@@ -208,7 +210,7 @@ class MPSOpen(nn.Module):
             + iden_tensors
         )
 
-    @nn.compact
+    
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
@@ -220,14 +222,14 @@ class MPSOpen(nn.Module):
         else:
             middle_tensors = self.middle_tensors
 
-        # all_tensors = jnp.tile(middle_tensors, (1, 1, 1, 1))
+        # middle_tensors = jnp.tile(middle_tensors, (1, 1, 1, 1))
         left_tensors = self.left_tensors
         right_tensors = self.right_tensors
 
         # transform input to indices
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
+        x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
@@ -256,10 +258,13 @@ class MPSOpen(nn.Module):
                 return edge, None
 
             edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
-            edge = right_tensors[qn[-1], :] @ edge
-            return edge
+            psi = right_tensors[qn[-1], :] @ edge
+            # psi = jnp.dot(right_tensors[qn[-1], :], edge)
+            # edge = edge @ right_tensors[qn[-1], :]
+            return psi
 
         ψ = jax.vmap(trace_mps)(qn_x)
+        ψ = ψ.astype(jnp.complex128)
         return jnp.log(ψ)
 
 
@@ -344,6 +349,6 @@ class MPSDiagonal(nn.Module):
 
         # selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_x)
         # ψ = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
-        ψ = vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
+        ψ = jax.vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
 
         return jnp.log(ψ)
