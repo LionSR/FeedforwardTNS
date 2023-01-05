@@ -265,11 +265,15 @@ def get_model_mixed(hi, args):
             kernel_size = (args.width, args.width)
             strides_size = (args.strides, args.strides)
             dilation_size = (args.dilation, args.dilation)
+        if args.pbc:
+            padding="CIRCULAR"
+        else:
+            padding="SAME"
         ma = nkx.models.EPDO(
             hilbert=hi,
             kernel_size=kernel_size,
             strides=strides_size,
-            padding="SAME",
+            padding=padding,
             input_dilation=dilation_size,
             kernel_dilation=dilation_size,
             kraus_dim=args.kraus_dim,
