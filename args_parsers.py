@@ -109,7 +109,7 @@ def get_parser_mixed():
     group.add_argument(
         "--dtype",
         type=str,
-        default="complex64",
+        default="float64",
         choices=["float32", "float64", "complex64", "complex128"],
         help="parameter data type",
     )
