@@ -54,7 +54,8 @@ class _EPDO(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
-        D = self.kraus_dim
+        # D = self.kraus_dim
+        Χ = self.kraus_dim
 
         if isinstance(self.kernel_size, int):
             raise TypeError(
@@ -137,12 +138,14 @@ class _EPDO(nn.Module):
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), D)
+            # EPS_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), Χ) #?
+            EPS_shape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)), Χ)
 
-        initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
-        EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
-        # if real
-        # EPS = jnp.real(EPS)+0j
+        
+        # initializer = normal(stddev=0.1 / jnp.sqrt(d ** (prod(kernel_size))*Χ))
+        # EPS = self.param("EPDO", initializer, EPS_shape, self.param_dtype)
+        EPS = self.param("EPDO", self.kernel_init, EPS_shape, self.param_dtype)
+
 
         patches_r = lax.conv_general_dilated_patches(
             xr_indices,
