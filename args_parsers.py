@@ -404,6 +404,25 @@ def get_parser_mixed():
         dest="twolocal_diagsampler",
         help="Using two local diagnoal sampler",
     )
+    ## VQS parameters
+    group = parser.add_argument_group("variational quantum state parameters")
+    group.add_argument(
+        "--chunk_size",
+        required=False,
+        type=int,
+        default=4096,
+        dest="chunk_size",
+        help="chunk_size",
+    )
+    group.add_argument(
+        "--chunk_size_diag",
+        required=False,
+        type=int,
+        default=2048,
+        dest="chunk_size_diag",
+        help="chunk_size_diag",
+    )
+    
 
     ## Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
@@ -446,6 +465,14 @@ def get_parser_mixed():
         default=0.01,
         dest="diag_shift",
         help="diag_shift in the stochastic reconfiguration",
+    )
+    group.add_argument(
+        "--cpu",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=True,
+        dest="cpu",
+        help="cpu(true) or gpu(false)",
     )
 
     return parser

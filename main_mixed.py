@@ -1,7 +1,19 @@
+## Parser
+from args_parsers import get_parser_mixed
+parser = get_parser_mixed()
+args = parser.parse_args()
+print("## Arguments:\n", args, "\n\n")
+
+
 import os, json, time
-
-os.environ["JAX_PLATFORM_NAME"] = "cpu"
-
+if args.cpu:
+    os.environ["JAX_PLATFORM_NAME"] = "cpu"
+else:
+    from mpi4py import MPI
+    rank = MPI.COMM_WORLD.Get_rank()
+    os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
+    os.environ["JAX_PLATFORM_NAME"] = "gpu"
+    
 import numpy as np
 import math
 
@@ -10,9 +22,8 @@ import netket as nk
 import netketx as nkx
 import flax
 
-print(
-    f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n",
-)
+print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
+# print(f"{rank} -> {jax.devices()}")
 
 from get_utils import (
     get_obs,
@@ -24,15 +35,8 @@ from get_utils import (
     ensure_dir
 )
 
-# from get_utils improt get_variational_state_mixed
-
 
 ## Parser
-from args_parsers import get_parser_mixed
-
-parser = get_parser_mixed()
-args = parser.parse_args()
-print("## Arguments:\n", args, "\n\n")
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 if args.dtype in ["complex64", np.complex64]:
     args.dtype = np.complex64
@@ -93,12 +97,22 @@ print("Model: ", ma)
 
 ## Variational state model
 print("\n\n## Variational State:")
+
+if args.cpu:
+    n_discard_per_chain= args.n_samples // 10
+    n_discard_per_chain_diag = args.n_samples_diag // 10
+else:
+    n_discard_per_chain = 20
+    n_discard_per_chain_diag = 20
+
 vs = nkx.vqs.MCMixedState(
     sampler=sa,
     model=ma,
     sampler_diag=sa_diag,
     n_samples=args.n_samples,
     n_samples_diag=args.n_samples_diag,
+    n_discard_per_chain=n_discard_per_chain,
+    n_discard_per_chain_diag=n_discard_per_chain_diag
 )
 print("Offdiagonal vqs:\n", vs)
 print("Diagonal vqs:\n", vs.diagonal)
