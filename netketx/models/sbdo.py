@@ -13,6 +13,7 @@ from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class SBDODiagonal(nn.Module):
@@ -107,5 +108,6 @@ class SBDODiagonal(nn.Module):
             return jnp.sum(edge)
 
         ρ = jax.vmap(jax.vmap(trace_mpdo), (0, None))(contracted_tensors, edges)
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         log_ρ = jnp.sum(jnp.log(ρ), axis=0)
         return log_ρ

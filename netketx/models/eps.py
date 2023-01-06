@@ -6,6 +6,7 @@ from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import AbstractHilbert
+from netket.jax import dtype_complex
 
 import math
 
@@ -160,6 +161,9 @@ class _EPS(nn.Module):
 
         if self.shared_weights:
             out = vmap(select_tensor, (None, 0))(EPS, patches)
+            # not supported yet?
+            out = out.astype(dtype_complex(self.param_dtype))
+            logpsi = jnp.sum(jnp.log(out), axis=-1)
         else:
             if len(kernel_size) == 1:
 
@@ -167,6 +171,7 @@ class _EPS(nn.Module):
                     return vmap(select_tensor)(all_tensors, indices)
 
                 out = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
+                out = out.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(out), axis=-1)
             elif len(kernel_size) == 2:
 
@@ -176,6 +181,7 @@ class _EPS(nn.Module):
                     )
 
                 out = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
+                out = out.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
 
         return logpsi

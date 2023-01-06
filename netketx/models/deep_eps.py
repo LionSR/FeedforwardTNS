@@ -7,6 +7,7 @@ from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import AbstractHilbert
+from netket.jax import dtype_complex
 
 import math
 
@@ -70,6 +71,17 @@ class _EPSFirstLayer(nn.Module):
             )
         else:
             kernel_size = tuple(self.kernel_size)
+
+        def maybe_broadcast(
+            x: Optional[Union[int, Sequence[int]]]
+        ) -> (Tuple[int, ...]):
+            if x is None:
+                # backward compatibility with using None as sentinel for
+                # broadcast 1
+                x = 1
+            if isinstance(x, int):
+                return (x,) * len(kernel_size)  # BUG
+            return tuple(x)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
@@ -193,16 +205,6 @@ def select_all_tensors_2d(all_tensors, indices):
     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
 
-def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
-    if x is None:
-        # backward compatibility with using None as sentinel for
-        # broadcast 1
-        x = 1
-    if isinstance(x, int):
-        return (x,) * len(kernel_size)  # BUG
-    return tuple(x)
-
-
 class _EPSMiddleLayer(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
@@ -245,6 +247,18 @@ class _EPSMiddleLayer(nn.Module):
             kernel_size = tuple(self.kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
+
+        def maybe_broadcast(
+            x: Optional[Union[int, Sequence[int]]]
+        ) -> (Tuple[int, ...]):
+            if x is None:
+                # backward compatibility with using None as sentinel for
+                # broadcast 1
+                x = 1
+            if isinstance(x, int):
+                return (x,) * len(kernel_size)  # BUG
+            return tuple(x)
+
         strides = maybe_broadcast(self.strides)
         input_dilation = maybe_broadcast(self.input_dilation)
         kernel_dilation = maybe_broadcast(self.kernel_dilation)
@@ -404,6 +418,17 @@ class _EPSFinalLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
 
+        def maybe_broadcast(
+            x: Optional[Union[int, Sequence[int]]]
+        ) -> (Tuple[int, ...]):
+            if x is None:
+                # backward compatibility with using None as sentinel for
+                # broadcast 1
+                x = 1
+            if isinstance(x, int):
+                return (x,) * len(kernel_size)  # BUG
+            return tuple(x)
+
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
         input_dilation = maybe_broadcast(self.input_dilation)
@@ -475,16 +500,20 @@ class _EPSFinalLayer(nn.Module):
         if self.shared_weights:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS, patches)
+                out = out.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(out), axis=-1)
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS, patches)
+                out = out.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
         else:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_1d, (None, 0))(EPS, patches)
+                out = out.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(out), axis=-1)
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_2d, (None, 0))(EPS, patches)
+                out = out.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
 
         return logpsi

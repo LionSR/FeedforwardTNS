@@ -12,6 +12,7 @@ from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class MPSPeriodic(nn.Module):
@@ -136,7 +137,7 @@ class MPSPeriodic(nn.Module):
             return jnp.trace(edge)
 
         ψ = jax.vmap(trace_mps)(qn_x)
-
+        ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)
 
 
@@ -258,6 +259,7 @@ class MPSOpen(nn.Module):
             return edge
 
         ψ = jax.vmap(trace_mps)(qn_x)
+        ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)
 
 
@@ -342,6 +344,6 @@ class MPSDiagonal(nn.Module):
 
         # selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_x)
         # ψ = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
-        ψ = vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
-
+        ψ = jax.vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
+        ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)

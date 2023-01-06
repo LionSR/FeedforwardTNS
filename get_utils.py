@@ -7,13 +7,15 @@ def get_ham(args):
     N = args.N
     problem = args.problem
     hi = nk.hilbert.Spin(s=1 / 2, N=N)
-    
+
     if problem == "niIsing1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         ham, hi = nkx.operator.quantum_ising(
             N, hx=args.hx, hz=args.hz, J=args.J, pbc=args.pbc
         )
-        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
+        ham_name = (
+            f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
+        )
     elif problem == "Ising1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
@@ -54,7 +56,9 @@ def get_ham(args):
         ham = nk.operator.Heisenberg(
             hilbert=hi, graph=lattice, J=[1.0, 0.5], sign_rule=args.sign_rule
         )
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{1.0}J2{0.5}N{args.N}"
+        ham_name = (
+            f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{1.0}J2{0.5}N{args.N}"
+        )
     elif problem == "XY1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
@@ -140,7 +144,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     # TODO: add GPU sampler support by setting n_chains_per_rank to proper value
 
     sa_diag = None
-    
+
     N = lattice.n_nodes
     if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler")
@@ -230,20 +234,19 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
 import optax
 
 
-def get_optimizer(args):    
+def get_optimizer(args):
     if args.use_scheduler:
         print(args.n_iters // 2)
         modulus_schedule = optax.warmup_cosine_decay_schedule(
-            init_value=args.lr*0.1,
+            init_value=args.lr * 0.1,
             peak_value=args.lr,
             warmup_steps=20,
             decay_steps=args.n_iters // 2,
-            end_value=args.lr*0.1,
+            end_value=args.lr * 0.1,
         )
         lr_schedule = modulus_schedule
     else:
         lr_schedule = args.lr
-    
 
     if args.preconditioner:
         print("Using SGD + Stochastic Reconfiguration")
@@ -278,9 +281,9 @@ def get_model_mixed(hi, args):
             strides_size = (args.strides, args.strides)
             dilation_size = (args.dilation, args.dilation)
         if args.pbc:
-            padding="CIRCULAR"
+            padding = "CIRCULAR"
         else:
-            padding="SAME"
+            padding = "SAME"
         ma = nkx.models.EPDO(
             hilbert=hi,
             kernel_size=kernel_size,
@@ -357,7 +360,10 @@ def get_mixed_task_name(args):
 
     return args, task_name
 
+
 import os
+
+
 def ensure_dir(filename):
     dirname = os.path.dirname(filename)
     if dirname:

@@ -12,6 +12,7 @@ from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class MPDOPeriodic(nn.Module):
@@ -127,6 +128,7 @@ class MPDOPeriodic(nn.Module):
 
         # ρ = jax.vmap(trace_mpdo, (None, 0))(all_tensors, qn_x)
         ρ = jax.vmap(trace_mpdo)(qn_x)
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ρ)
 
 
@@ -246,7 +248,7 @@ class MPDOPeriodic_triangle(nn.Module):
 
         # ρ = jax.vmap(trace_mpdo, (None, 0))(all_tensors, qn)
         ρ = jax.vmap(trace_mpdo)(qn_x)
-
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ρ)
 
 
@@ -378,7 +380,7 @@ class MPDOOpen(nn.Module):
 
         # ρ = jax.vmap(trace_mpdo, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
         ρ = jax.vmap(trace_mpdo)(qn_x)
-
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ρ)
 
 
@@ -510,7 +512,7 @@ class MPDOOpen_triangle(nn.Module):
 
         # ρ = jax.vmap(trace_mpdo, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
         ρ = jax.vmap(trace_mpdo)(qn_x)
-
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ρ)
 
 
@@ -579,12 +581,11 @@ class MPDODiagonal(nn.Module):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(tensors, (self._L // self._symperiod, 1, 1, 1))
 
-        if len(x.shape) == 1:  # batch size is one
+        x_shape = x.shape
+        if len(x_shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def trace_mpdo(qn):
@@ -606,4 +607,5 @@ class MPDODiagonal(nn.Module):
             return jnp.sum(edge)
 
         ρ = jax.vmap(trace_mpdo)(qn_x)
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ρ)

@@ -2,6 +2,7 @@ import numpy as np
 import json, time
 
 import matplotlib.pyplot as plt
+
 plt.rcParams["savefig.dpi"] = 300
 plt.rcParams["figure.dpi"] = 300
 plt.rcParams["font.size"] = 12
@@ -36,7 +37,7 @@ def dict_tree_arrays_to_dict_tree_means(dict_tree_arrays, k):
         if isinstance(value, dict):
             # If the value is a dictionary, recursively convert it to a dictionary of means
             dict_tree_means[key] = dict_tree_arrays_to_dict_tree_means(value, k)
-        elif key != 'iters':
+        elif key != "iters":
             # If the value is not a dictionary, calculate the mean of the last k elements
             dict_tree_means[key] = np.mean(value[-k:])
     return dict_tree_means
@@ -58,125 +59,251 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
             main_dict_tree[key] = deepcopy(value)
 
 
-def plot_optimization(data, N, title_str='', filename_saveto=None):
-    
+def plot_optimization(data, N, title_str="", filename_saveto=None):
+
     fig, axs = plt.subplots(3, 2, figsize=(9, 8))
     fig.suptitle(title_str)
     alpha = 0.7
-    
+
     ax = axs[0, 0]
     ax.plot(
-        data['FreeEnergy(Beta)']['iters'],data['FreeEnergy(Beta)']['value'] / N,
-        color="black", alpha=alpha, linestyle="-"
+        data["FreeEnergy(Beta)"]["iters"],
+        data["FreeEnergy(Beta)"]["value"] / N,
+        color="black",
+        alpha=alpha,
+        linestyle="-",
     )
     ax.set_ylabel(r"$\beta F(\rho)/N$")
 
     ax = axs[1, 0]
     ax.plot(
-        data['Entropy']['iters'],data['Entropy']['Mean'] / N,
-        color="orange", alpha=alpha, linestyle="-"
+        data["Entropy"]["iters"],
+        data["Entropy"]["Mean"] / N,
+        color="orange",
+        alpha=alpha,
+        linestyle="-",
     )
     ax.set_ylabel(r"$S(\rho)/N$")
     ax.set_xlabel("Iterations")
 
     ax = axs[2, 0]
     ax.plot(
-        data['Energy']['iters'],data['Energy']['Mean']['real'] / N,
-        color='blue', alpha=alpha, linestyle="-"
+        data["Energy"]["iters"],
+        data["Energy"]["Mean"]["real"] / N,
+        color="blue",
+        alpha=alpha,
+        linestyle="-",
     )
-    ax.set_ylabel(r'$\langle H \rangle/N$')
+    ax.set_ylabel(r"$\langle H \rangle/N$")
     ax.set_xlabel("Iterations")
 
     ax = axs[0, 1]
     ax.plot(
-        data['mx_tot']['iters'], data['mx_tot']['Mean']['real'] / N,
-        color="red", alpha=alpha, linestyle="-", label="$m_x/N$"
+        data["mx_tot"]["iters"],
+        data["mx_tot"]["Mean"]["real"] / N,
+        color="red",
+        alpha=alpha,
+        linestyle="-",
+        label="$m_x/N$",
     )
     ax.plot(
-        data['mz_tot']['iters'], data['mz_tot']['Mean']['real'] / N,
-        color="green", alpha=alpha, linestyle="-", label="$m_z/N$"
+        data["mz_tot"]["iters"],
+        data["mz_tot"]["Mean"]["real"] / N,
+        color="green",
+        alpha=alpha,
+        linestyle="-",
+        label="$m_z/N$",
     )
     ax.set_ylabel(r"Observables")
     ax.legend()
 
     ax = axs[1, 1]
     ax.plot(
-        data['Energy']['iters'], data["Energy"]['R_hat'],
-        color="grey", marker="s", markersize=1, alpha=alpha, linestyle="None",
+        data["Energy"]["iters"],
+        data["Energy"]["R_hat"],
+        color="grey",
+        marker="s",
+        markersize=1,
+        alpha=alpha,
+        linestyle="None",
     )
     ax.set_ylabel(r"$R_{hat}$")
     ax.set_xlabel("Iterations")
 
     ax = axs[2, 1]
     ax.plot(
-        data['acceptance']['iters'], data['acceptance']['value'],
-        color='purple', alpha=alpha, linestyle="-", label="$\\rho_{ss'}$"
+        data["acceptance"]["iters"],
+        data["acceptance"]["value"],
+        color="purple",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\rho_{ss'}$",
     )
     ax.plot(
-        data['acceptance_diag']['iters'], data['acceptance_diag']['value'],
-        color='brown', alpha=alpha, linestyle="-", label="$\\rho_s$"
+        data["acceptance_diag"]["iters"],
+        data["acceptance_diag"]["value"],
+        color="brown",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\rho_s$",
     )
-    ax.set_ylabel(r'Acceptance ratios')
-    ax.set_xlabel('Iterations')
+    ax.set_ylabel(r"Acceptance ratios")
+    ax.set_xlabel("Iterations")
     ax.legend()
 
     plt.tight_layout()
-    
+
     if filename_saveto is not None:
         plt.savefig(f"Figs/{filename_saveto}.pdf")
-        
-        
-        
+
+
 def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=None):
-    N = data_vqs['N']
-    N_exact = data_exact['N']
-    vqs_name = data_vqs['name']
-    
+    N = data_vqs["N"]
+    N_exact = data_exact["N"]
+    vqs_name = data_vqs["name"]
+
     fig, axs = plt.subplots(2, 2, figsize=(10, 6))
     fig.suptitle(f"{title_str}")
 
     ax = axs[0, 0]
-    ax.errorbar(data_vqs['beta'], data_vqs['Energy']['Mean']['real']/N, yerr=data_vqs['Energy']['Sigma']/N, color='blue', marker='s',alpha=0.5, linestyle="None", label=vqs_name)
+    ax.errorbar(
+        data_vqs["beta"],
+        data_vqs["Energy"]["Mean"]["real"] / N,
+        yerr=data_vqs["Energy"]["Sigma"] / N,
+        color="blue",
+        marker="s",
+        alpha=0.5,
+        linestyle="None",
+        label=vqs_name,
+    )
     if data_exact is not None:
-        ax.plot(data_exact['beta'], data_exact['energy']/N_exact, color='blue',alpha=0.5, linestyle="-", label=f'ED($N$={N_exact})')
-    ax.set_xlim([0,np.max(data_vqs['beta'])])
-    ax.set_ylabel(r'$\langle H \rangle/N$') # ax.set_xlabel(r'$\beta$')
-    ax.axhline(y=Egs_exact/N, xmin=0, xmax=data_vqs['beta'][-1], linewidth=2, color='black', label=f'GS($N$={N})')
+        ax.plot(
+            data_exact["beta"],
+            data_exact["energy"] / N_exact,
+            color="blue",
+            alpha=0.5,
+            linestyle="-",
+            label=f"ED($N$={N_exact})",
+        )
+    ax.set_xlim([0, np.max(data_vqs["beta"])])
+    ax.set_ylabel(r"$\langle H \rangle/N$")  # ax.set_xlabel(r'$\beta$')
+    ax.axhline(
+        y=Egs_exact / N,
+        xmin=0,
+        xmax=data_vqs["beta"][-1],
+        linewidth=2,
+        color="black",
+        label=f"GS($N$={N})",
+    )
     ax.legend()
 
     ax = axs[1, 0]
-    ax.plot(data_vqs['beta'], data_vqs['FreeEnergy(Beta)']['value']/N, color='grey', marker='s',alpha=0.5, linestyle="None", label=vqs_name)
+    ax.plot(
+        data_vqs["beta"],
+        data_vqs["FreeEnergy(Beta)"]["value"] / N,
+        color="grey",
+        marker="s",
+        alpha=0.5,
+        linestyle="None",
+        label=vqs_name,
+    )
 
     if data_exact is not None:
-        ax.plot(data_exact['beta'], data_exact['freeEnergy']/N_exact, color='grey',alpha=0.5, linestyle="-", label=f'ED($N$={N_exact})')
-    ax.set_xlim([0,np.max(data_vqs['beta'])])
-    ax.set_ylim([np.min(data_vqs['FreeEnergy(Beta)']['value'])/N-0.25, np.max(data_vqs['FreeEnergy(Beta)']['value'])/N+0.25])
-    ax.set_ylabel(r'$\beta F(\rho)/N$')
-    ax.set_xlabel(r'$\beta_R$')
+        ax.plot(
+            data_exact["beta"],
+            data_exact["freeEnergy"] / N_exact,
+            color="grey",
+            alpha=0.5,
+            linestyle="-",
+            label=f"ED($N$={N_exact})",
+        )
+    ax.set_xlim([0, np.max(data_vqs["beta"])])
+    ax.set_ylim(
+        [
+            np.min(data_vqs["FreeEnergy(Beta)"]["value"]) / N - 0.25,
+            np.max(data_vqs["FreeEnergy(Beta)"]["value"]) / N + 0.25,
+        ]
+    )
+    ax.set_ylabel(r"$\beta F(\rho)/N$")
+    ax.set_xlabel(r"$\beta_R$")
     ax.legend()
 
     ax = axs[0, 1]
-    ax.errorbar(data_vqs['beta'], data_vqs['mx_tot']['Mean']['real']/N, yerr=data_vqs['mx_tot']['Sigma']/N, color='red', marker='^',alpha=0.5, linestyle="None", label=f'$m_x$({vqs_name})')
-    ax.errorbar(data_vqs['beta'], data_vqs['mz_tot']['Mean']['real']/N, yerr=data_vqs['mz_tot']['Sigma']/N, color='green', marker='o', alpha=0.5, linestyle="None", label=f'$m_z$({vqs_name})')
+    ax.errorbar(
+        data_vqs["beta"],
+        data_vqs["mx_tot"]["Mean"]["real"] / N,
+        yerr=data_vqs["mx_tot"]["Sigma"] / N,
+        color="red",
+        marker="^",
+        alpha=0.5,
+        linestyle="None",
+        label=f"$m_x$({vqs_name})",
+    )
+    ax.errorbar(
+        data_vqs["beta"],
+        data_vqs["mz_tot"]["Mean"]["real"] / N,
+        yerr=data_vqs["mz_tot"]["Sigma"] / N,
+        color="green",
+        marker="o",
+        alpha=0.5,
+        linestyle="None",
+        label=f"$m_z$({vqs_name})",
+    )
     if data_exact is not None:
-        ax.plot(data_exact['beta'], data_exact['mx']/N_exact, color='red',alpha=0.5, linestyle="-", label=f'$m_x$(ED, $N$={N_exact})')
-        ax.plot(data_exact['beta'], data_exact['mz']/N_exact, color='green', alpha=0.5, linestyle="-", label=f'$m_z$(ED, $N$={N_exact})')
+        ax.plot(
+            data_exact["beta"],
+            data_exact["mx"] / N_exact,
+            color="red",
+            alpha=0.5,
+            linestyle="-",
+            label=f"$m_x$(ED, $N$={N_exact})",
+        )
+        ax.plot(
+            data_exact["beta"],
+            data_exact["mz"] / N_exact,
+            color="green",
+            alpha=0.5,
+            linestyle="-",
+            label=f"$m_z$(ED, $N$={N_exact})",
+        )
 
-
-    ax.set_xlim([0,np.max(data_vqs['beta'])])
-    ax.set_ylabel(r'$\langle O \rangle/N$') #ax.set_xlabel(r'$\beta$')
+    ax.set_xlim([0, np.max(data_vqs["beta"])])
+    ax.set_ylabel(r"$\langle O \rangle/N$")  # ax.set_xlabel(r'$\beta$')
     ax.legend()
 
     ax = axs[1, 1]
-    ax.errorbar(data_vqs['beta'], data_vqs['Entropy']['Mean']/N, yerr=data_vqs['Entropy']['Sigma']/N, color='orange', marker='s',alpha=0.5, linestyle="None", label=vqs_name)
-    ax.axhline(y=np.log(2), xmin=np.min(data_vqs['beta'])-1, xmax=np.max(data_vqs['beta'])+1, linewidth=1.5, color='brown', label=f'$\ln(2)$')
+    ax.errorbar(
+        data_vqs["beta"],
+        data_vqs["Entropy"]["Mean"] / N,
+        yerr=data_vqs["Entropy"]["Sigma"] / N,
+        color="orange",
+        marker="s",
+        alpha=0.5,
+        linestyle="None",
+        label=vqs_name,
+    )
+    ax.axhline(
+        y=np.log(2),
+        xmin=np.min(data_vqs["beta"]) - 1,
+        xmax=np.max(data_vqs["beta"]) + 1,
+        linewidth=1.5,
+        color="brown",
+        label=f"$\ln(2)$",
+    )
     if data_exact is not None:
-        ax.plot(data_exact['beta'], data_exact['entropy']/N_exact, color='orange', alpha=0.5, linestyle="-", label=f'ED($N$={N_exact})') # , marker='o'
+        ax.plot(
+            data_exact["beta"],
+            data_exact["entropy"] / N_exact,
+            color="orange",
+            alpha=0.5,
+            linestyle="-",
+            label=f"ED($N$={N_exact})",
+        )  # , marker='o'
     ax.legend()
-    ax.set_xlim([0,np.max(data_vqs['beta'])])
-    ax.set_ylim([0,np.log(2)+0.1])
-    ax.set_ylabel(r'$S(\rho)/N$')
-    ax.set_xlabel(r'$\beta_R$');
-    
+    ax.set_xlim([0, np.max(data_vqs["beta"])])
+    ax.set_ylim([0, np.log(2) + 0.1])
+    ax.set_ylabel(r"$S(\rho)/N$")
+    ax.set_xlabel(r"$\beta_R$")
+
     if filename_saveto is not None:
         plt.savefig(f"ResultFigs/{filename_saveto}.pdf")

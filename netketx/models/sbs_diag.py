@@ -7,6 +7,7 @@ from jax import vmap
 from jax.nn.initializers import normal, constant
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import AbstractHilbert
+from netket.jax import dtype_complex
 
 
 class SBSDiagonal(nn.Module):
@@ -56,5 +57,6 @@ class SBSDiagonal(nn.Module):
             )
 
         y = vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
+        y = y.astype(dtype_complex(self.param_dtype))
         log_ψ = jnp.sum(jnp.log(y), axis=-1)
         return log_ψ

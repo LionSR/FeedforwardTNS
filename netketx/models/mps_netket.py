@@ -25,6 +25,7 @@ from jax.nn.initializers import normal
 from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class MPSPeriodicNK(nn.Module):
@@ -169,4 +170,5 @@ class MPSPeriodicNK(nn.Module):
 
         # trace the matrix multiplication
         ψ = jax.vmap(trace_mps)(selected_tensors, edges)
+        ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)

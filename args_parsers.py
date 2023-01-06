@@ -110,7 +110,7 @@ def get_parser_mixed():
         "--dtype",
         type=str,
         default="complex64",
-        choices=["complex64", "complex128"],
+        choices=["float32", "float64", "complex64", "complex128"],
         help="parameter data type",
     )
     group.add_argument(
@@ -430,7 +430,6 @@ def get_parser_mixed():
         dest="cpu",
         help="cpu(true) or gpu(false)",
     )
-    
 
     ## Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
@@ -482,7 +481,7 @@ def get_parser_mixed():
         dest="use_scheduler",
         help="use scheduler for adjusting learning rate",
     )
-    
+
     return parser
 
 

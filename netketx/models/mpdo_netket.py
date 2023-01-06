@@ -12,6 +12,7 @@ from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class MPDOPeriodicNK(nn.Module):
@@ -147,6 +148,7 @@ class MPDOPeriodicNK(nn.Module):
             return jnp.trace(edge)
 
         ρ = jax.vmap(trace_mpdo)(contracted_tensors, edges)
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ρ)
 
 
@@ -256,4 +258,5 @@ class MPDODiagonalNK(nn.Module):
             return jnp.sum(edge)
 
         ρ = jax.vmap(trace_mpdo)(contracted_tensors, edges)
+        ρ = ρ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ρ)

@@ -6,6 +6,7 @@ from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import AbstractHilbert
+from netket.jax import dtype_complex
 
 
 class EPDO_1d(nn.Module):
@@ -78,5 +79,6 @@ class EPDO_1d(nn.Module):
         selected_tensors_r = vmap(select_all_tensors, (None, 0))(EPS, outr)
         selected_tensors_c = vmap(select_all_tensors, (None, 0))(EPS, outc)
         y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+        y = y.astype(dtype_complex(self.param_dtype))
         log_psi = jnp.sum(jnp.log(y), axis=-1)
         return log_psi

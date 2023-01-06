@@ -185,7 +185,6 @@ class MPSOpen(nn.Module):
             + iden_LRtensors
         )
 
-
         # determine shape of unit cell
         if self.diag:
             unit_cell_shape = (L - 2, d, D)
@@ -210,7 +209,6 @@ class MPSOpen(nn.Module):
             + iden_tensors
         )
 
-    
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:

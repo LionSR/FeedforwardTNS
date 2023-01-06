@@ -1,19 +1,23 @@
 ## Parser
 from args_parsers import get_parser_mixed
+
 parser = get_parser_mixed()
 args = parser.parse_args()
 print("## Arguments:\n", args, "\n\n")
 
 
-import os, json, time
+import os, time
+
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
 else:
     from mpi4py import MPI
+
     rank = MPI.COMM_WORLD.Get_rank()
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
-    
+    print("Using GPU")
+
 import numpy as np
 import math
 
@@ -32,7 +36,7 @@ from get_utils import (
     get_sampler_mixed,
     get_model_mixed,
     get_mixed_task_name,
-    ensure_dir
+    ensure_dir,
 )
 
 
@@ -42,6 +46,10 @@ if args.dtype in ["complex64", np.complex64]:
     args.dtype = np.complex64
 elif args.dtype in ["complex128", np.complex128]:
     args.dtype = np.complex128
+elif args.dtype in ["float64", np.float64]:
+    args.dtype = np.float64
+elif args.dtype in ["float32", np.float32]:
+    args.dtype = np.float32
 
 N = args.N
 
@@ -99,7 +107,7 @@ print("Model: ", ma)
 print("\n\n## Variational State:")
 
 if args.cpu:
-    n_discard_per_chain= args.n_samples // 10
+    n_discard_per_chain = args.n_samples // 10
     n_discard_per_chain_diag = args.n_samples_diag // 10
 else:
     n_discard_per_chain = 20
@@ -112,7 +120,7 @@ vs = nkx.vqs.MCMixedState(
     n_samples=args.n_samples,
     n_samples_diag=args.n_samples_diag,
     n_discard_per_chain=n_discard_per_chain,
-    n_discard_per_chain_diag=n_discard_per_chain_diag
+    n_discard_per_chain_diag=n_discard_per_chain_diag,
 )
 print("Offdiagonal vqs:\n", vs)
 print("Diagonal vqs:\n", vs.diagonal)
@@ -145,13 +153,17 @@ for i in range(2):
         start = time.time()
         _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
         end = time.time()
-        print("vs.free_energy_and_grad(ham, args.multiplier) took", end - start, "seconds")
+        print(
+            "vs.free_energy_and_grad(ham, args.multiplier) took", end - start, "seconds"
+        )
     elif args.lamda_mode:
         start = time.time()
         _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
         end = time.time()
         print(
-            "vs.finite_energy_and_grad(ham, args.multiplier, args.E) took", end - start, "seconds"
+            "vs.finite_energy_and_grad(ham, args.multiplier, args.E) took",
+            end - start,
+            "seconds",
         )
     print("\n")
 
@@ -162,9 +174,10 @@ if args.beta_mode:
     free_energy = args.multiplier * energy.mean - entropy.mean
     print("FreeEnergy(Beta): ", free_energy)
 elif args.lamda_mode:
-    free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+    free_energy = (
+        -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+    )
     print("FreeEnergy(Lamda): ", free_energy)
-
 
 
 ## Driver
@@ -225,5 +238,7 @@ if args.beta_mode:
     free_energy = args.multiplier * energy.mean - entropy.mean
     print("FreeEnergy(Beta): ", free_energy)
 elif args.lamda_mode:
-    free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+    free_energy = (
+        -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+    )
     print("FreeEnergy(Lamda): ", free_energy)
