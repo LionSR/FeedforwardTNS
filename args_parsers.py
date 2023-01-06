@@ -475,11 +475,11 @@ def get_parser_mixed():
         help="diag_shift in the stochastic reconfiguration",
     )
     group.add_argument(
-        "--scheduler",
+        "--use_scheduler",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
         default=False,
-        dest="scheduler",
+        dest="use_scheduler",
         help="use scheduler for adjusting learning rate",
     )
     
