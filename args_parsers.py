@@ -422,6 +422,14 @@ def get_parser_mixed():
         dest="chunk_size_diag",
         help="chunk_size_diag",
     )
+    group.add_argument(
+        "--cpu",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=True,
+        dest="cpu",
+        help="cpu(true) or gpu(false)",
+    )
     
 
     ## Optimizer parameters
@@ -467,14 +475,14 @@ def get_parser_mixed():
         help="diag_shift in the stochastic reconfiguration",
     )
     group.add_argument(
-        "--cpu",
+        "--scheduler",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="cpu",
-        help="cpu(true) or gpu(false)",
+        default=False,
+        dest="scheduler",
+        help="use scheduler for adjusting learning rate",
     )
-
+    
     return parser
 
 

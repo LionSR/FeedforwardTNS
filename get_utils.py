@@ -230,8 +230,19 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
 import optax
 
 
-def get_optimizer(args):
-    lr_schedule = args.lr
+def get_optimizer(args):    
+    if args.use_scheduler:
+        modulus_schedule = optax.warmup_cosine_decay_schedule(
+            init_value=lr*0.1,
+            peak_value=lr,
+            warmup_steps=20,
+            decay_steps=args.n_iters // 2,
+            end_value=lr*0.1,
+        )
+        lr_schedule = modulus_schedule
+    else:
+        lr_schedule = args.lr
+    
 
     if args.preconditioner:
         print("Using SGD + Stochastic Reconfiguration")
