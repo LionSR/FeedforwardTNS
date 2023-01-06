@@ -232,12 +232,13 @@ import optax
 
 def get_optimizer(args):    
     if args.use_scheduler:
+        print(args.n_iters // 2)
         modulus_schedule = optax.warmup_cosine_decay_schedule(
-            init_value=lr*0.1,
-            peak_value=lr,
+            init_value=args.lr*0.1,
+            peak_value=args.lr,
             warmup_steps=20,
             decay_steps=args.n_iters // 2,
-            end_value=lr*0.1,
+            end_value=args.lr*0.1,
         )
         lr_schedule = modulus_schedule
     else:
