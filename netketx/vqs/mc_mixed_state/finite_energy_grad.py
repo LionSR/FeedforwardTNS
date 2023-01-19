@@ -38,7 +38,7 @@ def finite_energy_and_grad(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
-    σp, mels = Ô.get_conn_padded(σ)
+    args = Ô.get_conn_padded(σ)
 
     Ō, grads, new_model_state = _finite_energy_and_grad(
         Etarget,
@@ -51,8 +51,7 @@ def finite_energy_and_grad(
         vstate.model_state,
         σσp,
         σ,
-        σp,
-        mels,
+        args
     )
 
     if mutable is not False:
@@ -73,8 +72,7 @@ def _finite_energy_and_grad(
     model_state: PyTree,
     σσp: jnp.ndarray,
     σ: jnp.ndarray,
-    σp: jnp.ndarray,
-    mels: jnp.ndarray,
+    local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
 
     logpsi = lambda w, σ: model_apply_fun(
@@ -88,12 +86,15 @@ def _finite_energy_and_grad(
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
+    σp, mel = local_value_args
+
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, logpsi),
-        in_axes=(None, 0, 0, 0),
+        in_axes=(None, 0, 0),
         out_axes=0,
     )
-    O_locs = local_values_vmap(parameters, σ, σp, mels)
+
+    O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 

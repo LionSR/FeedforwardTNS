@@ -54,7 +54,6 @@ def expect_and_forces_operator(  # noqa: F811
         σ = σ.reshape((-1, σ_shape[-1]))
     print("σ_shape is=", σ.shape)
 
-    # σp, mels = Ô.get_conn_padded(σ)
     args = Ô.get_conn_padded(σ)
     
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian(
@@ -66,8 +65,6 @@ def expect_and_forces_operator(  # noqa: F811
         vstate.model_state,
         σ,
         args,
-        # σp,
-        # mels,
     )
 
     if mutable is not False:
@@ -86,8 +83,6 @@ def _forces_expect_hermitian(
     model_state: PyTree,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-    # σp: jnp.ndarray,
-    # mels: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
 
     logpsi = lambda w, σ: model_apply_fun(
@@ -104,13 +99,14 @@ def _forces_expect_hermitian(
 
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, logpsi),
-        in_axes=(None, 0, 0, 0),
+        # in_axes=(None, 0, 0, 0),
+        in_axes=(None, 0, 0),
         out_axes=0,
     )
-    # O_locs = local_values_vmap(parameters, σ, σp, mels)
+    
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T) # mpi_statistics?
 
     # The first part of the energy gradient: compute the vjp of logpsi
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
@@ -118,6 +114,7 @@ def _forces_expect_hermitian(
     )
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
+    
     # Then compute the vjp.
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
