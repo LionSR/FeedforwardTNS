@@ -15,8 +15,10 @@ from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree, Array
 
+from .state import entropy_grad
 
-def entropy_and_grad(
+@entropy_grad.dispatch
+def entropy_grad_nochunking(
     vstate: MCMixedState,
     *,
     mutable: CollectionFilter = False,

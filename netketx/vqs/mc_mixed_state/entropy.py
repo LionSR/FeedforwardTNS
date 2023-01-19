@@ -13,8 +13,11 @@ from netket.stats import Stats, statistics as mpi_statistics
 # from netket.stats import mean
 from netket.vqs import MCMixedState
 
+from .state import entropy_sample, purity_sample
 
-def entropy_sample(vstate: MCMixedState) -> Tuple[Stats, Stats]:
+
+@entropy_sample.dispatch
+def entropy_sample_nochunking(vstate: MCMixedState) -> Tuple[Stats, Stats]:
     purity_stats = _purity(
         purity_value_kernel,
         vstate._apply_fun,
@@ -31,8 +34,8 @@ def entropy_sample(vstate: MCMixedState) -> Tuple[Stats, Stats]:
     )
     return entropy_stats, purity_stats
 
-
-def purity_sample(vstate: MCMixedState) -> Stats:
+@purity_sample.dispatch
+def purity_sample_nochunking(vstate: MCMixedState) -> Stats:
     return _purity(
         purity_value_kernel,
         vstate._apply_fun,

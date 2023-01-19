@@ -15,7 +15,8 @@
 
 from .entropy import entropy_sample, purity_sample
 
-from .entropy_grad import entropy_and_grad
+# from .entropy_grad import entropy_and_grad
+from .entropy_grad import entropy_grad
 
 # from .expect_grad import expect_and_forces
 from .expect_grad import expect_and_grad_operator

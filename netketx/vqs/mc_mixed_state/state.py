@@ -6,20 +6,24 @@ from netket.operator import AbstractOperator, DiscreteOperator
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
 
+from flax.core.scope import CollectionFilter
+
 from netket.vqs import MCMixedState
 
 # from netketx.vqs.base import entropy_sample
 # from netketx.vqs.mc_mixed_state import entropy_sample
 
-from . import entropy_sample
-from . import purity_sample
-from . import entropy_and_grad
-from . import free_energy_and_grad
-from . import finite_energy_and_grad
+# from . import entropy_sample
+# from . import purity_sample
+
+# from . import entropy_and_grad
+# from . import entropy_grad
+# from . import free_energy_and_grad
+# from . import finite_energy_and_grad
 
 # from . import expect_and_grad
-from . import expect_and_forces_operator
-from . import expect_and_grad_operator
+# from . import expect_and_forces_operator
+# from . import expect_and_grad_operator
 
 
 class MCMixedState(MCMixedState):
@@ -79,7 +83,7 @@ class MCMixedState(MCMixedState):
             An estimate of the gradient of the Renyi-2 entropy.
         """
 
-        return entropy_and_grad(self)
+        return entropy_grad(self)
 
     # override to use chunks
     def free_energy_and_grad(
@@ -112,3 +116,93 @@ class MCMixedState(MCMixedState):
         """
 
         return finite_energy_and_grad(self, Ô, E, lamda)
+
+
+
+@dispatch.abstract
+def entropy_sample(vstate: MCMixedState, *args, **kwargs):
+    r"""An estimate of the Renyi-2 entropy.
+        For a mixed state $\rho$, this is defined as the negative logarithm of the purity
+
+    Returns:
+        An estimation of the Renyi-2 entropy and the purity.
+    """
+
+@dispatch.abstract
+def purity_sample(vstate: MCMixedState, *args, **kwargs):
+    r"""An estimate of the purity
+        For a mixed state $\rho$, this is defined as the trace of the density matrix squared
+
+    Returns:
+        An estimation of the the purity.
+    """
+
+
+@dispatch.abstract
+def expect_and_forces_operator(
+    vstate: MCMixedState,
+    operator: DiscreteOperator,
+    *args,
+    **kwargs,
+):
+    r"""Estimates the quantum expectation value and corresponding force vector for a given operator O.
+
+    See `VariationalState.expect_and_forces` docstring for more information.
+
+    Additional Information:
+        To implement `vstate.expect` for a custom operator, implement
+        the multiple-dispatch (plum-dispatc) based method according to the signature below.
+
+        .. code:
+
+            @nk.vqs.expect_and_forces.register
+            expect_and_forces(vstate : VStateType, operator: OperatorType,
+                              use_covariance : bool/TrueT/FalseT, * mutable)
+                return ...
+    """
+
+@dispatch.abstract
+def expect_and_grad_operator(
+    vstate: MCMixedState,
+    operator: DiscreteOperator,
+    *args,
+    **kwargs,
+):
+    r"""Estimates the quantum expectation value and corresponding gradient vector for a given operator O.
+
+    See `VariationalState.expect_and_grad_operator` docstring for more information.
+    """
+
+@dispatch.abstract
+def entropy_grad(vstate: MCMixedState, *args, **kwargs):
+    r"""Estimates the gradients of the Renyi-2 entropy
+
+    See `VariationalState.entropy_grad` docstring for more information.
+    """
+
+@dispatch.abstract
+def free_energy_and_grad(
+    vstate: MCMixedState,
+    operator: DiscreteOperator,
+    beta: Union[float, int],
+    *args,
+    **kwargs,
+):
+    r"""Estimates the free energy and its gradient for a given operator O.
+
+    See `VariationalState.free_energy_and_grad` docstring for more information.
+    """
+
+@dispatch.abstract
+def finite_energy_and_grad(
+    vstate: MCMixedState,
+    operator: DiscreteOperator,
+    E: Union[float, int],
+    lamda: Union[float, int],
+    *args,
+    **kwargs,
+):
+    r"""Estimates the finite energy and its gradient for a given operator O.
+
+    See `VariationalState.finite_energy_and_grad` docstring for more information.
+    """

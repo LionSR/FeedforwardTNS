@@ -142,7 +142,7 @@ class VMC_Renyi(AbstractVariationalDriver):
                 ).real
         elif self._entropy_mode:
             # log purity minimization/entropy maximization
-            self._loss_grad = self.state.entropy_and_grad()
+            self._loss_grad = self.state.entropy_grad()
             if self._monitor_entropy:
                 self._entropy_stats, _ = self.state.entropy_sample()
                 self._loss_stats = self._entropy_stats

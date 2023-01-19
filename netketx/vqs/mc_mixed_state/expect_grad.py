@@ -11,11 +11,13 @@ from netket.stats import Stats
 from netket.utils.types import PyTree, Array
 from netket.utils.dispatch import TrueT
 
-from netket.vqs import expect_and_grad
+
+# from netketx.vqs import expect_and_grad_operator
+from .state import expect_and_grad_operator
 from .expect_forces import expect_and_forces_operator
 
-
-def expect_and_grad_operator(
+@expect_and_grad_operator.dispatch
+def expect_and_grad_operator_nochunking(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
     *,

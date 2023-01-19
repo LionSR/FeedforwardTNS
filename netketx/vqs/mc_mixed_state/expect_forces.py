@@ -26,7 +26,6 @@ from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
 
 from netket.operator import (
-    AbstractOperator,
     DiscreteOperator,
 )
 
@@ -40,8 +39,10 @@ from netket.vqs import MCMixedState
 # from . import kernels
 from .kernels import local_values_op_op_cost
 
+from .state import expect_and_forces_operator
 
-def expect_and_forces_operator(  # noqa: F811
+@expect_and_forces_operator.dispatch
+def expect_and_forces_operator_nochunking(  # noqa: F811
     vstate: MCMixedState,
     Ô: DiscreteOperator,
     *,
@@ -114,7 +115,7 @@ def _forces_expect_hermitian(
     )
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
-    
+
     # Then compute the vjp.
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)

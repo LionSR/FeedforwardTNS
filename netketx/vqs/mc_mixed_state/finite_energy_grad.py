@@ -18,8 +18,11 @@ from netket.utils.dispatch import TrueT
 
 from .kernels import local_values_op_op_cost
 
+# from netketx.vqs import finite_energy_and_grad
+from .state import finite_energy_and_grad
 
-def finite_energy_and_grad(
+@finite_energy_and_grad.dispatch
+def finite_energy_and_grad_nochunking(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
     Etarget: Union[float, int],
