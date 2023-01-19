@@ -52,9 +52,11 @@ def expect_and_forces_operator(  # noqa: F811
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
+    print("σ_shape is=", σ.shape)
 
-    σp, mels = Ô.get_conn_padded(σ)
-
+    # σp, mels = Ô.get_conn_padded(σ)
+    args = Ô.get_conn_padded(σ)
+    
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian(
         local_values_op_op_cost,
         vstate._apply_fun,
@@ -63,8 +65,9 @@ def expect_and_forces_operator(  # noqa: F811
         vstate.parameters,
         vstate.model_state,
         σ,
-        σp,
-        mels,
+        args,
+        # σp,
+        # mels,
     )
 
     if mutable is not False:
@@ -82,8 +85,9 @@ def _forces_expect_hermitian(
     parameters: PyTree,
     model_state: PyTree,
     σ: jnp.ndarray,
-    σp: jnp.ndarray,
-    mels: jnp.ndarray,
+    local_value_args: PyTree,
+    # σp: jnp.ndarray,
+    # mels: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
 
     logpsi = lambda w, σ: model_apply_fun(
@@ -94,6 +98,8 @@ def _forces_expect_hermitian(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
+    σp, mel = local_value_args
+
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     local_values_vmap = jax.vmap(
@@ -101,7 +107,8 @@ def _forces_expect_hermitian(
         in_axes=(None, 0, 0, 0),
         out_axes=0,
     )
-    O_locs = local_values_vmap(parameters, σ, σp, mels)
+    # O_locs = local_values_vmap(parameters, σ, σp, mels)
+    O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 

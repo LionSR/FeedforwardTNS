@@ -57,8 +57,9 @@ def _purity(
         σ0 = σ0.reshape((-1, σ0_shape[-1]))
 
     n_samples = σ0.shape[0] // 2
-    σ = σ0[0:n_samples, :]
-    σp = σ0[n_samples : 2 * n_samples, :]
+    # σ = σ0[0:n_samples, :]
+    # σp = σ0[n_samples : 2 * n_samples, :]
+    σ, σp = jax.numpy.split(σ0, 2, axis=-2)
 
     purity = purity_value_kernel(logpsi, parameters, σ, σp)
 

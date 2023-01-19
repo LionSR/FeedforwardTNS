@@ -156,6 +156,8 @@ class complexNDM(nn.Module):
 
     @nn.compact
     def __call__(self, σ):
+        # print("σ_shape=", σ.shape)
+        # jax.debug.print("σ_shape={σ_shape}", σ_shape=σ.shape)
         σr, σc = jax.numpy.split(σ, 2, axis=-1)
 
         ψ = PureRBM(
