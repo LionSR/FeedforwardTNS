@@ -36,15 +36,17 @@ from netket.vqs.mc import (
 
 from netket.vqs import MCMixedState
 
-# from . import kernels
 from .kernels import local_values_op_op_cost
 
 from .state import expect_and_forces_operator
+
+
 
 @expect_and_forces_operator.dispatch
 def expect_and_forces_operator_nochunking(  # noqa: F811
     vstate: MCMixedState,
     Ô: DiscreteOperator,
+    chunk_size: None,
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
@@ -57,7 +59,7 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
 
     args = Ô.get_conn_padded(σ)
     
-    Ō, Ō_grad, new_model_state = _forces_expect_hermitian(
+    Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
         local_values_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
@@ -75,7 +77,7 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))
-def _forces_expect_hermitian(
+def _forces_expect_hermitian_nochunking(
     local_values_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,

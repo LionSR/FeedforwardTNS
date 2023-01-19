@@ -5,26 +5,26 @@ import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
 
-from netket.vqs import MCMixedState
+# from netket.vqs import MCMixedState
+from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netket.utils.types import PyTree, Array
-from netket.utils.dispatch import TrueT
 
-
-# from netketx.vqs import expect_and_grad_operator
-from .state import expect_and_grad_operator
-from .expect_forces import expect_and_forces_operator
+from .state import expect_and_grad_operator, expect_and_forces_operator
 
 @expect_and_grad_operator.dispatch
 def expect_and_grad_operator_nochunking(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
+    chunk_size: None,
     *,
-    mutable: CollectionFilter = False,
+    mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
 
-    Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, mutable=mutable)
+    Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, chunk_size, mutable=mutable)
+    # Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, mutable=mutable)
+
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad
 

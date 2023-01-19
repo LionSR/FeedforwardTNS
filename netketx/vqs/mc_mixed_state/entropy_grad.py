@@ -8,7 +8,8 @@ from jax import tree_map
 
 import numpy as np
 
-from netket.vqs import MCMixedState
+# from netket.vqs import MCMixedState
+from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
@@ -19,7 +20,8 @@ from .state import entropy_grad
 
 @entropy_grad.dispatch
 def entropy_grad_nochunking(
-    vstate: MCMixedState,
+    vstate: MCMixedState, 
+    chunk_size: None,
     *,
     mutable: CollectionFilter = False,
 ) -> PyTree:
@@ -35,7 +37,7 @@ def entropy_grad_nochunking(
         σ = σ.reshape((-1, σ_shape[-1]))
     print("σ_shape is=", σ.shape)
 
-    grads, new_model_state = _entropy_grad(
+    grads, new_model_state = _entropy_grad_nochunking(
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -52,7 +54,7 @@ def entropy_grad_nochunking(
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2))
-def _entropy_grad(
+def _entropy_grad_nochunking(
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     mutable: CollectionFilter,

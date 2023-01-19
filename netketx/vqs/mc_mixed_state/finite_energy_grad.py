@@ -8,13 +8,13 @@ from jax import tree_map
 
 import numpy as np
 
-from netket.vqs import MCMixedState
+# from netket.vqs import MCMixedState
+from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree, Array
-from netket.utils.dispatch import TrueT
 
 from .kernels import local_values_op_op_cost
 
@@ -27,8 +27,9 @@ def finite_energy_and_grad_nochunking(
     Ô: DiscreteOperator,
     Etarget: Union[float, int],
     lamda: Union[float, int],
+    chunk_size: None,
     *,
-    mutable: CollectionFilter = False,
+    mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
 
     σσp = vstate.samples
@@ -43,7 +44,7 @@ def finite_energy_and_grad_nochunking(
 
     args = Ô.get_conn_padded(σ)
 
-    Ō, grads, new_model_state = _finite_energy_and_grad(
+    Ō, grads, new_model_state = _finite_energy_and_grad_nochunking(
         Etarget,
         lamda,
         local_values_op_op_cost,
@@ -64,7 +65,7 @@ def finite_energy_and_grad_nochunking(
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
-def _finite_energy_and_grad(
+def _finite_energy_and_grad_nochunking(
     Etarget: Union[float, int],
     lamda: Union[float, int],
     local_values_kernel: Callable,

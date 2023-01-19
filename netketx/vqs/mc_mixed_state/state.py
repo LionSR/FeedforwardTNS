@@ -2,13 +2,13 @@ from functools import partial
 from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 from netket.stats import Stats, statistics as mpi_statistics
-from netket.operator import AbstractOperator, DiscreteOperator
+from netket.operator import DiscreteOperator
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
 
 from flax.core.scope import CollectionFilter
 
-from netket.vqs import MCMixedState
+from netket.vqs import MCMixedState as MCMixedStateNK
 
 # from netketx.vqs.base import entropy_sample
 # from netketx.vqs.mc_mixed_state import entropy_sample
@@ -26,7 +26,7 @@ from netket.vqs import MCMixedState
 # from . import expect_and_grad_operator
 
 
-class MCMixedState(MCMixedState):
+class MCMixedState(MCMixedStateNK):
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.
             For a mixed state $\rho$, this is defined as the negative logarithm of the purity
@@ -34,8 +34,8 @@ class MCMixedState(MCMixedState):
         Returns:
             An estimation of the Renyi-2 entropy and the purity.
         """
-        # return entropy_sample(self, self.chunk_size)
-        return entropy_sample(self)
+
+        return entropy_sample(self, self.chunk_size)
 
     def purity_sample(self) -> Stats:
         r"""An estimate of the purity
@@ -44,11 +44,15 @@ class MCMixedState(MCMixedState):
         Returns:
             An estimation of the the purity.
         """
-        # return purity_sample(self, self.chunk_size)
-        return purity_sample(self)
+
+        return purity_sample(self, self.chunk_size)
 
     # override to use chunks
-    def expect_and_grad_operator(self, Ô: DiscreteOperator) -> Tuple[Stats, PyTree]:
+    def expect_and_grad_operator(
+        self, 
+        Ô: DiscreteOperator, 
+        mutable: Optional[CollectionFilter] = None
+    ) -> Tuple[Stats, PyTree]:
         r"""Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -58,11 +62,17 @@ class MCMixedState(MCMixedState):
             An estimate of the quantum expectation value <O>.
             An estimate of the gradient of the quantum expectation value <O>.
         """
+        if mutable is None:
+            mutable = self.mutable
 
-        return expect_and_grad_operator(self, Ô)
+        return expect_and_grad_operator(self, Ô, self.chunk_size, mutable=mutable)
 
     # override to use chunks
-    def expect_and_forces_operator(self, Ô: DiscreteOperator) -> Tuple[Stats, PyTree]:
+    def expect_and_forces_operator(
+        self, 
+        Ô: DiscreteOperator,
+        mutable: Optional[CollectionFilter] = None,
+    ) -> Tuple[Stats, PyTree]:
         r"""Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -72,22 +82,32 @@ class MCMixedState(MCMixedState):
             An estimate of the quantum expectation value <O>.
             An estimate of the gradient of the quantum expectation value <O>.
         """
+        if mutable is None:
+            mutable = self.mutable
 
-        return expect_and_forces_operator(self, Ô)
+        return expect_and_forces_operator(self, Ô, self.chunk_size, mutable=mutable)
 
     # override to use chunks
-    def entropy_grad(self) -> Tuple[Stats, PyTree]:
+    def entropy_grad(
+        self, 
+        mutable: Optional[CollectionFilter] = None
+    ) -> Tuple[Stats, PyTree]:
         r"""Estimates the gradients of the Renyi-2 entropy
 
         Returns:
             An estimate of the gradient of the Renyi-2 entropy.
         """
+        if mutable is None:
+            mutable = self.mutable
 
-        return entropy_grad(self)
+        return entropy_grad(self, self.chunk_size, mutable=mutable)
 
     # override to use chunks
     def free_energy_and_grad(
-        self, Ô: DiscreteOperator, beta: Union[float, int]
+        self, 
+        Ô: DiscreteOperator, 
+        beta: Union[float, int],
+        mutable: Optional[CollectionFilter] = None,
     ) -> Tuple[Stats, PyTree]:
         r"""Estimates the free energy and its gradient for a given operator O.
 
@@ -98,12 +118,18 @@ class MCMixedState(MCMixedState):
             An estimate of the quantum expectation value <O>.
             An estimate of the gradient of the free energy.
         """
+        if mutable is None:
+            mutable = self.mutable
 
-        return free_energy_and_grad(self, Ô, beta)
+        return free_energy_and_grad(self, Ô, beta, self.chunk_size, mutable=mutable)
 
     # override to use chunks
     def finite_energy_and_grad(
-        self, Ô: DiscreteOperator, E: Union[float, int], lamda: Union[float, int]
+        self, 
+        Ô: DiscreteOperator, 
+        E: Union[float, int], 
+        lamda: Union[float, int],
+        mutable: Optional[CollectionFilter] = None,
     ) -> Tuple[Stats, PyTree]:
         r"""Estimates the finite energy and its gradient for a given operator O.
 
@@ -114,19 +140,12 @@ class MCMixedState(MCMixedState):
             An estimate of the quantum expectation value <O>.
             An estimate of the gradient of the finite  energy.
         """
+        if mutable is None:
+            mutable = self.mutable
 
-        return finite_energy_and_grad(self, Ô, E, lamda)
+        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size, mutable=mutable)
 
 
-
-@dispatch.abstract
-def entropy_sample(vstate: MCMixedState, *args, **kwargs):
-    r"""An estimate of the Renyi-2 entropy.
-        For a mixed state $\rho$, this is defined as the negative logarithm of the purity
-
-    Returns:
-        An estimation of the Renyi-2 entropy and the purity.
-    """
 
 @dispatch.abstract
 def purity_sample(vstate: MCMixedState, *args, **kwargs):
@@ -139,10 +158,22 @@ def purity_sample(vstate: MCMixedState, *args, **kwargs):
 
 
 @dispatch.abstract
+def entropy_sample(vstate: MCMixedState, *args, **kwargs):
+    r"""An estimate of the Renyi-2 entropy.
+        For a mixed state $\rho$, this is defined as the negative logarithm of the purity
+
+    Returns:
+        An estimation of the Renyi-2 entropy and the purity.
+    """
+
+
+
+@dispatch.abstract
 def expect_and_forces_operator(
     vstate: MCMixedState,
     operator: DiscreteOperator,
     *args,
+    mutable: CollectionFilter,
     **kwargs,
 ):
     r"""Estimates the quantum expectation value and corresponding force vector for a given operator O.
@@ -166,6 +197,7 @@ def expect_and_grad_operator(
     vstate: MCMixedState,
     operator: DiscreteOperator,
     *args,
+    mutable: CollectionFilter,
     **kwargs,
 ):
     r"""Estimates the quantum expectation value and corresponding gradient vector for a given operator O.
@@ -174,7 +206,12 @@ def expect_and_grad_operator(
     """
 
 @dispatch.abstract
-def entropy_grad(vstate: MCMixedState, *args, **kwargs):
+def entropy_grad(
+    vstate: MCMixedState, 
+    *args, 
+    mutable: CollectionFilter,
+    **kwargs
+):
     r"""Estimates the gradients of the Renyi-2 entropy
 
     See `VariationalState.entropy_grad` docstring for more information.
@@ -186,6 +223,7 @@ def free_energy_and_grad(
     operator: DiscreteOperator,
     beta: Union[float, int],
     *args,
+    mutable: CollectionFilter,
     **kwargs,
 ):
     r"""Estimates the free energy and its gradient for a given operator O.
@@ -200,6 +238,7 @@ def finite_energy_and_grad(
     E: Union[float, int],
     lamda: Union[float, int],
     *args,
+    mutable: CollectionFilter,
     **kwargs,
 ):
     r"""Estimates the finite energy and its gradient for a given operator O.

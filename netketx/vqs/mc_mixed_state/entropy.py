@@ -11,14 +11,18 @@ from jax import vmap
 from netket.stats import Stats, statistics as mpi_statistics
 
 # from netket.stats import mean
-from netket.vqs import MCMixedState
-
+# from netket.vqs import MCMixedState
+from .state import MCMixedState
 from .state import entropy_sample, purity_sample
 
 
 @entropy_sample.dispatch
-def entropy_sample_nochunking(vstate: MCMixedState) -> Tuple[Stats, Stats]:
-    purity_stats = _purity(
+def entropy_sample_nochunking(
+    vstate: MCMixedState, 
+    chunk_size: None,
+) -> Tuple[Stats, Stats]:
+
+    purity_stats = _purity_nochunking(
         purity_value_kernel,
         vstate._apply_fun,
         vstate.parameters,
@@ -35,8 +39,11 @@ def entropy_sample_nochunking(vstate: MCMixedState) -> Tuple[Stats, Stats]:
     return entropy_stats, purity_stats
 
 @purity_sample.dispatch
-def purity_sample_nochunking(vstate: MCMixedState) -> Stats:
-    return _purity(
+def purity_sample_nochunking(
+    vstate: MCMixedState,
+    chunk_size: None,
+) -> Stats:
+    return _purity_nochunking(
         purity_value_kernel,
         vstate._apply_fun,
         vstate.parameters,
@@ -46,12 +53,12 @@ def purity_sample_nochunking(vstate: MCMixedState) -> Stats:
 
 # Does it re-compiling for every iteration?
 @partial(jax.jit, static_argnums=(0, 1))
-def _purity(
+def _purity_nochunking(
     purity_value_kernel: Callable,
     model_apply_fun: Callable,
     parameters: PyTree,
     σ0: jnp.ndarray,
-) -> Stats:  # -> Tuple[Stats, Stats]:
+) -> Stats:
     def logpsi(w, σ):
         return model_apply_fun({"params": w}, σ)
 
@@ -59,9 +66,6 @@ def _purity(
     if jnp.ndim(σ0) != 2:
         σ0 = σ0.reshape((-1, σ0_shape[-1]))
 
-    n_samples = σ0.shape[0] // 2
-    # σ = σ0[0:n_samples, :]
-    # σp = σ0[n_samples : 2 * n_samples, :]
     σ, σp = jax.numpy.split(σ0, 2, axis=-2)
 
     purity = purity_value_kernel(logpsi, parameters, σ, σp)
