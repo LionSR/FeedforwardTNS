@@ -8,14 +8,13 @@ from jax import tree_map
 
 import numpy as np
 
-# from netket.vqs import MCMixedState
-from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree, Array
 
+from .state import MCMixedState
 from .state import entropy_grad
 
 @entropy_grad.dispatch

@@ -23,7 +23,6 @@ def expect_and_grad_operator_nochunking(
 ) -> Tuple[Stats, PyTree]:
 
     Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, chunk_size, mutable=mutable)
-    # Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, mutable=mutable)
 
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad

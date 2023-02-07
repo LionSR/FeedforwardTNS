@@ -1,5 +1,8 @@
 from netket.operator import DiscreteOperator
 
+import jax
+from jax import numpy as jnp
+from flax.core.scope import CollectionFilter
 
 from .state import MCMixedState
 from .state import expect_and_grad_operator
