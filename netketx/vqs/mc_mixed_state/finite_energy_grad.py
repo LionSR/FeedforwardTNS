@@ -6,19 +6,15 @@ import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
 from jax import tree_map
 
-import numpy as np
-
-# from netket.vqs import MCMixedState
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
-from netket.utils.types import PyTree, Array
+from netket.utils.types import PyTree
 
 from .kernels import local_values_op_op_cost
 
-# from netketx.vqs import finite_energy_and_grad
 from .state import finite_energy_and_grad
 
 @finite_energy_and_grad.dispatch
@@ -101,16 +97,20 @@ def _finite_energy_and_grad_nochunking(
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    O_locs = O_locs.reshape(-1)  # added
 
     # The first part of the energy gradient: compute the vjp of logpsi
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
         σp, σ
     )
-    O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
+
+    σσp_shape = σσp.shape
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp_shape[-1]))
+
     # Then compute the vjp.
-    # Code is a bit more complex than a standard one because we support
-    # mutable state (if it's there)
+    
     is_mutable = mutable is not False
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
@@ -134,9 +134,7 @@ def _finite_energy_and_grad_nochunking(
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
 
     # the first part of the entropy gradient
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
+    
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
         parameters,
@@ -147,8 +145,6 @@ def _finite_energy_and_grad_nochunking(
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
     ## add two parts (energy, entropy) together
-    # Ōmean = Ō.mean.real
-    # print("E=", E, "Ōmean=", Ōmean)
 
     grads = tree_map(
         lambda x, y, z: 2 * (z - y)

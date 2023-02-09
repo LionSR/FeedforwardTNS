@@ -6,15 +6,13 @@ import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
 from jax import tree_map
 
-import numpy as np
-
 # from netket.vqs import MCMixedState
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
-from netket.utils.types import PyTree, Array
+from netket.utils.types import PyTree
 
 from .kernels import local_values_op_op_cost
 
