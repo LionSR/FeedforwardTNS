@@ -30,7 +30,6 @@ from .kernels import local_values_op_op_cost_chunked
 # ):
 #     return expect_and_forces_operator(vstate, operator, None, *args, **kwargs)
 
-# fallback to the non-chunked version
 @expect_and_forces_operator.dispatch
 def expect_and_forces_operator_chunked(
     vstate: MCMixedState,
@@ -49,7 +48,8 @@ def expect_and_forces_operator_chunked(
     args = Ô.get_conn_padded(σ)
     
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
-        local_values_op_op_cost,
+        # local_values_op_op_cost,
+        local_values_op_op_cost_chunked,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -92,27 +92,24 @@ def _forces_expect_hermitian_chunked(
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    local_values_vmap = jax.vmap(
-        partial(local_values_kernel_chunked, logpsi),
-        in_axes=(None, 0, 0),
-        out_axes=0,
+    O_locs = local_values_kernel_chunked(
+        model_apply_fun,
+        {"params": parameters, **model_state},
+        σ,
+        local_value_args,
+        chunk_size=chunk_size,
     )
-    
-    O_locs = local_values_vmap(parameters, σ, local_value_args)
+
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T) # mpi_statistics?
+    O_locs = O_locs.reshape(-1)  # added
 
     # The first part of the energy gradient: compute the vjp of logpsi
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
         σp, σ
     )
-    O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
-    # Then compute the vjp.
-    # Code is a bit more complex than a standard one because we support
-    # mutable state (if it's there)
-    is_mutable = mutable is not False
     if mutable is False:
         vjp_fun_chunked = nkjax.vjp_chunked(
             lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
@@ -138,9 +135,6 @@ def _forces_expect_hermitian_chunked(
         raise NotImplementedError
     
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-
-    # The second part of the energy gradient: compute the vjp of logpsi_diag
-    # der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones_like(_).real / n_samples_diag)[0]
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag).real / n_samples_diag)[0]
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)

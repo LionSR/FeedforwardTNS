@@ -23,6 +23,33 @@ def local_values_op_op_cost(logpsi: Callable, pars: PyTree, σ: Array, args: PyT
 
 ## Chunked versions of those kernels are defined below.
 
+def local_values_kernel_chunked(
+    logpsi: Callable,
+    pars: PyTree,
+    σ: Array,
+    args: PyTree,
+    *,
+    chunk_size: Optional[int] = None,
+):
+    """
+    local_value kernel for MCState and generic operators
+    """
+    σp, mels = args
+
+    if jnp.ndim(σp) != 3:
+        σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
+        mels = mels.reshape(σp.shape[:-1])
+
+    logpsi_chunked = nkjax.vmap_chunked(
+        partial(logpsi, pars), in_axes=0, chunk_size=chunk_size
+    )
+    N = σ.shape[-1]
+
+    logpsi_σ = logpsi_chunked(σ.reshape((-1, N))).reshape(σ.shape[:-1] + (1,))
+    logpsi_σp = logpsi_chunked(σp.reshape((-1, N))).reshape(σp.shape[:-1])
+
+    return mels * jnp.exp(logpsi_σp - logpsi_σ)
+
 def local_values_op_op_cost_chunked(
     logpsi: Callable,
     pars: PyTree,
@@ -53,29 +80,4 @@ def local_values_op_op_cost_chunked(
         logpsi, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size
     )
 
-def local_values_kernel_chunked(
-    logpsi: Callable,
-    pars: PyTree,
-    σ: Array,
-    args: PyTree,
-    *,
-    chunk_size: Optional[int] = None,
-):
-    """
-    local_value kernel for MCState and generic operators
-    """
-    σp, mels = args
 
-    if jnp.ndim(σp) != 3:
-        σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
-        mels = mels.reshape(σp.shape[:-1])
-
-    logpsi_chunked = nkjax.vmap_chunked(
-        partial(logpsi, pars), in_axes=0, chunk_size=chunk_size
-    )
-    N = σ.shape[-1]
-
-    logpsi_σ = logpsi_chunked(σ.reshape((-1, N))).reshape(σ.shape[:-1] + (1,))
-    logpsi_σp = logpsi_chunked(σp.reshape((-1, N))).reshape(σp.shape[:-1])
-
-    return mels * jnp.exp(logpsi_σp - logpsi_σ)
