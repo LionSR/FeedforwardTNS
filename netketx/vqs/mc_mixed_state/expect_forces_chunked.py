@@ -15,6 +15,7 @@ from netket.operator import DiscreteOperator
 from .state import MCMixedState
 from .state import expect_and_forces_operator
 
+from .kernels import local_values_op_op_cost
 from .kernels import local_values_op_op_cost_chunked
 
 
@@ -43,15 +44,15 @@ def expect_and_forces_operator_chunked(
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    print("σ_shape is=", σ.shape)
+    print("σ_shape is=", σ.shape, "chunk_size=", chunk_size)
 
     args = Ô.get_conn_padded(σ)
     
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
-        chunk_size,
-        local_values_op_op_cost_chunked,
+        local_values_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
+        chunk_size,
         mutable,
         vstate.parameters,
         vstate.model_state,
@@ -66,12 +67,12 @@ def expect_and_forces_operator_chunked(
 
 
 
-@partial(jax.jit, static_argnums=(0, 1, 2, 3))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
 def _forces_expect_hermitian_chunked(
-    chunk_size: int,
     local_values_kernel_chunked: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
+    chunk_size: int,
     mutable: CollectionFilter,
     parameters: PyTree,
     model_state: PyTree,
@@ -112,26 +113,35 @@ def _forces_expect_hermitian_chunked(
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
     is_mutable = mutable is not False
-    _, vjp_fun, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
-        parameters,
-        conjugate=True,
-        has_aux=is_mutable,
-    )
-    new_model_state = new_model_state[0] if is_mutable else None
-    der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
+    if mutable is False:
+        vjp_fun_chunked = nkjax.vjp_chunked(
+            lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
+            parameters,
+            σ_σp,
+            conjugate=True,
+            chunk_size=chunk_size,
+            chunk_argnums=1,
+            nondiff_argnums=1,
+        )
+
+        vjp_fun_diag_chunked = nkjax.vjp_chunked(
+            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            parameters,
+            σ,
+            conjugate=True,
+            chunk_size=chunk_size,
+            chunk_argnums=1,
+            nondiff_argnums=1,
+        )
+        new_model_state = None
+    else:
+        raise NotImplementedError
+    
+    der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
 
     # The second part of the energy gradient: compute the vjp of logpsi_diag
-    _, vjp_fun_diag, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun_diag(
-            {"params": w, **model_state}, σ, mutable=mutable
-        ),
-        parameters,
-        conjugate=True,
-        has_aux=is_mutable,
-    )
-    new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
+    # der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones_like(_).real / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag).real / n_samples_diag)[0]
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 

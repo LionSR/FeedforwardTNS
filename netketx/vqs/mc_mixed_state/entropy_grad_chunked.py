@@ -46,11 +46,12 @@ def entropy_grad_chunked(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
     print("σ_shape is=", σ.shape)
+    # print("mutable is=", mutable)
 
     grads, new_model_state = _entropy_grad_chunked(
-        chunk_size,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
+        chunk_size,
         mutable,
         vstate.parameters,
         vstate.model_state,
@@ -64,11 +65,11 @@ def entropy_grad_chunked(
     return grads
 
 
-@partial(jax.jit, static_argnums=(0, 1, 2))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3))
 def _entropy_grad_chunked(
-    chunk_size: int,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
+    chunk_size: int,
     mutable: CollectionFilter,
     parameters: PyTree,
     model_state: PyTree,
@@ -78,27 +79,35 @@ def _entropy_grad_chunked(
 
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
+    print("?mutable is=", mutable)
+    if mutable is False:
+        vjp_fun_chunked = nkjax.vjp_chunked(
+            lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
+            parameters,
+            σσp,
+            conjugate=True,
+            chunk_size=chunk_size,
+            chunk_argnums=1,
+            nondiff_argnums=1,
+        )
 
-    is_mutable = mutable is not False
-    _, vjp_fun_chunked, *new_model_state = nkjax.vjp_chunked(
-        lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
-        parameters,
-        conjugate=True,
-        has_aux=is_mutable,
-    )
-    new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_ave = vjp_fun_chunked(jnp.ones_like(_) / n_samples)[0]
+        vjp_fun_diag_chunked = nkjax.vjp_chunked(
+            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            parameters,
+            σ,
+            conjugate=True,
+            chunk_size=chunk_size,
+            chunk_argnums=1,
+            nondiff_argnums=1,
+        )
 
-    _, vjp_fun_diag_chunked, *new_model_state = nkjax.vjp_chunked(
-        lambda w: model_apply_fun_diag(
-            {"params": w, **model_state}, σ, mutable=mutable
-        ),
-        parameters,
-        conjugate=True,
-        has_aux=is_mutable,
-    )
-    new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones_like(_).real / n_samples_diag)[0]
+        new_model_state = None
+    else:
+        raise NotImplementedError
+
+
+    der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples) / n_samples)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag).real / n_samples_diag)[0]
 
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 

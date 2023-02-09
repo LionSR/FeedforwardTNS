@@ -106,6 +106,9 @@ class MPDOPeriodic(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
+        # print("x_shape is=", x_shape, x.shape)
+        # jax.debug.print("x_shape={x_shape}", x_shape=x.shape)
+
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def trace_mpdo(qn):

@@ -21,12 +21,15 @@ def expect_and_grad_operator_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-
-    Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, chunk_size, mutable=mutable)
+    print("non-chunked version")
+    # Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, chunk_size, mutable=mutable)
+    Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, None, mutable=mutable)
 
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad
 
+
+# the code is the same as in the chunked version. Therefore there is no need to duplicate it.
 
 @jax.jit
 def _force_to_grad(Ō_grad, parameters):
