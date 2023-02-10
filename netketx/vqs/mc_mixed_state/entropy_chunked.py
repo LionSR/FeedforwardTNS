@@ -2,7 +2,6 @@ from .state import MCMixedState
 from .state import entropy_sample, purity_sample
 
 
-
 # fallback to the non-chunked version
 @entropy_sample.dispatch
 def entropy_sample_chunked(
@@ -12,6 +11,7 @@ def entropy_sample_chunked(
     **kwargs,
 ):
     return entropy_sample(vstate, None, *args, **kwargs)
+
 
 # fallback to the non-chunked version
 @purity_sample.dispatch

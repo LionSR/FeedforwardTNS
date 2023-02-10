@@ -15,9 +15,7 @@ from netket.operator import DiscreteOperator
 from .state import MCMixedState
 from .state import expect_and_forces_operator
 
-from .kernels import local_values_op_op_cost
 from .kernels import local_values_op_op_cost_chunked
-
 
 # fallback to the non-chunked version
 # @expect_and_forces_operator.dispatch
@@ -29,6 +27,7 @@ from .kernels import local_values_op_op_cost_chunked
 #     **kwargs,
 # ):
 #     return expect_and_forces_operator(vstate, operator, None, *args, **kwargs)
+
 
 @expect_and_forces_operator.dispatch
 def expect_and_forces_operator_chunked(
@@ -46,7 +45,7 @@ def expect_and_forces_operator_chunked(
     print("σ_shape is=", σ.shape, "chunk_size=", chunk_size)
 
     args = Ô.get_conn_padded(σ)
-    
+
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
         # local_values_op_op_cost,
         local_values_op_op_cost_chunked,
@@ -64,7 +63,6 @@ def expect_and_forces_operator_chunked(
         vstate.model_state = new_model_state
 
     return Ō, Ō_grad
-
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
@@ -101,7 +99,7 @@ def _forces_expect_hermitian_chunked(
     )
 
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T) # mpi_statistics?
+    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
     O_locs = O_locs.reshape(-1)  # added
 
     # The first part of the energy gradient: compute the vjp of logpsi
@@ -133,11 +131,12 @@ def _forces_expect_hermitian_chunked(
         new_model_state = None
     else:
         raise NotImplementedError
-    
+
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[
+        0
+    ]
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
-

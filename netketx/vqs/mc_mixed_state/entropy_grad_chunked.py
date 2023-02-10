@@ -1,4 +1,4 @@
-from typing import Callable, Tuple, Union
+from typing import Callable, Tuple
 from functools import partial
 
 import jax
@@ -6,9 +6,7 @@ import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
 from jax import tree_map
 
-import numpy as np
 
-from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
@@ -30,7 +28,7 @@ from .state import entropy_grad
 
 @entropy_grad.dispatch
 def entropy_grad_chunked(
-    vstate: MCMixedState, 
+    vstate: MCMixedState,
     chunk_size: int,
     *,
     mutable: CollectionFilter = False,
@@ -103,7 +101,9 @@ def _entropy_grad_chunked(
         raise NotImplementedError
 
     der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples) / n_samples)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag).real / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(
+        jnp.ones(n_samples_diag).real / n_samples_diag
+    )[0]
 
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 

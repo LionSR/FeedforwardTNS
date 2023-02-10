@@ -14,7 +14,6 @@ from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
 from .kernels import local_values_op_op_cost_chunked
-# from .kernels import local_values_op_op_cost
 
 from .state import free_energy_and_grad
 
@@ -38,7 +37,7 @@ def free_energy_and_grad_chunked(
     beta: Union[float, int],
     chunk_size: int,
     *,
-    mutable: CollectionFilter
+    mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
 
     σσp = vstate.samples
@@ -71,6 +70,7 @@ def free_energy_and_grad_chunked(
         vstate.model_state = new_model_state
 
     return Ō, grads
+
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _free_energy_and_grad_chunked(
@@ -158,9 +158,11 @@ def _free_energy_and_grad_chunked(
         raise NotImplementedError
 
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[
+        0
+    ]
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples) / n_samples)[0]
-    
+
     ## add two parts (energy, entropy) together
     grads = tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),

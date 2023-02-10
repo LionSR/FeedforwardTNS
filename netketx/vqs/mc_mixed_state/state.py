@@ -1,7 +1,6 @@
-from functools import partial
 from typing import Any, Callable, Dict, Optional, Tuple, Union
 
-from netket.stats import Stats, statistics as mpi_statistics
+from netket.stats import Stats
 from netket.operator import DiscreteOperator
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
@@ -9,21 +8,6 @@ from netket.utils.dispatch import dispatch
 from flax.core.scope import CollectionFilter
 
 from netket.vqs import MCMixedState as MCMixedStateNK
-
-# from netketx.vqs.base import entropy_sample
-# from netketx.vqs.mc_mixed_state import entropy_sample
-
-# from . import entropy_sample
-# from . import purity_sample
-
-# from . import entropy_and_grad
-# from . import entropy_grad
-# from . import free_energy_and_grad
-# from . import finite_energy_and_grad
-
-# from . import expect_and_grad
-# from . import expect_and_forces_operator
-# from . import expect_and_grad_operator
 
 
 class MCMixedState(MCMixedStateNK):
@@ -49,9 +33,7 @@ class MCMixedState(MCMixedStateNK):
 
     # override to use chunks
     def expect_and_grad_operator(
-        self, 
-        Ô: DiscreteOperator, 
-        mutable: Optional[CollectionFilter] = None
+        self, Ô: DiscreteOperator, mutable: Optional[CollectionFilter] = None
     ) -> Tuple[Stats, PyTree]:
         r"""Estimates the quantum expectation value and its gradient for a given operator O.
 
@@ -69,7 +51,7 @@ class MCMixedState(MCMixedStateNK):
 
     # override to use chunks
     def expect_and_forces_operator(
-        self, 
+        self,
         Ô: DiscreteOperator,
         mutable: Optional[CollectionFilter] = None,
     ) -> Tuple[Stats, PyTree]:
@@ -89,8 +71,7 @@ class MCMixedState(MCMixedStateNK):
 
     # override to use chunks
     def entropy_grad(
-        self, 
-        mutable: Optional[CollectionFilter] = None
+        self, mutable: Optional[CollectionFilter] = None
     ) -> Tuple[Stats, PyTree]:
         r"""Estimates the gradients of the Renyi-2 entropy
 
@@ -104,8 +85,8 @@ class MCMixedState(MCMixedStateNK):
 
     # override to use chunks
     def free_energy_and_grad(
-        self, 
-        Ô: DiscreteOperator, 
+        self,
+        Ô: DiscreteOperator,
         beta: Union[float, int],
         mutable: Optional[CollectionFilter] = None,
     ) -> Tuple[Stats, PyTree]:
@@ -125,9 +106,9 @@ class MCMixedState(MCMixedStateNK):
 
     # override to use chunks
     def finite_energy_and_grad(
-        self, 
-        Ô: DiscreteOperator, 
-        E: Union[float, int], 
+        self,
+        Ô: DiscreteOperator,
+        E: Union[float, int],
         lamda: Union[float, int],
         mutable: Optional[CollectionFilter] = None,
     ) -> Tuple[Stats, PyTree]:
@@ -143,8 +124,9 @@ class MCMixedState(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size, mutable=mutable)
-
+        return finite_energy_and_grad(
+            self, Ô, E, lamda, self.chunk_size, mutable=mutable
+        )
 
 
 @dispatch.abstract
@@ -165,7 +147,6 @@ def entropy_sample(vstate: MCMixedState, *args, **kwargs):
     Returns:
         An estimation of the Renyi-2 entropy and the purity.
     """
-
 
 
 @dispatch.abstract
@@ -192,6 +173,7 @@ def expect_and_forces_operator(
                 return ...
     """
 
+
 @dispatch.abstract
 def expect_and_grad_operator(
     vstate: MCMixedState,
@@ -205,17 +187,14 @@ def expect_and_grad_operator(
     See `VariationalState.expect_and_grad_operator` docstring for more information.
     """
 
+
 @dispatch.abstract
-def entropy_grad(
-    vstate: MCMixedState, 
-    *args, 
-    mutable: CollectionFilter,
-    **kwargs
-):
+def entropy_grad(vstate: MCMixedState, *args, mutable: CollectionFilter, **kwargs):
     r"""Estimates the gradients of the Renyi-2 entropy
 
     See `VariationalState.entropy_grad` docstring for more information.
     """
+
 
 @dispatch.abstract
 def free_energy_and_grad(
@@ -230,6 +209,7 @@ def free_energy_and_grad(
 
     See `VariationalState.free_energy_and_grad` docstring for more information.
     """
+
 
 @dispatch.abstract
 def finite_energy_and_grad(

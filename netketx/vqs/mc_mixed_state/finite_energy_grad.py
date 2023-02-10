@@ -17,6 +17,7 @@ from .kernels import local_values_op_op_cost
 
 from .state import finite_energy_and_grad
 
+
 @finite_energy_and_grad.dispatch
 def finite_energy_and_grad_nochunking(
     vstate: MCMixedState,
@@ -51,7 +52,7 @@ def finite_energy_and_grad_nochunking(
         vstate.model_state,
         σσp,
         σ,
-        args
+        args,
     )
 
     if mutable is not False:
@@ -110,7 +111,7 @@ def _finite_energy_and_grad_nochunking(
         σσp = σσp.reshape((-1, σσp_shape[-1]))
 
     # Then compute the vjp.
-    
+
     is_mutable = mutable is not False
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
@@ -134,7 +135,7 @@ def _finite_energy_and_grad_nochunking(
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
 
     # the first part of the entropy gradient
-    
+
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
         parameters,

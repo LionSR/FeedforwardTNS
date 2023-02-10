@@ -7,7 +7,6 @@ import jax.numpy as jnp
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
 
-# from netket.vqs.mc import batch_discrete_kernel
 
 def local_values_op_op_cost(logpsi: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
@@ -20,8 +19,8 @@ def local_values_op_op_cost(logpsi: Callable, pars: PyTree, σ: Array, args: PyT
     return mel * jnp.exp(logpsi(pars, σ_σp) - logpsi(pars, σ_σ))
 
 
-
 ## Chunked versions of those kernels are defined below.
+
 
 def local_values_kernel_chunked(
     logpsi: Callable,
@@ -49,6 +48,7 @@ def local_values_kernel_chunked(
     logpsi_σp = logpsi_chunked(σp.reshape((-1, N))).reshape(σp.shape[:-1])
 
     return mels * jnp.exp(logpsi_σp - logpsi_σ)
+
 
 def local_values_op_op_cost_chunked(
     logpsi: Callable,
@@ -79,5 +79,3 @@ def local_values_op_op_cost_chunked(
     return local_values_kernel_chunked(
         logpsi, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size
     )
-
-

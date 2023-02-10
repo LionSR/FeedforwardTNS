@@ -6,7 +6,6 @@ import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
 from jax import tree_map
 
-# from netket.vqs import MCMixedState
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
@@ -18,6 +17,7 @@ from .kernels import local_values_op_op_cost
 
 from .state import free_energy_and_grad
 
+
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_nochunking(
     vstate: MCMixedState,
@@ -25,7 +25,7 @@ def free_energy_and_grad_nochunking(
     beta: Union[float, int],
     chunk_size: None,
     *,
-    mutable: CollectionFilter
+    mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
 
     σσp = vstate.samples
@@ -101,7 +101,7 @@ def _free_energy_and_grad_nochunking(
     )
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
-    
+
     # Then compute the vjp.
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)

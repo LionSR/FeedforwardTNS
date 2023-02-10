@@ -66,7 +66,7 @@ def finite_energy_and_grad_chunked(
         vstate.model_state,
         σσp,
         σ,
-        args
+        args,
     )
 
     if mutable is not False:
@@ -155,7 +155,7 @@ def _finite_energy_and_grad_chunked(
             chunk_argnums=1,
             nondiff_argnums=1,
         )
-        
+
         vjp_fun_chunked_σσp = nkjax.vjp_chunked(
             lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
             parameters,
@@ -171,10 +171,10 @@ def _finite_energy_and_grad_chunked(
         raise NotImplementedError
 
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[
+        0
+    ]
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples) / n_samples)[0]
-
-
 
     grads = tree_map(
         lambda x, y, z: 2 * (z - y)

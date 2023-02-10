@@ -15,17 +15,11 @@ from netket.operator import (
     DiscreteOperator,
 )
 
-from netket.vqs.mc import (
-    get_local_kernel_arguments,
-    get_local_kernel,
-)
-
 from netket.vqs import MCMixedState
 
 from .kernels import local_values_op_op_cost
 
 from .state import expect_and_forces_operator
-
 
 
 @expect_and_forces_operator.dispatch
@@ -44,7 +38,7 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
     print("σ_shape is=", σ.shape)
 
     args = Ô.get_conn_padded(σ)
-    
+
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
         local_values_op_op_cost,
         vstate._apply_fun,
@@ -91,10 +85,10 @@ def _forces_expect_hermitian_nochunking(
         in_axes=(None, 0, 0),
         out_axes=0,
     )
-    
+
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T) # mpi_statistics?
+    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
 
     # The first part of the energy gradient: compute the vjp of logpsi
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
