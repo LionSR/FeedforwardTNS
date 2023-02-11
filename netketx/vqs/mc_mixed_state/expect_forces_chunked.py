@@ -42,7 +42,7 @@ def expect_and_forces_operator_chunked(
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    print("σ_shape is=", σ.shape, "chunk_size=", chunk_size)
+    # print("σ_shape is=", σ.shape, "chunk_size=", chunk_size)
 
     args = Ô.get_conn_padded(σ)
 

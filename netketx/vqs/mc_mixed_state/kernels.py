@@ -62,7 +62,7 @@ def local_values_op_op_cost_chunked(
     local_value kernel for MCMixedState and generic operators
     """
     σp, mels = args
-    print("σ.shape=", σ.shape, "σp.shape=", σp.shape, "mels.shape=", mels.shape)
+    # print("σ.shape=", σ.shape, "σp.shape=", σp.shape, "mels.shape=", mels.shape)
     if jnp.ndim(σp) != 3:
         σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
         mels = mels.reshape(σp.shape[:-1])
