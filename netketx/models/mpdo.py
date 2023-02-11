@@ -352,8 +352,8 @@ class MPDOOpen(nn.Module):
             # left_tensors, middle_tensors, right_tensors = tensors
             qn_r, qn_c = jax.numpy.split(qn, 2, axis=-1)
 
-            left_edge_up = left_tensors[qn_r[1], :]
-            left_edge_down = left_tensors[qn_c[1], :]
+            left_edge_up = left_tensors[qn_r[0], :]
+            left_edge_down = left_tensors[qn_c[0], :]
             left_edge = jnp.einsum("ik,jk->ij", left_edge_up, jnp.conj(left_edge_down))
             edge = left_edge.reshape([self._D**2])
 
@@ -486,8 +486,8 @@ class MPDOOpen_triangle(nn.Module):
             # left_tensors, middle_tensors, right_tensors = tensors
             qn_r, qn_c = jax.numpy.split(qn, 2, axis=-1)
 
-            left_edge_up = left_tensors[qn_r[1], :]
-            left_edge_down = left_tensors[qn_c[1], :]
+            left_edge_up = left_tensors[qn_r[0], :]
+            left_edge_down = left_tensors[qn_c[0], :]
             left_edge = jnp.einsum("ik,jk->ij", left_edge_up, jnp.conj(left_edge_down))
             edge = left_edge
 

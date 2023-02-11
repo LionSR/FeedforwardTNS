@@ -1,5 +1,4 @@
 import numpy as np
-import json, time
 import matplotlib.pyplot as plt
 
 plt.rcParams["savefig.dpi"] = 300
@@ -10,6 +9,11 @@ plt.rcParams["lines.markersize"] = 4
 
 
 def plot_logger_energy(*log_args, title=None, Egs=None):
+    """
+    Plot the energy of a logger.
+    """
+
+
     plt.figure()
     if title is not None:
         plt.title(title)
@@ -38,6 +42,9 @@ def plot_logger_energy(*log_args, title=None, Egs=None):
 
 
 def plot_logger_renyi(*log_args, title=None, Egs=None):
+    """
+    Plot the free enegry of a logger.
+    """
     plt.figure()
     fig, axs = plt.subplots(1, 3, figsize=(10, 3))
 
@@ -73,7 +80,7 @@ def plot_logger_renyi(*log_args, title=None, Egs=None):
         plt.axhline(
             y=Egs,
             xmin=0,
-            xmax=log_mpdo.data["energy"].iters[-1],
+            xmax=log.data["energy"].iters[-1],
             linewidth=2,
             color="k",
             label="GS",

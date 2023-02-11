@@ -156,7 +156,6 @@ class _EPDO(nn.Module):
         # initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
         EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
 
-
         patches_r = lax.conv_general_dilated_patches(
             xr_indices,
             kernel_size,

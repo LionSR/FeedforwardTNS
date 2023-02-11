@@ -208,6 +208,7 @@ class MPSOpen(nn.Module):
             + iden_tensors
         )
 
+    @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
@@ -234,7 +235,7 @@ class MPSOpen(nn.Module):
 
         #         def trace_mps(tensors, qn):
         #             left_tensors, middle_tensors, right_tensors = tensors
-        #             edge = left_tensors[qn[1], :]
+        #             edge = left_tensors[qn[0], :]
         #             def scan_func(edge, pair):
         #                 tensor, qn = pair
         #                 edge = edge @ tensor[qn, :]
@@ -247,7 +248,8 @@ class MPSOpen(nn.Module):
         #         ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
 
         def trace_mps(qn):
-            edge = left_tensors[qn[1], :]
+            # edge = left_tensors[qn[1], :] # this is wrong
+            edge = left_tensors[qn[0], :]
 
             def scan_func(edge, pair):
                 tensor, qn = pair
