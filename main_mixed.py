@@ -220,7 +220,7 @@ gs.run(
     args.n_iters,
     out=fullfilename,
     obs=obs,
-    # callback=nkx.callbacks.MonitorAcceptanceRatio,
+    callback=nkx.callbacks.MonitorAcceptanceRatio,
     # callback=nk.callbacks.InvalidLossStopping(patience=10),
 )
 end = time.time()

@@ -130,26 +130,29 @@ def plot_optimization(data, N, title_str="", filename_saveto=None):
     ax.set_ylabel(r"$R_{hat}$")
     ax.set_xlabel("Iterations")
 
-    ax = axs[2, 1]
-    ax.plot(
-        data["acceptance"]["iters"],
-        data["acceptance"]["value"],
-        color="purple",
-        alpha=alpha,
-        linestyle="-",
-        label="$\\rho_{ss'}$",
-    )
-    ax.plot(
-        data["acceptance_diag"]["iters"],
-        data["acceptance_diag"]["value"],
-        color="brown",
-        alpha=alpha,
-        linestyle="-",
-        label="$\\rho_s$",
-    )
-    ax.set_ylabel(r"Acceptance ratios")
-    ax.set_xlabel("Iterations")
-    ax.legend()
+    try:
+        ax = axs[2, 1]
+        ax.plot(
+            data["acceptance"]["iters"],
+            data["acceptance"]["value"],
+            color="purple",
+            alpha=alpha,
+            linestyle="-",
+            label="$\\rho_{ss'}$",
+        )
+        ax.plot(
+            data["acceptance_diag"]["iters"],
+            data["acceptance_diag"]["value"],
+            color="brown",
+            alpha=alpha,
+            linestyle="-",
+            label="$\\rho_s$",
+        )
+        ax.set_ylabel(r"Acceptance ratios")
+        ax.set_xlabel("Iterations")
+        ax.legend()
+    except:
+        pass
 
     plt.tight_layout()
 
