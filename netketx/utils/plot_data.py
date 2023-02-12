@@ -190,14 +190,15 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         )
     ax.set_xlim([0, np.max(data_vqs["beta"])])
     ax.set_ylabel(r"$\langle H \rangle/N$")  # ax.set_xlabel(r'$\beta$')
-    ax.axhline(
-        y=Egs_exact / N,
-        xmin=0,
-        xmax=data_vqs["beta"][-1],
-        linewidth=2,
-        color="black",
-        label=f"GS($N$={N})",
-    )
+    if Egs_exact is not None:
+        ax.axhline(
+            y=Egs_exact / N,
+            xmin=0,
+            xmax=data_vqs["beta"][-1],
+            linewidth=2,
+            color="black",
+            label=f"GS($N$={N})",
+        )
     ax.legend()
 
     ax = axs[1, 0]
