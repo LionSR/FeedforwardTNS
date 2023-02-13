@@ -320,6 +320,22 @@ def get_model_mixed(hi, args):
                 param_dtype=args.dtype,
             )
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
+    elif args.model == "snakeSBDO":
+        if args.pbc:
+            ma = nkx.models.snakeSBDOPeriodic(
+                hilbert=hi,
+                bond_dim=args.bond_dim_mpdo,
+                kraus_dim=args.kraus_dim,
+                param_dtype=args.dtype,
+            )
+        else:
+            ma = nkx.models.snakeSBDOOpen(
+                hilbert=hi,
+                bond_dim=args.bond_dim_mpdo,
+                kraus_dim=args.kraus_dim,
+                param_dtype=args.dtype,
+            )
+        ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "SBDODiagonal":
         ma = nkx.models.SBDODiagonal(
             hilbert=hi,

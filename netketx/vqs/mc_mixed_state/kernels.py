@@ -13,7 +13,7 @@ def local_values_op_op_cost(logpsi: Callable, pars: PyTree, σ: Array, args: PyT
     local_value kernel for MCMixedState and generic operators
     """
     σp, mel = args
-    print("σ.shape=", σ.shape, "σp.shape=", σp.shape, "mel.shape=", mel.shape)
+    # print("σ.shape=", σ.shape, "σp.shape=", σp.shape, "mel.shape=", mel.shape)
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
     σ_σ = jnp.hstack((σ, σ))
     return mel * jnp.exp(logpsi(pars, σ_σp) - logpsi(pars, σ_σ))

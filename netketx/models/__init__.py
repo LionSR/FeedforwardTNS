@@ -13,11 +13,15 @@ from .mpdo_netket import MPDOPeriodicNK, MPDODiagonalNK
 from .sbs_diag import SBSDiagonal
 from .sbdo import SBDODiagonal
 
+from .sbdo import snakeSBDOOpen, snakeSBDOPeriodic
+
 from .eps_simple import EPS_1d, EPS_2d
 from .epdo_simple import EPDO_1d
 
 from .eps import EPS, EPS_shared
 from .epdo import EPDO, EPDO_shared
+
+
 
 from .deep_eps import EPSFirstLayer, EPSSharedFirstLayer
 from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
