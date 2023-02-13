@@ -210,7 +210,7 @@ def get_parser_mixed():
         required=False,
         type=int,
         default=3,
-        dest="bond_dim_snakeSBDO",
+        dest="bond_dim_snakesbdo",
         help="bond_dim of snakeSBDO",
     )
 
