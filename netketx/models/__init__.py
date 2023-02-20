@@ -14,6 +14,7 @@ from .sbs_diag import SBSDiagonal
 from .sbdo import SBDODiagonal
 
 from .sbdo import snakeSBDOOpen, snakeSBDOPeriodic
+from .sbdo import snakeSBDOOpen2, snakeSBDOPeriodic2
 
 from .eps_simple import EPS_1d, EPS_2d
 from .epdo_simple import EPDO_1d
