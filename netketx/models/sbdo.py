@@ -43,8 +43,6 @@ class snakeSBDOOpen(nn.Module):
         self._d = d
         self._D = D
         self._Χ = Χ
-
-        # self.mpdo1 = MPDOPeriodic(hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         
         self.mpdo1 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         self.mpdo2 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
@@ -111,6 +109,89 @@ class snakeSBDOPeriodic(nn.Module):
         x3 = x[:, self.ordering3]
         x4 = x[:, self.ordering4]
         return self.mpdo1(x1) + self.mpdo2(x2) + self.mpdo3(x3) + self.mpdo4(x4)
+
+class snakeSBDOOpen2(nn.Module):
+    hilbert: AbstractHilbert
+    """Hilbert space on which the state is defined."""
+    bond_dim: int
+    """Virtual dimension of the MPDO tensors."""
+    kraus_dim: int
+    """Virtual dimension of the MPDO tensors."""
+    param_dtype: Any = jnp.float64
+    """The dtype of the weights."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """Initializer for the weights."""
+    # ordering: Array
+
+    def setup(self):
+
+        N = self.hilbert.size
+        d = self.hilbert.local_size
+        D = self.bond_dim
+        Χ = self.kraus_dim
+
+        self._N = N
+        self._d = d
+        self._D = D
+        self._Χ = Χ
+        
+        self.mpdo1 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
+        self.mpdo2 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
+        
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+
+    def __call__(self, x):
+        if len(x.shape) == 1:  # batch size is one
+            x = jnp.expand_dims(x, 0)
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
+
+        x1 = x[:, self.ordering1]
+        x2 = x[:, self.ordering2]
+        return self.mpdo1(x1) + self.mpdo2(x2)
+
+
+class snakeSBDOPeriodic2(nn.Module):
+    hilbert: AbstractHilbert
+    """Hilbert space on which the state is defined."""
+    bond_dim: int
+    """Virtual dimension of the MPDO tensors."""
+    kraus_dim: int
+    """Virtual dimension of the MPDO tensors."""
+    param_dtype: Any = jnp.float64
+    """The dtype of the weights."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """Initializer for the weights."""
+    # ordering: Array
+
+    def setup(self):
+
+        N = self.hilbert.size
+        d = self.hilbert.local_size
+        D = self.bond_dim
+        Χ = self.kraus_dim
+
+        self._N = N
+        self._d = d
+        self._D = D
+        self._Χ = Χ
+
+        self.mpdo1 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
+        self.mpdo2 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
+
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+
+    def __call__(self, x):
+        if len(x.shape) == 1:  # batch size is one
+            x = jnp.expand_dims(x, 0)
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
+
+        x1 = x[:, self.ordering1]
+        x2 = x[:, self.ordering2]
+        return self.mpdo1(x1) + self.mpdo2(x2)
 
 def get_orderings_2d(N):
     L = math.isqrt(N)

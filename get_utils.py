@@ -321,20 +321,36 @@ def get_model_mixed(hi, args):
             )
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "snakeSBDO":
-        if args.pbc:
-            ma = nkx.models.snakeSBDOPeriodic(
-                hilbert=hi,
-                bond_dim=args.bond_dim_snakesbdo,
-                kraus_dim=args.kraus_dim,
-                param_dtype=args.dtype,
-            )
-        else:
-            ma = nkx.models.snakeSBDOOpen(
-                hilbert=hi,
-                bond_dim=args.bond_dim_snakesbdo,
-                kraus_dim=args.kraus_dim,
-                param_dtype=args.dtype,
-            )
+        if args.num_strings_snakesbdo==4:
+            if args.pbc:
+                ma = nkx.models.snakeSBDOPeriodic(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbdo,
+                    kraus_dim=args.kraus_dim,
+                    param_dtype=args.dtype,
+                )
+            else:
+                ma = nkx.models.snakeSBDOOpen(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbdo,
+                    kraus_dim=args.kraus_dim,
+                    param_dtype=args.dtype,
+                )
+        elif args.num_strings_snakesbdo==2:
+            if args.pbc:
+                ma = nkx.models.snakeSBDOPeriodic2(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbdo,
+                    kraus_dim=args.kraus_dim,
+                    param_dtype=args.dtype,
+                )
+            else:
+                ma = nkx.models.snakeSBDOOpen2(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbdo,
+                    kraus_dim=args.kraus_dim,
+                    param_dtype=args.dtype,
+                )
         ma_name = f"{args.model}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
     elif args.model == "SBDODiagonal":
         ma = nkx.models.SBDODiagonal(

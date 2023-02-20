@@ -213,6 +213,14 @@ def get_parser_mixed():
         dest="bond_dim_snakesbdo",
         help="bond_dim of snakeSBDO",
     )
+    sp_snakesbdo.add_argument(
+        "--num_strings_sbdo_diag",
+        required=False,
+        type=int,
+        default=4,
+        dest="num_strings_snakesbdo",
+        help="number of strings in snakeSBDO",
+    )
 
     sp_sbdo = subparsers.add_parser("SBDO", help="SBDO parameters")
     sp_sbdo.add_argument(
