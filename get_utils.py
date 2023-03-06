@@ -351,7 +351,7 @@ def get_model_mixed(hi, args):
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
-        ma_name = f"{args.model}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
+        ma_name = f"{args.model}bd{args.bond_dim_snakesbdo}{args.num_strings_snakesbdo}kd{args.kraus_dim}"
     elif args.model == "SBDODiagonal":
         ma = nkx.models.SBDODiagonal(
             hilbert=hi,
@@ -361,7 +361,7 @@ def get_model_mixed(hi, args):
             param_dtype=args.dtype,
         )
         ma_name = f"{args.model}ns{args.num_strings_sbdo_diag}bd{args.bond_dim_sbdo_diag}kd{args.kraus_dim}"
-    # elif args.model == "SBDO":
+        
     return ma, ma_name
 
 
