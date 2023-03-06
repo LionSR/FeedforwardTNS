@@ -140,6 +140,9 @@ def get_obs(problem, ham, hi, lattice):
     return obs
 
 
+
+
+
 def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     # TODO: add GPU sampler support by setting n_chains_per_rank to proper value
 
@@ -225,10 +228,41 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_diag = nk.sampler.MetropolisHamiltonian(
             hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
         )
-        sa_diag_name = "SamplerLocal_DiagLocal"
+        sa_diag_name = "DiagHam"
 
     sampler_name = f"{sa_name}{sa_diag_name}_nchains{args.n_chains}_ns{args.n_samples}_nsd{args.n_samples_diag}"
     return sa, sa_diag, sampler_name
+
+
+def get_sampler_pure(hi, lattice, args, ham=None):
+    N = lattice.n_nodes
+    if args.exchange_sampler and N % 2 == 0:
+        print("Using Exchange sampler")
+        sa = nk.sampler.MetropolisExchange(
+            hi,
+            graph=lattice,
+            n_chains_per_rank=args.n_chains_per_rank,
+            d_max=2,
+        )
+        sa_name = "Ex"
+    elif args.ham_sampler:
+        print("Using Hamiltonian sampler")
+        sa = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank)
+        sa_name = "Ham"
+    elif args.exact_sampler:
+        print("Using exact sampler")
+        sa = nk.sampler.ExactSampler(
+            hi, n_chains_per_rank=args.n_chains_per_rank)
+        sa_name = "Exact"
+    else:
+        # default: MetropolisLocal
+        print("Using Local sampler")
+        sa = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank)
+        sa_name = "Local"
+
+
+    sampler_name = f"{sa_name}_nchains{args.n_chains}_ns{args.n_samples}"
+    return sa, sampler_name
 
 
 import optax
@@ -270,6 +304,105 @@ def get_optimizer(args):
 
     return op, preconditioner, op_name
 
+
+def get_model_pure(hi, args):
+    if args.model == "EPS":
+        kernel_size = (args.width,)
+        strides_size = (args.strides,)
+        dilation_size = (args.dilation,)
+        if "2D" in args.problem:
+            kernel_size = (args.width, args.width)
+            strides_size = (args.strides, args.strides)
+            dilation_size = (args.dilation, args.dilation)
+        if args.pbc:
+            padding = "CIRCULAR"
+        else:
+            padding = "SAME"
+        ma = nkx.models.EPS(
+            hilbert=hi,
+            kernel_size=kernel_size,
+            strides=strides_size,
+            padding=padding,
+            input_dilation=dilation_size,
+            kernel_dilation=dilation_size,
+            param_dtype=args.dtype,
+        )
+        ma_name = f"EPSw{args.width}d{args.dilation}s{args.strides}"
+    elif args.model == "RBM":
+        ma = nk.models.RBM(
+            alpha=args.alpha_rbm,
+            param_dtype=args.dtype,
+            use_visible_bias=args.use_visible_bias,
+            use_hidden_bias=args.use_hidden_bias,
+        )
+        ma_name = f"{args.model}a{args.alpha_rbm}vb{args.use_visible_bias}hb{args.use_hidden_bias}"
+    elif args.model == "MPS":
+        if args.pbc:
+            ma = nkx.models.MPSPeriodic(
+                hilbert=hi,
+                bond_dim=args.bond_dim_mps,
+                param_dtype=args.dtype,
+            )
+        else:
+            ma = nkx.models.MPSOpen(
+                hilbert=hi,
+                bond_dim=args.bond_dim_mps,
+                param_dtype=args.dtype,
+            )
+        ma_name = f"{args.model}bd{args.bond_dim_mps}"
+    elif args.model == "snakeSBS":
+        if args.num_strings_snakesbs==1:
+            if args.pbc:
+                ma = nkx.models.SnakeSBSPeriodic1(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbs,
+                    param_dtype=args.dtype,
+                )
+            else:
+                ma = nkx.models.SnakeSBSOpen1(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbs,
+                    param_dtype=args.dtype,
+                )
+        elif args.num_strings_snakesbs==2:
+            if args.pbc:
+                ma = nkx.models.SnakeSBSPeriodic2(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbs,
+                    param_dtype=args.dtype,
+                )
+            else:
+                ma = nkx.models.SnakeSBSOpen2(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbs,
+                    param_dtype=args.dtype,
+                )
+        elif args.num_strings_snakesbs==4:
+            if args.pbc:
+                ma = nkx.models.SnakeSBSPeriodic4(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbs,
+                    param_dtype=args.dtype,
+                )
+            else:
+                ma = nkx.models.SnakeSBSOpen4(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbs,
+                    param_dtype=args.dtype,
+                )
+        ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
+    elif args.model == "SBSDiagonal":
+        ma = nkx.models.SBSDiagonal(
+            hilbert=hi,
+            num_strings=args.num_strings_sbs_diag,
+            bond_dim=args.bond_dim_sbs_diag,
+            param_dtype=args.dtype,
+        )
+        ma_name = f"{args.model}s{args.num_strings_sbs_diag}bd{args.bond_dim_sbs_diag}"
+    
+    return ma, ma_name
+        
+        
 
 def get_model_mixed(hi, args):
     if args.model == "EPDO":
@@ -321,16 +454,16 @@ def get_model_mixed(hi, args):
             )
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "snakeSBDO":
-        if args.num_strings_snakesbdo==4:
+        if args.num_strings_snakesbdo==1:
             if args.pbc:
-                ma = nkx.models.snakeSBDOPeriodic(
+                ma = nkx.models.snakeSBDOPeriodic1(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
             else:
-                ma = nkx.models.snakeSBDOOpen(
+                ma = nkx.models.snakeSBDOOpen1(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
@@ -351,6 +484,23 @@ def get_model_mixed(hi, args):
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
+        elif args.num_strings_snakesbdo==4:
+            if args.pbc:
+                ma = nkx.models.snakeSBDOPeriodic4(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbdo,
+                    kraus_dim=args.kraus_dim,
+                    param_dtype=args.dtype,
+                )
+            else:
+                ma = nkx.models.snakeSBDOOpen4(
+                    hilbert=hi,
+                    bond_dim=args.bond_dim_snakesbdo,
+                    kraus_dim=args.kraus_dim,
+                    param_dtype=args.dtype,
+                )
+        
+        
         ma_name = f"{args.model}bd{args.bond_dim_snakesbdo}{args.num_strings_snakesbdo}kd{args.kraus_dim}"
     elif args.model == "SBDODiagonal":
         ma = nkx.models.SBDODiagonal(
@@ -385,7 +535,7 @@ def get_mixed_task_name(args):
         else:
             args.E_density = -args.energy / args.N
             args.E = -args.energy
-        task_name = f"modeLAMDA{args.multiplier}Edensity{args.E_density}"
+        task_name = f"LAMDA{args.multiplier}Edensity{args.E_density}"
     elif args.energy_mode:
         print("## Mode: Energy minimization")
         task_name = "ENERGY"

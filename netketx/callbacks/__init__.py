@@ -13,7 +13,7 @@
 # limitations under the License.
 
 
-from .moniotoracceptanceratio import MonitorAcceptanceRatio
+from .moniotoracceptanceratio import MonitorAcceptanceRatioMixed, MonitorAcceptanceRatioPure
 
 from netket.utils import _hide_submodules
 
