@@ -32,7 +32,7 @@ from .ndm_sym import NDMSym
 
 from .ndm_complex import complexNDM
 
-from .orderings import get_orderings_2d
+from .orderings import get_orderings_2d_pure, get_orderings_2d_mixed
 
 from netket.utils import _hide_submodules
 

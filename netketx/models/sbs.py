@@ -10,7 +10,7 @@ from netket.hilbert import AbstractHilbert
 from netket.jax import dtype_complex
 
 from .mps import MPSPeriodic, MPSOpen
-from .orderings import get_orderings_2d
+from .orderings import get_orderings_2d_pure
 
 
 class SnakeSBSOpen1(nn.Module):
@@ -30,7 +30,7 @@ class SnakeSBSOpen1(nn.Module):
 
         self.mps1 = MPSOpen(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_pure(N)
     
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -60,7 +60,7 @@ class SnakeSBSOpen2(nn.Module):
         self.mps1 = MPSOpen(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
         self.mps2 = MPSOpen(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_pure(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -93,7 +93,7 @@ class SnakeSBSOpen4(nn.Module):
         self.mps3 = MPSOpen(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
         self.mps4 = MPSOpen(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_pure(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -126,7 +126,7 @@ class SnakeSBSPeriodic1(nn.Module):
         
         self.mps1 = MPSPeriodic(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
         
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_pure(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -156,7 +156,7 @@ class SnakeSBSPeriodic2(nn.Module):
         self.mps1 = MPSPeriodic(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
         self.mps2 = MPSPeriodic(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
         
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_pure(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -189,7 +189,7 @@ class SnakeSBSPeriodic4(nn.Module):
         self.mps3 = MPSPeriodic(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
         self.mps4 = MPSPeriodic(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_pure(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -203,9 +203,6 @@ class SnakeSBSPeriodic4(nn.Module):
         x3 = x[:, self.ordering3]
         x4 = x[:, self.ordering4]
         return self.mps1(x1) + self.mps2(x2) + self.mps3(x3) + self.mps4(x4)
-
-
-
 
 
 

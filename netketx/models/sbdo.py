@@ -16,7 +16,7 @@ from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
 from .mpdo import MPDOPeriodic, MPDOOpen_triangle
-from .orderings import get_orderings_2d
+from .orderings import get_orderings_2d_mixed
 
 
 class SnakeSBDOOpen1(nn.Module):
@@ -41,7 +41,7 @@ class SnakeSBDOOpen1(nn.Module):
 
         self.mpdo1 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -76,7 +76,7 @@ class SnakeSBDOOpen2(nn.Module):
         self.mpdo1 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         self.mpdo2 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -114,7 +114,7 @@ class SnakeSBDOOpen4(nn.Module):
         self.mpdo3 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         self.mpdo4 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -152,7 +152,7 @@ class SnakeSBDOPeriodic1(nn.Module):
 
         self.mpdo1 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -188,7 +188,7 @@ class SnakeSBDOPeriodic2(nn.Module):
         self.mpdo1 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         self.mpdo2 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -226,7 +226,7 @@ class SnakeSBDOPeriodic4(nn.Module):
         self.mpdo3 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
         self.mpdo4 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d(N)
+        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
