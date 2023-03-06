@@ -13,7 +13,6 @@ def plot_logger_energy(*log_args, title=None, Egs=None):
     Plot the energy of a logger.
     """
 
-
     plt.figure()
     if title is not None:
         plt.title(title)

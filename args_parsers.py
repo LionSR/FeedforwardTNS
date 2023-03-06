@@ -726,7 +726,6 @@ def get_parser_pure():
         help="number of strings in SBS",
     )
 
-
     ### Sampler parameters
     group = parser.add_argument_group("sampler parameters")
     group.add_argument(
@@ -858,6 +857,7 @@ def get_parser_pure():
     )
 
     return parser
+
 
 def lock_parser():
     global _parser_locked

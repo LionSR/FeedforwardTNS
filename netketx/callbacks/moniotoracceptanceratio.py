@@ -4,7 +4,6 @@ from typing import Optional, Union
 import numpy as np
 
 
-
 def MonitorAcceptanceRatioMixed(step, logged_data, driver):
     """
     Monitor the acceptance ratio of the sampler.

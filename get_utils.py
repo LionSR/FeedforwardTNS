@@ -140,9 +140,6 @@ def get_obs(problem, ham, hi, lattice):
     return obs
 
 
-
-
-
 def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     # TODO: add GPU sampler support by setting n_chains_per_rank to proper value
 
@@ -247,19 +244,19 @@ def get_sampler_pure(hi, lattice, args, ham=None):
         sa_name = "Ex"
     elif args.ham_sampler:
         print("Using Hamiltonian sampler")
-        sa = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank)
+        sa = nk.sampler.MetropolisHamiltonian(
+            hi, ham, n_chains_per_rank=args.n_chains_per_rank
+        )
         sa_name = "Ham"
     elif args.exact_sampler:
         print("Using exact sampler")
-        sa = nk.sampler.ExactSampler(
-            hi, n_chains_per_rank=args.n_chains_per_rank)
+        sa = nk.sampler.ExactSampler(hi, n_chains_per_rank=args.n_chains_per_rank)
         sa_name = "Exact"
     else:
         # default: MetropolisLocal
         print("Using Local sampler")
         sa = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank)
         sa_name = "Local"
-
 
     sampler_name = f"{sa_name}_nchains{args.n_chains}_ns{args.n_samples}"
     return sa, sampler_name
@@ -351,7 +348,7 @@ def get_model_pure(hi, args):
             )
         ma_name = f"{args.model}bd{args.bond_dim_mps}"
     elif args.model == "snakeSBS":
-        if args.num_strings_snakesbs==1:
+        if args.num_strings_snakesbs == 1:
             if args.pbc:
                 ma = nkx.models.SnakeSBSPeriodic1(
                     hilbert=hi,
@@ -364,7 +361,7 @@ def get_model_pure(hi, args):
                     bond_dim=args.bond_dim_snakesbs,
                     param_dtype=args.dtype,
                 )
-        elif args.num_strings_snakesbs==2:
+        elif args.num_strings_snakesbs == 2:
             if args.pbc:
                 ma = nkx.models.SnakeSBSPeriodic2(
                     hilbert=hi,
@@ -377,7 +374,7 @@ def get_model_pure(hi, args):
                     bond_dim=args.bond_dim_snakesbs,
                     param_dtype=args.dtype,
                 )
-        elif args.num_strings_snakesbs==4:
+        elif args.num_strings_snakesbs == 4:
             if args.pbc:
                 ma = nkx.models.SnakeSBSPeriodic4(
                     hilbert=hi,
@@ -399,10 +396,9 @@ def get_model_pure(hi, args):
             param_dtype=args.dtype,
         )
         ma_name = f"{args.model}s{args.num_strings_sbs_diag}bd{args.bond_dim_sbs_diag}"
-    
+
     return ma, ma_name
-        
-        
+
 
 def get_model_mixed(hi, args):
     if args.model == "EPDO":
@@ -454,7 +450,7 @@ def get_model_mixed(hi, args):
             )
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "snakeSBDO":
-        if args.num_strings_snakesbdo==1:
+        if args.num_strings_snakesbdo == 1:
             if args.pbc:
                 ma = nkx.models.snakeSBDOPeriodic1(
                     hilbert=hi,
@@ -469,7 +465,7 @@ def get_model_mixed(hi, args):
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
-        elif args.num_strings_snakesbdo==2:
+        elif args.num_strings_snakesbdo == 2:
             if args.pbc:
                 ma = nkx.models.snakeSBDOPeriodic2(
                     hilbert=hi,
@@ -484,7 +480,7 @@ def get_model_mixed(hi, args):
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
-        elif args.num_strings_snakesbdo==4:
+        elif args.num_strings_snakesbdo == 4:
             if args.pbc:
                 ma = nkx.models.snakeSBDOPeriodic4(
                     hilbert=hi,
@@ -499,8 +495,7 @@ def get_model_mixed(hi, args):
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
-        
-        
+
         ma_name = f"{args.model}s{args.num_strings_snakesbdo}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
     elif args.model == "SBDODiagonal":
         ma = nkx.models.SBDODiagonal(
@@ -511,7 +506,7 @@ def get_model_mixed(hi, args):
             param_dtype=args.dtype,
         )
         ma_name = f"{args.model}ns{args.num_strings_sbdo_diag}bd{args.bond_dim_sbdo_diag}kd{args.kraus_dim}"
-        
+
     return ma, ma_name
 
 

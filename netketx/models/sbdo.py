@@ -39,9 +39,16 @@ class SnakeSBDOOpen1(nn.Module):
         D = self.bond_dim
         Χ = self.kraus_dim
 
-        self.mpdo1 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
+        self.mpdo1 = MPDOOpen_triangle(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+
+        (
+            self.ordering1,
+            self.ordering2,
+            self.ordering3,
+            self.ordering4,
+        ) = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -52,6 +59,7 @@ class SnakeSBDOOpen1(nn.Module):
 
         x1 = x[:, self.ordering1]
         return self.mpdo1(x1)
+
 
 class SnakeSBDOOpen2(nn.Module):
     hilbert: AbstractHilbert
@@ -73,10 +81,19 @@ class SnakeSBDOOpen2(nn.Module):
         D = self.bond_dim
         Χ = self.kraus_dim
 
-        self.mpdo1 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo2 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
+        self.mpdo1 = MPDOOpen_triangle(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo2 = MPDOOpen_triangle(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+
+        (
+            self.ordering1,
+            self.ordering2,
+            self.ordering3,
+            self.ordering4,
+        ) = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -88,6 +105,7 @@ class SnakeSBDOOpen2(nn.Module):
         x1 = x[:, self.ordering1]
         x2 = x[:, self.ordering2]
         return self.mpdo1(x1) + self.mpdo2(x2)
+
 
 class SnakeSBDOOpen4(nn.Module):
     hilbert: AbstractHilbert
@@ -108,13 +126,26 @@ class SnakeSBDOOpen4(nn.Module):
         d = self.hilbert.local_size
         D = self.bond_dim
         Χ = self.kraus_dim
-        
-        self.mpdo1 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo2 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo3 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo4 = MPDOOpen_triangle(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
+        self.mpdo1 = MPDOOpen_triangle(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo2 = MPDOOpen_triangle(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo3 = MPDOOpen_triangle(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo4 = MPDOOpen_triangle(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+
+        (
+            self.ordering1,
+            self.ordering2,
+            self.ordering3,
+            self.ordering4,
+        ) = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -150,9 +181,16 @@ class SnakeSBDOPeriodic1(nn.Module):
         D = self.bond_dim
         Χ = self.kraus_dim
 
-        self.mpdo1 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
+        self.mpdo1 = MPDOPeriodic(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
+        (
+            self.ordering1,
+            self.ordering2,
+            self.ordering3,
+            self.ordering4,
+        ) = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -185,10 +223,19 @@ class SnakeSBDOPeriodic2(nn.Module):
         D = self.bond_dim
         Χ = self.kraus_dim
 
-        self.mpdo1 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo2 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
+        self.mpdo1 = MPDOPeriodic(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo2 = MPDOPeriodic(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
+        (
+            self.ordering1,
+            self.ordering2,
+            self.ordering3,
+            self.ordering4,
+        ) = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -200,6 +247,7 @@ class SnakeSBDOPeriodic2(nn.Module):
         x1 = x[:, self.ordering1]
         x2 = x[:, self.ordering2]
         return self.mpdo1(x1) + self.mpdo2(x2)
+
 
 class SnakeSBDOPeriodic4(nn.Module):
     hilbert: AbstractHilbert
@@ -221,12 +269,25 @@ class SnakeSBDOPeriodic4(nn.Module):
         D = self.bond_dim
         Χ = self.kraus_dim
 
-        self.mpdo1 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo2 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo3 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
-        self.mpdo4 = MPDOPeriodic(hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype)
+        self.mpdo1 = MPDOPeriodic(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo2 = MPDOPeriodic(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo3 = MPDOPeriodic(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
+        self.mpdo4 = MPDOPeriodic(
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+        )
 
-        self.ordering1, self.ordering2, self.ordering3, self.ordering4 = get_orderings_2d_mixed(N)
+        (
+            self.ordering1,
+            self.ordering2,
+            self.ordering3,
+            self.ordering4,
+        ) = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
         if len(x.shape) == 1:  # batch size is one
@@ -240,9 +301,6 @@ class SnakeSBDOPeriodic4(nn.Module):
         x3 = x[:, self.ordering3]
         x4 = x[:, self.ordering4]
         return self.mpdo1(x1) + self.mpdo2(x2) + self.mpdo3(x3) + self.mpdo4(x4)
-
-
-
 
 
 class SBDODiagonal(nn.Module):
