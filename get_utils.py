@@ -46,18 +46,18 @@ def get_ham(args):
         lattice = nk.graph.Square(N, max_neighbor_order=2)
         hi = nk.hilbert.Spin(s=1 / 2, total_sz=args.total_sz, N=lattice.n_nodes)
         ham = nk.operator.Heisenberg(
-            hilbert=hi, graph=lattice, J=[1.0, 0.5], sign_rule=args.sign_rule
+            hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule
         )
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{args.J}h{args.h}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "J1J22D":
         L = math.isqrt(N)
         lattice = nk.graph.Square(L, max_neighbor_order=2)
         hi = nk.hilbert.Spin(s=1 / 2, total_sz=args.total_sz, N=lattice.n_nodes)
         ham = nk.operator.Heisenberg(
-            hilbert=hi, graph=lattice, J=[1.0, 0.5], sign_rule=args.sign_rule
+            hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule
         )
         ham_name = (
-            f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{1.0}J2{0.5}N{args.N}"
+            f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{args.J1}J2{args.J2}N{args.N}"
         )
     elif problem == "XY1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
@@ -75,7 +75,7 @@ def get_ham(args):
     elif problem == "CSL2D":
         L = math.isqrt(N)
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, args.total_sz)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{1.0}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{1.0}Jc{1.0}N{args.N}"
 
     return ham, hi, lattice, ham_name
 
@@ -141,11 +141,9 @@ def get_obs(problem, ham, hi, lattice):
 
 
 def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
-    # TODO: add GPU sampler support by setting n_chains_per_rank to proper value
-
     sa_diag = None
-
     N = lattice.n_nodes
+    
     if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler")
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)

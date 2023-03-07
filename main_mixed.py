@@ -19,11 +19,10 @@ else:
     print("Using GPU")
 
 import numpy as np
-import math
 
-from jax import numpy as jnp
 import netket as nk
 import netketx as nkx
+from jax import numpy as jnp
 import flax
 
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")

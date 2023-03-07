@@ -48,6 +48,22 @@ def get_parser_mixed():
         help="J of Ising model",
     )
     group.add_argument(
+        "--J1",
+        required=False,
+        type=float,
+        default=1.0,
+        dest="J1",
+        help="J1 of the J1-J2 model",
+    )
+    group.add_argument(
+        "--J2",
+        required=False,
+        type=float,
+        default=0.0,
+        dest="J2",
+        help="J2 of the J1-J2 model",
+    )
+    group.add_argument(
         "--hx",
         required=False,
         type=float,

@@ -17,12 +17,12 @@ else:
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
     print("Using GPU")
 
-import numpy as np
-import math
 
-from jax import numpy as jnp
 import netket as nk
 import netketx as nkx
+
+import numpy as np
+from jax import numpy as jnp
 import flax
 
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
@@ -157,12 +157,10 @@ gs.run(
     out=fullfilename,
     obs=obs,
     callback=nkx.callbacks.MonitorAcceptanceRatioPure,
-    # callback=nk.callbacks.InvalidLossStopping(patience=10),
 )
 end = time.time()
 
 print("The optimization took", end - start, "seconds")
-
 
 print("\n## After the optimization")
 
