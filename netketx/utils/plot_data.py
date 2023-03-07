@@ -59,6 +59,151 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
             main_dict_tree[key] = deepcopy(value)
 
 
+def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename_saveto=None):
+    fig, axs = plt.subplots(3, 2, figsize=(10, 8))
+    fig.suptitle(title_str)
+    alpha = 0.7
+
+    ax = axs[0, 0]
+    ax.plot(
+        data["Energy"]["iters"],
+        np.array(data["Energy"]["Mean"]["real"]) / N,
+        color="blue",
+        alpha=alpha,
+        linestyle="-",
+        label=ma_name_short,
+    )
+    ax.set_ylabel(r"$\langle H \rangle/N$")
+    if Egs_exact is not None:
+        ax.axhline(
+            y=Egs_exact / Ngs_exact,
+            xmin=0,
+            xmax=data["Energy"]["iters"][-1],
+            linewidth=2,
+            color="black",
+            label=f"GS($N$={Ngs_exact})",
+        )
+    ax.legend()
+
+    ax = axs[0, 1]
+    ax.plot(
+        data["corrxx"]["iters"],
+        data["corrxx"]["Mean"]["real"] / N,
+        color="orange",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_x^i \sigma_x^j\\rangle/N$",
+    )
+    ax.plot(
+        data["corryy"]["iters"],
+        data["corryy"]["Mean"]["real"] / N,
+        color="green",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_y^i \sigma_y^j\\rangle/N$",
+    )
+    ax.plot(
+        data["corrzz"]["iters"],
+        data["corrzz"]["Mean"]["real"] / N,
+        color="purple",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_z^i \sigma_z^j\\rangle/N$",
+    )
+    ax.set_ylabel(r"Observables")
+    ax.legend()
+
+
+    ax = axs[1, 1]
+    ax.plot(
+        data["mx_tot"]["iters"],
+        data["mx_tot"]["Mean"]["real"] / N,
+        color="orange",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_x^i \\rangle/N$",
+    )
+    ax.plot(
+        data["my_tot"]["iters"],
+        data["my_tot"]["Mean"]["real"] / N,
+        color="green",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_y^i \\rangle/N$",
+    )
+    ax.plot(
+        data["mz_tot"]["iters"],
+        np.array(data["mz_tot"]["Mean"]["real"]) / N,
+        color="purple",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_z^i \\rangle/N$",
+    )
+    ax.set_ylabel(r"Observables")
+    ax.legend()
+
+    ax = axs[1, 0]
+    ax.plot(
+        data["mx_tot_sign"]["iters"],
+        data["mx_tot_sign"]["Mean"]["real"] / N,
+        color="orange",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_x^i(-1)^i \\rangle/N$",
+    )
+    ax.plot(
+        data["my_tot_sign"]["iters"],
+        data["my_tot_sign"]["Mean"]["real"] / N,
+        color="green",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_y^i(-1)^i \\rangle/N$",
+    )
+    ax.plot(
+        data["mz_tot_sign"]["iters"],
+        data["mz_tot_sign"]["Mean"]["real"] / N,
+        color="purple",
+        alpha=alpha,
+        linestyle="-",
+        label="$\\langle \sigma_z^i(-1)^i \\rangle/N$",
+    )
+    ax.set_ylabel(r"Observables")
+    ax.legend()
+
+
+
+    ax = axs[2, 0]
+    ax.plot(
+        data["Energy"]["iters"],
+        data["Energy"]["R_hat"],
+        color="grey",
+        marker="s",
+        markersize=1,
+        alpha=alpha,
+        linestyle="None",
+    )
+    ax.set_ylabel(r"$R_{hat}$")
+    ax.set_xlabel("Iterations")
+
+    ax = axs[2, 1]
+    ax.plot(
+        data["acceptance"]["iters"],
+        data["acceptance"]["value"],
+        color="red",
+        alpha=alpha,
+        linestyle="-",
+        label="$\|\\psi_s\|^2$",
+    )
+    ax.set_ylabel(r"Acceptance ratios")
+    ax.set_xlabel("Iterations")
+    ax.legend()
+    
+    plt.tight_layout()
+
+    if filename_saveto is not None:
+        plt.savefig(f"Figs/{filename_saveto}.pdf")
+
+
 def plot_optimization(data, N, title_str="", filename_saveto=None):
 
     fig, axs = plt.subplots(3, 2, figsize=(9, 8))
