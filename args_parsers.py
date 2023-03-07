@@ -742,6 +742,8 @@ def get_parser_pure():
         help="number of strings in SBS",
     )
 
+    sp_jastrow = subparsers.add_parser("Jastrow", help="Jastrow parameters")
+
     ### Sampler parameters
     group = parser.add_argument_group("sampler parameters")
     group.add_argument(

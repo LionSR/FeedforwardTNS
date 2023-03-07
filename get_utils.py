@@ -394,6 +394,9 @@ def get_model_pure(hi, args):
             param_dtype=args.dtype,
         )
         ma_name = f"{args.model}s{args.num_strings_sbs_diag}bd{args.bond_dim_sbs_diag}"
+    elif args.model == "Jastrow":
+        ma = nk.models.Jastrow(param_dtype=args.dtype)
+        ma_name = f"{args.model}"
 
     return ma, ma_name
 
