@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 plt.rcParams["savefig.dpi"] = 300
 plt.rcParams["figure.dpi"] = 300
 plt.rcParams["font.size"] = 12
+plt.rcParams["legend.fontsize"] = 10
 plt.rcParams["font.family"] = "serif"
 plt.rcParams["lines.markersize"] = 4
 
@@ -74,7 +75,7 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
         label=ma_name_short,
     )
     ax.set_ylabel(r"$\langle H \rangle/N$")
-    if Egs_exact is not None:
+    if Egs_exact:
         ax.axhline(
             y=Egs_exact / Ngs_exact,
             xmin=0,
@@ -200,7 +201,7 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
     
     plt.tight_layout()
 
-    if filename_saveto is not None:
+    if filename_saveto:
         plt.savefig(f"Figs/{filename_saveto}.pdf")
 
 
@@ -301,7 +302,7 @@ def plot_optimization(data, N, title_str="", filename_saveto=None):
 
     plt.tight_layout()
 
-    if filename_saveto is not None:
+    if filename_saveto:
         plt.savefig(f"Figs/{filename_saveto}.pdf")
 
 
@@ -324,7 +325,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         linestyle="None",
         label=vqs_name,
     )
-    if data_exact is not None:
+    if data_exact:
         ax.plot(
             data_exact["beta"],
             data_exact["energy"] / N_exact,
@@ -335,7 +336,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         )
     ax.set_xlim([0, np.max(data_vqs["beta"])])
     ax.set_ylabel(r"$\langle H \rangle/N$")  # ax.set_xlabel(r'$\beta$')
-    if Egs_exact is not None:
+    if Egs_exact:
         ax.axhline(
             y=Egs_exact / N,
             xmin=0,
@@ -357,7 +358,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         label=vqs_name,
     )
 
-    if data_exact is not None:
+    if data_exact:
         ax.plot(
             data_exact["beta"],
             data_exact["freeEnergy"] / N_exact,
@@ -398,7 +399,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         linestyle="None",
         label=f"$m_z$({vqs_name})",
     )
-    if data_exact is not None:
+    if data_exact:
         ax.plot(
             data_exact["beta"],
             data_exact["mx"] / N_exact,
@@ -439,7 +440,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         color="brown",
         label=f"$\ln(2)$",
     )
-    if data_exact is not None:
+    if data_exact:
         ax.plot(
             data_exact["beta"],
             data_exact["entropy"] / N_exact,
@@ -454,5 +455,63 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
     ax.set_ylabel(r"$S(\rho)/N$")
     ax.set_xlabel(r"$\beta_R$")
 
-    if filename_saveto is not None:
+    if filename_saveto:
         plt.savefig(f"ResultFigs/{filename_saveto}.pdf")
+
+
+def plot_data_energy(*data_args, title=None, Egs=None, filename_saveto=None, ylim=None):
+    """
+    Plot the energy of data.
+    """
+
+    fig, ax = plt.subplots()
+    if title:
+        ax.set_title(title)
+    for data, data_name in data_args:
+        data = dict_tree_lists_to_dict_tree_arrays(data)
+        energy = data["Energy"]
+        ax.errorbar(energy["iters"], energy["Mean"]["real"], yerr=energy["Sigma"], label=data_name)
+
+    if Egs is not None:
+        ax.axhline(y=Egs, xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
+
+    ax.set_xlabel("Iterations")
+    ax.set_ylabel("Energy")
+    ax.legend(frameon=False)
+
+    if ylim:
+        ax.set_ylim(ylim)
+
+    if filename_saveto:
+        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+    
+        
+def plot_data_energy_density(*data_args, N, title=None, Egs=None, filename_saveto=None, ylim=None):
+    """
+    Plot the energy density of data.
+    """
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    if title:
+        ax.set_title(title)
+    for data, data_name in data_args:
+        data = dict_tree_lists_to_dict_tree_arrays(data)
+        energy = data["Energy"]
+        ax.errorbar(energy["iters"], energy["Mean"]["real"]/N, yerr=energy["Sigma"]/N, label=data_name)
+
+    if Egs is not None:
+        ax.axhline(y=Egs/N, xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
+
+    ax.set_xlabel("Iterations")
+    ax.set_ylabel("Energy Density")
+    # ax.legend(frameon=False)
+    ax.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+
+    if ylim:
+        ax.set_ylim(ylim)
+
+    plt.tight_layout()
+
+
+    if filename_saveto:
+        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")

@@ -16,6 +16,7 @@ from .plot_data import (
 from .plot_data import append_dict_tree_values
 from .plot_data import plot_beta
 from .plot_data import plot_optimization, plot_optimization_pure
+from .plot_data import plot_data_energy, plot_data_energy_density
 
 from netket.utils import _hide_submodules
 
