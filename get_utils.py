@@ -269,7 +269,7 @@ def get_optimizer(args):
         modulus_schedule = optax.warmup_cosine_decay_schedule(
             init_value=args.lr * 0.1,
             peak_value=args.lr,
-            warmup_steps=20,
+            warmup_steps=100,
             decay_steps=args.n_iters // 2,
             end_value=args.lr * 0.1,
         )

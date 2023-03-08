@@ -107,6 +107,14 @@ def get_parser_mixed():
     ### Variational state parameters
     group = parser.add_argument_group("variational state generic parameters")
     group.add_argument(
+        "--kraus_dim",
+        required=False,
+        type=int,
+        default=2,
+        dest="kraus_dim",
+        help="kraus_dim",
+    )
+    group.add_argument(
         "--sym",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
@@ -134,6 +142,7 @@ def get_parser_mixed():
     subparsers = parser.add_subparsers(
         help="variational state model parameters", dest="model", required=True
     )
+
     sp_epdo = subparsers.add_parser("EPDO", help="EPDO parameters")
     sp_epdo.add_argument(
         "--width",
