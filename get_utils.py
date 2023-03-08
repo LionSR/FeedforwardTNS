@@ -450,17 +450,17 @@ def get_model_mixed(hi, args):
                 param_dtype=args.dtype,
             )
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
-    elif args.model == "snakeSBDO":
+    elif args.model == "SnakeSBDO":
         if args.num_strings_snakesbdo == 1:
             if args.pbc:
-                ma = nkx.models.snakeSBDOPeriodic1(
+                ma = nkx.models.SnakeSBDOPeriodic1(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
             else:
-                ma = nkx.models.snakeSBDOOpen1(
+                ma = nkx.models.SnakeSBDOOpen1(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
@@ -468,14 +468,14 @@ def get_model_mixed(hi, args):
                 )
         elif args.num_strings_snakesbdo == 2:
             if args.pbc:
-                ma = nkx.models.snakeSBDOPeriodic2(
+                ma = nkx.models.SnakeSBDOPeriodic2(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
             else:
-                ma = nkx.models.snakeSBDOOpen2(
+                ma = nkx.models.SnakeSBDOOpen2(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
@@ -483,14 +483,14 @@ def get_model_mixed(hi, args):
                 )
         elif args.num_strings_snakesbdo == 4:
             if args.pbc:
-                ma = nkx.models.snakeSBDOPeriodic4(
+                ma = nkx.models.SnakeSBDOPeriodic4(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
                     param_dtype=args.dtype,
                 )
             else:
-                ma = nkx.models.snakeSBDOOpen4(
+                ma = nkx.models.SnakeSBDOOpen4(
                     hilbert=hi,
                     bond_dim=args.bond_dim_snakesbdo,
                     kraus_dim=args.kraus_dim,
