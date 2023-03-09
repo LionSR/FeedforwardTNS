@@ -800,5 +800,3 @@ def observables_XY2D_last(dirName, filename, k=3):
         my_squared_var,
         mz_squared_var,
     )
-
-

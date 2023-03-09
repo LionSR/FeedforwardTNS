@@ -180,7 +180,6 @@ class complexNDM(nn.Module):
             use_bias=self.use_ancilla_bias,
             activation=self.activation,
             kernel_init=self.kernel_init,
-            # kernel_init=self.default_kernel_init,
             bias_init=self.bias_init,
             precision=self.precision,
         )

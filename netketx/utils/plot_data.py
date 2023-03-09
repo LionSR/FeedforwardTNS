@@ -60,7 +60,15 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
             main_dict_tree[key] = deepcopy(value)
 
 
-def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename_saveto=None):
+def plot_optimization_pure(
+    data,
+    N,
+    ma_name_short=None,
+    Egs_exact=None,
+    Ngs_exact=None,
+    title_str="",
+    filename_saveto=None,
+):
     fig, axs = plt.subplots(3, 2, figsize=(10, 8))
     fig.suptitle(title_str)
     alpha = 0.7
@@ -113,7 +121,6 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
     )
     ax.set_ylabel(r"Observables")
     ax.legend()
-
 
     ax = axs[1, 1]
     ax.plot(
@@ -171,8 +178,6 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
     ax.set_ylabel(r"Observables")
     ax.legend()
 
-
-
     ax = axs[2, 0]
     ax.plot(
         data["Energy"]["iters"],
@@ -198,7 +203,7 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
     ax.set_ylabel(r"Acceptance ratios")
     ax.set_xlabel("Iterations")
     ax.legend()
-    
+
     plt.tight_layout()
 
     if filename_saveto:
@@ -459,7 +464,15 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         plt.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
 
-def plot_data_energy(*data_args, title=None, Egs=None, filename_saveto=None, ylim=None, ref_E=None, ref_label=None):
+def plot_data_energy(
+    *data_args,
+    title=None,
+    Egs=None,
+    filename_saveto=None,
+    ylim=None,
+    ref_E=None,
+    ref_label=None,
+):
     """
     Plot the energy of data.
     """
@@ -470,13 +483,33 @@ def plot_data_energy(*data_args, title=None, Egs=None, filename_saveto=None, yli
     for data, data_name in data_args:
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
-        ax.errorbar(energy["iters"], energy["Mean"]["real"], yerr=energy["Sigma"], label=data_name)
+        ax.errorbar(
+            energy["iters"],
+            energy["Mean"]["real"],
+            yerr=energy["Sigma"],
+            label=data_name,
+        )
 
     if Egs is not None:
-        ax.axhline(y=Egs, xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
+        ax.axhline(
+            y=Egs,
+            xmin=0,
+            xmax=energy["iters"][-1],
+            linewidth=2,
+            color="k",
+            label="Exact GS",
+        )
 
     if ref_E is not None and ref_label:
-        ax.axhline(y=ref_E, xmin=0, xmax=energy["iters"][-1], linewidth=2, color="grey", linestyle="-", label=ref_label)
+        ax.axhline(
+            y=ref_E,
+            xmin=0,
+            xmax=energy["iters"][-1],
+            linewidth=2,
+            color="grey",
+            linestyle="-",
+            label=ref_label,
+        )
 
     if ylim:
         ax.set_ylim(ylim)
@@ -487,9 +520,18 @@ def plot_data_energy(*data_args, title=None, Egs=None, filename_saveto=None, yli
 
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
-    
-        
-def plot_data_energy_density(*data_args, N, title=None, Egs=None, filename_saveto=None, ylim=None, ref_Edensity=None, ref_label=None):
+
+
+def plot_data_energy_density(
+    *data_args,
+    N,
+    title=None,
+    Egs=None,
+    filename_saveto=None,
+    ylim=None,
+    ref_Edensity=None,
+    ref_label=None,
+):
     """
     Plot the energy density of data.
     """
@@ -500,13 +542,33 @@ def plot_data_energy_density(*data_args, N, title=None, Egs=None, filename_savet
     for data, data_name in data_args:
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
-        ax.errorbar(energy["iters"], energy["Mean"]["real"]/N, yerr=energy["Sigma"]/N, label=data_name)
+        ax.errorbar(
+            energy["iters"],
+            energy["Mean"]["real"] / N,
+            yerr=energy["Sigma"] / N,
+            label=data_name,
+        )
 
     if Egs is not None:
-        ax.axhline(y=Egs/N, xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
-    
+        ax.axhline(
+            y=Egs / N,
+            xmin=0,
+            xmax=energy["iters"][-1],
+            linewidth=2,
+            color="k",
+            label="Exact GS",
+        )
+
     if ref_Edensity is not None and ref_label:
-        ax.axhline(y=ref_Edensity, xmin=0, xmax=energy["iters"][-1], linewidth=2, color="grey", linestyle='-', label=ref_label)
+        ax.axhline(
+            y=ref_Edensity,
+            xmin=0,
+            xmax=energy["iters"][-1],
+            linewidth=2,
+            color="grey",
+            linestyle="-",
+            label=ref_label,
+        )
 
     if ylim:
         ax.set_ylim(ylim)
@@ -514,10 +576,9 @@ def plot_data_energy_density(*data_args, N, title=None, Egs=None, filename_savet
     ax.set_xlabel("Iterations")
     ax.set_ylabel("Energy Density")
     # ax.legend(frameon=False)
-    ax.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
 
     plt.tight_layout()
-
 
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")

@@ -34,7 +34,6 @@ from get_utils import (
     get_optimizer,
     get_sampler_pure,
     get_model_pure,
-    # get_pure_task_name,
     ensure_dir,
 )
 

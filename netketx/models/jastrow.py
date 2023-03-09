@@ -8,7 +8,6 @@ from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 
 
-
 class Jastrow(nn.Module):
     r"""
     Jastrow wave function :math:`\Psi(s) = \exp(\sum_{i} b_i s_i)*\exp(\sum_{ij} s_i W_{ij} s_j)`.
@@ -30,17 +29,17 @@ class Jastrow(nn.Module):
         # This will automatically convert a function working on vectors to one working
         # on matrices.
         return vmap(self.evaluate_single, in_axes=(0))(x)
-        
+
     def evaluate_single(self, x):
         nv = x.shape[-1]
 
-        # We create the parameter v, which is a vector of length N_sites 
+        # We create the parameter v, which is a vector of length N_sites
         v_bias = self.param("visible_bias", self.kernel_init, (nv,), self.param_dtype)
-    
+
         # The Jastrow matrix is a N_sites x N_sites complex-valued matrix
         W = self.param("kernel", self.kernel_init, (nv, nv), self.param_dtype)
-        
-        return x.T@W@x + jnp.dot(x, v_bias)
+
+        return x.T @ W @ x + jnp.dot(x, v_bias)
 
 
 # class Jastrow(nn.Module):

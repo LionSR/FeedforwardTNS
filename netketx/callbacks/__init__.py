@@ -13,7 +13,7 @@
 # limitations under the License.
 
 
-from .moniotoracceptanceratio import (
+from .moniotor_acceptance_ratio import (
     MonitorAcceptanceRatioMixed,
     MonitorAcceptanceRatioPure,
 )
