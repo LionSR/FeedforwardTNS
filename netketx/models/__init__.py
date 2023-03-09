@@ -1,3 +1,6 @@
+from .jastrow import Jastrow
+
+
 from .mps import MPSPeriodic, MPSOpen, MPSDiagonal
 from .mps_netket import MPSPeriodicNK
 
@@ -38,6 +41,8 @@ from .deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 from .ndm_sym import NDMSym
 
 from .ndm_complex import complexNDM
+
+
 
 from .orderings import get_orderings_2d_pure, get_orderings_2d_mixed
 
