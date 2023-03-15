@@ -305,8 +305,8 @@ def get_model_pure(hi, args):
         kernel_size = (args.width,) if "2D" not in args.problem else (args.width, args.width)
         strides_size = (args.strides,) if "2D" not in args.problem else (args.strides, args.strides)
         dilation_size = (args.dilation,) if "2D" not in args.problem else (args.dilation, args.dilation)
-    
         padding = "CIRCULAR" if args.pbc else "SAME"
+
         ma = nkx.models.EPS(
             hilbert=hi,
             kernel_size=kernel_size,
@@ -339,46 +339,21 @@ def get_model_pure(hi, args):
                 param_dtype=args.dtype,
             )
         ma_name = f"{args.model}bd{args.bond_dim_mps}"
-    elif args.model == "snakeSBS":
-        if args.num_strings_snakesbs == 1:
-            if args.pbc:
-                ma = nkx.models.SnakeSBSPeriodic1(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbs,
-                    param_dtype=args.dtype,
-                )
-            else:
-                ma = nkx.models.SnakeSBSOpen1(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbs,
-                    param_dtype=args.dtype,
-                )
-        elif args.num_strings_snakesbs == 2:
-            if args.pbc:
-                ma = nkx.models.SnakeSBSPeriodic2(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbs,
-                    param_dtype=args.dtype,
-                )
-            else:
-                ma = nkx.models.SnakeSBSOpen2(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbs,
-                    param_dtype=args.dtype,
-                )
-        elif args.num_strings_snakesbs == 4:
-            if args.pbc:
-                ma = nkx.models.SnakeSBSPeriodic4(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbs,
-                    param_dtype=args.dtype,
-                )
-            else:
-                ma = nkx.models.SnakeSBSOpen4(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbs,
-                    param_dtype=args.dtype,
-                )
+    elif args.model == "SnakeSBS":
+        if args.pbc:
+            ma = nkx.models.SnakeSBSPeriodic(
+                hilbert=hi,
+                bond_dim=args.bond_dim_snakesbs,
+                num_strings=args.num_strings_snakesbs,
+                param_dtype=args.dtype,
+            )
+        else:
+            ma = nkx.models.SnakeSBSOpen(
+                hilbert=hi,
+                bond_dim=args.bond_dim_snakesbs,
+                num_strings=args.num_strings_snakesbs,
+                param_dtype=args.dtype,
+            )
         ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
     elif args.model == "SBSDiagonal":
         ma = nkx.models.SBSDiagonal(

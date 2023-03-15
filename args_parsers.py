@@ -697,14 +697,14 @@ def get_parser_pure():
         help="bond_dim of MPS",
     )
 
-    sp_snakesbs = subparsers.add_parser("snakeSBS", help="snakeSBS parameters")
+    sp_snakesbs = subparsers.add_parser("SnakeSBS", help="SnakeSBS parameters")
     sp_snakesbs.add_argument(
         "--bond_dim_snakesbs",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_snakesbs",
-        help="bond_dim of snakeSBS",
+        help="bond_dim of SnakeSBS",
     )
     sp_snakesbs.add_argument(
         "--num_strings_snakesbs",
@@ -712,7 +712,7 @@ def get_parser_pure():
         type=int,
         default=4,
         dest="num_strings_snakesbs",
-        help="number of strings in snakeSBS",
+        help="number of strings in SnakeSBS",
     )
 
     sp_sbs = subparsers.add_parser("SBS", help="SBS parameters")
