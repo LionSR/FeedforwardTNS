@@ -27,24 +27,24 @@ def quantum_ising2D(L, h, pbc=False):
     return ham, hi
 
 
-def heisenberg1D(N, pbc=False):
+def heisenberg1D(N, pbc=False, sign_rule=True):
     """
     The Hamiltonian of the 1D Heisenberg model on a chain
     """
-    g = nk.graph.Hypercube(length=N, n_dim=1, pbc=False)
+    g = nk.graph.Hypercube(length=N, n_dim=1, pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=g.n_nodes)
-    ham = nk.operator.Heisenberg(hilbert=hi, graph=g, sign_rule=True)
+    ham = nk.operator.Heisenberg(hilbert=hi, graph=g, sign_rule=sign_rule)
     return ham, hi
 
 
-def heisenberg2D(L, pbc=False):
+def heisenberg2D(L, pbc=False, sign_rule=True):
     """
     The Hamiltonian of the 2D Heisenberg model on a square lattice
     """
     g = nk.graph.Hypercube(length=L, n_dim=2, pbc=pbc)
     N = L * L
     hi = nk.hilbert.Spin(s=1 / 2, N=g.n_nodes)
-    ham = nk.operator.Heisenberg(hilbert=hi, graph=g, sign_rule=True)
+    ham = nk.operator.Heisenberg(hilbert=hi, graph=g, sign_rule=sign_rule)
     return ham, hi
 
 
@@ -190,6 +190,14 @@ def chiral_spin_liquid(L=10, total_sz=0.0):
     ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
     ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
     ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
+
+    triangle_listA = [[i * 4 + j + 1, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
+    triangle_listB = [[i * 4 + j, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
+    triangle_listC = [[i * 4 + j, i * 4 + j + L + 1, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
+    triangle_listD = [[i * 4 + j, i * 4 + j + L, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
+
+    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for triangle in (triangle_listA + triangle_listB + triangle_listC + triangle_listD) for i, j, k in triangle])
+
 
     ham = 1 / 4 * ham_heis + 1 / 8 * ham_tri
     return ham, hi, lattice

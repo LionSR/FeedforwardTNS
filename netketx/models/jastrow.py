@@ -6,6 +6,8 @@ from jax.nn.initializers import normal
 
 from netket.utils.types import DType, NNInitFunc
 
+from jax import Array
+
 
 class Jastrow(nn.Module):
     r"""

@@ -17,25 +17,9 @@ from typing import Any, Callable, Optional, Tuple, Union
 @struct.dataclass
 class CustomExchangeRule_(MetropolisRule):
     r"""
-    A Rule exchanging the state on a random couple of sites, chosen from a list of
+    A customized Rule exchanging the state on a random couple of sites, chosen from a list of
     possible couples (clusters).
-    This rule acts on two local degree of freedom :math:`s_i` and :math:`s_j`,
-    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s^\prime_j \dots s_N`,
-    where in general :math:`s^\prime_i \neq s_i` and :math:`s^\prime_j \neq s_j`.
-    The sites :math:`i` and :math:`j` are also chosen to be within a maximum graph
-    distance of :math:`d_{\mathrm{max}}`.
-    The transition probability associated to this sampler can
-    be decomposed into two steps:
-    1. A pair of indices :math:`i,j = 1\dots N`, and such
-       that :math:`\mathrm{dist}(i,j) \leq d_{\mathrm{max}}`,
-       is chosen with uniform probability.
-    2. The sites are exchanged, i.e. :math:`s^\prime_i = s_j` and :math:`s^\prime_j = s_i`.
-    Notice that this sampling method generates random permutations of the quantum
-    numbers, thus global quantities such as the sum of the local quantum numbers
-    are conserved during the sampling.
-    This scheme should be used then only when sampling in a
-    region where :math:`\sum_i s_i = \mathrm{constant}` is needed,
-    otherwise the sampling would be strongly not ergodic.
+    ...
     """
 
     clusters: Any
@@ -85,10 +69,7 @@ class CustomExchangeRule_(MetropolisRule):
 
         σp = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id)
         σp = σp.at[:, N : 2 * N].multiply(-1)
-        return (
-            σp,
-            None,
-        )
+        return (σp, None,)
 
     def __repr__(self):
         return f"CustomExchangeRule(# of clusters: {len(self.clusters)})"
@@ -98,11 +79,7 @@ def compute_clusters(graph, d_max):
     clusters = []
     distances = np.asarray(graph.distances())
     size = distances.shape[0]
-    for i in range(size):
-        for j in range(i + 1, size):
-            if distances[i][j] <= d_max:
-                clusters.append((i, j))
-
+    clusters = [(i, j) for i in range(size) for j in range(i + 1, size) if distances[i, j] <= d_max]
     res_clusters = np.empty((len(clusters), 2), dtype=np.int64)
 
     for i, cluster in enumerate(clusters):
@@ -158,47 +135,16 @@ from netket.graph import Graph
 
 
 def DoubledGraphSym(graph: AbstractGraph) -> Graph:
-    """
-    DoubledGraph(graph)
-    Constructs a DoubledGraph representing the doubled hilbert space of a density
-    operator. The resulting graph is composed of two disjoint sub-graphs identical
-    to the input.
-    Args:
-        graph: The graph to double
-    """
-
-    dedges = list(graph.edges())
     n_v = graph.n_nodes
-
-    dnodes = 2 * n_v
-    dedges += [(edge[0] + n_v, edge[1] + n_v) for edge in graph.edges()]
-    dedges += [(node, node + n_v) for node in graph.nodes()]
-
-    return Graph(n_nodes=dnodes, edges=dedges)
+    dedges = [(edge[0], edge[1]) for edge in graph.edges()] + [(edge[0] + n_v, edge[1] + n_v) for edge in graph.edges()] + [(node, node + n_v) for node in graph.nodes()]
+    return Graph(n_nodes=2 * n_v, edges=dedges)
 
 
 @struct.dataclass
 class CombineExchangeRule_(MetropolisRule):
     r"""
-    A Rule exchanging the state on a random couple of sites, chosen from a list of
+    A customied Rule exchanging the state on a random couple of sites, chosen from a list of
     possible couples (clusters).
-    This rule acts on two local degree of freedom :math:`s_i` and :math:`s_j`,
-    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s^\prime_j \dots s_N`,
-    where in general :math:`s^\prime_i \neq s_i` and :math:`s^\prime_j \neq s_j`.
-    The sites :math:`i` and :math:`j` are also chosen to be within a maximum graph
-    distance of :math:`d_{\mathrm{max}}`.
-    The transition probability associated to this sampler can
-    be decomposed into two steps:
-    1. A pair of indices :math:`i,j = 1\dots N`, and such
-       that :math:`\mathrm{dist}(i,j) \leq d_{\mathrm{max}}`,
-       is chosen with uniform probability.
-    2. The sites are exchanged, i.e. :math:`s^\prime_i = s_j` and :math:`s^\prime_j = s_i`.
-    Notice that this sampling method generates random permutations of the quantum
-    numbers, thus global quantities such as the sum of the local quantum numbers
-    are conserved during the sampling.
-    This scheme should be used then only when sampling in a
-    region where :math:`\sum_i s_i = \mathrm{constant}` is needed,
-    otherwise the sampling would be strongly not ergodic.
     """
 
     clusters: Any
@@ -221,10 +167,7 @@ class CombineExchangeRule_(MetropolisRule):
             state: the current sampler state
             key: the PRNGKey to use to generate the random state
         """
-        σ = sampler.hilbert.random_state(
-            key, size=sampler.n_batches, dtype=sampler.dtype
-        )
-        N = σ.shape[1] // 2
+        σ = sampler.hilbert.random_state(key, size=sampler.n_batches, dtype=sampler.dtype)
         return σ
 
     def transition(rule, sampler, machine, parameters, state, key, σ):
@@ -232,13 +175,12 @@ class CombineExchangeRule_(MetropolisRule):
         N = σ.shape[1] // 2
         key1, key2, key3 = jax.random.split(key, 3)
         # pick a random cluster
-        # check ....
-        cluster_id_ex1 = jax.random.randint(
-            key1, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0]
-        )
-        cluster_id_ex2 = jax.random.randint(
-            key2, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0]
-        )
+        
+        # cluster_id_ex1 = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
+        # cluster_id_ex2 = jax.random.randint(key2, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
+
+        cluster_ids = jax.random.randint(key1, shape=(2, n_chains), minval=0, maxval=rule.clusters.shape[0])
+        cluster_id_ex1, cluster_id_ex2 = cluster_ids[0], cluster_ids[1]
 
         def scalar_update_fun(σ, cluster):
             # sites to be exchanged,
@@ -252,19 +194,14 @@ class CombineExchangeRule_(MetropolisRule):
             σ, cluster_id_ex1
         )
         σp_ex2 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(
-            σ, cluster_id_ex1
+            σ, cluster_id_ex2
         )
         σp_ex2 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(
-            σ, cluster_id_ex1 + N
+            σ, cluster_id_ex2 + N
         )
         condition = jax.random.randint(key3, shape=(n_chains,), minval=0, maxval=2)
-        σp = jnp.transpose((jnp.transpose(σp_ex1) * (condition))) + jnp.transpose(
-            jnp.transpose(σp_ex2) * (jnp.logical_not(condition))
-        )
-        return (
-            σp,
-            None,
-        )
+        σp = jnp.where(condition[:, None], σp_ex1, σp_ex2)
+        return (σp, None,)
 
     def __repr__(self):
         return f"CustomExchangeRule(# of clusters: {len(self.clusters)})"
@@ -279,27 +216,6 @@ def CombineExchangeRule(
     r"""
     A Rule exchanging the state on a random couple of sites, chosen from a list of
     possible couples (clusters).
-    This rule acts on two local degree of freedom :math:`s_i` and :math:`s_j`,
-    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s^\prime_j \dots s_N`,
-    where in general :math:`s^\prime_i \neq s_i` and :math:`s^\prime_j \neq s_j`.
-    The sites :math:`i` and :math:`j` are also chosen to be within a maximum graph
-    distance of :math:`d_{\mathrm{max}}`.
-    The transition probability associated to this sampler can
-    be decomposed into two steps:
-    1. A pair of indices :math:`i,j = 1\dots N`, and such
-       that :math:`\mathrm{dist}(i,j) \leq d_{\mathrm{max}}`,
-       is chosen with uniform probability.
-    2. The sites are exchanged, i.e. :math:`s^\prime_i = s_j` and :math:`s^\prime_j = s_i`.
-    Notice that this sampling method generates random permutations of the quantum
-    numbers, thus global quantities such as the sum of the local quantum numbers
-    are conserved during the sampling.
-    This scheme should be used then only when sampling in a
-    region where :math:`\sum_i s_i = \mathrm{constant}` is needed,
-    otherwise the sampling would be strongly not ergodic.
-    Args:
-        clusters: The list of clusters that can be exchanged.
-        graph: A graph, from which the edges determine the clusters that can be exchanged.
-        d_max: Only valid if a graph is passed in. The maximum distance between two sites
     """
     if clusters is None and graph is not None:
         clusters = compute_clusters(graph, d_max)

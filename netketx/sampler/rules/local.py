@@ -40,45 +40,15 @@ class LocalRule(MetropolisRule):
 
     def __repr__(self):
         return "LocalRule()"
-
-
-@struct.dataclass
-class CustomLocalRule(MetropolisRule):
-    """
-    Custom local rule for Metropolis sampling.
-    """
-
-    def transition(rule, sampler, machine, parameters, state, key, σ):
-        key1, key2, key3, key4, key5 = jax.random.split(key, 5)
-        n_chains = σ.shape[0]
-        hilb = sampler.hilbert
-
-        indxs = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=hilb.size)
-        σp_s, _ = flip_state(hilb, key2, σ, indxs)
-
-        indxs_s = jax.random.randint(
-            key3, shape=(n_chains,), minval=0, maxval=hilb.size // 2
-        )
-
-        σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
-        σp_ss, _ = flip_state(hilb, key4, σp_ss, indxs_s + hilb.size // 2)
-
-        condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
-        σp = jnp.transpose((jnp.transpose(σp_s) * (condition))) + jnp.transpose(
-            jnp.transpose(σp_ss) * (jnp.logical_not(condition))
-        )
-        return σp, None
-        # return σp_ss, None
-
-    def __repr__(self):
-        return "CustomLocalRule"
-
-
-## Local rules
-
+    
 
 @struct.dataclass
 class TwoLocalRule(MetropolisRule):
+
+    r"""
+    A custom transition rule for Metropolis sampling with two flips each step.
+    """
+
     def transition(self, sampler, machine, parameters, state, key, σ):
         # Deduce the number of MCMC chains from input shape
         n_chains = σ.shape[0]
@@ -105,11 +75,25 @@ class TwoLocalRule(MetropolisRule):
         return "TwoLocalRule"
 
 
-# Special rule
 @struct.dataclass
-class CustomTwoLocalRule(MetropolisRule):
-    """
-    Custom local rule for Metropolis sampling (two flips each step)
+class CustomLocalRule(MetropolisRule):
+    r"""
+    A custom transition rule for Metropolis sampling that introduces a conditional choice between
+    one flip or two simultaneous flips with equal probability.
+
+    This transition acts locally on one local degree of freedom :math:`s_i`,
+    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s_N`,
+    where :math:`s^\prime_i \neq s_i`.
+
+    The transition probability associated with this sampler is a combination of two cases,
+    each of which is decomposed into two steps:
+
+    1. One of the site indices :math:`i = 1\dots N` is chosen
+    with uniform probability.
+    2. Among all the possible (:math:`m`) values that :math:`s_i` can take,
+    one of them is chosen with uniform probability.
+
+    The rule randomly selects between the cases of one flip and two simultaneous flips.
     """
 
     def transition(rule, sampler, machine, parameters, state, key, σ):
@@ -117,26 +101,67 @@ class CustomTwoLocalRule(MetropolisRule):
         n_chains = σ.shape[0]
         hilb = sampler.hilbert
 
-        # one flip: two spins
-        indxs = jax.random.randint(
-            key1, shape=(n_chains, 2), minval=0, maxval=hilb.size
-        )
-        σp_s, _ = flip_state(hilb, key2, σ, indxs)
-
-        # two flips: two spins
-        indxs_s = jax.random.randint(
-            key3, shape=(n_chains, 2), minval=0, maxval=hilb.size // 2
-        )
-
+        # Flip indices for s and ss
+        indxs = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=hilb.size)
+        indxs_s = jax.random.randint(key2, shape=(n_chains,), minval=0, maxval=hilb.size // 2)
+        
+        # Perform flips for s and ss
+        σp_s, _ = flip_state(hilb, key3, σ, indxs)
         σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
         σp_ss, _ = flip_state(hilb, key4, σp_ss, indxs_s + hilb.size // 2)
 
+        # Condition for choosing between s and ss
         condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
-        σp = jnp.transpose((jnp.transpose(σp_s) * (condition))) + jnp.transpose(
-            jnp.transpose(σp_ss) * (jnp.logical_not(condition))
-        )
+        # Combine s and ss results based on condition
+        σp = jnp.where(condition[:, None], σp_s, σp_ss)
+    
         return σp, None
-        # return σp_ss, None
+
+    def __repr__(self):
+        return "CustomLocalRule"
+
+
+@struct.dataclass
+class CustomTwoLocalRule(MetropolisRule):
+    r"""
+    A custom transition rule for Metropolis sampling that introduces a conditional choice between
+    one flip with two spins or two simultaneous flips with one spin each, with equal probability.
+
+    This transition acts locally on one local degree of freedom :math:`s_i`,
+    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s_N`,
+    where :math:`s^\prime_i \neq s_i`.
+
+    The transition probability associated with this sampler is a combination of two cases,
+    each of which is decomposed into two steps:
+
+    1. One of the site indices :math:`i = 1\dots N` is chosen
+    with uniform probability.
+    2. Among all the possible (:math:`m`) values that :math:`s_i` can take,
+    one of them is chosen with uniform probability.
+
+    The rule randomly selects between the cases of one flip with two spins and two simultaneous flips with one spin each.
+    """
+
+    def transition(rule, sampler, machine, parameters, state, key, σ):
+        key1, key2, key3, key4, key5 = jax.random.split(key, 5)
+        n_chains = σ.shape[0]
+        hilb = sampler.hilbert
+
+        # Flip indices for s and ss
+        indxs = jax.random.randint(key1, shape=(n_chains, 2), minval=0, maxval=hilb.size)
+        indxs_s = jax.random.randint(key2, shape=(n_chains,), minval=0, maxval=hilb.size // 2)
+
+        # Perform flips for s and ss
+        σp_s, _ = flip_state(hilb, key3, σ, indxs)
+        σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
+        σp_ss, _ = flip_state(hilb, key4, σp_ss, indxs_s + hilb.size // 2)
+
+        # Condition for choosing between s and ss
+        condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
+        # Combine s and ss results based on condition
+        σp = jnp.where(condition[:, None], σp_s, σp_ss)
+        
+        return σp, None
 
     def __repr__(self):
         return "CustomTwoLocalRule"
