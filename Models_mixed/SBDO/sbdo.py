@@ -28,7 +28,7 @@ class SBDODiagonal(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
     """Purification dimension of the MPDO tensors."""
     num_strings: int = 1

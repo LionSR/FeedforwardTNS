@@ -1,17 +1,3 @@
-# Copyright 2021 The NetKet Authors - All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#    http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 from typing import Union, Any
 
 import numpy as np
@@ -28,7 +14,7 @@ from netket.utils.group import PermutationGroup
 from netket import jax as nkjax
 from netket import nn as nknn
 
-default_kernel_init = normal(stddev=0.001)
+default_kernel_init = normal(stddev=0.01)
 
 
 class PureRBMSymm(nn.Module):
@@ -54,11 +40,11 @@ class PureRBMSymm(nn.Module):
     precision: Any = None
     """Numerical precision of the computation see `jax.lax.Precision` for details."""
 
-    kernel_init: NNInitFunc = normal(stddev=0.1)
+    kernel_init: NNInitFunc = default_kernel_init
     """Initializer for the Dense layer matrix."""
-    hidden_bias_init: NNInitFunc = normal(stddev=0.1)
+    hidden_bias_init: NNInitFunc = default_kernel_init
     """Initializer for the hidden bias."""
-    visible_bias_init: NNInitFunc = normal(stddev=0.1)
+    visible_bias_init: NNInitFunc = default_kernel_init
     """Initializer for the visible bias."""
 
     def setup(self):
@@ -69,7 +55,6 @@ class PureRBMSymm(nn.Module):
                 f"RBMSymm: alpha={self.alpha} is too small "
                 f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
             )
-        # print(self.n_symm, self.n_sites, self.features)
 
     @nn.compact
     def __call__(self, σr_in, σc_in, symmetric=True):
@@ -91,22 +76,19 @@ class PureRBMSymm(nn.Module):
             bias_init=self.hidden_bias_init,
             precision=self.precision,
         )
-        # print("W.shape=",W.shape)
         xr = self.activation(W(σr))
         xc = self.activation(W(σc))
-        # print("xr.shape=",xr.shape)
         xr = xr.reshape(-1, self.features * self.n_symm)
         xr = xr.sum(axis=-1)
         xc = xc.reshape(-1, self.features * self.n_symm)
         xc = xc.sum(axis=-1)
-        # print("xr.shape=",xr.shape)
+
 
         if symmetric:
             y = xr + xc
         else:
             y = xr - xc
 
-        # print("y_shape",y.shape)
 
         if self.use_visible_bias:
             v_bias = self.param(
@@ -116,12 +98,9 @@ class PureRBMSymm(nn.Module):
                 out_bias = v_bias[0] * jnp.sum(σr_in + σc_in, axis=-1)
             else:
                 out_bias = v_bias[0] * jnp.sum(σr_in - σc_in, axis=-1)
-            # print("out_bias_shape", out_bias.shape)
             y = y + out_bias
 
-        # print("y_shape",y.shape)
         return 0.5 * y
-        # return 0.5 * y.sum(axis=-1)
 
 
 class MixedRBMSymm(nn.Module):
@@ -196,20 +175,13 @@ class MixedRBMSymm(nn.Module):
             bias = self.param(
                 "bias",
                 self.bias_init,
-                # (int(self.alpha),),
                 (int(self.features),),
                 nkjax.dtype_real(self.param_dtype),
             )
-            # print("bias.shape",bias.shape)
-            # y = y + bias.reshape(-1,int(self.alpha))
             y = y + bias
 
-        # print("y_shape1",y.shape)
+    
         y = self.activation(y)
-        # print("y_shape2",y.shape)
-        # y = y.reshape(-1, self.features * self.n_symm)
-        # print("y_shape3",y.shape)
-        # print("y_shape4",y.sum(axis=-1).shape)
         return y.sum(axis=(-1, -2))
 
 
@@ -254,15 +226,6 @@ class NDMSym(nn.Module):
     visible_bias_init: NNInitFunc = default_kernel_init
     """Initializer for the visible bias."""
 
-    # def setup(self):
-    #     self.n_symm, self.n_sites = np.asarray(self.symmetries).shape
-    #     self.features = int(self.alpha * self.n_sites / self.n_symm)
-    #     if self.alpha > 0 and self.features == 0:
-    #         raise ValueError(
-    #             f"RBMSymm: alpha={self.alpha} is too small "
-    #             f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
-    #         )
-
     @nn.compact
     def __call__(self, σ):
         σr, σc = jax.numpy.split(σ, 2, axis=-1)
@@ -306,9 +269,6 @@ class NDMSym(nn.Module):
             bias_init=self.bias_init,
             precision=self.precision,
         )
-        # print("ψ_S",ψ_S(σr, σc, symmetric=True).shape)
-        # print("ψ_A",ψ_A(σr, σc, symmetric=False).shape)
-        # print("Π",Π(σr, σc).shape)
         return (
             ψ_S(σr, σc, symmetric=True) + 1j * ψ_A(σr, σc, symmetric=False) + Π(σr, σc)
         )

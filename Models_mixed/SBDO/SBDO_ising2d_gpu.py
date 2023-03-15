@@ -167,9 +167,9 @@ class SBDO(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)

@@ -1,11 +1,10 @@
 import flax.linen as nn
+
 import jax.numpy as jnp
 from jax import vmap
-
-
 from jax.nn.initializers import normal
 
-from netket.utils.types import DType, Array, NNInitFunc
+from netket.utils.types import DType, NNInitFunc
 
 
 class Jastrow(nn.Module):

@@ -15,7 +15,7 @@ class SBSDiagonal(nn.Module):
     num_strings: int = 1
     """The number of strings"""
     bond_dim: Union[float, int] = 3
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)

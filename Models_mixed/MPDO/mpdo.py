@@ -27,9 +27,9 @@ class MPDOPeriodic(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     symperiod: bool = None
@@ -143,9 +143,9 @@ class MPDOPeriodic_triangle(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     symperiod: bool = None
@@ -263,9 +263,9 @@ class MPDOOpen(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -396,9 +396,9 @@ class MPDOOpen_triangle(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -528,9 +528,9 @@ class MPDODiagonal(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     symperiod: bool = None
     """
     Periodicity in the chain of MPDO tensors.

@@ -89,7 +89,6 @@ class MPSPeriodic(nn.Module):
             + iden_tensors
         )
 
-    @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
@@ -171,9 +170,6 @@ class MPSOpen(nn.Module):
         self._d = d
         self._D = D
 
-        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
-        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
-
         iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype)
         self.left_tensors = (
             self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
@@ -208,7 +204,6 @@ class MPSOpen(nn.Module):
             + iden_tensors
         )
 
-    @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
@@ -248,7 +243,6 @@ class MPSOpen(nn.Module):
         #         ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
 
         def trace_mps(qn):
-            # edge = left_tensors[qn[1], :] # this is wrong
             edge = left_tensors[qn[0], :]
 
             def scan_func(edge, pair):

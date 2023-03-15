@@ -1,16 +1,11 @@
 from typing import Any
-import warnings
 
-import igraph as ig
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
-import numpy as np
 from jax import vmap
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
-from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
@@ -129,21 +124,16 @@ class SnakeSBDOPeriodic(nn.Module):
 
 class SBDODiagonal(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
-    degrees of freedom, wrapped as Jax machine.
-    The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    A String Bond Density Operator (SBDO) model with diagonal tensors.
     """
 
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPDO tensors."""
+    """Bond dimension of the MPDO tensors."""
     kraus_dim: int
     """Purification dimension of the MPDO tensors."""
-    num_strings: int = 1
+    num_strings: int = 2
     """The number of strings"""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
