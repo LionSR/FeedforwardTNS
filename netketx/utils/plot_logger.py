@@ -56,12 +56,20 @@ def plot_logger_renyi(*log_args, title=None, Egs=None):
             log.data["FreeEnergy(Beta)"]["value"],
             label=log_name,
         )
-        axs[1].errorbar(
-            log.data["energy"].iters,
-            log.data["energy"].Mean.real,
-            yerr=log.data["energy"].Sigma,
-            label=log_name,
-        )
+        try:
+            axs[1].errorbar(
+                log.data["energy"].iters,
+                log.data["energy"].Mean.real,
+                yerr=log.data["energy"].Sigma,
+                label=log_name,
+            )
+        except:
+            axs[1].errorbar(
+                log.data["Energy"].iters,
+                log.data["Energy"].Mean.real,
+                yerr=log.data["Energy"].Sigma,
+                label=log_name,
+            )
         axs[2].errorbar(
             log.data["Entropy"].iters,
             log.data["Entropy"].Mean.real,

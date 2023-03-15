@@ -14,10 +14,7 @@ from .mpdo import (
 from .mpdo_netket import MPDOPeriodicNK, MPDODiagonalNK
 
 from .sbs import SnakeSBSOpen, SnakeSBSPeriodic
-
-from .sbdo import SnakeSBDOOpen1, SnakeSBDOPeriodic1
-from .sbdo import SnakeSBDOOpen2, SnakeSBDOPeriodic2
-from .sbdo import SnakeSBDOOpen4, SnakeSBDOPeriodic4
+from .sbdo import SnakeSBDOOpen, SnakeSBDOPeriodic
 
 from .sbs import SBSDiagonal
 from .sbdo import SBDODiagonal

@@ -42,7 +42,7 @@ J = 1.0
 h = -3.0
 invT = 0.4
 multiplier = 0.4
-method = "SPDO"
+method = "SBDO"
 g = nk.graph.Hypercube(length=L, n_dim=2, pbc=pbc)
 hi = nk.hilbert.Spin(s=1 / 2, N=g.n_nodes)
 hi_hi = nk.hilbert.DoubledHilbert(hi)
@@ -75,12 +75,12 @@ D = 4
 d = 2
 if pbc:
     ma_mpdo = MPDOPeriodic(
-        hilbert=hi, bond_dim=D, kraus_dim=d, symperiod=True, param_dtype=np.complex128
+        hilbert=hi, bond_dim=D, kraus_dim=Χ, symperiod=True, param_dtype=np.complex128
     )
 else:
-    # ma_mpdo = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128)
+    # ma_mpdo = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
     ma_mpdo = MPDOOpen_triangle(
-        hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128
+        hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128
     )
 
 
@@ -178,22 +178,22 @@ class SBDO(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-        #         mpdo1 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128)
-        #         mpdo2 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128)
-        #         mpdo3 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128)
-        #         mpdo4 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128)
+        #         mpdo1 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+        #         mpdo2 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+        #         mpdo3 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+        #         mpdo4 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
 
         mpdo1 = MPDOPeriodic(
-            hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128
+            hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128
         )
         mpdo2 = MPDOPeriodic(
-            hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128
+            hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128
         )
         mpdo3 = MPDOPeriodic(
-            hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128
+            hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128
         )
         mpdo4 = MPDOPeriodic(
-            hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128
+            hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128
         )
 
         if len(x.shape) == 1:  # batch size is one
@@ -210,7 +210,7 @@ class SBDO(nn.Module):
         return mpdo1(x1) + mpdo2(x2) + mpdo3(x3) + mpdo4(x4)
 
 
-ma_sbdo = SBDO(hilbert=hi, bond_dim=D, kraus_dim=d, param_dtype=np.complex128)
+ma_sbdo = SBDO(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
 vs_sbdo = nk.vqs.MCMixedState(
     sa,
     ma_sbdo,

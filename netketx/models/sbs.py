@@ -19,18 +19,6 @@ class SnakeSBSOpen(nn.Module):
     It combines multiple MPSOpen instances, each corresponding to a 
     different snake ordering of sites, and computes the
     resulting state as a sum of the individual MPSOpen states.
-
-    Attributes:
-        hilbert: AbstractHilbert
-            The Hilbert space on which the state is defined.
-        bond_dim: int
-            The virtual dimension of the MPS tensors.
-        num_strings: int
-            The number of snake orderings (MPSOpen instances) to use.
-        param_dtype: Any, default=jnp.float64
-            The dtype of the weights.
-        kernel_init: NNInitFunc, default=normal(stddev=0.01)
-            The initializer for the weights.
     """
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""

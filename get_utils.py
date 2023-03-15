@@ -98,45 +98,35 @@ def get_obs(problem, ham, hi, lattice):
     corryy = sum([sigmay(hi, i) * sigmay(hi, j) for (i, j) in lattice.edges()])
     corrzz = sum([sigmaz(hi, i) * sigmaz(hi, j) for (i, j) in lattice.edges()])
 
-    if problem == ["XY1D", "XY2D"]:
-        obs = {
-            "mx_tot": mx_tot,
-            "my_tot": my_tot,
-            "mz_tot": mz_tot,
-            "mx_tot_sign": mx_tot_sign,
-            "my_tot_sign": my_tot_sign,
-            "mz_tot_sign": mz_tot_sign,
+    obs_common = {
+        "mx_tot": mx_tot,
+        "my_tot": my_tot,
+        "mz_tot": mz_tot,
+        "mx_tot_sign": mx_tot_sign,
+        "my_tot_sign": my_tot_sign,
+        "mz_tot_sign": mz_tot_sign,
+        "corrxx": corrxx,
+        "corryy": corryy,
+        "corrzz": corrzz,
+        "Energy": ham,
+    }
+    if problem in ["XY1D", "XY2D"]:
+        obs = obs_common.copy()
+        obs.update({
             "mx_squared": mx_squared,
             "my_squared": my_squared,
             "mz_squared": mz_squared,
-            "corrxx": corrxx,
-            "corryy": corryy,
-            "corrzz": corrzz,
-            "Energy": ham,
-        }
+        })
     elif problem in ["Heis1D", "Heis2D", "CSL2D", "J1J22D", "J1J21D"]:
-        obs = {
-            "mx_tot": mx_tot,
-            "my_tot": my_tot,
-            "mz_tot": mz_tot,
-            "mx_tot_sign": mx_tot_sign,
-            "my_tot_sign": my_tot_sign,
-            "mz_tot_sign": mz_tot_sign,
-            "corrxx": corrxx,
-            "corryy": corryy,
-            "corrzz": corrzz,
-            "Energy": ham,
-        }
+        obs = obs_common
+    elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
+        obs = obs_common.copy()
+        obs.pop("my_tot")
+        obs.pop("my_tot_sign")
+        obs.pop("corryy")
     else:
-        obs = {
-            "mz_tot": mz_tot,
-            "mx_tot": mx_tot,
-            "mx_tot_sign": mx_tot_sign,
-            "mz_tot_sign": mz_tot_sign,
-            "corrxx": corrxx,
-            "corrzz": corrzz,
-            "Energy": ham,
-        }
+        obs = {"Energy": ham}
+
     return obs
 
 
@@ -326,35 +316,23 @@ def get_model_pure(hi, args):
         )
         ma_name = f"{args.model}a{args.alpha_rbm}vb{args.use_visible_bias}hb{args.use_hidden_bias}"
     elif args.model == "MPS":
-        if args.pbc:
-            ma = nkx.models.MPSPeriodic(
-                hilbert=hi,
-                bond_dim=args.bond_dim_mps,
-                param_dtype=args.dtype,
-            )
-        else:
-            ma = nkx.models.MPSOpen(
-                hilbert=hi,
-                bond_dim=args.bond_dim_mps,
-                param_dtype=args.dtype,
-            )
+        model_class = nkx.models.MPSPeriodic if args.pbc else nkx.models.MPSOpen
+        ma = model_class(
+            hilbert=hi,
+            bond_dim=args.bond_dim_mps,
+            param_dtype=args.dtype,
+        )
         ma_name = f"{args.model}bd{args.bond_dim_mps}"
     elif args.model == "SnakeSBS":
-        if args.pbc:
-            ma = nkx.models.SnakeSBSPeriodic(
-                hilbert=hi,
-                bond_dim=args.bond_dim_snakesbs,
-                num_strings=args.num_strings_snakesbs,
-                param_dtype=args.dtype,
-            )
-        else:
-            ma = nkx.models.SnakeSBSOpen(
-                hilbert=hi,
-                bond_dim=args.bond_dim_snakesbs,
-                num_strings=args.num_strings_snakesbs,
-                param_dtype=args.dtype,
-            )
+        model_class = nkx.models.SnakeSBSPeriodic if args.pbc else nkx.models.SnakeSBSOpen
+        ma = model_class(
+            hilbert=hi,
+            bond_dim=args.bond_dim_snakesbs,
+            num_strings=args.num_strings_snakesbs,
+            param_dtype=args.dtype,
+        )
         ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
+
     elif args.model == "SBSDiagonal":
         ma = nkx.models.SBSDiagonal(
             hilbert=hi,
@@ -397,68 +375,32 @@ def get_model_mixed(hi, args):
         )
         ma_name = f"{args.model}a{args.alpha_ndm}b{args.beta_ndm}vb{args.use_visible_bias}hb{args.use_hidden_bias}ab{args.use_ancilla_bias}"
     elif args.model == "MPDO":
-        if args.pbc:
-            ma = nkx.models.MPDOPeriodic(
-                hilbert=hi,
-                bond_dim=args.bond_dim_mpdo,
-                kraus_dim=args.kraus_dim,
-                param_dtype=args.dtype,
-            )
-        else:
-            ma = nkx.models.MPDOOpen_triangle(
-                hilbert=hi,
-                bond_dim=args.bond_dim_mpdo,
-                kraus_dim=args.kraus_dim,
-                param_dtype=args.dtype,
-            )
+        model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen_triangle
+        ma = model_class(
+            hilbert=hi,
+            bond_dim=args.bond_dim_mpdo,
+            kraus_dim=args.kraus_dim,
+            param_dtype=args.dtype,
+        )
+        ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
+    elif args.model == "MPDO":
+        model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen_triangle
+        ma = model_class(
+            hilbert=hi,
+            bond_dim=args.bond_dim_mpdo,
+            kraus_dim=args.kraus_dim,
+            param_dtype=args.dtype,
+        )
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "SnakeSBDO":
-        if args.num_strings_snakesbdo == 1:
-            if args.pbc:
-                ma = nkx.models.SnakeSBDOPeriodic1(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbdo,
-                    kraus_dim=args.kraus_dim,
-                    param_dtype=args.dtype,
-                )
-            else:
-                ma = nkx.models.SnakeSBDOOpen1(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbdo,
-                    kraus_dim=args.kraus_dim,
-                    param_dtype=args.dtype,
-                )
-        elif args.num_strings_snakesbdo == 2:
-            if args.pbc:
-                ma = nkx.models.SnakeSBDOPeriodic2(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbdo,
-                    kraus_dim=args.kraus_dim,
-                    param_dtype=args.dtype,
-                )
-            else:
-                ma = nkx.models.SnakeSBDOOpen2(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbdo,
-                    kraus_dim=args.kraus_dim,
-                    param_dtype=args.dtype,
-                )
-        elif args.num_strings_snakesbdo == 4:
-            if args.pbc:
-                ma = nkx.models.SnakeSBDOPeriodic4(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbdo,
-                    kraus_dim=args.kraus_dim,
-                    param_dtype=args.dtype,
-                )
-            else:
-                ma = nkx.models.SnakeSBDOOpen4(
-                    hilbert=hi,
-                    bond_dim=args.bond_dim_snakesbdo,
-                    kraus_dim=args.kraus_dim,
-                    param_dtype=args.dtype,
-                )
-
+        model_class = nkx.models.SnakeSBDOPeriodic if args.pbc else nkx.models.SnakeSBDOOpen
+        ma = model_class(
+            hilbert=hi,
+            bond_dim=args.bond_dim_snakesbdo,
+            kraus_dim=args.kraus_dim,
+            num_strings=args.num_strings_snakesbdo,
+            param_dtype=args.dtype,
+        )
         ma_name = f"{args.model}s{args.num_strings_snakesbdo}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
     elif args.model == "SBDODiagonal":
         ma = nkx.models.SBDODiagonal(
@@ -502,8 +444,6 @@ def get_mixed_task_name(args):
 
 
 import os
-
-
 def ensure_dir(filename):
     dirname = os.path.dirname(filename)
     if dirname:
