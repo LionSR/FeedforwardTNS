@@ -140,15 +140,9 @@ class SBDODiagonal(nn.Module):
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
+        self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self.num_strings, L, d, D, Χ)
@@ -208,6 +202,7 @@ class SBDODiagonal(nn.Module):
             return jnp.sum(edge)
 
         ρ = jax.vmap(jax.vmap(trace_mpdo), (0, None))(contracted_tensors, edges)
-        ρ = ρ.astype(dtype_complex(self.param_dtype))
+        ρ = ρ.astype(self.param_dtype_cplx)
+        
         log_ρ = jnp.sum(jnp.log(ρ), axis=0)
         return log_ρ
