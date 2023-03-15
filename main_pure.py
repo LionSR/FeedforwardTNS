@@ -1,11 +1,27 @@
+import os
+import time
+import numpy as np
+from jax import numpy as jnp
+import flax
+import netket as nk
+import netketx as nkx
+from mpi4py import MPI
+
 from args_parsers import get_parser_pure
+from get_utils import (
+    get_obs,
+    get_ham,
+    get_optimizer,
+    get_sampler_pure,
+    get_model_pure,
+    ensure_dir,
+)
+from netketx.utils import report_time
+
 
 parser = get_parser_pure()
 args = parser.parse_args()
 print("## Arguments:\n", args, "\n\n")
-
-
-import os, time
 
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
@@ -15,28 +31,10 @@ else:
     rank = MPI.COMM_WORLD.Get_rank()
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
-    print("Using GPU")
-
-
-import netket as nk
-import netketx as nkx
-
-import numpy as np
-from jax import numpy as jnp
-import flax
+    print(f"Using GPU (rank {rank})")
 
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 # print(f"{rank} -> {jax.devices()}")
-
-from get_utils import (
-    get_obs,
-    get_ham,
-    get_optimizer,
-    get_sampler_pure,
-    get_model_pure,
-    ensure_dir,
-)
-
 
 ## Parser
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
@@ -60,17 +58,17 @@ problem = args.problem
 
 ham, hi, lattice, ham_name = get_ham(args)
 
-print("## Problem: ", problem)
-print("### Hamiltonian: ", ham_name)
+print(f"## Problem: {problem}")
+print(f"### Hamiltonian: {ham_name}")
 print(ham)
 if N <= 20:
     evals = nk.exact.lanczos_ed(ham, k=2, compute_eigenvectors=False)
-    print("Eigenvalues with lanczos:", evals)
+    print(f"Eigenvalues with lanczos: {evals}")
     exact_gs_energy = evals[0]
     print(
         f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}"
     )
-print("Hilbert space: ", hi)
+print(f"Hilbert space: {hi}")
 
 ## Observables
 print("\n\n### Observables:")
@@ -80,21 +78,21 @@ print(obs.keys())
 ## Sampler
 print("\n\n## Samplers:")
 sa, sampler_name = get_sampler_pure(hi, lattice, args, ham=ham)
-print("Sampler name: ", sampler_name)
-print("Sampler: ", sa)
+print(f"Sampler name: {sampler_name}")
+print(f"Sampler: {sa}")
 
 ## Optimizer
 print("\n\n## Optimizers:")
 op, preconditioner, op_name = get_optimizer(args)
-print("op_name: ", op_name)
-print("Optimizer: ", op)
-print("Preconditioner: ", preconditioner)
+print(f"op_name: {op_name}")
+print(f"Optimizer: {op}")
+print(f"Preconditioner: {preconditioner}")
 
 ## Model
 print("\n\n## Models:")
 ma, ma_name = get_model_pure(hi, args)
-print("ma_name: ", ma_name)
-print("Model: ", ma)
+print(f"ma_name: {ma_name}")
+print(f"Model: {ma}")
 
 ## Variational state model
 print("\n\n## Variational State:")
@@ -117,13 +115,11 @@ print("\n\n## Before the optimization")
 
 print("\n### Time it")
 for i in range(2):
-    start = time.time()
-    energy = vs.expect(ham)
-    end = time.time()
-    print(f"vs.expect(ham) took {end - start} seconds")
+    with report_time("vs.expect(ham)"):
+        energy = vs.expect(ham)
 
 print("\n### Initial expectation values")
-print(f"energy={energy}")
+print(f"Energy={energy}")
 
 ## Driver
 print("\n\n## VMC Driver:")
@@ -135,16 +131,15 @@ gs = nk.VMC(
     variational_state=vs,
     preconditioner=preconditioner,
 )
-print("gs: ", gs)
+print(f"gs: {gs}")
 
 
 # filename
 
-DirName = f"{ham_name}"
-
+dir_name = f"{ham_name}"
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
-# fullfilename = f"{DirName}/Data/{filename}"
+# fullfilename = f"{dir_name}/Data/{filename}"
 fullfilename = f"Data/{filename}"
 ensure_dir(fullfilename)
 
@@ -165,4 +160,4 @@ print("\n## After the optimization")
 
 print("\n### Final expectation values")
 energy = vs.expect(ham)
-print(f"energy={energy}")
+print(f"Energy={energy}")

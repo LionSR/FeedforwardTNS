@@ -1,3 +1,5 @@
+from .timer import report_time
+
 from .plot_logger import plot_logger_energy, plot_logger_renyi
 
 from .eigenvalues import ground_state_energy

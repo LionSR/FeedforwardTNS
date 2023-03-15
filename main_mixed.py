@@ -1,12 +1,28 @@
-## Parser
-from args_parsers import get_parser_mixed
+import os
+import time
+import numpy as np
+from jax import numpy as jnp
+import flax
+import netket as nk
+import netketx as nkx
+from mpi4py import MPI
 
+from args_parsers import get_parser_mixed
+from get_utils import (
+    get_obs,
+    get_ham,
+    get_optimizer,
+    get_sampler_mixed,
+    get_model_mixed,
+    get_mixed_task_name,
+    ensure_dir,
+)
+from netketx.utils import report_time
+
+## Parser
 parser = get_parser_mixed()
 args = parser.parse_args()
 print("## Arguments:\n", args, "\n\n")
-
-
-import os, time
 
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
@@ -18,25 +34,9 @@ else:
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
     print("Using GPU")
 
-import numpy as np
-
-import netket as nk
-import netketx as nkx
-from jax import numpy as jnp
-import flax
 
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 # print(f"{rank} -> {jax.devices()}")
-
-from get_utils import (
-    get_obs,
-    get_ham,
-    get_optimizer,
-    get_sampler_mixed,
-    get_model_mixed,
-    get_mixed_task_name,
-    ensure_dir,
-)
 
 
 ## Parser
@@ -62,8 +62,8 @@ problem = args.problem
 ham, hi, lattice, ham_name = get_ham(args)
 hi_hi = nk.hilbert.DoubledHilbert(hi)
 
-print("## Problem: ", problem)
-print("### Hamiltonian: ", ham_name)
+print(f"## Problem: {problem}")
+print(f"### Hamiltonian: {ham_name}")
 print(ham)
 if N <= 20:
     evals = nk.exact.lanczos_ed(ham, k=2, compute_eigenvectors=False)
@@ -72,7 +72,7 @@ if N <= 20:
     print(
         f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}"
     )
-print("Hilbert space: ", hi)
+print(f"Hilbert space: {hi}")
 
 
 ## Observables
@@ -84,22 +84,22 @@ print(obs.keys())
 print("\n\n## Samplers:")
 sa, sa_diag, sampler_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
 print("Sampler name: ", sampler_name)
-print("Offdiagonal sampler: ", sa)
-print("Diagonal sampler: ", sa_diag)
+print(f"Offdiagonal sampler: {sa}")
+print(f"Diagonal sampler: {sa_diag}")
 
 ## Optimizer
 print("\n\n## Optimizers:")
 op, preconditioner, op_name = get_optimizer(args)
-print("op_name: ", op_name)
-print("Optimizer: ", op)
-print("Preconditioner: ", preconditioner)
+print(f"op_name: {op_name}")
+print(f"Optimizer: {op}")
+print(f"Preconditioner: {preconditioner}")
 
 
 ## Model
 print("\n\n## Models:")
 ma, ma_name = get_model_mixed(hi, args)
-print("ma_name: ", ma_name)
-print("Model: ", ma)
+print(f"ma_name: {ma_name}")
+print(f"Model: {ma}")
 
 
 ## Variational state model
@@ -128,42 +128,21 @@ print("\n\n## Before the optimization")
 
 print("\n### Time it")
 for i in range(2):
-    start = time.time()
-    energy = vs.expect(ham)
-    end = time.time()
-    print(f"vs.expect(ham) took {end - start} seconds")
-
-    start = time.time()
-    entropy, purity = vs.entropy_sample()
-    end = time.time()
-    print(f"vs.entropy_sample() took {end - start} seconds")
-
-    start = time.time()
-    _, grad_ham = vs.expect_and_grad_operator(ham)
-    end = time.time()
-    print("vs.expect_and_grad_operator(ham) took", end - start, "seconds")
-
-    start = time.time()
-    grad_entropy = vs.entropy_grad()
-    end = time.time()
-    print("vs.entropy_grad() took", end - start, "seconds")
+    with report_time("vs.expect(ham)"):
+        energy = vs.expect(ham)
+    with report_time("vs.entropy_sample()"):
+        entropy, purity = vs.entropy_sample()
+    with report_time("vs.expect_and_grad_operator(ham)"):
+        _, grad_ham = vs.expect_and_grad_operator(ham)    
+    with report_time("vs.entropy_grad()"):
+        grad_entropy = vs.entropy_grad()
 
     if args.beta_mode:
-        start = time.time()
-        _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
-        end = time.time()
-        print(
-            "vs.free_energy_and_grad(ham, args.multiplier) took", end - start, "seconds"
-        )
+        with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
+            _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
     elif args.lamda_mode:
-        start = time.time()
-        _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
-        end = time.time()
-        print(
-            "vs.finite_energy_and_grad(ham, args.multiplier, args.E) took",
-            end - start,
-            "seconds",
-        )
+        with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
+            _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
     print("\n")
 
 print("\n### Initial expectation values")
@@ -171,12 +150,12 @@ print(f"energy={energy}")
 print(f"entropy={entropy}, purity={purity}")
 if args.beta_mode:
     free_energy = args.multiplier * energy.mean - entropy.mean
-    print("FreeEnergy(Beta): ", free_energy)
+    print(f"FreeEnergy(Beta): {free_energy}")
 elif args.lamda_mode:
     free_energy = (
         -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
     )
-    print("FreeEnergy(Lamda): ", free_energy)
+    print(f"FreeEnergy(Lamda): {free_energy}")
 
 
 ## Driver
@@ -196,16 +175,14 @@ gs = nkx.VMC_Renyi(
     variational_state=vs,
     preconditioner=preconditioner,
 )
-print("gs: ", gs)
+print(f"gs: {gs}")
 
 
 # filename
-
-# filename = get_filename_mixed(args)
-DirName = f"{ham_name}"
+dir_name = f"{ham_name}"
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
-# fullfilename = f"{DirName}/Data/{filename}"
+# fullfilename = f"{dir_name}/Data/{filename}"
 fullfilename = f"Data/{filename}"
 ensure_dir(fullfilename)
 
@@ -236,9 +213,9 @@ print(f"energy={energy}")
 print(f"entropy={entropy}, purity={purity}")
 if args.beta_mode:
     free_energy = args.multiplier * energy.mean - entropy.mean
-    print("FreeEnergy(Beta): ", free_energy)
+    print(f"FreeEnergy(Beta): {free_energy}")
 elif args.lamda_mode:
     free_energy = (
         -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
     )
-    print("FreeEnergy(Lamda): ", free_energy)
+    print(f"FreeEnergy(Lamda): {free_energy}")
