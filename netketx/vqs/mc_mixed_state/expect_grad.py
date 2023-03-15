@@ -21,7 +21,7 @@ def expect_and_grad_operator_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    print("non-chunked version")
+    # print("non-chunked version")
     Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, None, mutable=mutable)
 
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)

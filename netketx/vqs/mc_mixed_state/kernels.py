@@ -20,8 +20,6 @@ def local_values_op_op_cost(logpsi: Callable, pars: PyTree, σ: Array, args: PyT
 
 
 ## Chunked versions of those kernels are defined below.
-
-
 def local_values_kernel_chunked(
     logpsi: Callable,
     pars: PyTree,
@@ -36,8 +34,8 @@ def local_values_kernel_chunked(
     σp, mels = args
 
     if jnp.ndim(σp) != 3:
-        σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
-        mels = mels.reshape(σp.shape[:-1])
+        σp = jnp.reshape(σp, (σ.shape[0], -1, σ.shape[-1]))
+        mels = jnp.reshape(mels, σp.shape[:-1])
 
     logpsi_chunked = nkjax.vmap_chunked(
         partial(logpsi, pars), in_axes=0, chunk_size=chunk_size
@@ -64,8 +62,8 @@ def local_values_op_op_cost_chunked(
     σp, mels = args
     # print("σ.shape=", σ.shape, "σp.shape=", σp.shape, "mels.shape=", mels.shape)
     if jnp.ndim(σp) != 3:
-        σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
-        mels = mels.reshape(σp.shape[:-1])
+        σp = jnp.reshape(σp, (σ.shape[0], -1, σ.shape[-1]))
+        mels = jnp.reshape(mels, σp.shape[:-1])
 
     σ_σp = jax.vmap(
         lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(
