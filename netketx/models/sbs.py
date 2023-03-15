@@ -48,11 +48,7 @@ class SnakeSBSOpen(nn.Module):
         self.orderings = get_orderings_2d_pure(N)
 
     def __call__(self, x):
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
+        x = jnp.atleast_2d(x) 
 
         log_ψ = 0.0
         for mps, ordering in zip(self.mps_list, self.orderings):
@@ -101,11 +97,7 @@ class SnakeSBSPeriodic(nn.Module):
         self.orderings = get_orderings_2d_pure(N)
 
     def __call__(self, x):
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
+        x = jnp.atleast_2d(x) 
 
         # here it is possible to do a vmap
         # maybe also possible to use the jit function with static_argnums. 
@@ -130,16 +122,14 @@ class SBSDiagonal(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
-
-        qn_x = self.hilbert.states_to_local_indices(x)
-
         N = self.hilbert.size
         d = self.hilbert.local_size
         D = self.bond_dim
 
+        x = jnp.atleast_2d(x) 
+        qn_x = self.hilbert.states_to_local_indices(x)
+
+        
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
         all_tensors = (
             self.param(

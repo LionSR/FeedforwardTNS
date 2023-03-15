@@ -155,12 +155,7 @@ class SBDODiagonal(nn.Module):
     def __call__(self, x):
         all_tensors = self.tensors
 
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
+        x = jnp.atleast_2d(x) 
         σr, σc = jax.numpy.split(x, 2, axis=-1)
         qn_r = self.hilbert.states_to_local_indices(σr)
         qn_c = self.hilbert.states_to_local_indices(σc)

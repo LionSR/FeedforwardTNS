@@ -79,8 +79,9 @@ class MPSPeriodic(nn.Module):
         all_tensors = jnp.tile(self.tensor, (self._L // self._symperiod, 1, 1, 1))
 
         ψ = jax.vmap(self.trace_mps, in_axes=(0, None))(qn_x, all_tensors)
-        ψ = ψ.astype(dtype_complex(self.param_dtype))
-        return jnp.log(ψ)
+        return jnp.log(ψ.astype(self.param_dtype_cplx))
+        # ψ = ψ.astype(dtype_complex(self.param_dtype))
+        # return jnp.log(ψ)
     
     def trace_mps(self, qn, all_tensors):
         edge = jnp.eye(self._D, dtype=self.param_dtype)
