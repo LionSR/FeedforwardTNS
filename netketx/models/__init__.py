@@ -1,14 +1,13 @@
 from .jastrow import Jastrow
 
-
 from .mps import MPSPeriodic, MPSOpen, MPSDiagonal
 from .mps_netket import MPSPeriodicNK
 
 from .mpdo import (
     MPDOPeriodic,
-    MPDOPeriodic_triangle,
+    MPDOPeriodic_suboptimal,
     MPDOOpen,
-    MPDOOpen_triangle,
+    MPDOOpen_suboptimal,
     MPDODiagonal,
 )
 from .mpdo_netket import MPDOPeriodicNK, MPDODiagonalNK
@@ -30,9 +29,7 @@ from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
 from .deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
 from .ndm_sym import NDMSym
-
 from .ndm_complex import complexNDM
-
 
 from .orderings import get_orderings_2d_pure, get_orderings_2d_mixed
 

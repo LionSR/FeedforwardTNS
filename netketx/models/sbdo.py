@@ -10,7 +10,8 @@ from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
-from .mpdo import MPDOPeriodic, MPDOOpen_triangle
+from .mpdo import MPDOOpen, MPDOOpen_suboptimal
+from .mpdo import MPDOPeriodic, MPDOPeriodic_suboptimal
 from .orderings import get_orderings_2d_mixed
 
 

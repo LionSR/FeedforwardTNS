@@ -130,7 +130,7 @@ class MPDOPeriodic(nn.Module):
         return jnp.log(ρ)
 
 
-class MPDOPeriodic_triangle(nn.Module):
+class MPDOPeriodic_suboptimal(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.
