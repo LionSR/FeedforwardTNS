@@ -8,8 +8,6 @@ from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
-from netket.graph import AbstractGraph, Chain
 from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
@@ -313,7 +311,6 @@ class MPSDiagonal(nn.Module):
             self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
             + iden_tensors
         )
-        # self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
         # create all tensors in mps from unit cell
@@ -331,15 +328,11 @@ class MPSDiagonal(nn.Module):
         def select_tensor(tensor, index):
             return tensor[index]
 
-        def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
-
         def psi_all_tensors(all_tensor, indices):
             selected_tensor = jax.vmap(select_tensor)(all_tensor, indices)
             return jnp.sum(jnp.prod(selected_tensor, axis=-2), axis=-1)
 
         # selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_x)
-        # ψ = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
         ψ = jax.vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
         ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)

@@ -36,7 +36,6 @@ class SnakeSBDOOpen(nn.Module):
     
     def setup(self):
         N = self.hilbert.size
-        d = self.hilbert.local_size
         D = self.bond_dim
         Χ = self.kraus_dim
 
@@ -91,7 +90,6 @@ class SnakeSBDOPeriodic(nn.Module):
     
     def setup(self):
         N = self.hilbert.size
-        d = self.hilbert.local_size
         D = self.bond_dim
         Χ = self.kraus_dim
 
