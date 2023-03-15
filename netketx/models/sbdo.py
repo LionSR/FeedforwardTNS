@@ -19,6 +19,45 @@ from .mpdo import MPDOPeriodic, MPDOOpen_triangle
 from .orderings import get_orderings_2d_mixed
 
 
+class SnakeSBDOOpen(nn.Module):
+    hilbert: AbstractHilbert
+    bond_dim: int
+    kraus_dim: int
+    param_dtype: Any = jnp.float64
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    num_strings: int
+
+    def setup(self):
+        N = self.hilbert.size
+        d = self.hilbert.local_size
+        D = self.bond_dim
+        Χ = self.kraus_dim
+
+        self.mpdo_list = [
+            MPDOOpen_triangle(
+                hilbert=self.hilbert,
+                bond_dim=D,
+                kraus_dim=Χ,
+                param_dtype=self.param_dtype,
+            )
+            for _ in range(self.num_strings)
+        ]
+
+        self.orderings = get_orderings_2d_mixed(N)
+
+    def __call__(self, x):
+        if len(x.shape) == 1:  # batch size is one
+            x = jnp.expand_dims(x, 0)
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
+
+        x_orderings = [x[:, ordering] for ordering in self.orderings[: self.num_strings]]
+
+        return sum(mpdo(x_ordered) for mpdo, x_ordered in zip(self.mpdo_list, x_orderings))
+
+
+
 class SnakeSBDOOpen1(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
@@ -40,7 +79,7 @@ class SnakeSBDOOpen1(nn.Module):
         Χ = self.kraus_dim
 
         self.mpdo1 = MPDOOpen_triangle(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
 
         (
@@ -82,10 +121,10 @@ class SnakeSBDOOpen2(nn.Module):
         Χ = self.kraus_dim
 
         self.mpdo1 = MPDOOpen_triangle(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo2 = MPDOOpen_triangle(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
 
         (
@@ -128,16 +167,16 @@ class SnakeSBDOOpen4(nn.Module):
         Χ = self.kraus_dim
 
         self.mpdo1 = MPDOOpen_triangle(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo2 = MPDOOpen_triangle(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo3 = MPDOOpen_triangle(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo4 = MPDOOpen_triangle(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
 
         (
@@ -182,7 +221,7 @@ class SnakeSBDOPeriodic1(nn.Module):
         Χ = self.kraus_dim
 
         self.mpdo1 = MPDOPeriodic(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
 
         (
@@ -224,10 +263,10 @@ class SnakeSBDOPeriodic2(nn.Module):
         Χ = self.kraus_dim
 
         self.mpdo1 = MPDOPeriodic(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo2 = MPDOPeriodic(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
 
         (
@@ -270,16 +309,16 @@ class SnakeSBDOPeriodic4(nn.Module):
         Χ = self.kraus_dim
 
         self.mpdo1 = MPDOPeriodic(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo2 = MPDOPeriodic(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo3 = MPDOPeriodic(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
         self.mpdo4 = MPDOPeriodic(
-            hilbert=self.hilbert, bond_dim=D, kraus_dim=d, param_dtype=self.param_dtype
+            hilbert=self.hilbert, bond_dim=D, kraus_dim=Χ, param_dtype=self.param_dtype
         )
 
         (
