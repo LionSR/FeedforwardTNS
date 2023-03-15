@@ -7,8 +7,6 @@ from inspect import signature
 from netket.utils.types import PyTree
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
-
-# from netket.vqs import MCMixedState
 from netketx.vqs import MCMixedState
 
 from netket.optimizer import (
@@ -154,8 +152,6 @@ class VMC_Renyi(AbstractVariationalDriver):
         else:
             print("Error: No mode is selected!")
 
-        # if real!!!
-        # self._loss_grad = jnp.real(self._loss_grad)+0j
 
         # if it's the identity it does
         # self._dp = self._loss_grad

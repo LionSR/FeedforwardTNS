@@ -302,17 +302,11 @@ def get_optimizer(args):
 
 def get_model_pure(hi, args):
     if args.model == "EPS":
-        kernel_size = (args.width,)
-        strides_size = (args.strides,)
-        dilation_size = (args.dilation,)
-        if "2D" in args.problem:
-            kernel_size = (args.width, args.width)
-            strides_size = (args.strides, args.strides)
-            dilation_size = (args.dilation, args.dilation)
-        if args.pbc:
-            padding = "CIRCULAR"
-        else:
-            padding = "SAME"
+        kernel_size = (args.width,) if "2D" not in args.problem else (args.width, args.width)
+        strides_size = (args.strides,) if "2D" not in args.problem else (args.strides, args.strides)
+        dilation_size = (args.dilation,) if "2D" not in args.problem else (args.dilation, args.dilation)
+    
+        padding = "CIRCULAR" if args.pbc else "SAME"
         ma = nkx.models.EPS(
             hilbert=hi,
             kernel_size=kernel_size,
@@ -403,17 +397,10 @@ def get_model_pure(hi, args):
 
 def get_model_mixed(hi, args):
     if args.model == "EPDO":
-        kernel_size = (args.width,)
-        strides_size = (args.strides,)
-        dilation_size = (args.dilation,)
-        if "2D" in args.problem:
-            kernel_size = (args.width, args.width)
-            strides_size = (args.strides, args.strides)
-            dilation_size = (args.dilation, args.dilation)
-        if args.pbc:
-            padding = "CIRCULAR"
-        else:
-            padding = "SAME"
+        kernel_size = (args.width,) if "2D" not in args.problem else (args.width, args.width)
+        strides_size = (args.strides,) if "2D" not in args.problem else (args.strides, args.strides)
+        dilation_size = (args.dilation,) if "2D" not in args.problem else (args.dilation, args.dilation)
+        padding = "CIRCULAR" if args.pbc else "SAME"
         ma = nkx.models.EPDO(
             hilbert=hi,
             kernel_size=kernel_size,

@@ -8,6 +8,8 @@ def load_from_matlab(file_name):
     return data_exact
 
 
+
+
 def get_exact_groundstate(problem, pbc, J, h, N):
     if problem == "Ising1D" and np.abs(J) == 1.0 and np.abs(J) == 1.0:
         data_obc = dict(

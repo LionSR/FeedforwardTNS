@@ -210,7 +210,7 @@ def plot_optimization_pure(
         plt.savefig(f"Figs/{filename_saveto}.pdf")
 
 
-def plot_optimization(data, N, title_str="", filename_saveto=None):
+def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
 
     fig, axs = plt.subplots(3, 2, figsize=(9, 8))
     fig.suptitle(title_str)

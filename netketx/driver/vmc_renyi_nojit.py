@@ -21,7 +21,6 @@ from netket.optimizer import (
 from netket.driver.vmc_common import info
 from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 
-# from netketx.vqs.mc_mixed_state import entropy_sample
 from netketx.vqs import entropy_sample
 
 from scipy import sparse
@@ -154,9 +153,6 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
             self._loss_stats, self._loss_grad = self._expect_and_grad(
                 self.state, self._ham
             )
-
-        # if real!!!
-        # self._loss_grad = jnp.real(self._loss_grad)+0j
 
         # if it's the identity it does
         # self._dp = self._loss_grad

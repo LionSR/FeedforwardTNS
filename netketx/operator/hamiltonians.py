@@ -1,4 +1,4 @@
-from netket.operator.spin import sigmax, sigmaz
+from netket.operator.spin import sigmax, sigmay, sigmaz
 import netket as nk
 import numpy as np
 
@@ -22,7 +22,6 @@ def quantum_ising2D(L, h, pbc=False):
     The Hamiltonian of the quantum Ising model in two-dimensional lattice
     """
     g = nk.graph.Hypercube(length=L, n_dim=2, pbc=pbc)
-    N = L * L
     hi = nk.hilbert.Spin(s=1 / 2, N=g.n_nodes)
     ham = nk.operator.Ising(hilbert=hi, graph=g, h=h)  # h=3 is critical
     return ham, hi
@@ -134,8 +133,6 @@ class XY(GraphOperator):
     def __repr__(self):
         return f"XY(J={self._J}; dim={self.hilbert.size})"
 
-
-from netket.operator.spin import sigmax, sigmay, sigmaz
 
 sx = sigmax
 sy = sigmay
