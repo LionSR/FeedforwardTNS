@@ -40,7 +40,7 @@ class SnakeSBDOOpen(nn.Module):
         Χ = self.kraus_dim
 
         self.mpdo_list = [
-            MPDOOpen_triangle(
+            MPDOOpen(
                 hilbert=self.hilbert,
                 bond_dim=D,
                 kraus_dim=Χ,

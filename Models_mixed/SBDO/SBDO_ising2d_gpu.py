@@ -78,8 +78,8 @@ if pbc:
         hilbert=hi, bond_dim=D, kraus_dim=Χ, symperiod=True, param_dtype=np.complex128
     )
 else:
-    # ma_mpdo = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
-    ma_mpdo = MPDOOpen_triangle(
+    # ma_mpdo = MPDOOpen_suboptimal(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+    ma_mpdo = MPDOOpen(
         hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128
     )
 
@@ -178,10 +178,10 @@ class SBDO(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-        #         mpdo1 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
-        #         mpdo2 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
-        #         mpdo3 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
-        #         mpdo4 = MPDOOpen_triangle(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+        #         mpdo1 = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+        #         mpdo2 = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+        #         mpdo3 = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
+        #         mpdo4 = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128)
 
         mpdo1 = MPDOPeriodic(
             hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128

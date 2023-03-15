@@ -42,8 +42,8 @@ from netketx.models import MPDOOpen_triangle
 
 D = 4
 Χ = 2
-# ma_mpdo = MPDOOpen(hilbert=hi, bond_dim=D, kraus_dim=Χ, symperiod=N, param_dtype=np.complex128)
-ma_mpdo = MPDOOpen_triangle(
+# ma_mpdo = MPDOOpen_suboptimal(hilbert=hi, bond_dim=D, kraus_dim=Χ, symperiod=N, param_dtype=np.complex128)
+ma_mpdo = MPDOOpen(
     hilbert=hi, bond_dim=D, kraus_dim=Χ, param_dtype=np.complex128
 )
 

@@ -17,20 +17,26 @@ from netket.jax import dtype_complex
 
 class MPDOPeriodic(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
-    degrees of freedom, wrapped as Jax machine.
+    A Matrix Product Density Operator (MPDO) with periodic boundary conditions for a quantum mixed state of discrete
+    degrees of freedom, wrapped as a Jax machine.
+
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A^{\alpha_1}[s_1, s_1'] \dots A^{\alpha_{N-1}}[s_N, s_N'] \dots A^{\alpha_N}[s_1, s_1'],
+
+    for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
+    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
+
+    The periodic boundary conditions imply that there are connections between the first and the last tensors:
+    .. math:: A^{\alpha_N}[s_1, s_1'] = A^{\alpha_1}[s_1, s_1'] \delta_{s_N, s_N'}
     """
+
 
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Bond dimension of the MPDO tensors."""
+    """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     symperiod: bool = None
@@ -107,7 +113,6 @@ class MPDOPeriodic(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
 
         # print("x_shape is=", x_shape, x.shape)
-        # jax.debug.print("x_shape={x_shape}", x_shape=x.shape)
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
@@ -137,20 +142,26 @@ class MPDOPeriodic(nn.Module):
 
 class MPDOPeriodic_triangle(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
-    degrees of freedom, wrapped as Jax machine.
+    A Matrix Product Density Operator (MPDO) with periodic boundary conditions for a quantum mixed state of discrete
+    degrees of freedom, wrapped as a Jax machine.
+
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A^{\alpha_1}[s_1, s_1'] \dots A^{\alpha_{N-1}}[s_N, s_N'] \dots A^{\alpha_N}[s_1, s_1'],
+
+    for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
+    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
+
+    The periodic boundary conditions imply that there are connections between the first and the last tensors:
+    .. math:: A^{\alpha_N}[s_1, s_1'] = A^{\alpha_1}[s_1, s_1'] \delta_{s_N, s_N'}
     """
+
 
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Bond dimension of the MPDO tensors."""
+    """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     symperiod: bool = None
@@ -255,14 +266,19 @@ class MPDOPeriodic_triangle(nn.Module):
         return jnp.log(ρ)
 
 
-class MPDOOpen(nn.Module):
+class MPDOOpen_suboptimal(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
-    degrees of freedom, wrapped as Jax machine.
+    A Matrix Product Density Operator (MPDO) with open boundary conditions for a quantum mixed state of discrete
+    degrees of freedom, wrapped as a Jax machine.
+
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A[s_1, s_1']^{\alpha_1} \dots A[s_N, s_N']^{\alpha_{N-1}},
+
+    for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
+    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
+
+    The open boundary conditions imply that there are no connections between the first and the last tensors:
+    .. math:: A[s_1, s_1']^{\alpha_0} = A[s_N, s_N']^{\alpha_N} = \delta_{s_1, s_1'} \delta_{s_N, s_N'}
     """
 
     hilbert: AbstractHilbert
@@ -270,7 +286,7 @@ class MPDOOpen(nn.Module):
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Bond dimension of the MPDO tensors."""
+    """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -387,14 +403,19 @@ class MPDOOpen(nn.Module):
         return jnp.log(ρ)
 
 
-class MPDOOpen_triangle(nn.Module):
+class MPDOOpen(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
-    degrees of freedom, wrapped as Jax machine.
+    A Matrix Product Density Operator (MPDO) with open boundary conditions for a quantum mixed state of discrete
+    degrees of freedom, wrapped as a Jax machine.
+
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A[s_1, s_1']^{\alpha_1} \dots A[s_N, s_N']^{\alpha_{N-1}},
+
+    for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
+    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
+
+    The open boundary conditions imply that there are no connections between the first and the last tensors:
+    .. math:: A[s_1, s_1']^{\alpha_0} = A[s_N, s_N']^{\alpha_N} = \delta_{s_1, s_1'} \delta_{s_N, s_N'}
     """
 
     hilbert: AbstractHilbert
@@ -402,7 +423,7 @@ class MPDOOpen_triangle(nn.Module):
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Bond dimension of the MPDO tensors."""
+    """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -477,9 +498,7 @@ class MPDOOpen_triangle(nn.Module):
             x = jnp.expand_dims(x, 0)
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        # print("x_shape is=", x_shape, x.shape)
-        # jax.debug.print("x_shape=", x_shape, x.shape)
-        # jax.debug.print("x_shape={x_shape}", x_shape=x.shape)
+        
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def trace_mpdo(qn):
@@ -536,7 +555,7 @@ class MPDODiagonal(nn.Module):
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int
-    """Bond dimension of the MPDO tensors."""
+    """Kraus dimension of the MPDO tensors."""
     symperiod: bool = None
     """
     Periodicity in the chain of MPDO tensors.
