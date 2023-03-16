@@ -12,7 +12,7 @@ from .plot_data import (
     dict_tree_arrays_to_dict_tree_means,
 )
 from .plot_data import append_dict_tree_values
-from .plot_data import plot_beta
+from .plot_data import plot_beta, plot_beta_all
 from .plot_data import plot_optimization_mixed, plot_optimization_pure
 from .plot_data import plot_data_energy, plot_data_energy_density
 

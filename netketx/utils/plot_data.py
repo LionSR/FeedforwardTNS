@@ -1,14 +1,16 @@
 import numpy as np
 import json, time
-
 import matplotlib.pyplot as plt
+import matplotlib.cm as cm
 
-plt.rcParams["savefig.dpi"] = 300
-plt.rcParams["figure.dpi"] = 300
-plt.rcParams["font.size"] = 12
-plt.rcParams["legend.fontsize"] = 10
-plt.rcParams["font.family"] = "serif"
-plt.rcParams["lines.markersize"] = 4
+plt.rcParams.update({
+    "savefig.dpi": 300,
+    "figure.dpi": 300,
+    "font.size": 12,
+    "legend.fontsize": 9,
+    "font.family": "serif",
+    "lines.markersize": 4,
+})
 
 from copy import deepcopy
 
@@ -582,3 +584,56 @@ def plot_data_energy_density(
 
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+
+
+def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_str=None, filename_saveto=None):
+    N_exact = data_exact["N"]
+    fig, axs = plt.subplots(2, 2, figsize=(10, 6))
+    fig.suptitle(f"{title_str}")
+    sub_titles = [r"$\langle H \rangle/N$", r"$\langle O \rangle/N$", r"$\beta F(\rho)/N$", r"$S(\rho)/N$"]
+    x_labels = [r"$\beta_R$", None, r"$\beta_R$", None]
+
+    markers = ['o', 's', '^', 'D', 'v', 'P', '*', 'X']  # Add more markers if needed
+    # color_maps = [cm.Blues, cm.Reds, cm.Greys, cm.Greens]
+    color_maps = [cm.Blues, cm.Reds, cm.Oranges, cm.Greens]
+
+    for idx, ax in enumerate(axs.flatten()):
+        num_curves = len(data_vqs_args)
+        
+        for i, data_vqs in enumerate(data_vqs_args):
+            N = data_vqs["N"]
+            plots = [
+                (data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
+                (data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
+                (data_vqs["FreeEnergy(Beta)"]["value"] / N, None),
+                (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N)
+            ]
+
+            color = color_maps[idx](0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of the colormap
+            ax.errorbar(data_vqs["beta"], plots[idx][0], yerr=plots[idx][1], color=color, marker=markers[i % len(markers)], alpha=0.5, linestyle="None",
+                        label=label_vqs_list[i])
+        
+        exact_color = color_maps[idx](0.7)  # Use 0.7 as the color intensity for exact curves
+        exact_plots = [
+            (data_exact["energy"] / N_exact, Egs_exact / N),
+            (data_exact["mx"] / N_exact, None),
+            (data_exact["freeEnergy"] / N_exact, None),
+            (data_exact["entropy"] / N_exact, None)
+        ]
+        
+        ax.plot(data_exact["beta"], exact_plots[idx][0], color=exact_color, linestyle="-", label=f"ED($N$={N_exact})")
+        if exact_plots[idx][1] is not None:
+            ax.axhline(y=exact_plots[idx][1], xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+        ax.set_xlim([0, np.max(data_vqs["beta"])])
+        ax.set_ylabel(sub_titles[idx])
+        ax.set_xlabel(x_labels[idx])
+        
+        if idx == 2:
+            min_free_energy = min(np.min(data_vqs["FreeEnergy(Beta)"]["value"]) for data_vqs in data_vqs_args)
+            max_free_energy = max(np.max(data_vqs["FreeEnergy(Beta)"]["value"]) for data_vqs in data_vqs_args)
+            ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
+
+        ax.legend()
+
+    if filename_saveto:
+        plt.savefig(f"ResultFigs/{filename_saveto}.pdf")

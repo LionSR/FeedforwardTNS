@@ -1,11 +1,14 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-plt.rcParams["savefig.dpi"] = 300
-plt.rcParams["figure.dpi"] = 300
-plt.rcParams["font.size"] = 12
-plt.rcParams["font.family"] = "serif"
-plt.rcParams["lines.markersize"] = 4
+plt.rcParams.update({
+    "savefig.dpi": 300,
+    "figure.dpi": 300,
+    "font.size": 12,
+    "legend.fontsize": 10,
+    "font.family": "serif",
+    "lines.markersize": 4,
+})
 
 
 def plot_logger_energy(*log_args, title=None, Egs=None):
