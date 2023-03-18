@@ -31,15 +31,23 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class _EPS(nn.Module):
+    """
+    The base class of EPS (Entangled Plaquette State) model
+    """
+    
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)
+    """The size of the entangled plaquette kernel."""
     strides: Sequence[int] = (1,)
-    # strides: int = 1
+    """The stride of the entangled plaquette."""
     padding: PaddingLike = "VALID"
+    """The padding used in the entangled plaquette transformation."""
     input_dilation: Union[None, int, Sequence[int]] = 1
+    """The dilation applied to the input."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    """The dilation applied to the EP kernel."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -84,9 +92,8 @@ class _EPS(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        qn_x = self.hilbert.states_to_local_indices(x)
-        # qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
-        qn_x = jnp.asarray(qn_x, dtype=jnp.float32)
+        qn_x = self.hilbert.states_to_local_indices(x)        
+        qn_x = qn_x.astype(jnp.float32) # for gpu
 
         # in_features = jnp.shape(x)[-1]
         in_features = 1

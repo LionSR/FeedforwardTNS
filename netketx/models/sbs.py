@@ -129,7 +129,6 @@ class SBSDiagonal(nn.Module):
         x = jnp.atleast_2d(x) 
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
         all_tensors = (
             self.param(

@@ -53,11 +53,7 @@ class SnakeSBDOOpen(nn.Module):
         self.orderings = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
+        x = jnp.atleast_2d(x) 
 
         log_ρ = 0.0
         for mpdo, ordering in zip(self.mpdo_list, self.orderings):
@@ -107,11 +103,7 @@ class SnakeSBDOPeriodic(nn.Module):
         self.orderings = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
+        x = jnp.atleast_2d(x) 
 
         log_ρ = 0.0
         for mpdo, ordering in zip(self.mpdo_list, self.orderings):

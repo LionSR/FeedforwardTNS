@@ -26,14 +26,24 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class _EPDO(nn.Module):
+    """
+    The base class of EPDO (Entangled Plaquette Density Operator) model
+    """
+    
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
+    """The size of the entangled plaquette kernel."""
     strides: int = 1
+    """The stride of the entangled plaquette."""
     padding: PaddingLike = "VALID"
+    """The padding used in the entangled plaquette transformation."""
     input_dilation: Union[None, int, Sequence[int]] = 1
+    """The dilation applied to the input."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    """The dilation applied to the kernel."""
     kraus_dim: int = 2
+    """The Kraus dimension of each entangled plaquette."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -138,11 +148,9 @@ class _EPDO(nn.Module):
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            # EPS_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), Χ) #?
             EPS_shape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)), Χ)
 
         # initializer = normal(stddev=0.1 / jnp.sqrt(d ** (prod(kernel_size))*Χ))
-        # EPS = self.param("EPDO", initializer, EPS_shape, self.param_dtype)
         EPS = self.param("EPDO", self.kernel_init, EPS_shape, self.param_dtype)
 
         patches_r = lax.conv_general_dilated_patches(
@@ -178,7 +186,6 @@ class _EPDO(nn.Module):
             selected_tensors_c = vmap(select_tensor, (None, 0))(EPS, patches_c)
         else:
             if len(kernel_size) == 1:
-
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
@@ -196,24 +203,19 @@ class _EPDO(nn.Module):
                 y = y.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(y), axis=-1)
             elif len(kernel_size) == 2:
-
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(
                         all_tensors, indices
                     )
 
-                selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(
-                    EPS, patches_r
-                )
-                selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(
-                    EPS, patches_c
-                )
-                y = jnp.einsum(
-                    "ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c)
-                )
+                selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_r)
+                selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_c)
+                
+                y = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
+                
                 y = y.astype(dtype_complex(self.param_dtype))
-                logpsi = jnp.sum(jnp.log(y), axis=(-1, -2))
-        return logpsi
+                log_psi = jnp.sum(jnp.log(y), axis=(-1, -2))
+        return log_psi
 
     def __str__(self):
         # Get a list of all the attributes of the object
@@ -236,7 +238,16 @@ class _EPDO(nn.Module):
 
 
 class EPDO(_EPDO):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """
+    Entangled Plaquette Density Operator (EPDO) class.
+    
+    This class implements a quantum mixed state ansatz based on the entangled plaquette
+    density operator. The EPDO is a generalization of the entangled pair density
+    operator (EPDO) and is designed for two-dimensional lattice systems.
+    
+    In this implementation, the weights of the EPDO are not shared between different
+    pixels, allowing for a more expressive ansatz.
+    """
 
     @property
     def shared_weights(self) -> bool:

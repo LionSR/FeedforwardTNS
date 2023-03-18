@@ -93,7 +93,7 @@ class MPDOPeriodic(nn.Module):
         # log_ρ_real = jnp.log(jnp.abs(ρ))
         # log_ρ_imag = jnp.angle(ρ)
         # log_ρ = log_ρ_real + 1j * log_ρ_imag
-        return log_ρ
+        # return log_ρ
     
     def trace_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
@@ -403,11 +403,7 @@ class MPDOOpen_suboptimal(nn.Module):
         left_tensors = self.left_tensors
         right_tensors = self.right_tensors
 
-        x_shape = x.shape
-        if len(x_shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         # def trace_mpdo(tensors, qn):

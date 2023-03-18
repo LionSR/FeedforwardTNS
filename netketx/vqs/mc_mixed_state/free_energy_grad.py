@@ -144,7 +144,7 @@ def _free_energy_and_grad_nochunking(
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
     ## add two parts (energy, entropy) together
-    grads = tree_map(
+    grads = jax.tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
         der_loc_vals,
         der_logs_diag_ave,
