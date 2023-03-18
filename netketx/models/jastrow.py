@@ -44,7 +44,7 @@ class Jastrow(nn.Module):
         return x.T @ W @ x + jnp.dot(x, v_bias)
 
 
-class Jastrow2(nn.Module):
+class Jastrow_nobias(nn.Module):
     r"""
     Jastrow wave function :math:`\Psi(s) = \exp(\sum_{i} b_i s_i)*\exp(\sum_{ij} s_i W_{ij} s_j)`.
 

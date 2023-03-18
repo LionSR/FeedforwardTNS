@@ -1,4 +1,4 @@
-from .jastrow import Jastrow
+from .jastrow import Jastrow, Jastrow_nobias
 
 from .mps import MPSPeriodic, MPSOpen, MPSDiag
 from .mps_netket import MPSPeriodicNK
@@ -18,18 +18,17 @@ from .sbdo import SnakeSBDOOpen, SnakeSBDOPeriodic
 from .sbs import SBSDiag, SBSDiag_optimal
 from .sbdo import SBDODiag
 
-from .eps_simple import EPS_1d, EPS_2d
-from .epdo_simple import EPDO_1d
-
 from .eps import EPS, EPS_shared
 from .epdo import EPDO, EPDO_shared
+
+from .eps_simple import EPS_1d, EPS_2d
+from .epdo_simple import EPDO_1d
 
 from .deep_eps import EPSFirstLayer, EPSSharedFirstLayer
 from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
 from .deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
-from .ndm_sym import NDMSym
-from .ndm_complex import complexNDM
+from .ndm import NDMSym, NDMComplex
 
 from .orderings import get_orderings_2d_pure, get_orderings_2d_mixed
 

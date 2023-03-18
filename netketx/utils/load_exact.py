@@ -148,10 +148,7 @@ def get_exact_groundstate(problem, pbc, J, h, N):
             ]
         )
 
-    if pbc:
-        data = data_pbc
-    else:
-        data = data_obc
+    data = data_pbc if pbc else data_obc
 
     if N in data.keys():
         Egs_exact = data[N]

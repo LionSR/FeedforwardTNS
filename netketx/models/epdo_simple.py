@@ -12,14 +12,18 @@ from netket.jax import dtype_complex
 class EPDO_1d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
+    width: int = 3
+    """The width of the entangled plaquette kernel."""
+    strides: int = 1
+    """The stride of the entangled plaquette."""
+    dilation: int = 1
+    """The dilation applied to the input."""
+    kraus_dim: int = 2
+    """The Kraus dimension of each entangled plaquette."""
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
-    width: int = 3
-    strides: int = 1
-    dilation: int = 1
-    kraus_dim: int = 2
 
     @nn.compact
     def __call__(self, x: Array):
