@@ -207,7 +207,6 @@ def plot_optimization_pure(
     ax.legend()
 
     fig.tight_layout()
-
     if filename_saveto:
         plt.savefig(f"Figs/{filename_saveto}.pdf")
 
@@ -462,6 +461,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
     ax.set_ylabel(r"$S(\rho)/N$")
     ax.set_xlabel(r"$\beta_R$")
 
+    fig.tight_layout()
     if filename_saveto:
         plt.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
@@ -515,126 +515,45 @@ def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_st
 
         ax.legend()
 
+    fig.tight_layout()
     if filename_saveto:
         plt.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
 
-
-def plot_data_energy(
-    *data_args,
-    title=None,
-    Egs=None,
-    filename_saveto=None,
-    ylim=None,
-    ref_E=None,
-    ref_label=None,
-):
+def plot_data_energy(*data_args, N=None, title=None, Egs=None, filename_saveto=None, ylim=None, ref_E=None, ref_label=None):
     """
-    Plot the energy of data.
+    Plot the energy or energy density of data.
     """
 
     fig, ax = plt.subplots()
     if title:
         ax.set_title(title)
+
     for data, data_name in data_args:
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
-        ax.errorbar(
-            energy["iters"],
-            energy["Mean"]["real"],
-            yerr=energy["Sigma"],
-            label=data_name,
-        )
+        y = energy["Mean"]["real"]
+        yerr = energy["Sigma"]
+        
+        if N:
+            y /= N
+            yerr /= N
+
+        ax.errorbar(energy["iters"], y, yerr=yerr, label=data_name)
 
     if Egs is not None:
-        ax.axhline(
-            y=Egs,
-            xmin=0,
-            xmax=energy["iters"][-1],
-            linewidth=2,
-            color="k",
-            label="Exact GS",
-        )
+        ax.axhline(y=Egs / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
 
     if ref_E is not None and ref_label:
-        ax.axhline(
-            y=ref_E,
-            xmin=0,
-            xmax=energy["iters"][-1],
-            linewidth=2,
-            color="grey",
-            linestyle="-",
-            label=ref_label,
-        )
+        ax.axhline(y=ref_E / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="grey", linestyle="-", label=ref_label)
 
     if ylim:
         ax.set_ylim(ylim)
 
     ax.set_xlabel("Iterations")
-    ax.set_ylabel("Energy")
+    ax.set_ylabel("Energy Density" if N else "Energy")
     ax.legend(frameon=False)
 
-    if filename_saveto:
-        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
-
-
-def plot_data_energy_density(
-    *data_args,
-    N,
-    title=None,
-    Egs=None,
-    filename_saveto=None,
-    ylim=None,
-    ref_Edensity=None,
-    ref_label=None,
-):
-    """
-    Plot the energy density of data.
-    """
-
-    fig, ax = plt.subplots(figsize=(8, 6))
-    if title:
-        ax.set_title(title)
-    for data, data_name in data_args:
-        data = dict_tree_lists_to_dict_tree_arrays(data)
-        energy = data["Energy"]
-        ax.errorbar(
-            energy["iters"],
-            energy["Mean"]["real"] / N,
-            yerr=energy["Sigma"] / N,
-            label=data_name,
-        )
-
-    if Egs is not None:
-        ax.axhline(
-            y=Egs / N,
-            xmin=0,
-            xmax=energy["iters"][-1],
-            linewidth=2,
-            color="k",
-            label="Exact GS",
-        )
-
-    if ref_Edensity is not None and ref_label:
-        ax.axhline(
-            y=ref_Edensity,
-            xmin=0,
-            xmax=energy["iters"][-1],
-            linewidth=2,
-            color="grey",
-            linestyle="-",
-            label=ref_label,
-        )
-
-    if ylim:
-        ax.set_ylim(ylim)
-
-    ax.set_xlabel("Iterations")
-    ax.set_ylabel("Energy Density")
-    # ax.legend(frameon=False)
-    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-
     fig.tight_layout()
-
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")

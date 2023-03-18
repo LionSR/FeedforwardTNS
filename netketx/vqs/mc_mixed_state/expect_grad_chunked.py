@@ -33,7 +33,7 @@ def expect_and_grad_operator_chunked(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    print("chunked version")
+    # print("chunked version")
     Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, chunk_size, mutable=mutable)
 
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
