@@ -10,98 +10,77 @@ plt.rcParams.update({
     "lines.markersize": 4,
 })
 
-
-def plot_logger_energy(*log_args, title=None, Egs=None):
+def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename_saveto=None):
     """
-    Plot the energy of a logger.
+    Plot the energy or energy density of a logger.
     """
 
-    plt.figure()
-    if title is not None:
-        plt.title(title)
-    for log, log_name in log_args:
-        plt.errorbar(
-            log.data["Energy"].iters,
-            log.data["Energy"].Mean.real,
-            yerr=log.data["Energy"].Sigma,
-            label=log_name,
-        )
+    logs = logs if isinstance(logs, (list, tuple)) else [logs]
+    labels = labels if isinstance(labels, (list, tuple)) else [labels]
 
-    if Egs is not None:
-        plt.axhline(
-            y=Egs,
-            xmin=0,
-            xmax=log.data["Energy"].iters[-1],
-            linewidth=2,
-            color="k",
-            label="Exact GS",
-        )
+    fig, ax = plt.subplots()
+    if title:
+        ax.set_title(title)
 
-    plt.xlabel("Iterations")
-    plt.ylabel("Energy")
-    plt.legend(frameon=False)
-    plt.tight_layout()
+    for log, log_name in zip(logs, labels):
+        energy, energy_err = log.data["Energy"].Mean.real, log.data["Energy"].Sigma
+        if N:
+            energy, energy_err = energy / N, energy_err / N
+        ax.errorbar(log.data["Energy"].iters, energy, yerr=energy_err, label=log_name)
+
+    if Egs:
+        if N: Egs /= N
+        ax.axhline(y=Egs, xmin=0, xmax=log.data["Energy"].iters[-1], linewidth=2, color="k", label="Exact GS")
+
+    if ylim: ax.set_ylim(ylim)
+    ax.set_xlabel("Iterations")
+    ax.set_ylabel("Energy Density" if N else "Energy")
+    ax.legend(frameon=False)
+    fig.tight_layout()
+
+    if filename_saveto:
+        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
 
-def plot_logger_renyi(*log_args, title=None, Egs=None):
+
+
+def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, filename_saveto=None):
     """
-    Plot the free enegry of a logger.
+    Plot the free energy, energy, and entropy (or their density) of a logger.
     """
-    plt.figure()
+    logs = logs if isinstance(logs, (list, tuple)) else [logs]
+    labels = labels if isinstance(labels, (list, tuple)) else [labels]
+
     fig, axs = plt.subplots(1, 3, figsize=(10, 3))
+    if title:
+        fig.suptitle(title)
 
-    if title is not None:
-        plt.suptitle(title)
+    for log, log_name in zip(logs, labels):
+        energy, energy_err = log.data["energy"].Mean.real, log.data["energy"].Sigma
+        if N:
+            energy, energy_err = energy / N, energy_err / N
 
-    for log, log_name in log_args:
-        axs[0].errorbar(
-            log.data["FreeEnergy(Beta)"].iters,
-            log.data["FreeEnergy(Beta)"]["value"],
-            label=log_name,
-        )
-        try:
-            axs[1].errorbar(
-                log.data["energy"].iters,
-                log.data["energy"].Mean.real,
-                yerr=log.data["energy"].Sigma,
-                label=log_name,
-            )
-        except:
-            axs[1].errorbar(
-                log.data["Energy"].iters,
-                log.data["Energy"].Mean.real,
-                yerr=log.data["Energy"].Sigma,
-                label=log_name,
-            )
-        axs[2].errorbar(
-            log.data["Entropy"].iters,
-            log.data["Entropy"].Mean.real,
-            yerr=log.data["Entropy"].Sigma,
-            label=log_name,
-        )
+        plot_data = [
+            (log.data["FreeEnergy(Beta)"].iters, log.data["FreeEnergy(Beta)"]["value"], None),
+            (log.data["energy"].iters, energy, energy_err),
+            (log.data["Entropy"].iters, log.data["Entropy"].Mean.real, log.data["Entropy"].Sigma),
+        ]
 
-    ax = axs[0]
-    ax.set_xlabel("Iterations")
-    ax.set_ylabel("FreeEnergy(Beta)")
-    ax.legend(frameon=False)
+        for i, (x, y, yerr) in enumerate(plot_data):
+            axs[i].errorbar(x, y, yerr=yerr, label=log_name)
 
-    ax = axs[1]
-    if Egs is not None:
-        plt.axhline(
-            y=Egs,
-            xmin=0,
-            xmax=log.data["energy"].iters[-1],
-            linewidth=2,
-            color="k",
-            label="GS",
-        )
-    ax.set_xlabel("Iterations")
-    ax.set_ylabel("Energy")
-    ax.legend(frameon=False)
+    for i, label in enumerate(["FreeEnergy(Beta)", "Energy", "Entropy"]):
+        ax = axs[i]
+        ax.set_xlabel("Iterations")
+        ax.set_ylabel(label + (" Density" if N and label == "Energy" else ""))
+        ax.legend(frameon=False)
 
-    ax = axs[2]
-    ax.set_xlabel("Iterations")
-    ax.set_ylabel("Entropy")
-    ax.legend(frameon=False)
+    if Egs:
+        if N: Egs /= N
+        axs[1].axhline(y=Egs, xmin=0, xmax=log.data["energy"].iters[-1], linewidth=2, color="k", label="GS")
+    if ylim: ax.set_ylim(ylim)
 
-    plt.tight_layout()
+    fig.tight_layout()
+    if filename_saveto:
+        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+

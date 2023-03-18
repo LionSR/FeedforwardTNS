@@ -1,6 +1,6 @@
 from .jastrow import Jastrow
 
-from .mps import MPSPeriodic, MPSOpen, MPSDiagonal
+from .mps import MPSPeriodic, MPSOpen, MPSDiag
 from .mps_netket import MPSPeriodicNK
 
 from .mpdo import (
@@ -8,15 +8,15 @@ from .mpdo import (
     MPDOPeriodic_suboptimal,
     MPDOOpen,
     MPDOOpen_suboptimal,
-    MPDODiagonal,
+    MPDODiag,
 )
-from .mpdo_netket import MPDOPeriodicNK, MPDODiagonalNK
+from .mpdo_netket import MPDOPeriodicNK, MPDODiagNK
 
 from .sbs import SnakeSBSOpen, SnakeSBSPeriodic
 from .sbdo import SnakeSBDOOpen, SnakeSBDOPeriodic
 
-from .sbs import SBSDiagonal
-from .sbdo import SBDODiagonal
+from .sbs import SBSDiag
+from .sbdo import SBDODiag
 
 from .eps_simple import EPS_1d, EPS_2d
 from .epdo_simple import EPDO_1d

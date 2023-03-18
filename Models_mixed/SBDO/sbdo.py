@@ -15,7 +15,7 @@ from netket.hilbert import AbstractHilbert
 from netket.utils.types import NNInitFunc
 
 
-class SBDODiagonal(nn.Module):
+class SBDODiag(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.

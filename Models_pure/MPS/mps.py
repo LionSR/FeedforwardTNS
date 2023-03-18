@@ -266,7 +266,7 @@ class MPSOpen(nn.Module):
         return jnp.log(ψ)
 
 
-class MPSDiagonal(nn.Module):
+class MPSDiag(nn.Module):
     r"""
     A diagonal Matrix Product State (MPS) for a quantum state of discrete
     degrees of freedom, wrapped as Jax machine.

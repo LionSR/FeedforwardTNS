@@ -108,7 +108,7 @@ class SnakeSBSPeriodic(nn.Module):
         return log_ψ
 
 
-class SBSDiagonal(nn.Module):
+class SBSDiag(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
@@ -120,38 +120,31 @@ class SBSDiagonal(nn.Module):
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
 
-    @nn.compact
-    def __call__(self, x: Array):
+    def setup(self):
         N = self.hilbert.size
         d = self.hilbert.local_size
         D = self.bond_dim
 
-        x = jnp.atleast_2d(x) 
-        qn_x = self.hilbert.states_to_local_indices(x)
-
+        self.param_dtype_cplx = dtype_complex(self.param_dtype)
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        all_tensors = (
-            self.param(
-                "tensor",
-                self.kernel_init,
-                (self.num_strings, N, d, D),
-                self.param_dtype,
-            )
+        self.all_tensors = (self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype,)
             + iden_tensors
         )
+
+    
+    def __call__(self, x: Array):
+        x = jnp.atleast_2d(x) 
+        qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
             return tensor[index]
 
         def psi_all_tensors(all_tensors, indices):
-            return jnp.sum(
-                jnp.prod(
-                    vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2
-                ),
+            return jnp.sum(jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
                 axis=-1,
             )
 
-        y = vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
-        y = y.astype(dtype_complex(self.param_dtype))
+        y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
+        y = y.astype(self.param_dtype_cplx)
         log_ψ = jnp.sum(jnp.log(y), axis=-1)
         return log_ψ

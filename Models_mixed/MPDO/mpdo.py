@@ -515,7 +515,7 @@ class MPDOOpen(nn.Module):
         return jnp.log(ρ)
 
 
-class MPDODiagonal(nn.Module):
+class MPDODiag(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.

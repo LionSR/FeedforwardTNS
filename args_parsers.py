@@ -257,7 +257,7 @@ def get_parser_mixed():
         help="number of strings in SBDO",
     )
 
-    sp_sbdo_diag = subparsers.add_parser("SBDODiagonal", help="SBDODiagonal parameters")
+    sp_sbdo_diag = subparsers.add_parser("SBDODiag", help="SBDODiag parameters")
     sp_sbdo_diag.add_argument(
         "--bond_dim_sbdo_diag",
         required=False,
@@ -733,7 +733,7 @@ def get_parser_pure():
         help="number of strings in SBS",
     )
 
-    sp_sbs_diag = subparsers.add_parser("SBSDiagonal", help="SBSDiagonal parameters")
+    sp_sbs_diag = subparsers.add_parser("SBSDiag", help="SBSDiag parameters")
     sp_sbs_diag.add_argument(
         "--bond_dim_sbs_diag",
         required=False,
