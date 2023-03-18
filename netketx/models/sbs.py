@@ -147,5 +147,53 @@ class SBSDiag(nn.Module):
 
         y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
         y = y.astype(self.param_dtype_cplx)
+        # y = y+0j
+        # log_y_real = jnp.log(jnp.abs(y))
+        # log_y_imag = jnp.angle(y)
+        # log_y = log_y_real + 1j * log_y_imag
+        log_y = jnp.log(y)
+        log_ψ = jnp.sum(log_y, axis=-1)
+        return log_ψ
+    
+
+class SBSDiag_optimal(nn.Module):
+    hilbert: AbstractHilbert
+    """Hilbert space on which the state is defined."""
+    num_strings: int = 1
+    """The number of strings"""
+    bond_dim: Union[float, int] = 2
+    """Bond dimension of the MPDO tensors."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the weights."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """Initializer for the weights."""
+
+    def setup(self):
+        N = self.hilbert.size
+        d = self.hilbert.local_size
+        D = self.bond_dim
+        self.param_dtype_cplx = dtype_complex(self.param_dtype)
+
+        iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
+        self.all_tensors = (
+            self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
+            + iden_tensors
+        )
+
+    
+    def __call__(self, x: Array):
+        x = jnp.atleast_2d(x) 
+        qn_x = self.hilbert.states_to_local_indices(x)
+
+        def select_tensor(tensor, index):
+            return tensor[index]
+
+        def psi_all_tensors(all_tensors, indices):
+            return jnp.sum(jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
+                axis=-1,
+            )
+
+        y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
+        y = y.astype(self.param_dtype_cplx)
         log_ψ = jnp.sum(jnp.log(y), axis=-1)
         return log_ψ

@@ -15,7 +15,7 @@ from .mpdo_netket import MPDOPeriodicNK, MPDODiagNK
 from .sbs import SnakeSBSOpen, SnakeSBSPeriodic
 from .sbdo import SnakeSBDOOpen, SnakeSBDOPeriodic
 
-from .sbs import SBSDiag
+from .sbs import SBSDiag, SBSDiag_optimal
 from .sbdo import SBDODiag
 
 from .eps_simple import EPS_1d, EPS_2d
