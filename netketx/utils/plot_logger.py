@@ -39,7 +39,7 @@ def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, fi
     fig.tight_layout()
 
     if filename_saveto:
-        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+        fig.savefig(f"Figs/{filename_saveto}.pdf")
 
 
 
@@ -82,5 +82,5 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
 
     fig.tight_layout()
     if filename_saveto:
-        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+        fig.savefig(f"Figs/{filename_saveto}.pdf")
 

@@ -99,7 +99,7 @@ class SnakeSBSPeriodic(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x) 
 
-        # here it is possible to do a vmap
+        # here it is possible to do a vmap/lifted trasnformation
         # maybe also possible to use the jit function with static_argnums. 
         log_ψ = 0
         for mps, ordering in zip(self.mps_list, self.orderings):
@@ -113,7 +113,7 @@ class SBSDiag(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
     """The number of strings"""
-    bond_dim: Union[float, int] = 3
+    bond_dim: Union[float, int] = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the weights."""
@@ -124,10 +124,11 @@ class SBSDiag(nn.Module):
         N = self.hilbert.size
         d = self.hilbert.local_size
         D = self.bond_dim
-
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
+
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        self.all_tensors = (self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype,)
+        self.all_tensors = (
+            self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
             + iden_tensors
         )
 

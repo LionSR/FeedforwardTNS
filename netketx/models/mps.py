@@ -151,9 +151,10 @@ class MPSOpen(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
         
         ψ = jax.vmap(self.trace_mps)(qn_x)
+        return jnp.log(ψ.astype(self.param_dtype_cplx))
         # log_ψ = jnp.log(ψ.astype(self.param_dtype_cplx))
         # return log_ψ
-        return jnp.log(ψ.astype(self.param_dtype_cplx))
+        
     
     def trace_mps(self, qn):
         edge = self.left_tensors[qn[0], :]
@@ -164,8 +165,8 @@ class MPSOpen(nn.Module):
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]))
-        edge = self.right_tensors[qn[-1], :] @ edge
-        return edge
+        psi = self.right_tensors[qn[-1], :] @ edge
+        return psi
 
 
 class MPSDiag(nn.Module):
@@ -184,7 +185,7 @@ class MPSDiag(nn.Module):
     """Virtual dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = np.complex64
+    param_dtype: Any = np.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):
@@ -214,4 +215,4 @@ class MPSDiag(nn.Module):
 
         # selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_x)
         ψ = jax.vmap(psi_all_tensors, (None, 0))(self.tensor, qn_x)
-        return jnp.log(ψ.astype(dtype_complex(self.param_dtype)))
+        return jnp.log(ψ.astype(self.param_dtype_cplx))
