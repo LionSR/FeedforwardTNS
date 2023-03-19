@@ -274,18 +274,18 @@ def get_optimizer(args):
         #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
         preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
-        op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
+        op_name = f"SGDlr{args.lr}SRds{args.diag_shift}niters{args.n_iters}"
     else:
         print("Using Adam")
         op = optax.adam(lr_schedule)
         preconditioner = None
-        op_name = f"Adamlr{args.lr}"
+        op_name = f"Adamlr{args.lr}niters{args.n_iters}"
 
     if args.sgd:
         print("Using SGD")
         op = optax.sgd(lr_schedule)
         preconditioner = None
-        op_name = f"SGDlr{args.lr}"
+        op_name = f"SGDlr{args.lr}niters{args.n_iters}"
 
     return op, preconditioner, op_name
 
@@ -375,7 +375,7 @@ def get_model_mixed(hi, args):
         )
         ma_name = f"{args.model}a{args.alpha_ndm}b{args.beta_ndm}vb{args.use_visible_bias}hb{args.use_hidden_bias}ab{args.use_ancilla_bias}"
     elif args.model == "MPDO":
-        model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen_triangle
+        model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen
         ma = model_class(
             hilbert=hi,
             bond_dim=args.bond_dim_mpdo,
@@ -384,7 +384,7 @@ def get_model_mixed(hi, args):
         )
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "MPDO":
-        model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen_triangle
+        model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen
         ma = model_class(
             hilbert=hi,
             bond_dim=args.bond_dim_mpdo,
