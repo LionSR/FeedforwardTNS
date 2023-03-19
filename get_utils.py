@@ -215,7 +215,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         )
         sa_diag_name = "DiagHam"
 
-    sampler_name = f"{sa_name}{sa_diag_name}_nchains{args.n_chains}_ns{args.n_samples}_nsd{args.n_samples_diag}"
+    sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ns{args.n_samples}nsd{args.n_samples_diag}"
     return sa, sa_diag, sampler_name
 
 
@@ -246,7 +246,7 @@ def get_sampler_pure(hi, lattice, args, ham=None):
         sa = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank)
         sa_name = "Local"
 
-    sampler_name = f"{sa_name}_nchains{args.n_chains}_ns{args.n_samples}"
+    sampler_name = f"{sa_name}ns{args.n_chains}ns{args.n_samples}"
     return sa, sampler_name
 
 

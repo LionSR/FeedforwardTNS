@@ -386,7 +386,7 @@ def get_parser_mixed():
         "--nchains",
         required=False,
         type=int,
-        default=16,
+        default=32,
         dest="n_chains",
         help="number of chains per rank",
     )
@@ -767,7 +767,7 @@ def get_parser_pure():
         "--nchains",
         required=False,
         type=int,
-        default=16,
+        default=8,
         dest="n_chains",
         help="number of chains per rank",
     )

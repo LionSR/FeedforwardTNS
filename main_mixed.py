@@ -40,7 +40,8 @@ print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 
 
 ## Parser
-args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
+# args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
+args.n_chains_per_rank = args.n_chains
 if args.dtype in ["complex64", np.complex64]:
     args.dtype = np.complex64
 elif args.dtype in ["complex128", np.complex128]:
