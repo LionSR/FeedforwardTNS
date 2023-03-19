@@ -65,7 +65,10 @@ def chiral_spin_liquid(L=10, total_sz=0.0):
     triangle_listC = [[i * 4 + j, i * 4 + j + L + 1, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
     triangle_listD = [[i * 4 + j, i * 4 + j + L, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
 
-    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for triangle in (triangle_listA + triangle_listB + triangle_listC + triangle_listD) for i, j, k in triangle])
+    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listA])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
 
 
     ham = 1 / 4 * ham_heis + 1 / 8 * ham_tri
