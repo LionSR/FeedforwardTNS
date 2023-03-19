@@ -1,28 +1,10 @@
-import os
-import time
-import numpy as np
-from jax import numpy as jnp
-import flax
-import netket as nk
-import netketx as nkx
-from mpi4py import MPI
-
+## Parser
 from args_parsers import get_parser_pure
-from get_utils import (
-    get_obs,
-    get_ham,
-    get_optimizer,
-    get_sampler_pure,
-    get_model_pure,
-    ensure_dir,
-)
-from netketx.utils import report_time
-
-
 parser = get_parser_pure()
 args = parser.parse_args()
 print("## Arguments:\n", args, "\n\n")
 
+import os
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
 else:
@@ -33,6 +15,26 @@ else:
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
     print(f"Using GPU (rank {rank})")
 
+
+
+import time
+import numpy as np
+from jax import numpy as jnp
+import flax
+import netket as nk
+import netketx as nkx
+from mpi4py import MPI
+
+
+from get_utils import (
+    get_obs,
+    get_ham,
+    get_optimizer,
+    get_sampler_pure,
+    get_model_pure,
+    ensure_dir,
+)
+from netketx.utils import report_time
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 # print(f"{rank} -> {jax.devices()}")
 

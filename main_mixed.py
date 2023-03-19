@@ -1,4 +1,20 @@
+## Parser
+from args_parsers import get_parser_mixed
+parser = get_parser_mixed()
+args = parser.parse_args()
+print("## Arguments:\n", args, "\n\n")
+
 import os
+if args.cpu:
+    os.environ["JAX_PLATFORM_NAME"] = "cpu"
+else:
+    from mpi4py import MPI
+    rank = MPI.COMM_WORLD.Get_rank()
+    os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
+    os.environ["JAX_PLATFORM_NAME"] = "gpu"
+    print("Using GPU")
+
+
 import time
 import numpy as np
 from jax import numpy as jnp
@@ -7,7 +23,7 @@ import netket as nk
 import netketx as nkx
 from mpi4py import MPI
 
-from args_parsers import get_parser_mixed
+
 from get_utils import (
     get_obs,
     get_ham,
@@ -18,21 +34,6 @@ from get_utils import (
     ensure_dir,
 )
 from netketx.utils import report_time
-
-## Parser
-parser = get_parser_mixed()
-args = parser.parse_args()
-print("## Arguments:\n", args, "\n\n")
-
-if args.cpu:
-    os.environ["JAX_PLATFORM_NAME"] = "cpu"
-else:
-    from mpi4py import MPI
-
-    rank = MPI.COMM_WORLD.Get_rank()
-    os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
-    os.environ["JAX_PLATFORM_NAME"] = "gpu"
-    print("Using GPU")
 
 
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
