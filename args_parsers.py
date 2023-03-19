@@ -445,7 +445,7 @@ def get_parser_mixed():
         "--chunk_size",
         required=False,
         type=int,
-        default=4096,
+        default=None,
         dest="chunk_size",
         help="chunk_size",
     )
@@ -453,7 +453,7 @@ def get_parser_mixed():
         "--chunk_size_diag",
         required=False,
         type=int,
-        default=2048,
+        default=None,
         dest="chunk_size_diag",
         help="chunk_size_diag",
     )
@@ -819,7 +819,7 @@ def get_parser_pure():
         "--chunk_size",
         required=False,
         type=int,
-        default=4096,
+        default=None,
         dest="chunk_size",
         help="chunk_size",
     )

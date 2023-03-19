@@ -107,6 +107,7 @@ vs = nk.vqs.MCState(
     model=ma,
     n_samples=args.n_samples,
     n_discard_per_chain=n_discard_per_chain,
+    chunk_size=args.chunk_size,
 )
 
 print("Vqs:\n", vs)
