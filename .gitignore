@@ -130,3 +130,7 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+Dev/h5py/Data/log_mps.h5
+Dev/h5py/Data/log_mps.mpack
+Dev/h5py/Data/log_mpsD8.h5
+Dev/h5py/Data/log_mpsD81.h5
