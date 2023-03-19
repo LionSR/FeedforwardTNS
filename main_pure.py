@@ -15,14 +15,14 @@ else:
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
     print(f"Using GPU (rank {rank})")
 
-
+import netket as nk
+import netketx as nkx
 
 import time
 import numpy as np
 from jax import numpy as jnp
 import flax
-import netket as nk
-import netketx as nkx
+
 from mpi4py import MPI
 
 
