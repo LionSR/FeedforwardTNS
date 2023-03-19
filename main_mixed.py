@@ -121,7 +121,7 @@ vs = nkx.vqs.MCMixedState(
     n_samples_diag=args.n_samples_diag,
     n_discard_per_chain=n_discard_per_chain,
     n_discard_per_chain_diag=n_discard_per_chain_diag,
-    chunk_size=args.chunk_size,
+    # chunk_size=args.chunk_size,
     # chunk_size_diag=args.chunk_size_diag,
 )
 print("Offdiagonal vqs:\n", vs)
