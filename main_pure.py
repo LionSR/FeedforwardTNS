@@ -43,14 +43,15 @@ print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 
 ## Parser
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
-if args.dtype in ["complex64", np.complex64]:
-    args.dtype = np.complex64
-elif args.dtype in ["complex128", np.complex128]:
-    args.dtype = np.complex128
-elif args.dtype in ["float64", np.float64]:
-    args.dtype = np.float64
-elif args.dtype in ["float32", np.float32]:
-    args.dtype = np.float32
+dtype_mapping = {
+    "complex64": np.complex64,
+    "complex128": np.complex128,
+    "float64": np.float64,
+    "float32": np.float32,
+    "float": np.float64,
+    "complex": np.complex128,
+}
+args.dtype = dtype_mapping.get(args.dtype, args.dtype)
 
 N = args.N
 

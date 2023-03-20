@@ -48,7 +48,7 @@ class _EPS(nn.Module):
     """The dilation applied to the input."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
     """The dilation applied to the EP kernel."""
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""

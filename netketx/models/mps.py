@@ -38,7 +38,7 @@ class MPSPeriodic(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = np.complex64
+    param_dtype: Any = np.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):
@@ -112,7 +112,7 @@ class MPSOpen(nn.Module):
     """Virtual dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = np.complex64
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):
@@ -173,7 +173,7 @@ class MPSOpen_last(nn.Module):
     """Virtual dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = np.complex64
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):
@@ -242,7 +242,7 @@ class MPSDiag(nn.Module):
     """Virtual dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):

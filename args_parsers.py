@@ -110,7 +110,7 @@ def get_parser_mixed():
         type=int,
         default=2,
         dest="kraus_dim",
-        help="Dimension of Kraus operators",
+        help="Kraus Dimension",
     )
     group.add_argument(
         "--sym",

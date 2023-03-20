@@ -42,7 +42,7 @@ class MPDOPeriodicNK(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
@@ -166,7 +166,7 @@ class MPDODiagNK(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):

@@ -44,7 +44,7 @@ class _EPDO(nn.Module):
     """The dilation applied to the kernel."""
     kraus_dim: int = 2
     """The Kraus dimension of each entangled plaquette."""
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""

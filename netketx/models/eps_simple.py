@@ -14,7 +14,7 @@ import math
 class EPS_1d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
@@ -73,7 +73,7 @@ class EPS_1d(nn.Module):
 class EPS_2d(nn.Module):
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""

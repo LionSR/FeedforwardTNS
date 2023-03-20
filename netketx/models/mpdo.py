@@ -45,7 +45,7 @@ class MPDOPeriodic(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
@@ -136,7 +136,7 @@ class MPDOOpen(nn.Module):
     """Kraus dimension of the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
@@ -235,7 +235,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
@@ -334,7 +334,7 @@ class MPDOOpen_suboptimal(nn.Module):
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
@@ -430,7 +430,7 @@ class MPDODiag(nn.Module):
     """Kraus dimension of the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):

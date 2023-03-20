@@ -121,7 +121,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     N = lattice.n_nodes
 
     if args.exchange_sampler and N % 2 == 0:
-        print("Using Exchange sampler")
+        print("Using Exchange sampler for mixed sampler")
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
         sa = nk.sampler.MetropolisSampler(
             hi_hi,
@@ -138,7 +138,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_name = "CustomEx"
         sa_diag_name = "DiagEx"
     elif args.custom_sampler:
-        print("Using customized local sampler")
+        print("Using customized local sampler for mixed sampler")
         sa = nk.sampler.MetropolisSampler(
             hi_hi,
             nkx.sampler.rules.CustomLocalRule(),
@@ -146,7 +146,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         )
         sa_name = "CustomLocal"
         if args.twolocal_diagsampler:
-            print("Using customized two local diag sampler")
+            print("Using customized two local diag sampler for mixed sampler")
             sa_diag = nk.sampler.MetropolisSampler(
                 hi,
                 nkx.sampler.rules.TwoLocalRule(),
@@ -158,13 +158,13 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
             sa_diag = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
             sa_diag_name = "DiagLocal"
     elif args.ham_sampler:
-        print("Using Hamiltonian sampler")
+        print("Using Hamiltonian sampler for mixed sampler")
         ham_left = nk.operator.LocalOperator(hi_hi, ham.operators, ham.acting_on)
         ham_right = nk.operator.LocalOperator(hi_hi, ham.operators, [tuple(k + hi.size for k in c) for c in ham.acting_on])
         hamham = ham_left - ham_right.H
         sa = nk.sampler.MetropolisHamiltonian(
             hi_hi,
-            hamiltonian=hamham,
+           hamiltonian=hamham,
             n_chains_per_rank=args.n_chains_per_rank,
             machine_pow=2,
         )
@@ -172,20 +172,20 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_name = "Ham"
         sa_diag_name = "DiagHam"
     elif args.exact_sampler:
-        print("Using exact sampler")
+        print("Using exact sampler for mixed sampler")
         sa = nk.sampler.ExactSampler(hi_hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=2)
         sa_diag = nk.sampler.ExactSampler(hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
         sa_name = "Exact"
         sa_diag_name = "DiagExact"
     else:
         # default: MetropolisLocal
-        print("Using Local sampler")
+        print("Using Local sampler for mixed sampler")
         sa = nk.sampler.MetropolisLocal(hi_hi, n_chains_per_rank=args.n_chains_per_rank)
         sa_name = "Local"
         sa_diag_name = "DiagLocal"
 
     if args.ham_diagsampler:
-        print("Using Hamiltonian diagsampler")
+        print("Using Hamiltonian diagsampler for mixed sampler")
         sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
         sa_diag_name = "DiagHam"
 
@@ -227,7 +227,7 @@ import optax
 
 def get_optimizer(args):
     if args.use_scheduler:
-        print(args.n_iters // 2)
+        print(f"Using scheduler with {args.n_iters // 2} decay steps")
         modulus_schedule = optax.warmup_cosine_decay_schedule(
             init_value=args.lr * 0.1,
             peak_value=args.lr,
@@ -240,21 +240,21 @@ def get_optimizer(args):
         lr_schedule = args.lr
 
     if args.preconditioner:
-        print("Using SGD + Stochastic Reconfiguration")
+        print("Using SGD with Stochastic Reconfiguration preconditioner")
         op = optax.sgd(lr_schedule)
         # if noisy:
         #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
-        preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
+        preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}niters{args.n_iters}"
     else:
-        print("Using Adam")
+        print("Using Adam optimizer")
         op = optax.adam(lr_schedule)
         preconditioner = None
         op_name = f"Adamlr{args.lr}niters{args.n_iters}"
 
     if args.sgd:
-        print("Using SGD")
+        print("Using SGD optimizer")
         op = optax.sgd(lr_schedule)
         preconditioner = None
         op_name = f"SGDlr{args.lr}niters{args.n_iters}"
@@ -393,17 +393,13 @@ def get_mixed_task_name(args):
         task_name = "ENTROPY"
     elif args.beta_mode:
         print("## Mode: FreeEnergy(Beta) minimization")
-        if args.hundredbeta > 0:
-            args.multiplier = args.hundredbeta / 100.0
-            task_name = f"BETA{args.multiplier:.2f}"
-        else:
-            args.multiplier = args.tenbeta / 10.0
-            task_name = f"BETA{args.multiplier:.1f}"
+        args.multiplier = args.hundredbeta / 100.0 if args.hundredbeta > 0 else args.tenbeta / 10.0
+        task_name = f"BETA{args.multiplier:.2f}" if args.hundredbeta > 0 else f"BETA{args.multiplier:.1f}"
         # task_name = f"BETA{args.multiplier}"
     elif args.lamda_mode:
         print("## Mode: FreeEnergy(LAMDA) minimization")
         args.multiplier = args.lamda
-        if args.ten_energy_density >= 0:
+        if args.ten_energy_density > 0.0:
             args.E_density = -args.ten_energy_density / 10.0
             args.E = -args.ten_energy_density / 10.0 * args.N
         else:

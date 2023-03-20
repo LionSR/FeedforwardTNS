@@ -23,7 +23,7 @@ class PureRBM(nn.Module):
     indices with the same RBM.
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.complex128
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
@@ -78,7 +78,7 @@ class MixedRBM(nn.Module):
     indices with the same RBM.
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.complex128
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
@@ -129,7 +129,7 @@ class NDMComplex(nn.Module):
     given in Vicentini et Al, PRL 122, 250503 (2019).
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.complex128
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
@@ -159,8 +159,6 @@ class NDMComplex(nn.Module):
 
     @nn.compact
     def __call__(self, σ):
-        # print("σ_shape=", σ.shape)
-        # jax.debug.print("σ_shape={σ_shape}", σ_shape=σ.shape)
         σr, σc = jax.numpy.split(σ, 2, axis=-1)
 
         ψ = PureRBM(
