@@ -3,9 +3,9 @@ name = "NetKetX"
 
 
 [tool.black]
-line-length = 88
+line-length = 150
 target-version = ['py37', 'py38', 'py39']
-include = '\.pyi?$'
+include = '\.(pyi?|ipynb)$'
 exclude = '''
 /(
     \.eggs

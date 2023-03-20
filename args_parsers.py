@@ -8,9 +8,7 @@ def get_parser_mixed():
     ### Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
-    group.add_argument(
-        "--n", required=False, type=int, default=10, dest="N", help="system size"
-    )
+    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="system size")
     group.add_argument(
         "--problem",
         required=False,
@@ -139,9 +137,7 @@ def get_parser_mixed():
     )
 
     ### Variational state model parameters
-    subparsers = parser.add_subparsers(
-        help="variational state model parameters", dest="model", required=True
-    )
+    subparsers = parser.add_subparsers(help="variational state model parameters", dest="model", required=True)
 
     sp_epdo = subparsers.add_parser("EPDO", help="EPDO parameters")
     sp_epdo.add_argument(
@@ -277,22 +273,12 @@ def get_parser_mixed():
 
     ## Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
-    group_mode.add_argument(
-        "--energy_mode", action="store_true", dest="energy_mode", help="energy_mode"
-    )
-    group_mode.add_argument(
-        "--entropy_mode", action="store_true", dest="entropy_mode", help="entropy_mode"
-    )
-    group_mode.add_argument(
-        "--beta_mode", action="store_true", dest="beta_mode", help="beta_mode"
-    )
-    group_mode.add_argument(
-        "--lamda_mode", action="store_true", dest="lamda_mode", help="lamda_mode"
-    )
+    group_mode.add_argument("--energy_mode", action="store_true", dest="energy_mode", help="energy_mode")
+    group_mode.add_argument("--entropy_mode", action="store_true", dest="entropy_mode", help="entropy_mode")
+    group_mode.add_argument("--beta_mode", action="store_true", dest="beta_mode", help="beta_mode")
+    group_mode.add_argument("--lamda_mode", action="store_true", dest="lamda_mode", help="lamda_mode")
 
-    group = parser.add_argument_group(
-        "choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)"
-    )
+    group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
 
     ### entropy mode
     group.add_argument(
@@ -525,9 +511,7 @@ def get_parser_pure():
     ### Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
-    group.add_argument(
-        "--n", required=False, type=int, default=10, dest="N", help="system size"
-    )
+    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="system size")
     group.add_argument(
         "--problem",
         required=False,
@@ -632,9 +616,7 @@ def get_parser_pure():
     )
 
     ### Variational state model parameters
-    subparsers = parser.add_subparsers(
-        help="variational state model parameters", dest="model", required=True
-    )
+    subparsers = parser.add_subparsers(help="variational state model parameters", dest="model", required=True)
     sp_eps = subparsers.add_parser("EPS", help="EPS parameters")
     sp_eps.add_argument(
         "--width",

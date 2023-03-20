@@ -49,9 +49,7 @@ class SBSDiag(nn.Module):
 
         def psi_all_tensors(all_tensors, indices):
             return jnp.sum(
-                jnp.prod(
-                    vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2
-                ),
+                jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
                 axis=-1,
             )
 

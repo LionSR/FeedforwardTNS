@@ -1,12 +1,15 @@
 import math
 import numpy as np
 
+
 def snake_ordering(a):
     a[1::2, :] = a[1::2, ::-1]
     return a
 
+
 def mixed_ordering(a, N):
     return np.concatenate([a, a + N])
+
 
 def get_orderings_2d_mixed(N):
     L = int(np.sqrt(N))
@@ -14,8 +17,8 @@ def get_orderings_2d_mixed(N):
 
     ordering1 = mixed_ordering(snake_ordering(arr.copy()).flatten(), N)
     ordering2 = mixed_ordering(snake_ordering(arr.copy()).T.flatten(), N)
-    ordering3 = mixed_ordering(np.fliplr(ordering1[:N].reshape(L,L)), N).flatten()
-    ordering4 = mixed_ordering(np.flipud(ordering2[:N].reshape(L,L)), N).flatten()
+    ordering3 = mixed_ordering(np.fliplr(ordering1[:N].reshape(L, L)), N).flatten()
+    ordering4 = mixed_ordering(np.flipud(ordering2[:N].reshape(L, L)), N).flatten()
 
     return ordering1, ordering2, ordering3, ordering4
 
@@ -23,7 +26,7 @@ def get_orderings_2d_mixed(N):
 def get_orderings_2d_pure(N):
     L = int(np.sqrt(N))
     arr = np.arange(N).reshape((L, L))
-    
+
     ordering1 = snake_ordering(arr.copy()).flatten()
     ordering2 = snake_ordering(arr.copy()).T.flatten()
     ordering3 = np.fliplr(ordering1.reshape(L, L)).flatten()
@@ -42,6 +45,7 @@ def get_orderings_2d_pure_zigzag(N):
     ordering4 = np.ravel(arr.T[::-1, ::-1])
 
     return ordering1, ordering2, ordering3, ordering4
+
 
 def get_orderings_2d_mixed_zigzag(N):
     L = math.isqrt(N)

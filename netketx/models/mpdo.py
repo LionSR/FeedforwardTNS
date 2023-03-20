@@ -63,9 +63,7 @@ class MPDOPeriodic(nn.Module):
         if L % self._symperiod == 0 and self._symperiod > 0:
             unit_cell_shape = (self._symperiod, d, D, D, Χ)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         iden_tensors = jnp.repeat(
             jnp.eye(self.bond_dim, dtype=self.param_dtype)[jnp.newaxis, :, :],
@@ -73,20 +71,17 @@ class MPDOPeriodic(nn.Module):
             axis=0,
         )
         iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D, Χ)
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1, 1))
 
-        x = jnp.atleast_2d(x) 
-        qn_x = self.hilbert.states_to_local_indices(x)   
+        x = jnp.atleast_2d(x)
+        qn_x = self.hilbert.states_to_local_indices(x)
 
         # log_ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x,  all_tensors)
-        ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x,  all_tensors)
+        ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x, all_tensors)
         return jnp.log(ρ.astype(self.param_dtype_cplx))
         # log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
 
@@ -94,7 +89,7 @@ class MPDOPeriodic(nn.Module):
         # log_ρ_imag = jnp.angle(ρ)
         # log_ρ = log_ρ_real + 1j * log_ρ_imag
         # return log_ρ
-    
+
     def trace_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
 
@@ -104,9 +99,9 @@ class MPDOPeriodic(nn.Module):
             #     "ijk,lmk->iljm", tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), optimize="optimal"
             # )
             # matrix = tensor_contracted.reshape(self._D**2, self._D**2)
-            matrix = jnp.tensordot(
-                tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), axes=([2], [2])
-                ).transpose(0, 2, 1, 3).reshape(self._D**2, self._D**2)
+            matrix = (
+                jnp.tensordot(tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), axes=([2], [2])).transpose(0, 2, 1, 3).reshape(self._D**2, self._D**2)
+            )
             edge = edge @ matrix
             return edge, None
 
@@ -116,7 +111,6 @@ class MPDOPeriodic(nn.Module):
         return rho
         # log_rho = jnp.log(rho.astype(self.param_dtype_cplx))
         # return log_rho
-
 
 
 class MPDOOpen(nn.Module):
@@ -149,7 +143,7 @@ class MPDOOpen(nn.Module):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
-        
+
         iden_LRtensors = jnp.ones((d, D, Χ), dtype=self.param_dtype)
         self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
         self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
@@ -167,7 +161,7 @@ class MPDOOpen(nn.Module):
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         # log_ρ = jax.vmap(self.trace_mpdo)(qn_x)
@@ -175,17 +169,17 @@ class MPDOOpen(nn.Module):
         ρ = jax.vmap(self.trace_mpdo)(qn_x)
         return jnp.log(ρ.astype(self.param_dtype_cplx))
         # log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
-        
+
         # log_ρ_real = jnp.log(jnp.abs(ρ))
         # log_ρ_imag = jnp.angle(ρ)
         # log_ρ = log_ρ_real + 1j * log_ρ_imag
         # return log_ρ
-    
+
     def trace_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
-        
+
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             triangle_tensor = jnp.tensordot(tensor[qn_r, :], edge, axes=([0], [0]))
@@ -195,9 +189,7 @@ class MPDOOpen(nn.Module):
             # edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
             return edge, None
 
-        edge, _ = jax.lax.scan(
-            scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1])
-        )
+        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]))
 
         # rho = jnp.einsum("ij,ij->", edge, right_edge)
         rho = jnp.sum(jnp.multiply(edge, right_edge))
@@ -209,6 +201,7 @@ class MPDOOpen(nn.Module):
         # log_rho_imag = jnp.angle(rho)
         # log_rho = log_rho_real + 1j * log_rho_imag
         return rho
+
 
 class MPDOPeriodic_suboptimal(nn.Module):
     r"""
@@ -224,7 +217,6 @@ class MPDOPeriodic_suboptimal(nn.Module):
     The periodic boundary conditions imply that there are connections between the first and the last tensors:
     .. math:: A^{\alpha_N}[s_1, s_1'] = A^{\alpha_1}[s_1, s_1'] \delta_{s_N, s_N'}
     """
-
 
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
@@ -263,9 +255,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
             else:
                 unit_cell_shape = (self._symperiod, d, D, D, Χ)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
@@ -278,24 +268,19 @@ class MPDOPeriodic_suboptimal(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D, Χ)
 
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            tensors = jnp.einsum(
-                "ijkm,kl->ijklm", self.tensors, jnp.eye(self.kernel.shape[-2])
-            )
+            tensors = jnp.einsum("ijkm,kl->ijklm", self.tensors, jnp.eye(self.kernel.shape[-2]))
         else:
             tensors = self.tensors
 
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(tensors, (self._L // self._symperiod, 1, 1, 1, 1))
 
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
@@ -309,9 +294,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
                 tensor_down = tensor[qn_c, :]
 
                 triangle_tensor = jnp.einsum("ijk,nil->nljk", tensor_up, edge)
-                edge = jnp.einsum(
-                    "nljk,lmk->njm", triangle_tensor, jnp.conj(tensor_down)
-                )
+                edge = jnp.einsum("nljk,lmk->njm", triangle_tensor, jnp.conj(tensor_down))
 
                 return edge, None
 
@@ -324,6 +307,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
         ρ = jax.vmap(trace_mpdo)(qn_x)
         ρ = ρ.astype(self.param_dtype_cplx)
         return jnp.log(ρ)
+
 
 class MPDOOpen_suboptimal(nn.Module):
     r"""
@@ -359,14 +343,8 @@ class MPDOOpen_suboptimal(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_LRtensors = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        self.left_tensors = (
-            self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-            + iden_LRtensors
-        )
-        self.right_tensors = (
-            self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-            + iden_LRtensors
-        )
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, Χ) if self.diag else (L - 2, d, D, D, Χ)
@@ -382,12 +360,7 @@ class MPDOOpen_suboptimal(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
 
-        self.middle_tensors = (
-            self.param(
-                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
-            )
-            + iden_tensors
-        )
+        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
@@ -420,22 +393,16 @@ class MPDOOpen_suboptimal(nn.Module):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
                 tensor_down = tensor[qn_c, :]
-                tensor_contracted = jnp.einsum(
-                    "ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down)
-                )
+                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down))
                 matrix = tensor_contracted.reshape([self._D**2, self._D**2])
                 edge = matrix @ edge
                 return edge, None
 
-            edge, _ = jax.lax.scan(
-                scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1])
-            )
+            edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1]))
 
             right_edge_up = right_tensors[qn_r[-1], :]
             right_edge_down = right_tensors[qn_c[-1], :]
-            right_edge = jnp.einsum(
-                "ik,jk->ij", right_edge_up, jnp.conj(right_edge_down)
-            )
+            right_edge = jnp.einsum("ik,jk->ij", right_edge_up, jnp.conj(right_edge_down))
             right_edge = right_edge.reshape([self._D**2])
             edge = jnp.dot(edge, right_edge)
             return edge
@@ -443,7 +410,6 @@ class MPDOOpen_suboptimal(nn.Module):
         ρ = jax.vmap(trace_mpdo)(qn_x)
         ρ = ρ.astype(self.param_dtype_cplx)
         return jnp.log(ρ)
-
 
 
 class MPDODiag(nn.Module):
@@ -471,13 +437,10 @@ class MPDODiag(nn.Module):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
-    
+
         unit_cell_shape = (L, d, D, Χ)
         iden_tensors = jnp.ones((L, d, D, Χ), dtype=self.param_dtype)
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)

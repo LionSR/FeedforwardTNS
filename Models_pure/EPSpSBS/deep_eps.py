@@ -63,11 +63,7 @@ class _EPSFirstLayer(nn.Module):
         features = self.features
 
         if isinstance(self.kernel_size, int):
-            raise TypeError(
-                "Expected Conv kernel_size to be a"
-                " tuple/list of integers (eg.: [3, 3]) but got"
-                f" {self.kernel_size}."
-            )
+            raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
 
@@ -94,15 +90,9 @@ class _EPSFirstLayer(nn.Module):
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
-            kernel_size_dilated = [
-                (k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)
-            ]
+            kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
-            pads = (
-                zero_pad
-                + [((k - 1) // 2, k // 2) for k in kernel_size_dilated]
-                + [(0, 0)]
-            )
+            pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"
 
@@ -236,11 +226,7 @@ class _EPSMiddleLayer(nn.Module):
         features = self.features
 
         if isinstance(self.kernel_size, int):
-            raise TypeError(
-                "Expected Conv kernel_size to be a"
-                " tuple/list of integers (eg.: [3, 3]) but got"
-                f" {self.kernel_size}."
-            )
+            raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
 
@@ -251,15 +237,9 @@ class _EPSMiddleLayer(nn.Module):
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
-            kernel_size_dilated = [
-                (k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)
-            ]
+            kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
-            pads = (
-                zero_pad
-                + [((k - 1) // 2, k // 2) for k in kernel_size_dilated]
-                + [(0, 0)]
-            )
+            pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"
 
@@ -302,13 +282,9 @@ class _EPSMiddleLayer(nn.Module):
             dimension_numbers,
         )
         if len(kernel_size) == 1:
-            patches = patches.reshape(
-                conv_output_shape[:2] + (prod(kernel_size), features)
-            )
+            patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), features))
         elif len(kernel_size) == 2:
-            patches = patches.reshape(
-                conv_output_shape[:3] + (prod(kernel_size), features)
-            )
+            patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), features))
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 
@@ -396,11 +372,7 @@ class _EPSFinalLayer(nn.Module):
         features = 1
 
         if isinstance(self.kernel_size, int):
-            raise TypeError(
-                "Expected Conv kernel_size to be a"
-                " tuple/list of integers (eg.: [3, 3]) but got"
-                f" {self.kernel_size}."
-            )
+            raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
 
@@ -411,15 +383,9 @@ class _EPSFinalLayer(nn.Module):
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
-            kernel_size_dilated = [
-                (k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)
-            ]
+            kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
-            pads = (
-                zero_pad
-                + [((k - 1) // 2, k // 2) for k in kernel_size_dilated]
-                + [(0, 0)]
-            )
+            pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"
 
@@ -462,13 +428,9 @@ class _EPSFinalLayer(nn.Module):
             dimension_numbers,
         )
         if len(kernel_size) == 1:
-            patches = patches.reshape(
-                conv_output_shape[:2] + (prod(kernel_size), in_features)
-            )
+            patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), in_features))
         elif len(kernel_size) == 2:
-            patches = patches.reshape(
-                conv_output_shape[:3] + (prod(kernel_size), in_features)
-            )
+            patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), in_features))
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 

@@ -40,7 +40,7 @@ class LocalRule(MetropolisRule):
 
     def __repr__(self):
         return "LocalRule()"
-    
+
 
 @struct.dataclass
 class TwoLocalRule(MetropolisRule):
@@ -60,9 +60,7 @@ class TwoLocalRule(MetropolisRule):
         key_indx, key_flip = jax.random.split(key, 2)
 
         # Pick two random sites on every chain
-        indxs = jax.random.randint(
-            key_indx, shape=(n_chains, 2), minval=0, maxval=hilb.size
-        )
+        indxs = jax.random.randint(key_indx, shape=(n_chains, 2), minval=0, maxval=hilb.size)
 
         # flip those sites
         σp, _ = flip_state(hilb, key_flip, σ, indxs)
@@ -104,7 +102,7 @@ class CustomLocalRule(MetropolisRule):
         # Flip indices for s and ss
         indxs = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=hilb.size)
         indxs_s = jax.random.randint(key2, shape=(n_chains,), minval=0, maxval=hilb.size // 2)
-        
+
         # Perform flips for s and ss
         σp_s, _ = flip_state(hilb, key3, σ, indxs)
         σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
@@ -114,7 +112,7 @@ class CustomLocalRule(MetropolisRule):
         condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
         # Combine s and ss results based on condition
         σp = jnp.where(condition[:, None], σp_s, σp_ss)
-    
+
         return σp, None
 
     def __repr__(self):
@@ -160,7 +158,7 @@ class CustomTwoLocalRule(MetropolisRule):
         condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
         # Combine s and ss results based on condition
         σp = jnp.where(condition[:, None], σp_s, σp_ss)
-        
+
         return σp, None
 
     def __repr__(self):

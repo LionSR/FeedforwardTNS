@@ -68,9 +68,7 @@ class MPDOPeriodicNK(nn.Module):
             else:
                 unit_cell_shape = (self._symperiod, d, D, D, Χ)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
@@ -83,17 +81,12 @@ class MPDOPeriodicNK(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D, Χ)
 
-        self.kernel = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.kernel = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            params = jnp.einsum(
-                "ijkm,kl->ijklm", self.kernel, jnp.eye(self.kernel.shape[-2])
-            )
+            params = jnp.einsum("ijkm,kl->ijklm", self.kernel, jnp.eye(self.kernel.shape[-2]))
         else:
             params = self.kernel
 
@@ -126,12 +119,8 @@ class MPDOPeriodicNK(nn.Module):
         def contract_all_tensors(all_tensors_r, all_tensors_c):
             return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
 
-        contracted_tensors = jax.vmap(contract_all_tensors)(
-            selected_tensors_r, selected_tensors_c
-        )
-        contracted_tensors = contracted_tensors.reshape(
-            [-1, self._L, self._D**2, self._D**2]
-        )
+        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
+        contracted_tensors = contracted_tensors.reshape([-1, self._L, self._D**2, self._D**2])
 
         edges = jnp.repeat(
             jnp.eye(self._D**2, dtype=self.param_dtype)[jnp.newaxis, :, :],
@@ -200,16 +189,11 @@ class MPDODiagNK(nn.Module):
         if L % self._symperiod == 0 and self._symperiod > 0:
             unit_cell_shape = (self._symperiod, d, D, Χ)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.ones((self._symperiod, d, D, Χ), dtype=self.param_dtype)
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # create all tensors in mps from unit cell
@@ -240,9 +224,7 @@ class MPDODiagNK(nn.Module):
         def contract_all_tensors(all_tensors_r, all_tensors_c):
             return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
 
-        contracted_tensors = jax.vmap(contract_all_tensors)(
-            selected_tensors_r, selected_tensors_c
-        )
+        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
 
         edges = jnp.repeat(
             jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],

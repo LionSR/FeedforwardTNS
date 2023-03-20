@@ -10,12 +10,8 @@ def get_ham(args):
 
     if problem == "niIsing1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
-        ham, hi = nkx.operator.quantum_ising(
-            N, hx=args.hx, hz=args.hz, J=args.J, pbc=args.pbc
-        )
-        ham_name = (
-            f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
-        )
+        ham, hi = nkx.operator.quantum_ising(N, hx=args.hx, hz=args.hz, J=args.J, pbc=args.pbc)
+        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
     elif problem == "Ising1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
@@ -30,32 +26,24 @@ def get_ham(args):
     elif problem == "Heis1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
-        ham = nk.operator.Heisenberg(
-            hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J
-        )
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
         ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.total_sz}J{args.J}N{args.N}"
     elif problem == "Heis2D":
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
-        ham = nk.operator.Heisenberg(
-            hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J
-        )
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
         ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.total_sz}J{args.J}N{args.N}"
     elif problem == "J1J21D":
         lattice = nk.graph.Square(N, max_neighbor_order=2)
         hi = nk.hilbert.Spin(s=1 / 2, total_sz=args.total_sz, N=lattice.n_nodes)
-        ham = nk.operator.Heisenberg(
-            hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule
-        )
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "J1J22D":
         L = math.isqrt(N)
         lattice = nk.graph.Square(L, max_neighbor_order=2)
         hi = nk.hilbert.Spin(s=1 / 2, total_sz=args.total_sz, N=lattice.n_nodes)
-        ham = nk.operator.Heisenberg(
-            hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule
-        )
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "XY1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
@@ -66,16 +54,12 @@ def get_ham(args):
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
         hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
-        ham = nkx.operator.XY(
-            hilbert=hi, graph=lattice, J=args.J
-        )  # more interesting for -1.0
+        ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=args.J)  # more interesting for -1.0
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{args.J}N{args.N}"
     elif problem == "CSL2D":
         L = math.isqrt(N)
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, args.total_sz)
-        ham_name = (
-            f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{1.0}Jc{1.0}N{args.N}"
-        )
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{1.0}Jc{1.0}N{args.N}"
 
     return ham, hi, lattice, ham_name
 
@@ -112,11 +96,13 @@ def get_obs(problem, ham, hi, lattice):
     }
     if problem in ["XY1D", "XY2D"]:
         obs = obs_common.copy()
-        obs.update({
-            "mx_squared": mx_squared,
-            "my_squared": my_squared,
-            "mz_squared": mz_squared,
-        })
+        obs.update(
+            {
+                "mx_squared": mx_squared,
+                "my_squared": my_squared,
+                "mz_squared": mz_squared,
+            }
+        )
     elif problem in ["Heis1D", "Heis2D", "CSL2D", "J1J22D", "J1J21D"]:
         obs = obs_common
     elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
@@ -169,16 +155,12 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
             )
             sa_diag_name = "DiagTwoLocal"
         else:
-            sa_diag = nk.sampler.MetropolisLocal(
-                hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
-            )
+            sa_diag = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
             sa_diag_name = "DiagLocal"
     elif args.ham_sampler:
         print("Using Hamiltonian sampler")
         ham_left = nk.operator.LocalOperator(hi_hi, ham.operators, ham.acting_on)
-        ham_right = nk.operator.LocalOperator(
-            hi_hi, ham.operators, [tuple(k + hi.size for k in c) for c in ham.acting_on]
-        )
+        ham_right = nk.operator.LocalOperator(hi_hi, ham.operators, [tuple(k + hi.size for k in c) for c in ham.acting_on])
         hamham = ham_left - ham_right.H
         sa = nk.sampler.MetropolisHamiltonian(
             hi_hi,
@@ -186,19 +168,13 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
             n_chains_per_rank=args.n_chains_per_rank,
             machine_pow=2,
         )
-        sa_diag = nk.sampler.MetropolisHamiltonian(
-            hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
-        )
+        sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
         sa_name = "Ham"
         sa_diag_name = "DiagHam"
     elif args.exact_sampler:
         print("Using exact sampler")
-        sa = nk.sampler.ExactSampler(
-            hi_hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=2
-        )
-        sa_diag = nk.sampler.ExactSampler(
-            hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
-        )
+        sa = nk.sampler.ExactSampler(hi_hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=2)
+        sa_diag = nk.sampler.ExactSampler(hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
         sa_name = "Exact"
         sa_diag_name = "DiagExact"
     else:
@@ -210,9 +186,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
 
     if args.ham_diagsampler:
         print("Using Hamiltonian diagsampler")
-        sa_diag = nk.sampler.MetropolisHamiltonian(
-            hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1
-        )
+        sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1)
         sa_diag_name = "DiagHam"
 
     sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ns{args.n_samples}nsd{args.n_samples_diag}"
@@ -232,9 +206,7 @@ def get_sampler_pure(hi, lattice, args, ham=None):
         sa_name = "Ex"
     elif args.ham_sampler:
         print("Using Hamiltonian sampler")
-        sa = nk.sampler.MetropolisHamiltonian(
-            hi, ham, n_chains_per_rank=args.n_chains_per_rank
-        )
+        sa = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank)
         sa_name = "Ham"
     elif args.exact_sampler:
         print("Using exact sampler")
@@ -444,6 +416,8 @@ def get_mixed_task_name(args):
 
 
 import os
+
+
 def ensure_dir(filename):
     dirname = os.path.dirname(filename)
     if dirname:

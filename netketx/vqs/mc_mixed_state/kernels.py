@@ -37,9 +37,7 @@ def local_values_kernel_chunked(
         σp = jnp.reshape(σp, (σ.shape[0], -1, σ.shape[-1]))
         mels = jnp.reshape(mels, σp.shape[:-1])
 
-    logpsi_chunked = nkjax.vmap_chunked(
-        partial(logpsi, pars), in_axes=0, chunk_size=chunk_size
-    )
+    logpsi_chunked = nkjax.vmap_chunked(partial(logpsi, pars), in_axes=0, chunk_size=chunk_size)
     N = σ.shape[-1]
 
     logpsi_σ = logpsi_chunked(σ.reshape((-1, N))).reshape(σ.shape[:-1] + (1,))
@@ -66,14 +64,10 @@ def local_values_op_op_cost_chunked(
         mels = jnp.reshape(mels, σp.shape[:-1])
 
     σ_σp = jax.vmap(
-        lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(
-            σpi, σi
-        ),
+        lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σpi, σi),
         in_axes=(0, 0),
         out_axes=0,
     )(σp, σ)
     σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
 
-    return local_values_kernel_chunked(
-        logpsi, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size
-    )
+    return local_values_kernel_chunked(logpsi, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)

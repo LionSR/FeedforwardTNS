@@ -29,7 +29,7 @@ class _EPDO(nn.Module):
     """
     The base class of EPDO (Entangled Plaquette Density Operator) model
     """
-    
+
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
@@ -68,17 +68,11 @@ class _EPDO(nn.Module):
         Χ = self.kraus_dim
 
         if isinstance(self.kernel_size, int):
-            raise TypeError(
-                "Expected Conv kernel_size to be a"
-                " tuple/list of integers (eg.: [3, 3]) but got"
-                f" {self.kernel_size}."
-            )
+            raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
 
-        def maybe_broadcast(
-            x: Optional[Union[int, Sequence[int]]]
-        ) -> (Tuple[int, ...]):
+        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
             if x is None:
                 # backward compatibility with using None as sentinel for
                 # broadcast 1
@@ -113,15 +107,9 @@ class _EPDO(nn.Module):
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
-            kernel_size_dilated = [
-                (k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)
-            ]
+            kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
-            pads = (
-                zero_pad
-                + [((k - 1) // 2, k // 2) for k in kernel_size_dilated]
-                + [(0, 0)]
-            )
+            pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
             xr_indices = jnp.pad(xr_indices, pads, mode="wrap")
             xc_indices = jnp.pad(xc_indices, pads, mode="wrap")
             padding_lax = "VALID"
@@ -186,33 +174,27 @@ class _EPDO(nn.Module):
             selected_tensors_c = vmap(select_tensor, (None, 0))(EPS, patches_c)
         else:
             if len(kernel_size) == 1:
+
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
-                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(
-                    EPS, patches_r
-                )
-                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(
-                    EPS, patches_c
-                )
+                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPS, patches_r)
+                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPS, patches_c)
                 # print(selected_tensors_r.shape)
                 # print(selected_tensors_c.shape)
-                y = jnp.einsum(
-                    "ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c)
-                )
+                y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
                 y = y.astype(dtype_complex(self.param_dtype))
                 logpsi = jnp.sum(jnp.log(y), axis=-1)
             elif len(kernel_size) == 2:
+
                 def select_all_tensors_2d(all_tensors, indices):
-                    return vmap(vmap(select_tensor, (0, 0)), (0, 0))(
-                        all_tensors, indices
-                    )
+                    return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
                 selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_r)
                 selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_c)
-                
+
                 y = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
-                
+
                 y = y.astype(dtype_complex(self.param_dtype))
                 log_psi = jnp.sum(jnp.log(y), axis=(-1, -2))
         return log_psi
@@ -225,14 +207,7 @@ class _EPDO(nn.Module):
         attributes = [a for a in attributes if not a.startswith("_")]
         # Generate the attribute string
         attribute_string = (
-            "EPDO(\n    # attributes\n"
-            + "\n".join(
-                [
-                    f"    {attribute} = {getattr(self, attribute)}"
-                    for attribute in attributes
-                ]
-            )
-            + "\n)"
+            "EPDO(\n    # attributes\n" + "\n".join([f"    {attribute} = {getattr(self, attribute)}" for attribute in attributes]) + "\n)"
         )
         return attribute_string
 
@@ -240,11 +215,11 @@ class _EPDO(nn.Module):
 class EPDO(_EPDO):
     """
     Entangled Plaquette Density Operator (EPDO) class.
-    
+
     This class implements a quantum mixed state ansatz based on the entangled plaquette
     density operator. The EPDO is a generalization of the entangled pair density
     operator (EPDO) and is designed for two-dimensional lattice systems.
-    
+
     In this implementation, the weights of the EPDO are not shared between different
     pixels, allowing for a more expressive ansatz.
     """

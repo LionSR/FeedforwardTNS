@@ -101,16 +101,12 @@ def _entropy_grad_chunked(
         raise NotImplementedError
 
     der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples) / n_samples)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(
-        jnp.ones(n_samples_diag).real / n_samples_diag
-    )[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag).real / n_samples_diag)[0]
 
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 
     grads = jax.tree_map(
-        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )

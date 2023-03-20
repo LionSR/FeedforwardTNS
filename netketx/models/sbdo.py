@@ -18,10 +18,11 @@ from .orderings import get_orderings_2d_mixed
 class SnakeSBDOOpen(nn.Module):
     """
     The SnakeSBDOOpen class represents a String Bond Density Operator (SBDO) model.
-    It combines multiple MPDOOpen_triangle instances, each corresponding to a 
+    It combines multiple MPDOOpen_triangle instances, each corresponding to a
     different snake ordering of sites, and computes the
     resulting state as a sum of the individual MPDOOpen_triangle states.
     """
+
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -34,7 +35,7 @@ class SnakeSBDOOpen(nn.Module):
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
-    
+
     def setup(self):
         N = self.hilbert.size
         D = self.bond_dim
@@ -53,7 +54,7 @@ class SnakeSBDOOpen(nn.Module):
         self.orderings = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
 
         log_ρ = 0.0
         for mpdo, ordering in zip(self.mpdo_list, self.orderings):
@@ -68,10 +69,11 @@ class SnakeSBDOOpen(nn.Module):
 class SnakeSBDOPeriodic(nn.Module):
     """
     The SnakeSBDOPeriodic class represents a String Bond Density Operator (SBDO) model
-    with periodic boundary conditions. It combines multiple MPDOPeriodic instances, each 
+    with periodic boundary conditions. It combines multiple MPDOPeriodic instances, each
     corresponding to a different snake ordering of sites, and computes the
     resulting state as a sum of the individual MPDOPeriodic states.
     """
+
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -84,7 +86,7 @@ class SnakeSBDOPeriodic(nn.Module):
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
-    
+
     def setup(self):
         N = self.hilbert.size
         D = self.bond_dim
@@ -103,14 +105,13 @@ class SnakeSBDOPeriodic(nn.Module):
         self.orderings = get_orderings_2d_mixed(N)
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
 
         log_ρ = 0.0
         for mpdo, ordering in zip(self.mpdo_list, self.orderings):
             log_ρ += mpdo(x[:, ordering])
 
         return log_ρ
-
 
 
 class SBDODiag(nn.Module):
@@ -139,15 +140,12 @@ class SBDODiag(nn.Module):
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self.num_strings, L, d, D, Χ)
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         all_tensors = self.tensors
 
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         σr, σc = jax.numpy.split(x, 2, axis=-1)
         qn_r = self.hilbert.states_to_local_indices(σr)
         qn_c = self.hilbert.states_to_local_indices(σc)
@@ -158,12 +156,8 @@ class SBDODiag(nn.Module):
         def select_all_tensors(all_tensors, indices):
             return jax.vmap(select_tensor)(all_tensors, indices)
 
-        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(
-            all_tensors, qn_r
-        )
-        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(
-            all_tensors, qn_c
-        )
+        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_r)
+        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_c)
 
         def contract_tensors(up_tensor, down_tensor):
             return jnp.einsum("mik,mlk->mil", up_tensor, jnp.conj(down_tensor))
@@ -171,9 +165,7 @@ class SBDODiag(nn.Module):
         def contract_all_tensors(all_tensors_r, all_tensors_c):
             return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
 
-        contracted_tensors = jax.vmap(contract_all_tensors)(
-            selected_tensors_r, selected_tensors_c
-        )
+        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
 
         edges = jnp.repeat(
             jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],
@@ -190,6 +182,6 @@ class SBDODiag(nn.Module):
 
         ρ = jax.vmap(jax.vmap(trace_mpdo), (0, None))(contracted_tensors, edges)
         ρ = ρ.astype(self.param_dtype_cplx)
-        
+
         log_ρ = jnp.sum(jnp.log(ρ), axis=0)
         return log_ρ

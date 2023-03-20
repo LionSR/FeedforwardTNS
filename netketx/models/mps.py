@@ -53,11 +53,14 @@ class MPSPeriodic(nn.Module):
             self._symperiod = self.symperiod
 
         if L % self._symperiod == 0 and self._symperiod > 0:
-            unit_cell_shape = (self._symperiod, d, D, D,)
-        else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
+            unit_cell_shape = (
+                self._symperiod,
+                d,
+                D,
+                D,
             )
+        else:
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.repeat(
@@ -67,13 +70,10 @@ class MPSPeriodic(nn.Module):
         )
         iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D)
 
-        self.tensor = (
-            self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(self.tensor, (self._L // self._symperiod, 1, 1, 1))
@@ -82,7 +82,7 @@ class MPSPeriodic(nn.Module):
         return jnp.log(ψ.astype(self.param_dtype_cplx))
         # ψ = ψ.astype(dtype_complex(self.param_dtype))
         # return jnp.log(ψ)
-    
+
     def trace_mps(self, qn, all_tensors):
         edge = jnp.eye(self._D, dtype=self.param_dtype)
 
@@ -121,14 +121,8 @@ class MPSOpen(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype)
-        self.left_tensors = (
-            self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
-            + iden_LRtensors
-        )
-        self.right_tensors = (
-            self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
-            + iden_LRtensors
-        )
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, D)
@@ -139,23 +133,17 @@ class MPSOpen(nn.Module):
             axis=0,
         )
         iden_tensors = iden_tensors.reshape(L - 2, d, D, D)
-        self.middle_tensors = (
-            self.param(
-                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
-            )
-            + iden_tensors
-        )
+        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
-        
+
         ψ = jax.vmap(self.trace_mps)(qn_x)
         return jnp.log(ψ.astype(self.param_dtype_cplx))
         # log_ψ = jnp.log(ψ.astype(self.param_dtype_cplx))
         # return log_ψ
-        
-    
+
     def trace_mps(self, qn):
         edge = self.left_tensors[qn[0], :]
 
@@ -194,14 +182,8 @@ class MPSOpen_last(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_LRtensors = jnp.ones((D, d), dtype=self.param_dtype)
-        self.left_tensors = (
-            self.param("left_tensors", self.kernel_init, (D, d), self.param_dtype)
-            + iden_LRtensors
-        )
-        self.right_tensors = (
-            self.param("right_tensors", self.kernel_init, (D, d), self.param_dtype)
-            + iden_LRtensors
-        )
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (D, d), self.param_dtype) + iden_LRtensors
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (D, d), self.param_dtype) + iden_LRtensors
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, D, D, d)
@@ -222,15 +204,14 @@ class MPSOpen_last(nn.Module):
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
-        
+
         ψ = jax.vmap(self.trace_mps)(qn_x)
         return jnp.log(ψ.astype(self.param_dtype_cplx))
         # log_ψ = jnp.log(ψ.astype(self.param_dtype_cplx))
         # return log_ψ
-        
-    
+
     def trace_mps(self, qn):
         edge = self.left_tensors[:, qn[0]]
 
@@ -243,7 +224,6 @@ class MPSOpen_last(nn.Module):
         edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]))
         psi = self.right_tensors[:, qn[-1]] @ edge
         return psi
-
 
 
 class MPSDiag(nn.Module):
@@ -274,13 +254,10 @@ class MPSDiag(nn.Module):
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.ones((L, d, D), dtype=self.param_dtype)
-        self.tensor = (
-            self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):

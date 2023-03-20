@@ -75,9 +75,7 @@ def _entropy_grad_nochunking(
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun_diag(
-            {"params": w, **model_state}, σ, mutable=mutable
-        ),
+        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,
         has_aux=is_mutable,
@@ -88,9 +86,7 @@ def _entropy_grad_nochunking(
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 
     grads = jax.tree_map(
-        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )

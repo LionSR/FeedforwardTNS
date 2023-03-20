@@ -68,9 +68,7 @@ class MPSPeriodic(nn.Module):
                     D,
                 )
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
@@ -83,18 +81,13 @@ class MPSPeriodic(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D)
 
-        self.tensor = (
-            self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            tensor = jnp.einsum(
-                "ijk,kl->ijkl", self.tensor, jnp.eye(self.tensor.shape[-1])
-            )
+            tensor = jnp.einsum("ijk,kl->ijkl", self.tensor, jnp.eye(self.tensor.shape[-1]))
         else:
             tensor = self.tensor
 
@@ -176,14 +169,8 @@ class MPSOpen(nn.Module):
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
 
         iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype)
-        self.left_tensors = (
-            self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
-            + iden_LRtensors
-        )
-        self.right_tensors = (
-            self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
-            + iden_LRtensors
-        )
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
 
         # determine shape of unit cell
         if self.diag:
@@ -202,12 +189,7 @@ class MPSOpen(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(L - 2, d, D, D)
 
-        self.middle_tensors = (
-            self.param(
-                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
-            )
-            + iden_tensors
-        )
+        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
@@ -310,16 +292,11 @@ class MPSDiag(nn.Module):
         if L % self._symperiod == 0 and self._symperiod > 0:
             unit_cell_shape = (self._symperiod, d, D)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.ones((self._symperiod, d, D), dtype=self.param_dtype)
-        self.tensor = (
-            self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
         # self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):

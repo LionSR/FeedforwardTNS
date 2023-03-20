@@ -42,9 +42,7 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
     Ō = O_locs_sum / ρss_sum
 
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
-        σp, σ
-    )
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
 
     _, vjp_fun = nkjax.vjp(
         lambda w: vstate._apply_fun({"params": w}, σ_σp),
@@ -77,9 +75,7 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     Ō_grad = tree_map(lambda x, y: x - Ō * y, der_loc_vals, der_logs_diag_ave)
 
     Ō_grad = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         Ō_grad,
         vstate.parameters,
     )
@@ -131,9 +127,7 @@ def entropy_grad(vstate: MCMixedState):
     # note that the sign is chosen such that it can be used for entropy maximaization
 
     grad = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grad,
         vstate.parameters,
     )
@@ -164,9 +158,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
     Ō = O_locs_sum / ρss_sum
 
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
-        σp, σ
-    )
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
 
     _, vjp_fun = nkjax.vjp(
         lambda w: vstate._apply_fun({"params": w}, σ_σp),
@@ -225,9 +217,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     )
 
     grad = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grad,
         vstate.parameters,
     )
@@ -258,9 +248,7 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
     Ō = O_locs_sum / ρss_sum
 
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
-        σp, σ
-    )
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
 
     _, vjp_fun = nkjax.vjp(
         lambda w: vstate._apply_fun({"params": w}, σ_σp),
@@ -319,9 +307,7 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     )
 
     grad = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grad,
         vstate.parameters,
     )

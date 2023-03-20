@@ -61,17 +61,11 @@ class _EPS(nn.Module):
         d = self.hilbert.local_size
 
         if isinstance(self.kernel_size, int):
-            raise TypeError(
-                "Expected Conv kernel_size to be a"
-                " tuple/list of integers (eg.: [3, 3]) but got"
-                f" {self.kernel_size}."
-            )
+            raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
 
-        def maybe_broadcast(
-            x: Optional[Union[int, Sequence[int]]]
-        ) -> (Tuple[int, ...]):
+        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
             if x is None:
                 # backward compatibility with using None as sentinel for
                 # broadcast 1
@@ -104,15 +98,9 @@ class _EPS(nn.Module):
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
-            kernel_size_dilated = [
-                (k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)
-            ]
+            kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
-            pads = (
-                zero_pad
-                + [((k - 1) // 2, k // 2) for k in kernel_size_dilated]
-                + [(0, 0)]
-            )
+            pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"
 
@@ -171,9 +159,7 @@ class _EPS(nn.Module):
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
-                    return vmap(vmap(select_tensor, (0, 0)), (0, 0))(
-                        all_tensors, indices
-                    )
+                    return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
                 out = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
                 logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))

@@ -11,16 +11,22 @@ sx_sx = np.kron(sx, sx)
 sy_sy = np.kron(sy, sy)
 # sz_sz = np.kron(sz, sz)
 
-sz_sz = np.array([
+sz_sz = np.array(
+    [
         [1, 0, 0, 0],
         [0, -1, 0, 0],
         [0, 0, -1, 0],
-        [0, 0, 0, 1],])
-exchange = np.array([
+        [0, 0, 0, 1],
+    ]
+)
+exchange = np.array(
+    [
         [0, 0, 0, 0],
         [0, 0, 2, 0],
         [0, 2, 0, 0],
-        [0, 0, 0, 0],])
+        [0, 0, 0, 0],
+    ]
+)
 sm = np.array([[0, 1], [0, 0]])
 sp = np.array([[0, 0], [1, 0]])
 
@@ -44,10 +50,12 @@ def distance_2d(pos1, pos2, L, pbc):
     else:
         dx = pos1[0] - pos2[0]
         dy = pos1[1] - pos2[1]
-    return np.sqrt(dx ** 2 + dy ** 2)
+    return np.sqrt(dx**2 + dy**2)
+
 
 def index_2d(x, y, L):
     return x * L + y
+
 
 def index_to_coord(index, L):
     return index // L, index % L
@@ -64,7 +72,7 @@ def long_range_Ising1D(L, hx=1.0, hz=1.0, J=1.0, alpha=2.0, pbc=False):
     weights = [1 / distance_1d(i, j, L, pbc) ** alpha for i, j in edges]
 
     weighted_graph = nk.graph.Graph(edges=edges, edge_colors=weights)
-    
+
     sigmax_matrix = hx * sx
     sigmaz_matrix = hz * sz if hz is not None else None
 
@@ -94,23 +102,22 @@ def long_range_Ising2D(L, hx=1.0, hz=1.0, J=1.0, alpha=2.0, pbc=False):
     weights = [1 / distance_2d(positions[i], positions[j], L, pbc) ** alpha for i, j in edges]
 
     weighted_graph = nk.graph.Graph(edges=edges, edge_colors=weights)
-        
+
     sigmax_matrix = hx * sx
     sigmaz_matrix = hz * sz if hz is not None else None
 
     site_ops = [sigmax_matrix]
     if sigmaz_matrix is not None:
         site_ops.append(sigmaz_matrix)
-    
+
     ham = nk.operator.GraphOperator(
         hilbert=hi,
         graph=weighted_graph,
         site_ops=site_ops,
-        bond_ops=[J*sz_sz],
+        bond_ops=[J * sz_sz],
     )
 
     return ham, hi
-
 
 
 def long_range_XY1D(N, hx=1.0, hz=1.0, J=1.0, alpha=2.0, pbc=False):
@@ -124,7 +131,7 @@ def long_range_XY1D(N, hx=1.0, hz=1.0, J=1.0, alpha=2.0, pbc=False):
     weights = [1 / distance_1d(i, j, N, pbc) ** alpha for i, j in edges]
 
     weighted_graph = nk.graph.Graph(edges=edges, edge_colors=weights)
-    
+
     sigmax_matrix = hx * sx
     sigmaz_matrix = hz * sz if hz is not None else None
 
@@ -154,7 +161,7 @@ def long_range_XY2D(L, hx=1.0, hz=None, J=1.0, alpha=2.0, pbc=False):
     weights = [1 / distance_2d(positions[i], positions[j], L, pbc) ** alpha for i, j in edges]
 
     weighted_graph = nk.graph.Graph(edges=edges, edge_colors=weights)
-        
+
     sigmax_matrix = hx * sx
     sigmaz_matrix = hz * sz if hz is not None else None
 
@@ -183,7 +190,7 @@ def long_range_Rydberg1D(N, Omega=1.0, Delta=None, V=1.0, alpha=6.0, pbc=False):
     weights = [1 / distance_1d(i, j, N, pbc) ** alpha for i, j in edges]
 
     weighted_graph = nk.graph.Graph(edges=edges, edge_colors=weights)
-    
+
     sigmax_matrix = Omega * sx
     sigmaz_matrix = None if Delta is None else np.diag(-Delta)
     interaction = V * np.kron(ni, ni)
@@ -206,7 +213,7 @@ def long_range_Rydberg2D(L, Omega=1.0, Delta=1.0, V=1.0, alpha=6, pbc=False):
     N = L * L
     graph = nk.graph.Square(L, L, pbc=pbc)
 
-    # Define the local operators    
+    # Define the local operators
     site_ops = [Omega * (sm + sp) / 2]
 
     positions = [(x, y) for x in range(L) for y in range(L)]
@@ -220,8 +227,6 @@ def long_range_Rydberg2D(L, Omega=1.0, Delta=1.0, V=1.0, alpha=6, pbc=False):
     ham = nk.operator.GraphOperator(hi, graph=graph, site_ops=site_ops, bond_ops=bond_ops, bond_ops_colors=bond_ops_colors)
 
     return ham, hi
-
-
 
 
 def long_range_heisenberg1D(N, J=1.0, alpha=6, pbc=False):

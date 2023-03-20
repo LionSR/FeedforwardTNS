@@ -27,7 +27,6 @@ def quantum_ising2D(L, h, pbc=False):
     return ham, hi
 
 
-
 def heisenberg1D(N, pbc=False, sign_rule=True):
     """
     The Hamiltonian of the 1D Heisenberg model on a chain
@@ -133,4 +132,3 @@ class XY(GraphOperator):
 
     def __repr__(self):
         return f"XY(J={self._J}; dim={self.hilbert.size})"
-

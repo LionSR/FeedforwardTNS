@@ -42,9 +42,7 @@ class CustomExchangeRule_(MetropolisRule):
             state: the current sampler state
             key: the PRNGKey to use to generate the random state
         """
-        σ = sampler.hilbert.random_state(
-            key, size=sampler.n_batches, dtype=sampler.dtype
-        )
+        σ = sampler.hilbert.random_state(key, size=sampler.n_batches, dtype=sampler.dtype)
         N = σ.shape[1] // 2
         σ = σ.at[:, N : 2 * N].multiply(-1)
         return σ
@@ -55,9 +53,7 @@ class CustomExchangeRule_(MetropolisRule):
         σ = σ.at[:, N : 2 * N].multiply(-1)
 
         # pick a random cluster
-        cluster_id = jax.random.randint(
-            key, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0]
-        )
+        cluster_id = jax.random.randint(key, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
 
         def scalar_update_fun(σ, cluster):
             # sites to be exchanged,
@@ -69,7 +65,10 @@ class CustomExchangeRule_(MetropolisRule):
 
         σp = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id)
         σp = σp.at[:, N : 2 * N].multiply(-1)
-        return (σp, None,)
+        return (
+            σp,
+            None,
+        )
 
     def __repr__(self):
         return f"CustomExchangeRule(# of clusters: {len(self.clusters)})"
@@ -136,7 +135,11 @@ from netket.graph import Graph
 
 def DoubledGraphSym(graph: AbstractGraph) -> Graph:
     n_v = graph.n_nodes
-    dedges = [(edge[0], edge[1]) for edge in graph.edges()] + [(edge[0] + n_v, edge[1] + n_v) for edge in graph.edges()] + [(node, node + n_v) for node in graph.nodes()]
+    dedges = (
+        [(edge[0], edge[1]) for edge in graph.edges()]
+        + [(edge[0] + n_v, edge[1] + n_v) for edge in graph.edges()]
+        + [(node, node + n_v) for node in graph.nodes()]
+    )
     return Graph(n_nodes=2 * n_v, edges=dedges)
 
 
@@ -175,7 +178,7 @@ class CombineExchangeRule_(MetropolisRule):
         N = σ.shape[1] // 2
         key1, key2, key3 = jax.random.split(key, 3)
         # pick a random cluster
-        
+
         # cluster_id_ex1 = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
         # cluster_id_ex2 = jax.random.randint(key2, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
 
@@ -190,18 +193,15 @@ class CombineExchangeRule_(MetropolisRule):
             σp = σ.at[si].set(σ[sj])
             return σp.at[sj].set(σ[si])
 
-        σp_ex1 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(
-            σ, cluster_id_ex1
-        )
-        σp_ex2 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(
-            σ, cluster_id_ex2
-        )
-        σp_ex2 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(
-            σ, cluster_id_ex2 + N
-        )
+        σp_ex1 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id_ex1)
+        σp_ex2 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id_ex2)
+        σp_ex2 = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id_ex2 + N)
         condition = jax.random.randint(key3, shape=(n_chains,), minval=0, maxval=2)
         σp = jnp.where(condition[:, None], σp_ex1, σp_ex2)
-        return (σp, None,)
+        return (
+            σp,
+            None,
+        )
 
     def __repr__(self):
         return f"CustomExchangeRule(# of clusters: {len(self.clusters)})"

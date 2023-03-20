@@ -21,13 +21,13 @@ from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 
 class VMC_Renyi(AbstractVariationalDriver):
     """
-    VMC_Renyi is a Variational Monte Carlo driver for optimizing mixed states 
-    using the Renyi entropy. This class extends the AbstractVariationalDriver class 
-    and is designed to handle various optimization scenarios depending 
-    on the selected mode, such as optimizing the energy, entropy, or free energy. 
-    Additionally, this class supports monitoring of the entropy and free energy 
+    VMC_Renyi is a Variational Monte Carlo driver for optimizing mixed states
+    using the Renyi entropy. This class extends the AbstractVariationalDriver class
+    and is designed to handle various optimization scenarios depending
+    on the selected mode, such as optimizing the energy, entropy, or free energy.
+    Additionally, this class supports monitoring of the entropy and free energy
     during the optimization process.
-    
+
     Constructor Parameters:
         hamiltonian: The Hamiltonian of the system.
         optimizer: Determines how optimization steps are performed given the bare energy gradient.
@@ -42,7 +42,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         monitor_finite_energy: If True, the driver monitors the finite free energy during optimization in lambda mode.
         variational_state: The variational state that is being optimized.
         preconditioner: Determines which preconditioner to use for the loss gradient.
-    
+
     Attributes:
         energy: Returns MCMC statistics for the expectation value of observables in the current state of the driver.
         preconditioner: The preconditioner used to modify the gradient.
@@ -105,9 +105,12 @@ class VMC_Renyi(AbstractVariationalDriver):
         self._monitor_entropy = monitor_entropy
 
         minimized_quantity_name = (
-            "FreeEnergy(Beta)" if self._monitor_free_energy
-            else "FreeEnergy(Lambda)" if self._monitor_finite_energy
-            else "Entropy" if self._entropy_mode
+            "FreeEnergy(Beta)"
+            if self._monitor_free_energy
+            else "FreeEnergy(Lambda)"
+            if self._monitor_finite_energy
+            else "Entropy"
+            if self._entropy_mode
             else "Energy"
         )
 
@@ -153,7 +156,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         elif self._monitor_finite_energy and mode == "lamda":
             self._entropy_stats, _ = self.state.entropy_sample()
             self._loss_stats = ((self._multiplier**2) / 2 * (self._loss_stats.mean - self._E) ** 2 - self._entropy_stats.mean).real
-        
+
         # if it's the identity it does self._dp = self._loss_grad
         self._dp = self.preconditioner(self.state, self._loss_grad, self.step_count)
 
@@ -222,9 +225,8 @@ class VMC_Renyi(AbstractVariationalDriver):
         elif self._lamda_mode:
             lines.append(f"multiplier     : {info(self._multiplier, depth=depth + 1)}")
             lines.append(f"Etarget        : {info(self._Etarget, depth=depth + 1)}")
-        
-        return "\n{}".format(" " * 3 * (depth + 1)).join([str(self)] + lines)
 
+        return "\n{}".format(" " * 3 * (depth + 1)).join([str(self)] + lines)
 
     def _log_additional_data(self, log_dict, step):
         """

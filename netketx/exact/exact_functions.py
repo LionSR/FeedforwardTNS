@@ -15,9 +15,7 @@ def central_diff_grad(func, x, eps, *args, dtype=None):
     if dtype is None:
         dtype = x.dtype
 
-    grad = np.zeros(
-        len(x), dtype=nk.jax.maybe_promote_to_complex(x.dtype, func(x, *args).dtype)
-    )
+    grad = np.zeros(len(x), dtype=nk.jax.maybe_promote_to_complex(x.dtype, func(x, *args).dtype))
     epsd = np.zeros(len(x), dtype=dtype)
     epsd[0] = eps
     for i in range(len(x)):

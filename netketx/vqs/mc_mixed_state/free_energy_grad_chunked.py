@@ -87,9 +87,7 @@ def _free_energy_and_grad_chunked(
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
 
-    logpsi = lambda w, σ: model_apply_fun(
-        {"params": w, **model_state}, σ, mutable=mutable
-    )
+    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -113,9 +111,7 @@ def _free_energy_and_grad_chunked(
     O_locs = O_locs.reshape(-1)  # added
 
     # The first part of the energy gradient: compute the vjp of logpsi
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
-        σp, σ
-    )
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
     σσp_shape = σσp.shape
@@ -158,9 +154,7 @@ def _free_energy_and_grad_chunked(
         raise NotImplementedError
 
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[
-        0
-    ]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[0]
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples) / n_samples)[0]
 
     ## add two parts (energy, entropy) together
@@ -172,9 +166,7 @@ def _free_energy_and_grad_chunked(
     )
 
     grads = jax.tree_map(
-        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )

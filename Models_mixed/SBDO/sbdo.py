@@ -52,10 +52,7 @@ class SBDODiag(nn.Module):
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self.features, L, d, D, Χ)
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         all_tensors = self.tensors
@@ -76,12 +73,8 @@ class SBDODiag(nn.Module):
         def select_all_tensors(all_tensors, indices):
             return jax.vmap(select_tensor)(all_tensors, indices)
 
-        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(
-            all_tensors, qn_r
-        )
-        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(
-            all_tensors, qn_c
-        )
+        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_r)
+        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_c)
 
         def contract_tensors(up_tensor, down_tensor):
             return jnp.einsum("mik,mlk->mil", up_tensor, jnp.conj(down_tensor))
@@ -89,9 +82,7 @@ class SBDODiag(nn.Module):
         def contract_all_tensors(all_tensors_r, all_tensors_c):
             return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
 
-        contracted_tensors = jax.vmap(contract_all_tensors)(
-            selected_tensors_r, selected_tensors_c
-        )
+        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
 
         edges = jnp.repeat(
             jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],

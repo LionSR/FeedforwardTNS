@@ -156,21 +156,14 @@ def update_dense_symm(params, names=["dense_symm", "Dense"]):
 
     def fix_one_kernel(args):
         path, array = args
-        if (
-            len(path) > 1
-            and path[-2] in names
-            and path[-1] == "kernel"
-            and array.ndim == 2
-        ):
+        if len(path) > 1 and path[-2] in names and path[-1] == "kernel" and array.ndim == 2:
             array = jnp.expand_dims(array, 1)
         return (path, array)
 
     return unflatten_dict(dict(map(fix_one_kernel, flatten_dict(params).items())))
 
 
-def _get_output_idx(
-    shape: Tuple[int, ...], max_bits: Optional[int] = None
-) -> Tuple[Tuple[int, ...], int]:
+def _get_output_idx(shape: Tuple[int, ...], max_bits: Optional[int] = None) -> Tuple[Tuple[int, ...], int]:
     bits_per_local_occupation = tuple(np.ceil(np.log2(shape)).astype(int))
     if max_bits is None:
         max_bits = max(bits_per_local_occupation)
@@ -183,9 +176,7 @@ def _get_output_idx(
     return output_idx, max_bits
 
 
-def _separate_binary_indices(
-    shape: Tuple[int, ...]
-) -> Tuple[Tuple[int, ...], Tuple[int, ...]]:
+def _separate_binary_indices(shape: Tuple[int, ...]) -> Tuple[Tuple[int, ...], Tuple[int, ...]]:
     binary_indices = tuple([i for i in range(len(shape)) if shape[i] == 2])
     non_binary_indices = tuple([i for i in range(len(shape)) if shape[i] != 2])
     return binary_indices, non_binary_indices
@@ -221,18 +212,10 @@ def binary_encoding(
     binary_indices, non_binary_indices = _separate_binary_indices(shape)
     for i in non_binary_indices:
         substates = x[..., i].astype(int)[..., jnp.newaxis]
-        binarised_states = (
-            binarised_states.at[..., i, :]
-            .set(
-                substates & 2 ** jnp.arange(binarised_states.shape[-1], dtype=int) != 0
-            )
-            .astype(x.dtype)
-        )
+        binarised_states = binarised_states.at[..., i, :].set(substates & 2 ** jnp.arange(binarised_states.shape[-1], dtype=int) != 0).astype(x.dtype)
     for i in binary_indices:
         binarised_states = binarised_states.at[..., i, 0].set(x[..., i])
-    return binarised_states.reshape(
-        *binarised_states.shape[:-2], _prod(binarised_states.shape[-2:])
-    )[..., output_idx]
+    return binarised_states.reshape(*binarised_states.shape[:-2], _prod(binarised_states.shape[-2:]))[..., output_idx]
 
 
 def states_to_numbers(hilbert: DiscreteHilbert, σ: Array) -> Array:
@@ -262,10 +245,7 @@ def states_to_numbers(hilbert: DiscreteHilbert, σ: Array) -> Array:
         )
 
     if not hilbert.is_indexable:
-        raise ValueError(
-            f"Hilbert space {hilbert} is too large to be indexed or "
-            f"cannot be indexed at all."
-        )
+        raise ValueError(f"Hilbert space {hilbert} is too large to be indexed or " f"cannot be indexed at all.")
 
     # calls back into python
     return jax.pure_callback(

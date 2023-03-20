@@ -50,14 +50,8 @@ class MPSOpen(nn.Module):
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
 
         iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype)
-        self.left_tensors = (
-            self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
-            + iden_LRtensors
-        )
-        self.right_tensors = (
-            self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
-            + iden_LRtensors
-        )
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
 
         # determine shape of unit cell
         if self.diag:
@@ -76,12 +70,7 @@ class MPSOpen(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(L - 2, d, D, D)
 
-        self.middle_tensors = (
-            self.param(
-                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
-            )
-            + iden_tensors
-        )
+        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps

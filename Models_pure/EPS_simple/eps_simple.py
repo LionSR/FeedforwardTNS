@@ -39,9 +39,7 @@ class EPS_1d(nn.Module):
         initializer = normal(stddev=1 / jnp.sqrt(d**w))
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
 
-        dn = lax.conv_dimension_numbers(
-            x_indices.shape, (w, 1, 1), ("NWC", "WIO", "NWC")
-        )
+        dn = lax.conv_dimension_numbers(x_indices.shape, (w, 1, 1), ("NWC", "WIO", "NWC"))
 
         out = lax.conv_general_dilated_patches(
             x_indices,  # lhs = image tensor
@@ -104,9 +102,7 @@ class EPS_2d(nn.Module):
         initializer = normal(stddev=1 / jnp.sqrt(d ** (w + h)))
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
 
-        dn = lax.conv_dimension_numbers(
-            x_indices.shape, (h, w, 1, 1), ("NHWC", "HWIO", "NHWC")
-        )
+        dn = lax.conv_dimension_numbers(x_indices.shape, (h, w, 1, 1), ("NHWC", "HWIO", "NHWC"))
 
         out = lax.conv_general_dilated_patches(
             x_indices,  # lhs = image tensor

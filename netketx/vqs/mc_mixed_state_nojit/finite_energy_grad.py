@@ -46,9 +46,7 @@ def finite_energy_and_grad(
     Ō = statistics(O_locs_sum)
 
     # The first part of the energy gradient: compute the vjp.
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
-        σp, σ
-    )
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
 
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
@@ -104,17 +102,14 @@ def finite_energy_and_grad(
     # Ōmean = Ō.mean.real
     # print("Etarget=", Etarget.mean, "Ōmean=", Ōmean)
     grads = tree_map(
-        lambda x, y, z: 2 * (z - y)
-        + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
+        lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,
         der_logs_diag_ave,
         der_logs_ave,
     )
 
     grads = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         vstate.parameters,
     )

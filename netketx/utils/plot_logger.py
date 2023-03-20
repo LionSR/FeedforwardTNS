@@ -1,14 +1,17 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-plt.rcParams.update({
-    "savefig.dpi": 300,
-    "figure.dpi": 300,
-    "font.size": 12,
-    "legend.fontsize": 10,
-    "font.family": "serif",
-    "lines.markersize": 4,
-})
+plt.rcParams.update(
+    {
+        "savefig.dpi": 300,
+        "figure.dpi": 300,
+        "font.size": 12,
+        "legend.fontsize": 10,
+        "font.family": "serif",
+        "lines.markersize": 4,
+    }
+)
+
 
 def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename_saveto=None):
     """
@@ -29,10 +32,12 @@ def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, fi
         ax.errorbar(log.data["Energy"].iters, energy, yerr=energy_err, label=log_name)
 
     if Egs:
-        if N: Egs /= N
+        if N:
+            Egs /= N
         ax.axhline(y=Egs, xmin=0, xmax=log.data["Energy"].iters[-1], linewidth=2, color="k", label="Exact GS")
 
-    if ylim: ax.set_ylim(ylim)
+    if ylim:
+        ax.set_ylim(ylim)
     ax.set_xlabel("Iterations")
     ax.set_ylabel("Energy Density" if N else "Energy")
     ax.legend(frameon=False)
@@ -40,8 +45,6 @@ def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, fi
 
     if filename_saveto:
         fig.savefig(f"Figs/{filename_saveto}.pdf")
-
-
 
 
 def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, filename_saveto=None):
@@ -76,11 +79,12 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
         ax.legend(frameon=False)
 
     if Egs:
-        if N: Egs /= N
+        if N:
+            Egs /= N
         axs[1].axhline(y=Egs, xmin=0, xmax=log.data["energy"].iters[-1], linewidth=2, color="k", label="GS")
-    if ylim: ax.set_ylim(ylim)
+    if ylim:
+        ax.set_ylim(ylim)
 
     fig.tight_layout()
     if filename_saveto:
         fig.savefig(f"Figs/{filename_saveto}.pdf")
-

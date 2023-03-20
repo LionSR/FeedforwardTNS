@@ -1,18 +1,20 @@
 ## Parser
 from args_parsers import get_parser_pure
+
 parser = get_parser_pure()
 args = parser.parse_args()
 print("## Arguments:\n", args, "\n\n")
 
 import os
+
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
 else:
+    os.environ["JAX_PLATFORM_NAME"] = "gpu"
     from mpi4py import MPI
 
     rank = MPI.COMM_WORLD.Get_rank()
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
-    os.environ["JAX_PLATFORM_NAME"] = "gpu"
     print(f"Using GPU (rank {rank})")
 
 import netket as nk
@@ -35,6 +37,7 @@ from get_utils import (
     ensure_dir,
 )
 from netketx.utils import report_time
+
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 # print(f"{rank} -> {jax.devices()}")
 
@@ -67,9 +70,7 @@ if N <= 20:
     evals = nk.exact.lanczos_ed(ham, k=2, compute_eigenvectors=False)
     print(f"Eigenvalues with lanczos: {evals}")
     exact_gs_energy = evals[0]
-    print(
-        f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}"
-    )
+    print(f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}")
 print(f"Hilbert space: {hi}")
 
 ## Observables

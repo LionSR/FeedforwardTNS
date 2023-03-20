@@ -65,9 +65,7 @@ def entropy_and_grad(vstate: MCMixedState):
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 
     grads = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         vstate.parameters,
     )
@@ -129,9 +127,7 @@ def entropy_and_grad1(vstate: MCMixedState):
     # grads = tree_map(lambda x, y: x+jnp.conj(x)-2*y, der_logs_ave, der_logs_diag_ave) # for real
 
     grads = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         vstate.parameters,
     )

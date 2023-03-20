@@ -104,9 +104,7 @@ class EPS_2d(nn.Module):
         # initializer = normal(stddev=1/jnp.sqrt(d**(w+h)))
         EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
 
-        dn = lax.conv_dimension_numbers(
-            qn_x.shape, (h, w, 1, 1), ("NHWC", "HWIO", "NHWC")
-        )
+        dn = lax.conv_dimension_numbers(qn_x.shape, (h, w, 1, 1), ("NHWC", "HWIO", "NHWC"))
 
         out = lax.conv_general_dilated_patches(
             qn_x,  # lhs = image tensor

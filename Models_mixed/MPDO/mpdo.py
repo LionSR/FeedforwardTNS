@@ -67,9 +67,7 @@ class MPDOPeriodic(nn.Module):
             else:
                 unit_cell_shape = (self._symperiod, d, D, D, Χ)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
@@ -82,17 +80,12 @@ class MPDOPeriodic(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D, Χ)
 
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            tensors = jnp.einsum(
-                "ijkm,kl->ijklm", self.tensors, jnp.eye(self.tensors.shape[-2])
-            )
+            tensors = jnp.einsum("ijkm,kl->ijklm", self.tensors, jnp.eye(self.tensors.shape[-2]))
         else:
             tensors = self.tensors
 
@@ -114,9 +107,7 @@ class MPDOPeriodic(nn.Module):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
                 tensor_down = tensor[qn_c, :]
-                tensor_contracted = jnp.einsum(
-                    "ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down)
-                )
+                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down))
                 matrix = tensor_contracted.reshape(self._D**2, self._D**2)
                 edge = edge @ matrix
                 return edge, None
@@ -183,9 +174,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
             else:
                 unit_cell_shape = (self._symperiod, d, D, D, Χ)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
@@ -198,17 +187,12 @@ class MPDOPeriodic_suboptimal(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D, Χ)
 
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            tensors = jnp.einsum(
-                "ijkm,kl->ijklm", self.tensors, jnp.eye(self.kernel.shape[-2])
-            )
+            tensors = jnp.einsum("ijkm,kl->ijklm", self.tensors, jnp.eye(self.kernel.shape[-2]))
         else:
             tensors = self.tensors
 
@@ -233,9 +217,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
                 tensor_down = tensor[qn_c, :]
 
                 triangle_tensor = jnp.einsum("ijk,nil->nljk", tensor_up, edge)
-                edge = jnp.einsum(
-                    "nljk,lmk->njm", triangle_tensor, jnp.conj(tensor_down)
-                )
+                edge = jnp.einsum("nljk,lmk->njm", triangle_tensor, jnp.conj(tensor_down))
 
                 return edge, None
 
@@ -289,14 +271,8 @@ class MPDOOpen_suboptimal(nn.Module):
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
 
         iden_LRtensors = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        self.left_tensors = (
-            self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-            + iden_LRtensors
-        )
-        self.right_tensors = (
-            self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-            + iden_LRtensors
-        )
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
 
         if self.diag:
             unit_cell_shape = (L - 2, d, D, Χ)
@@ -314,12 +290,7 @@ class MPDOOpen_suboptimal(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
 
-        self.middle_tensors = (
-            self.param(
-                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
-            )
-            + iden_tensors
-        )
+        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
@@ -357,22 +328,16 @@ class MPDOOpen_suboptimal(nn.Module):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
                 tensor_down = tensor[qn_c, :]
-                tensor_contracted = jnp.einsum(
-                    "ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down)
-                )
+                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down))
                 matrix = tensor_contracted.reshape([self._D**2, self._D**2])
                 edge = matrix @ edge
                 return edge, None
 
-            edge, _ = jax.lax.scan(
-                scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1])
-            )
+            edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1]))
 
             right_edge_up = right_tensors[qn_r[-1], :]
             right_edge_down = right_tensors[qn_c[-1], :]
-            right_edge = jnp.einsum(
-                "ik,jk->ij", right_edge_up, jnp.conj(right_edge_down)
-            )
+            right_edge = jnp.einsum("ik,jk->ij", right_edge_up, jnp.conj(right_edge_down))
             right_edge = right_edge.reshape([self._D**2])
             edge = jnp.dot(edge, right_edge)
             return edge
@@ -422,14 +387,8 @@ class MPDOOpen(nn.Module):
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
 
         iden_LRtensors = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        self.left_tensors = (
-            self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-            + iden_LRtensors
-        )
-        self.right_tensors = (
-            self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
-            + iden_LRtensors
-        )
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
 
         if self.diag:
             unit_cell_shape = (L - 2, d, D, Χ)
@@ -447,12 +406,7 @@ class MPDOOpen(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
 
-        self.middle_tensors = (
-            self.param(
-                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
-            )
-            + iden_tensors
-        )
+        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
@@ -493,15 +447,11 @@ class MPDOOpen(nn.Module):
                 edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor_down))
                 return edge, None
 
-            edge, _ = jax.lax.scan(
-                scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1])
-            )
+            edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1]))
 
             right_edge_up = right_tensors[qn_r[-1], :]
             right_edge_down = right_tensors[qn_c[-1], :]
-            right_edge = jnp.einsum(
-                "ik,jk->ij", right_edge_up, jnp.conj(right_edge_down)
-            )
+            right_edge = jnp.einsum("ik,jk->ij", right_edge_up, jnp.conj(right_edge_down))
 
             # edge = edge.reshape([self._D**2])
             # right_edge = right_edge.reshape([self._D**2])
@@ -563,16 +513,11 @@ class MPDODiag(nn.Module):
         if L % self._symperiod == 0 and self._symperiod > 0:
             unit_cell_shape = (self._symperiod, d, D, Χ)
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.ones((self._symperiod, d, D, Χ), dtype=self.param_dtype)
-        self.tensors = (
-            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         tensors = self.tensors
@@ -595,9 +540,7 @@ class MPDODiag(nn.Module):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
                 tensor_down = tensor[qn_c, :]
-                tensor_contracted = jnp.einsum(
-                    "ik,lk->il", tensor_up, jnp.conj(tensor_down)
-                )
+                tensor_contracted = jnp.einsum("ik,lk->il", tensor_up, jnp.conj(tensor_down))
                 # matrix = tensor_contracted.reshape(self._D, self._D)
                 edge = jnp.multiply(edge, tensor_contracted)
                 return edge, None

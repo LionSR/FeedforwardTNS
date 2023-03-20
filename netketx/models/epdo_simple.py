@@ -47,9 +47,7 @@ class EPDO_1d(nn.Module):
         initializer = normal(stddev=1 / jnp.sqrt(d**w))
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
 
-        dn = lax.conv_dimension_numbers(
-            xr_indices.shape, (w, 1, 1), ("NWC", "WIO", "NWC")
-        )
+        dn = lax.conv_dimension_numbers(xr_indices.shape, (w, 1, 1), ("NWC", "WIO", "NWC"))
 
         outr = lax.conv_general_dilated_patches(
             xr_indices,

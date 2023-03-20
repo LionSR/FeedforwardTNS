@@ -16,10 +16,11 @@ from .orderings import get_orderings_2d_pure
 class SnakeSBSOpen(nn.Module):
     """
     The SnakeSBSOpen class represents a String Bond State (SBS) model.
-    It combines multiple MPSOpen instances, each corresponding to a 
+    It combines multiple MPSOpen instances, each corresponding to a
     different snake ordering of sites, and computes the
     resulting state as a sum of the individual MPSOpen states.
     """
+
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -48,13 +49,14 @@ class SnakeSBSOpen(nn.Module):
         self.orderings = get_orderings_2d_pure(N)
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
 
         log_ψ = 0.0
         for mps, ordering in zip(self.mps_list, self.orderings):
             log_ψ += mps(x[:, ordering])
 
         return log_ψ
+
 
 class SnakeSBSPeriodic(nn.Module):
     """
@@ -74,6 +76,7 @@ class SnakeSBSPeriodic(nn.Module):
         kernel_init: NNInitFunc, default=normal(stddev=0.01)
             The initializer for the weights.
     """
+
     hilbert: AbstractHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -90,17 +93,22 @@ class SnakeSBSPeriodic(nn.Module):
         D = self.bond_dim
 
         self.mps_list = [
-            MPSPeriodic(hilbert=self.hilbert, bond_dim=D, param_dtype=self.param_dtype, kernel_init=self.kernel_init,)
+            MPSPeriodic(
+                hilbert=self.hilbert,
+                bond_dim=D,
+                param_dtype=self.param_dtype,
+                kernel_init=self.kernel_init,
+            )
             for _ in range(self.num_strings)
         ]
 
         self.orderings = get_orderings_2d_pure(N)
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
 
         # here it is possible to do a vmap/lifted trasnformation
-        # maybe also possible to use the jit function with static_argnums. 
+        # maybe also possible to use the jit function with static_argnums.
         log_ψ = 0
         for mps, ordering in zip(self.mps_list, self.orderings):
             log_ψ += mps(x[:, ordering])
@@ -127,21 +135,18 @@ class SBSDiag(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        self.all_tensors = (
-            self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
-            + iden_tensors
-        )
+        self.all_tensors = self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
 
-    
     def __call__(self, x: Array):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
             return tensor[index]
 
         def psi_all_tensors(all_tensors, indices):
-            return jnp.sum(jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
+            return jnp.sum(
+                jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
                 axis=-1,
             )
 
@@ -154,7 +159,7 @@ class SBSDiag(nn.Module):
         log_y = jnp.log(y)
         log_ψ = jnp.sum(log_y, axis=-1)
         return log_ψ
-    
+
 
 class SBSDiag_optimal(nn.Module):
     hilbert: AbstractHilbert
@@ -175,21 +180,18 @@ class SBSDiag_optimal(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        self.all_tensors = (
-            self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
-            + iden_tensors
-        )
+        self.all_tensors = self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
 
-    
     def __call__(self, x: Array):
-        x = jnp.atleast_2d(x) 
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
             return tensor[index]
 
         def psi_all_tensors(all_tensors, indices):
-            return jnp.sum(jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
+            return jnp.sum(
+                jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
                 axis=-1,
             )
 

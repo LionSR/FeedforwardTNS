@@ -70,6 +70,5 @@ def chiral_spin_liquid(L=10, total_sz=0.0):
     ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
     ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
 
-
     ham = 1 / 4 * ham_heis + 1 / 8 * ham_tri
     return ham, hi, lattice

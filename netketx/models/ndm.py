@@ -225,8 +225,7 @@ class PureRBMSymm(nn.Module):
         self.features = int(self.alpha * self.n_sites / self.n_symm)
         if self.alpha > 0 and self.features == 0:
             raise ValueError(
-                f"RBMSymm: alpha={self.alpha} is too small "
-                f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
+                f"RBMSymm: alpha={self.alpha} is too small " f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
             )
 
     @nn.compact
@@ -256,17 +255,13 @@ class PureRBMSymm(nn.Module):
         xc = xc.reshape(-1, self.features * self.n_symm)
         xc = xc.sum(axis=-1)
 
-
         if symmetric:
             y = xr + xc
         else:
             y = xr - xc
 
-
         if self.use_visible_bias:
-            v_bias = self.param(
-                "visible_bias", self.visible_bias_init, (1,), self.param_dtype
-            )
+            v_bias = self.param("visible_bias", self.visible_bias_init, (1,), self.param_dtype)
             if symmetric:
                 out_bias = v_bias[0] * jnp.sum(σr_in + σc_in, axis=-1)
             else:
@@ -307,8 +302,7 @@ class MixedRBMSymm(nn.Module):
         self.features = int(self.alpha * self.n_sites / self.n_symm)
         if self.alpha > 0 and self.features == 0:
             raise ValueError(
-                f"RBMSymm: alpha={self.alpha} is too small "
-                f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
+                f"RBMSymm: alpha={self.alpha} is too small " f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
             )
 
     @nn.compact
@@ -353,7 +347,6 @@ class MixedRBMSymm(nn.Module):
             )
             y = y + bias
 
-    
         y = self.activation(y)
         return y.sum(axis=(-1, -2))
 
@@ -442,6 +435,4 @@ class NDMSym(nn.Module):
             bias_init=self.bias_init,
             precision=self.precision,
         )
-        return (
-            ψ_S(σr, σc, symmetric=True) + 1j * ψ_A(σr, σc, symmetric=False) + Π(σr, σc)
-        )
+        return ψ_S(σr, σc, symmetric=True) + 1j * ψ_A(σr, σc, symmetric=False) + Π(σr, σc)

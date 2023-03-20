@@ -73,9 +73,7 @@ def _free_energy_and_grad_nochunking(
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
 
-    logpsi = lambda w, σ: model_apply_fun(
-        {"params": w, **model_state}, σ, mutable=mutable
-    )
+    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -99,9 +97,7 @@ def _free_energy_and_grad_nochunking(
     # Ō = statistics(jnp.sum(O_locs, axis=1).reshape(σ_shape[:-1]).T)
 
     # The first part of the energy gradient: compute the vjp of logpsi
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(
-        σp, σ
-    )
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
@@ -120,9 +116,7 @@ def _free_energy_and_grad_nochunking(
 
     # The second part of the energy gradient: compute the vjp of logpsi_diag
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
-        lambda w: model_apply_fun_diag(
-            {"params": w, **model_state}, σ, mutable=mutable
-        ),
+        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,
         has_aux=is_mutable,
@@ -152,9 +146,7 @@ def _free_energy_and_grad_nochunking(
     )
 
     grads = jax.tree_map(
-        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )

@@ -73,21 +73,13 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
         self._monitor_finite_energy = monitor_finite_energy
         self._monitor_entropy = monitor_entropy
         if self._monitor_free_energy:
-            super().__init__(
-                variational_state, optimizer, minimized_quantity_name="FreeEnergy"
-            )
+            super().__init__(variational_state, optimizer, minimized_quantity_name="FreeEnergy")
         elif self._monitor_finite_energy:
-            super().__init__(
-                variational_state, optimizer, minimized_quantity_name="FreeEnergy"
-            )
+            super().__init__(variational_state, optimizer, minimized_quantity_name="FreeEnergy")
         elif self._monitor_entropy:
-            super().__init__(
-                variational_state, optimizer, minimized_quantity_name="Entropy"
-            )
+            super().__init__(variational_state, optimizer, minimized_quantity_name="Entropy")
         else:
-            super().__init__(
-                variational_state, optimizer, minimized_quantity_name="Energy"
-            )
+            super().__init__(variational_state, optimizer, minimized_quantity_name="Energy")
 
         self._ham = hamiltonian.collect()  # type: AbstractOperator
 
@@ -116,32 +108,23 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
         if self._invT is not None:
             # beta mode
             # by default this function returns the *energy*, not the *free energy* (F=beta*H-S)
-            self._loss_stats, self._loss_grad = self._expect_and_grad(
-                self.state, self._ham, self._invT
-            )
+            self._loss_stats, self._loss_grad = self._expect_and_grad(self.state, self._ham, self._invT)
             if self._monitor_entropy:
                 entropy_stats, _ = entropy_sample(self.state)
                 self._loss_stats = entropy_stats
             elif self._monitor_free_energy:
                 entropy_stats, _ = entropy_sample(self.state)
-                self._loss_stats = (
-                    self._invT * self._loss_stats.mean - entropy_stats.mean
-                ).real
+                self._loss_stats = (self._invT * self._loss_stats.mean - entropy_stats.mean).real
         elif (self._E is not None) and (self._lamda is not None):
             # lambda mode
             # by default this function returns the *energy*, not the function value of the optimization objective
-            self._loss_stats, self._loss_grad = self._expect_and_grad(
-                self.state, self._ham, self._E, self._lamda
-            )
+            self._loss_stats, self._loss_grad = self._expect_and_grad(self.state, self._ham, self._E, self._lamda)
             if self._monitor_entropy:
                 entropy_stats, _ = entropy_sample(self.state)
                 self._loss_stats = entropy_stats
             elif self._monitor_finite_energy:
                 entropy_stats, _ = entropy_sample(self.state)
-                self._loss_stats = (
-                    (self._lamda**2) / 2 * (self._loss_stats.mean - self._E) ** 2
-                    - entropy_stats.mean
-                ).real
+                self._loss_stats = ((self._lamda**2) / 2 * (self._loss_stats.mean - self._E) ** 2 - entropy_stats.mean).real
         elif self._entropy_mode:
             # log purity minimization/entropy maximization
             self._loss_grad = self._expect_and_grad(self.state)
@@ -150,9 +133,7 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
                 self._loss_stats = entropy_stats
         else:
             # default: energy minimization
-            self._loss_stats, self._loss_grad = self._expect_and_grad(
-                self.state, self._ham
-            )
+            self._loss_stats, self._loss_grad = self._expect_and_grad(self.state, self._ham)
 
         # if it's the identity it does
         # self._dp = self._loss_grad
@@ -209,11 +190,7 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
         return self._loss_stats
 
     def __repr__(self):
-        return (
-            "Vmc("
-            + f"\n  step_count = {self.step_count},"
-            + f"\n  state = {self.state})"
-        )
+        return "Vmc(" + f"\n  step_count = {self.step_count}," + f"\n  state = {self.state})"
 
     def info(self, depth=0):
         lines = [

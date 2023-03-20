@@ -71,9 +71,7 @@ class MPSPeriodicNK(nn.Module):
         if np.max(loc_vals_spacing) == np.min(loc_vals_spacing):
             self._loc_vals_spacing = jnp.array(loc_vals_spacing[0])
         else:
-            raise AssertionError(
-                "JaxMpsPeriodic can only be used with evenly spaced hilbert local values"
-            )
+            raise AssertionError("JaxMpsPeriodic can only be used with evenly spaced hilbert local values")
         self._loc_vals_bias = jnp.min(local_states)
 
         # check whether graph is periodic chain
@@ -101,37 +99,26 @@ class MPSPeriodicNK(nn.Module):
                     self.bond_dim,
                 )
         else:
-            raise AssertionError(
-                "The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS"
-            )
+            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
-            iden_tensors = jnp.ones(
-                (self._symperiod, phys_dim, self.bond_dim), dtype=self.param_dtype
-            )
+            iden_tensors = jnp.ones((self._symperiod, phys_dim, self.bond_dim), dtype=self.param_dtype)
         else:
             iden_tensors = jnp.repeat(
                 jnp.eye(self.bond_dim, dtype=self.param_dtype)[jnp.newaxis, :, :],
                 self._symperiod * phys_dim,
                 axis=0,
             )
-            iden_tensors = iden_tensors.reshape(
-                self._symperiod, phys_dim, self.bond_dim, self.bond_dim
-            )
+            iden_tensors = iden_tensors.reshape(self._symperiod, phys_dim, self.bond_dim, self.bond_dim)
 
-        self.kernel = (
-            self.param("kernel", self.kernel_init, unit_cell_shape, self.param_dtype)
-            + iden_tensors
-        )
+        self.kernel = self.param("kernel", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            params = jnp.einsum(
-                "ijk,kl->ijkl", self.kernel, jnp.eye(self.kernel.shape[-1])
-            )
+            params = jnp.einsum("ijk,kl->ijkl", self.kernel, jnp.eye(self.kernel.shape[-1]))
         else:
             params = self.kernel
 
