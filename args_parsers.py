@@ -8,7 +8,7 @@ def get_parser_mixed():
     ### Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
-    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="system size")
+    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="System size (number of sites)")
     group.add_argument(
         "--problem",
         required=False,
@@ -27,7 +27,7 @@ def get_parser_mixed():
             "XY2D",
             "CSL2D",
         ],
-        help="problem Hamiltonian",
+        help="Hamiltonian problem type",
     )
     group.add_argument(
         "--h",
@@ -35,7 +35,7 @@ def get_parser_mixed():
         type=float,
         default=1.0,
         dest="h",
-        help="h of the transverse field Ising model",
+        help="Transverse field strength (h) in the Ising model",
     )
     group.add_argument(
         "--J",
@@ -43,7 +43,7 @@ def get_parser_mixed():
         type=float,
         default=1.0,
         dest="J",
-        help="J of Ising model",
+        help="Coupling strength (J) in the Ising model",
     )
     group.add_argument(
         "--J1",
@@ -51,7 +51,7 @@ def get_parser_mixed():
         type=float,
         default=1.0,
         dest="J1",
-        help="J1 of the J1-J2 model",
+        help="First coupling strength (J1) in the J1-J2 model",
     )
     group.add_argument(
         "--J2",
@@ -59,7 +59,7 @@ def get_parser_mixed():
         type=float,
         default=0.0,
         dest="J2",
-        help="J2 of the J1-J2 model",
+        help="Second coupling strength (J2) in the J1-J2 model",
     )
     group.add_argument(
         "--hx",
@@ -67,7 +67,7 @@ def get_parser_mixed():
         type=float,
         default=-1.05,
         dest="hx",
-        help="hx of the non-integrable Ising model",
+        help="Longitudinal field strength (hx) in the non-integrable Ising model",
     )
     group.add_argument(
         "--hz",
@@ -75,7 +75,7 @@ def get_parser_mixed():
         type=float,
         default=0.5,
         dest="hz",
-        help="hz of the non-integrable Ising model",
+        help="Transverse field strength (hz) in the non-integrable Ising model",
     )
     group.add_argument(
         "--signrule",
@@ -83,7 +83,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="sign_rule",
-        help="sign rule",
+        help="Enable sign rule (True) or disable (False)",
     )
     group.add_argument(
         "--totalsz",
@@ -91,7 +91,7 @@ def get_parser_mixed():
         type=lambda x: float(x),
         default=None,
         dest="total_sz",
-        help="constraint totalsz = 0 (0) or not (None)",
+        help="Constrain total Sz to 0 (0) or no constraint (None)",
     )
     group.add_argument(
         "--pbc",
@@ -99,7 +99,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="pbc",
-        help="pbc(true) or obc(false)",
+        help="Use periodic boundary conditions (True) or open boundary conditions (False)",
     )
 
     ### Variational state parameters
@@ -110,7 +110,7 @@ def get_parser_mixed():
         type=int,
         default=2,
         dest="kraus_dim",
-        help="kraus_dim",
+        help="Dimension of Kraus operators",
     )
     group.add_argument(
         "--sym",
@@ -118,14 +118,14 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="sym",
-        help="symmetric variational state",
+        help="Use symmetric variational state (True) or not (False)",
     )
     group.add_argument(
         "--dtype",
         type=str,
         default="float64",
         choices=["float32", "float64", "complex64", "complex128"],
-        help="parameter data type",
+        help="Data type of variational state parameters",
     )
     group.add_argument(
         "--filename",
@@ -133,20 +133,20 @@ def get_parser_mixed():
         type=str,
         default=None,
         dest="filename_loadfrom",
-        help="load from file",
+        help="Load variational state parameters from a file",
     )
 
     ### Variational state model parameters
-    subparsers = parser.add_subparsers(help="variational state model parameters", dest="model", required=True)
+    subparsers = parser.add_subparsers(help="Choose a variational state model", dest="model", required=True)
 
-    sp_epdo = subparsers.add_parser("EPDO", help="EPDO parameters")
+    sp_epdo = subparsers.add_parser("EPDO", help="Entangled Plaquette Density Operator (EPDO) parameters")
     sp_epdo.add_argument(
         "--width",
         required=False,
         type=int,
         default=3,
         dest="width",
-        help="width of EPDO",
+        help="Width of the EPDO",
     )
     sp_epdo.add_argument(
         "--strides",
@@ -154,7 +154,7 @@ def get_parser_mixed():
         type=int,
         default=1,
         dest="strides",
-        help="strides of EPDO",
+        help="Strides of the EPDO",
     )
     sp_epdo.add_argument(
         "--dilation",
@@ -162,17 +162,17 @@ def get_parser_mixed():
         type=int,
         default=1,
         dest="dilation",
-        help="dilation of EPDO",
+        help="Dilation of the EPDO",
     )
 
-    sp_ndm = subparsers.add_parser("NDM", help="NDM parameters")
+    sp_ndm = subparsers.add_parser("NDM", help="Neural Density Matrix (NDM) parameters")
     sp_ndm.add_argument(
         "--alpha_ndm",
         required=False,
         type=float,
         default=1.0,
         dest="alpha_ndm",
-        help="alpha of NDM",
+        help="Alpha parameter of the NDM",
     )
     sp_ndm.add_argument(
         "--beta_ndm",
@@ -180,7 +180,7 @@ def get_parser_mixed():
         type=float,
         default=1.0,
         dest="beta_ndm",
-        help="beta of NDM",
+        help="Beta parameter of the NDM",
     )
     sp_ndm.add_argument(
         "--vb",
@@ -188,7 +188,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="use_visible_bias",
-        help="use visible bias (true) or not (false)",
+        help="Use visible bias in NDM (True) or not (False)",
     )
     sp_ndm.add_argument(
         "--hb",
@@ -196,7 +196,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="use_hidden_bias",
-        help="use hidden bias (true) or not (false)",
+        help="Use hidden bias in NDM (True) or not (False)",
     )
     sp_ndm.add_argument(
         "--ab",
@@ -204,27 +204,27 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="use_ancilla_bias",
-        help="use ancilla bias (true) or not (false)",
+        help="Use ancilla bias in NDM (True) or not (False)",
     )
 
-    sp_mpdo = subparsers.add_parser("MPDO", help="MPDO parameters")
+    sp_mpdo = subparsers.add_parser("MPDO", help="Matrix Product Density Operator (MPDO) parameters")
     sp_mpdo.add_argument(
         "--bond_dim_mpdo",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_mpdo",
-        help="bond_dim of MPDO",
+        help="Bond dimension of the MPDO",
     )
 
-    sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="SnakeSBDO parameters")
+    sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="Snake-shaped String Bond Density Operator (SnakeSBDO) parameters")
     sp_snakesbdo.add_argument(
         "--bond_dim_snakesbdo",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_snakesbdo",
-        help="bond_dim of SnakeSBDO",
+        help="Bond dimension of SnakeSBDO",
     )
     sp_snakesbdo.add_argument(
         "--num_strings_snakesbdo",
@@ -232,17 +232,17 @@ def get_parser_mixed():
         type=int,
         default=4,
         dest="num_strings_snakesbdo",
-        help="number of strings in SnakeSBDO",
+        help="Number of strings in the SnakeSBDO",
     )
 
-    sp_sbdo = subparsers.add_parser("SBDO", help="SBDO parameters")
+    sp_sbdo = subparsers.add_parser("SBDO", help="String Bond Density Operator (SBDO) parameters")
     sp_sbdo.add_argument(
         "--bond_dim_sbdo",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_sbdo",
-        help="bond_dim of SBDO",
+        help="Bond dimension of SBDO",
     )
     sp_sbdo.add_argument(
         "--num_strings_sbdo",
@@ -250,17 +250,17 @@ def get_parser_mixed():
         type=int,
         default=3,
         dest="num_strings_sbdo",
-        help="number of strings in SBDO",
+        help="Number of strings in the SBDO",
     )
 
-    sp_sbdo_diag = subparsers.add_parser("SBDODiag", help="SBDODiag parameters")
+    sp_sbdo_diag = subparsers.add_parser("SBDODiag", help="Diagonal String Bond Density Operator (SBDODiag) parameters")
     sp_sbdo_diag.add_argument(
         "--bond_dim_sbdo_diag",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_sbdo_diag",
-        help="bond_dim of SBDO_Diag",
+        help="Bond dimension of SBDODiag",
     )
     sp_sbdo_diag.add_argument(
         "--num_strings_sbdo_diag",
@@ -268,15 +268,15 @@ def get_parser_mixed():
         type=int,
         default=3,
         dest="num_strings_sbdo_diag",
-        help="number of strings in SBDO_Diag",
+        help="Number of strings in the SBDODiag",
     )
 
     ## Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
-    group_mode.add_argument("--energy_mode", action="store_true", dest="energy_mode", help="energy_mode")
-    group_mode.add_argument("--entropy_mode", action="store_true", dest="entropy_mode", help="entropy_mode")
-    group_mode.add_argument("--beta_mode", action="store_true", dest="beta_mode", help="beta_mode")
-    group_mode.add_argument("--lamda_mode", action="store_true", dest="lamda_mode", help="lamda_mode")
+    group_mode.add_argument("--energy_mode", action="store_true", dest="energy_mode", help="Enable energy mode")
+    group_mode.add_argument("--entropy_mode", action="store_true", dest="entropy_mode", help="Enable entropy mode")
+    group_mode.add_argument("--beta_mode", action="store_true", dest="beta_mode", help="Enable beta mode")
+    group_mode.add_argument("--lamda_mode", action="store_true", dest="lamda_mode", help="Enable lamda mode")
 
     group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
 
@@ -287,7 +287,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="monitor_entropy",
-        help="only monitor entropy (True) or not (False, default)",
+        help="Monitor entropy only (True) or not (False, default)",
     )
 
     ### beta mode
@@ -297,7 +297,7 @@ def get_parser_mixed():
         type=float,
         default=5,
         dest="tenbeta",
-        help="10 * beta (1/tempeature)",
+        help="10 times beta (1/temperature)",
     )
     group.add_argument(
         "--hundred_beta",
@@ -305,7 +305,7 @@ def get_parser_mixed():
         type=float,
         default=-1,
         dest="hundredbeta",
-        help="100 * beta (1/tempeature)",
+        help="100 times beta (1/temperature)",
     )
     group.add_argument(
         "--monitor_freeenergy",
@@ -313,7 +313,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="monitor_free_energy",
-        help="monitor free_energy (True) or not (False, default)",
+        help="Monitor free energy (True) or not (False, default)",
     )
 
     ### lamda mode
@@ -323,7 +323,7 @@ def get_parser_mixed():
         type=float,
         default=1001,
         dest="lamda",
-        help="lagrange multiplier",
+        help="Lagrange multiplier value",
     )
     group.add_argument(
         "--energy_density",
@@ -331,7 +331,7 @@ def get_parser_mixed():
         type=float,
         default=5,
         dest="energy",
-        help=" minus targeted energy",
+        help="Negative targeted energy density",
     )
     group.add_argument(
         "--ten_energy_density",
@@ -339,7 +339,7 @@ def get_parser_mixed():
         type=float,
         default=5,
         dest="ten_energy_density",
-        help="minus 10 * targeted energy",
+        help="Negative 10 times targeted energy density",
     )
     group.add_argument(
         "--monitor_finite_energy",
@@ -347,7 +347,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="monitor_finite_energy",
-        help="monitor finite energy (True) or not (False, default)",
+        help="Monitor finite energy (True) or not (False, default)",
     )
 
     ### Sampler parameters
@@ -358,7 +358,7 @@ def get_parser_mixed():
         type=int,
         default=4096,
         dest="n_samples",
-        help="number of samples",
+        help="Number of samples to be used in the sampler",
     )
     group.add_argument(
         "--nsamplesdiag",
@@ -366,7 +366,7 @@ def get_parser_mixed():
         type=int,
         default=2048,
         dest="n_samples_diag",
-        help="number of diagonal samples",
+        help="Number of diagonal samples to be used in the sampler",
     )
     group.add_argument(
         "--nchains",
@@ -374,7 +374,7 @@ def get_parser_mixed():
         type=int,
         default=32,
         dest="n_chains",
-        help="number of chains per rank",
+        help="Number of Markov chains per rank",
     )
 
     group.add_argument(
@@ -383,7 +383,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="custom_sampler",
-        help="customized MetropolosLocal sampler",
+        help="Use customized MetropolisLocal sampler (default: True)",
     )
     group.add_argument(
         "--exchange_sampler",
@@ -391,7 +391,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="exchange_sampler",
-        help="MetropolosExchange sampler",
+        help="Use MetropolisExchange sampler (default: False)",
     )
     group.add_argument(
         "--ham_sampler",
@@ -399,7 +399,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="ham_sampler",
-        help="MetropolosHamiltonian sampler",
+        help="Use MetropolisHamiltonian sampler (default: False)",
     )
     group.add_argument(
         "--ham_diagsampler",
@@ -407,7 +407,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="ham_diagsampler",
-        help="MetropolosHamiltonian diagonal sampler",
+        help="Use MetropolisHamiltonian diagonal sampler (default: False)",
     )
     group.add_argument(
         "--exact_sampler",
@@ -415,7 +415,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="exact_sampler",
-        help="Exact sampler",
+        help="Use Exact sampler (default: False)",
     )
     group.add_argument(
         "--twolocal_diagsampler",
@@ -433,7 +433,7 @@ def get_parser_mixed():
         type=int,
         default=None,
         dest="chunk_size",
-        help="chunk_size",
+        help="Chunk size for splitting the computation",
     )
     group.add_argument(
         "--chunk_size_diag",
@@ -441,7 +441,7 @@ def get_parser_mixed():
         type=int,
         default=None,
         dest="chunk_size_diag",
-        help="chunk_size_diag",
+        help="Chunk size for splitting the diagonal computation",
     )
     group.add_argument(
         "--cpu",
@@ -449,7 +449,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="cpu",
-        help="cpu(true) or gpu(false)",
+        help="Use CPU (True) or GPU (False) for computation",
     )
 
     ## Optimizer parameters
@@ -460,7 +460,7 @@ def get_parser_mixed():
         type=float,
         default=0.03,
         dest="lr",
-        help="learning rate",
+        help="Learning rate for the optimizer",
     )
     group.add_argument(
         "--niters",
@@ -468,7 +468,7 @@ def get_parser_mixed():
         type=int,
         default=5,
         dest="n_iters",
-        help="Number of iterations",
+        help="Number of optimization iterations",
     )
     group.add_argument(
         "--preconditioner",
@@ -476,7 +476,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="preconditioner",
-        help="stochastif reconfiguration",
+        help="Use stochastic reconfiguration preconditioner (True) or not (False)",
     )
     group.add_argument(
         "--sgd",
@@ -484,7 +484,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="sgd",
-        help="stochastif gradient descent",
+        help="Use stochastic gradient descent optimizer (True) or not (False)",
     )
     group.add_argument(
         "--diagshift",
@@ -492,7 +492,7 @@ def get_parser_mixed():
         type=float,
         default=0.01,
         dest="diag_shift",
-        help="diag_shift in the stochastic reconfiguration",
+        help="Diagonal shift value in the stochastic reconfiguration",
     )
     group.add_argument(
         "--use_scheduler",
@@ -500,7 +500,7 @@ def get_parser_mixed():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="use_scheduler",
-        help="use scheduler for adjusting learning rate",
+        help="Use learning rate scheduler (True) or not (False)",
     )
 
     return parser
@@ -511,7 +511,7 @@ def get_parser_pure():
     ### Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
-    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="system size")
+    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="System size (default: 10)")
     group.add_argument(
         "--problem",
         required=False,
@@ -530,7 +530,7 @@ def get_parser_pure():
             "XY2D",
             "CSL2D",
         ],
-        help="problem Hamiltonian",
+        help="Problem Hamiltonian (default: niIsing1D)",
     )
     group.add_argument(
         "--h",
@@ -538,7 +538,7 @@ def get_parser_pure():
         type=float,
         default=1.0,
         dest="h",
-        help="h of the transverse field Ising model",
+        help="Transverse field strength h for the Ising model (default: 1.0)",
     )
     group.add_argument(
         "--J",
@@ -546,7 +546,7 @@ def get_parser_pure():
         type=float,
         default=1.0,
         dest="J",
-        help="J of Ising model",
+        help="Coupling constant J for the Ising model (default: 1.0)",
     )
     group.add_argument(
         "--hx",
@@ -554,7 +554,7 @@ def get_parser_pure():
         type=float,
         default=-1.05,
         dest="hx",
-        help="hx of the non-integrable Ising model",
+        help="hx for the non-integrable Ising model (default: -1.05)",
     )
     group.add_argument(
         "--hz",
@@ -562,7 +562,7 @@ def get_parser_pure():
         type=float,
         default=0.5,
         dest="hz",
-        help="hz of the non-integrable Ising model",
+        help="hz for the non-integrable Ising model (default: 0.5)",
     )
     group.add_argument(
         "--signrule",
@@ -570,7 +570,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="sign_rule",
-        help="sign rule",
+        help="Enable sign rule (True) or not (False, default)",
     )
     group.add_argument(
         "--totalsz",
@@ -578,7 +578,7 @@ def get_parser_pure():
         type=lambda x: float(x),
         default=None,
         dest="total_sz",
-        help="constraint totalsz = 0 (0) or not (None)",
+        help="Constraint on total Sz: 0 (0) or no constraint (None, default)",
     )
     group.add_argument(
         "--pbc",
@@ -586,7 +586,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="pbc",
-        help="pbc(true) or obc(false)",
+        help="Periodic boundary conditions (True) or open boundary conditions (False, default)",
     )
 
     ### Variational state parameters
@@ -597,14 +597,14 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="sym",
-        help="symmetric variational state",
+        help="Symmetric variational state (True) or not (False, default)",
     )
     group.add_argument(
         "--dtype",
         type=str,
         default="float64",
         choices=["float32", "float64", "complex64", "complex128"],
-        help="parameter data type",
+        help="Parameter data type (default: float64)",
     )
     group.add_argument(
         "--filename",
@@ -612,19 +612,19 @@ def get_parser_pure():
         type=str,
         default=None,
         dest="filename_loadfrom",
-        help="load from file",
+        help="Load variational state from file (default: None)",
     )
 
     ### Variational state model parameters
-    subparsers = parser.add_subparsers(help="variational state model parameters", dest="model", required=True)
-    sp_eps = subparsers.add_parser("EPS", help="EPS parameters")
+    subparsers = parser.add_subparsers(help="Variational state model parameters", dest="model", required=True)
+    sp_eps = subparsers.add_parser("EPS", help="Entangled Plaquette States (EPS) parameters")
     sp_eps.add_argument(
         "--width",
         required=False,
         type=int,
         default=3,
         dest="width",
-        help="width of EPS",
+        help="Width of the EPS lattice",
     )
     sp_eps.add_argument(
         "--strides",
@@ -632,7 +632,7 @@ def get_parser_pure():
         type=int,
         default=1,
         dest="strides",
-        help="strides of EPS",
+        help="Strides of the EPS lattice",
     )
     sp_eps.add_argument(
         "--dilation",
@@ -640,17 +640,17 @@ def get_parser_pure():
         type=int,
         default=1,
         dest="dilation",
-        help="dilation of EPS",
+        help="Dilation of the EPS lattice",
     )
 
-    sp_rbm = subparsers.add_parser("RBM", help="RBM parameters")
+    sp_rbm = subparsers.add_parser("RBM", help="Restricted Boltzmann Machine (RBM) parameters")
     sp_rbm.add_argument(
         "--alpha_rbm",
         required=False,
         type=float,
         default=1.0,
         dest="alpha_rbm",
-        help="alpha of RBM",
+        help="Alpha parameter of the RBM",
     )
     sp_rbm.add_argument(
         "--vb",
@@ -658,7 +658,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="use_visible_bias",
-        help="use visible bias (true) or not (false)",
+        help="Use visible bias (true) or not (false)",
     )
     sp_rbm.add_argument(
         "--hb",
@@ -666,27 +666,27 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="use_hidden_bias",
-        help="use hidden bias (true) or not (false)",
+        help="Use hidden bias (true) or not (false)",
     )
 
-    sp_mps = subparsers.add_parser("MPS", help="MPS parameters")
+    sp_mps = subparsers.add_parser("MPS", help="Matrix Product States (MPS) parameters")
     sp_mps.add_argument(
         "--bond_dim_mps",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_mps",
-        help="bond_dim of MPS",
+        help="Bond dimension of the MPS",
     )
 
-    sp_snakesbs = subparsers.add_parser("SnakeSBS", help="SnakeSBS parameters")
+    sp_snakesbs = subparsers.add_parser("SnakeSBS", help="Snake String-Bond States (SnakeSBS) parameters")
     sp_snakesbs.add_argument(
         "--bond_dim_snakesbs",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_snakesbs",
-        help="bond_dim of SnakeSBS",
+        help="Bond dimension of the SnakeSBS",
     )
     sp_snakesbs.add_argument(
         "--num_strings_snakesbs",
@@ -694,17 +694,17 @@ def get_parser_pure():
         type=int,
         default=4,
         dest="num_strings_snakesbs",
-        help="number of strings in SnakeSBS",
+        help="Number of strings in the SnakeSBS",
     )
 
-    sp_sbs = subparsers.add_parser("SBS", help="SBS parameters")
+    sp_sbs = subparsers.add_parser("SBS", help="String-Bond States (SBS) parameters")
     sp_sbs.add_argument(
         "--bond_dim_sbs",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_sbs",
-        help="bond_dim of sbs",
+        help="Bond dimension of the SBS",
     )
     sp_sbs.add_argument(
         "--num_strings_sbs",
@@ -712,17 +712,17 @@ def get_parser_pure():
         type=int,
         default=3,
         dest="num_strings_sbs",
-        help="number of strings in SBS",
+        help="Number of strings in the SBS",
     )
 
-    sp_sbs_diag = subparsers.add_parser("SBSDiag", help="SBSDiag parameters")
+    sp_sbs_diag = subparsers.add_parser("SBSDiag", help="Diagonal String-Bond States (SBSDiag) parameters")
     sp_sbs_diag.add_argument(
         "--bond_dim_sbs_diag",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_sbs_diag",
-        help="bond_dim of sbs_diag",
+        help="Bond dimension of the SBSDiag",
     )
     sp_sbs_diag.add_argument(
         "--num_strings_sbs_diag",
@@ -730,7 +730,7 @@ def get_parser_pure():
         type=int,
         default=3,
         dest="num_strings_sbs_diag",
-        help="number of strings in SBS",
+        help="Number of strings in the SBSDiag",
     )
 
     sp_jastrow = subparsers.add_parser("Jastrow", help="Jastrow parameters")
@@ -743,7 +743,7 @@ def get_parser_pure():
         type=int,
         default=4096,
         dest="n_samples",
-        help="number of samples",
+        help="Number of samples to be generated",
     )
     group.add_argument(
         "--nchains",
@@ -751,7 +751,7 @@ def get_parser_pure():
         type=int,
         default=8,
         dest="n_chains",
-        help="number of chains per rank",
+        help="Number of Markov chains per rank",
     )
 
     group.add_argument(
@@ -760,7 +760,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="custom_sampler",
-        help="customized MetropolosLocal sampler",
+        help="Use customized MetropolisLocal sampler",
     )
     group.add_argument(
         "--exchange_sampler",
@@ -768,7 +768,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="exchange_sampler",
-        help="MetropolosExchange sampler",
+        help="Use MetropolisExchange sampler",
     )
     group.add_argument(
         "--ham_sampler",
@@ -776,7 +776,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="ham_sampler",
-        help="MetropolosHamiltonian sampler",
+        help="Use MetropolisHamiltonian sampler",
     )
     group.add_argument(
         "--exact_sampler",
@@ -784,7 +784,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="exact_sampler",
-        help="Exact sampler",
+        help="Use Exact sampler",
     )
     group.add_argument(
         "--twolocal_diagsampler",
@@ -792,7 +792,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="twolocal_diagsampler",
-        help="Using two local diagnoal sampler",
+        help="Use two local diagonal sampler",
     )
 
     ## VQS parameters
@@ -803,7 +803,7 @@ def get_parser_pure():
         type=int,
         default=None,
         dest="chunk_size",
-        help="chunk_size",
+        help="Size of the chunks for parallel processing",
     )
     group.add_argument(
         "--cpu",
@@ -811,7 +811,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="cpu",
-        help="cpu(true) or gpu(false)",
+        help="Use CPU (true) or GPU (false) for computation",
     )
 
     ## Optimizer parameters
@@ -822,7 +822,7 @@ def get_parser_pure():
         type=float,
         default=0.03,
         dest="lr",
-        help="learning rate",
+        help="Learning rate for the optimizer",
     )
     group.add_argument(
         "--niters",
@@ -830,7 +830,7 @@ def get_parser_pure():
         type=int,
         default=5,
         dest="n_iters",
-        help="Number of iterations",
+        help="Number of optimization iterations",
     )
     group.add_argument(
         "--preconditioner",
@@ -838,7 +838,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=True,
         dest="preconditioner",
-        help="stochastif reconfiguration",
+        help="Use stochastic reconfiguration preconditioner",
     )
     group.add_argument(
         "--sgd",
@@ -846,7 +846,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="sgd",
-        help="stochastif gradient descent",
+        help="Use stochastic gradient descent optimizer",
     )
     group.add_argument(
         "--diagshift",
@@ -854,7 +854,7 @@ def get_parser_pure():
         type=float,
         default=0.01,
         dest="diag_shift",
-        help="diag_shift in the stochastic reconfiguration",
+        help="Diagonal shift in the stochastic reconfiguration",
     )
     group.add_argument(
         "--use_scheduler",
@@ -862,7 +862,7 @@ def get_parser_pure():
         type=lambda x: (str(x).lower() == "true"),
         default=False,
         dest="use_scheduler",
-        help="use scheduler for adjusting learning rate",
+        help="Use scheduler for adjusting the learning rate",
     )
 
     return parser

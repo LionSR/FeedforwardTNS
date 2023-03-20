@@ -395,9 +395,11 @@ def get_mixed_task_name(args):
         print("## Mode: FreeEnergy(Beta) minimization")
         if args.hundredbeta > 0:
             args.multiplier = args.hundredbeta / 100.0
+            task_name = f"BETA{args.multiplier:.2f}"
         else:
             args.multiplier = args.tenbeta / 10.0
-        task_name = f"BETA{args.multiplier}"
+            task_name = f"BETA{args.multiplier:.1f}"
+        # task_name = f"BETA{args.multiplier}"
     elif args.lamda_mode:
         print("## Mode: FreeEnergy(LAMDA) minimization")
         args.multiplier = args.lamda
