@@ -12,7 +12,6 @@ if args.cpu:
 else:
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
     from mpi4py import MPI
-
     rank = MPI.COMM_WORLD.Get_rank()
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print(f"Using GPU (rank {rank})")

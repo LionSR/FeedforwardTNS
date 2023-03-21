@@ -105,9 +105,9 @@ class VMC_Renyi(AbstractVariationalDriver):
         self._monitor_entropy = monitor_entropy
 
         minimized_quantity_name = (
-            "FreeEnergy(Beta)"
+            "FreeEnergy"
             if self._monitor_free_energy
-            else "FreeEnergy(Lambda)"
+            else "FreeEnergy"
             if self._monitor_finite_energy
             else "Entropy"
             if self._entropy_mode
@@ -240,4 +240,5 @@ class VMC_Renyi(AbstractVariationalDriver):
         Returns:
             Nothing. The log dictionary should be modified in place.
         """
-        log_dict["Entropy"] = self._entropy_stats
+        if self._monitor_entropy or self._monitor_free_energy or self._monitor_finite_energy:
+            log_dict["Entropy"] = self._entropy_stats

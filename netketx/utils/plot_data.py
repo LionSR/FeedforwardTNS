@@ -130,9 +130,7 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
     alpha = 0.7
 
     data_specs = [
-        (0, 0, data["FreeEnergy(Beta)"]["iters"], data["FreeEnergy(Beta)"]["value"] / N),
-        (1, 0, data["Entropy"]["iters"], data["Entropy"]["Mean"] / N),
-        (2, 0, data["Energy"]["iters"], data["Energy"]["Mean"]["real"] / N),
+        (0, 0, data["Energy"]["iters"], data["Energy"]["Mean"]["real"] / N),
         (0, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
         (0, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"]["real"] / N),
         (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
@@ -140,22 +138,29 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
     ]
 
     format_specs = [
-        (0, 0, "black", r"$\beta F(\rho)/N$", None),
-        (1, 0, "orange", r"$S(\rho)/N$", None),
-        (2, 0, "blue", r"$\langle H \rangle/N$", None),
+        (0, 0, "blue", r"$\langle H \rangle/N$", None),
         (0, 1, "red", r"Observables", "$m_x/N$"),
         (0, 1, "green", r"Observables", "$m_z/N$"),
         (2, 1, "purple", r"Acceptance ratios", "$\\rho_{ss'}$"),
         (2, 1, "brown", r"Acceptance ratios", "$\\rho_s$"),
     ]
 
-    for (row, col, x, y), (_, _, color, ylabel, label) in zip(data_specs, format_specs):
-        ax = axs[row, col]
-        ax.plot(x, y, color=color, alpha=alpha, linestyle="-", label=label)
-        ax.set_ylabel(ylabel)
-        ax.set_xlabel("Iterations")
-        if label:
-            ax.legend(loc="best")
+    if "FreeEnergy" in data:
+        data_specs.extend([(1, 0, data["FreeEnergy"]["iters"], data["FreeEnergy"]["value"] / N)])
+        format_specs.extend([(1, 0, "black", r"$\beta F(\rho)/N$", None)])
+    if "Entropy" in data:
+        data_specs.extend([(2, 0, data["Entropy"]["iters"], data["Entropy"]["Mean"] / N)])
+        format_specs.extend([(2, 0, "orange", r"$S(\rho)/N$", None)])
+
+    for data_spec, (_, _, color, ylabel, label) in zip(data_specs, format_specs):
+        if data_spec:
+            (row, col, x, y) = data_spec
+            ax = axs[row, col]
+            ax.plot(x, y, color=color, alpha=alpha, label=label)
+            ax.set_ylabel(ylabel)
+            ax.set_xlabel("Iterations")
+            if label:
+                ax.legend(loc="best")    
 
     # Process the specific case for the subplot at position (1, 1) separately
     ax = axs[1, 1]
@@ -181,9 +186,20 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
     plots = [
         (data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
         (data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
-        (data_vqs["FreeEnergy(Beta)"]["value"] / N, None),
-        (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N),
     ]
+    exact_plots = [
+        (data_exact["energy"] / N_exact, Egs_exact / N),
+        (data_exact["mx"] / N_exact, None),
+    ]
+
+    if "FreeEnergy" in data_vqs:
+        plots.append((data_vqs["FreeEnergy"]["value"] / N, None))
+        exact_plots.append((data_exact["freeEnergy"] / N_exact, None))
+
+    if "Entropy" in data_vqs:
+        plots.append((data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N))
+        exact_plots.append((data_exact["entropy"] / N_exact, None))
+
 
     exact_plots = [
         (data_exact["energy"] / N_exact, Egs_exact / N),
@@ -193,12 +209,12 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
     ]
 
     color_maps = [cm.Blues, cm.Greens, cm.Greys, cm.Oranges]
-    # color_maps = [cm.Blues, cm.Reds, cm.Greys, cm.Oranges]
 
     for idx, ax in enumerate(axs.flatten()):
-        ax.errorbar(
-            data_vqs["beta"], plots[idx][0], yerr=plots[idx][1], color=color_maps[idx](0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name
-        )
+        if plots[idx][0] is not None and plots[idx][1] is not None:
+            ax.errorbar(
+                data_vqs["beta"], plots[idx][0], yerr=plots[idx][1], color=color_maps[idx](0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name
+            )
 
         if data_exact:
             ax.plot(data_exact["beta"], exact_plots[idx][0], color=color_maps[idx](0.8), linestyle="-", label=f"ED($N$={N_exact})")
@@ -211,8 +227,8 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         ax.set_xlabel(x_labels[idx])
 
         if idx == 2:
-            min_free_energy = np.min(data_vqs["FreeEnergy(Beta)"]["value"])
-            max_free_energy = np.max(data_vqs["FreeEnergy(Beta)"]["value"])
+            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
+            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
             ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
         if idx == 3:
@@ -245,7 +261,7 @@ def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_st
             plots = [
                 (data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
                 (data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
-                (data_vqs["FreeEnergy(Beta)"]["value"] / N, None),
+                (data_vqs["FreeEnergy"]["value"] / N, None),
                 (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N),
             ]
 
@@ -277,8 +293,8 @@ def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_st
         ax.set_xlabel(x_labels[idx])
 
         if idx == 2:
-            min_free_energy = min(np.min(data_vqs["FreeEnergy(Beta)"]["value"]) for data_vqs in data_vqs_args)
-            max_free_energy = max(np.max(data_vqs["FreeEnergy(Beta)"]["value"]) for data_vqs in data_vqs_args)
+            min_free_energy = min(np.min(data_vqs["FreeEnergy"]["value"]) for data_vqs in data_vqs_args)
+            max_free_energy = max(np.max(data_vqs["FreeEnergy"]["value"]) for data_vqs in data_vqs_args)
             ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
         if idx == 3:
