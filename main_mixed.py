@@ -47,10 +47,10 @@ print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 # args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 args.n_chains_per_rank = args.n_chains
 dtype_mapping = {
-    "complex64": np.complex64,
-    "complex128": np.complex128,
-    "float64": np.float64,
-    "float32": np.float32,
+    "complex64": jnp.complex64,
+    "complex128": jnp.complex128,
+    "float64": jnp.float64,
+    "float32": jnp.float32,
 }
 args.dtype = dtype_mapping.get(args.dtype, args.dtype)
 
