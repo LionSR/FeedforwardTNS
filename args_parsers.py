@@ -101,6 +101,14 @@ def get_parser_mixed():
         dest="pbc",
         help="Use periodic boundary conditions (True) or open boundary conditions (False)",
     )
+    group.add_argument(
+        "--obs_fast",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="obs_fast",
+        help="Use fast observable (True) or slow observable (False)",
+    )
 
     ### Variational state parameters
     group = parser.add_argument_group("variational state generic parameters")

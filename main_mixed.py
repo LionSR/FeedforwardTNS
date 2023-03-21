@@ -80,7 +80,7 @@ print(f"Hilbert space: {hi}")
 
 ## Observables
 print("\n\n### Observables:")
-obs = get_obs(problem, ham, hi, lattice)
+obs = get_obs(problem, ham, hi, lattice, args.obs_fast)
 print(obs.keys())
 
 ## Sampler
@@ -189,18 +189,28 @@ print(f"\n\n## The filename is {filename}")
 fullfilename = f"Data/{filename}"
 ensure_dir(fullfilename)
 
+
+if os.path.exists(fullfilename):
+    with open(f'{fullfilename}.mpack', 'rb') as file:
+        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
+        print("File already exists, continuing from there")
+        filename = f"{filename}continue"
+else:
+    print("File does not exist")
+
+if args.filename_loadfrom is not None:
+    with open(f'{args.filename_loadfrom}.mpack', 'rb') as file:
+        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
+        print(f"Loading from file: {args.filename_loadfrom}")
+
 print("\n\n## Optimization started\n")
 start = time.time()
-
-# log = nk.logging.RuntimeLog()
-# gs.run(n_iters, out=log, obs=obs)
 
 gs.run(
     args.n_iters,
     out=fullfilename,
     obs=obs,
     callback=nkx.callbacks.MonitorAcceptanceRatioMixed,
-    # callback=nk.callbacks.InvalidLossStopping(patience=10),
 )
 end = time.time()
 

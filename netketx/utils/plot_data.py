@@ -187,18 +187,11 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         (data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
         (data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
     ]
-    exact_plots = [
-        (data_exact["energy"] / N_exact, Egs_exact / N),
-        (data_exact["mx"] / N_exact, None),
-    ]
-
     if "FreeEnergy" in data_vqs:
         plots.append((data_vqs["FreeEnergy"]["value"] / N, None))
-        exact_plots.append((data_exact["freeEnergy"] / N_exact, None))
 
     if "Entropy" in data_vqs:
         plots.append((data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N))
-        exact_plots.append((data_exact["entropy"] / N_exact, None))
 
 
     exact_plots = [
@@ -261,9 +254,13 @@ def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_st
             plots = [
                 (data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
                 (data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
-                (data_vqs["FreeEnergy"]["value"] / N, None),
-                (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N),
             ]
+
+            if "FreeEnergy" in data_vqs:
+                plots.append((data_vqs["FreeEnergy"]["value"] / N, None))
+
+            if "Entropy" in data_vqs:
+                plots.append((data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N))
 
             color = color_maps[idx](0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of the colormap
             ax.errorbar(
