@@ -17,6 +17,9 @@ else:
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print(f"Using GPU (rank {rank})")
 
+import jax
+key = jax.random.PRNGKey(0)
+
 import netket as nk
 import netketx as nkx
 
@@ -111,7 +114,7 @@ vs = nk.vqs.MCState(
     model=ma,
     n_samples=args.n_samples,
     n_discard_per_chain=n_discard_per_chain,
-    chunk_size=args.chunk_size,
+    # chunk_size=args.chunk_size,
 )
 
 print("Vqs:\n", vs)

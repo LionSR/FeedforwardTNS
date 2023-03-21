@@ -16,6 +16,9 @@ else:
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print("Using GPU")
 
+import jax
+key = jax.random.PRNGKey(0)
+
 import netket as nk
 import netketx as nkx
 
