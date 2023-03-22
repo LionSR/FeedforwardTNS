@@ -125,32 +125,39 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
 
 
 def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
-    fig, axs = plt.subplots(3, 2, figsize=(9, 8))
-    fig.suptitle(title_str)
     alpha = 0.7
 
+    has_free_energy = "FreeEnergy" in data
+    has_entropy = "Entropy" in data
+
     data_specs = [
-        (0, 0, data["Energy"]["iters"], data["Energy"]["Mean"]["real"] / N),
-        (0, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
-        (0, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"]["real"] / N),
-        (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
-        (2, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
+        (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"]["real"] / N),
+        (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
+        (1, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"]["real"] / N),
+        (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
+        (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
     ]
 
     format_specs = [
-        (0, 0, "blue", r"$\langle H \rangle/N$", None),
-        (0, 1, "red", r"Observables", "$m_x/N$"),
-        (0, 1, "green", r"Observables", "$m_z/N$"),
-        (2, 1, "purple", r"Acceptance ratios", "$\\rho_{ss'}$"),
-        (2, 1, "brown", r"Acceptance ratios", "$\\rho_s$"),
+        (1, 0, "blue", r"$\langle H \rangle/N$", None),
+        (1, 1, "red", r"Observables", "$m_x/N$"),
+        (1, 1, "green", r"Observables", "$m_z/N$"),
+        (0, 1, "purple", r"Acceptance ratios", "$\\rho_{ss'}$"),
+        (0, 1, "brown", r"Acceptance ratios", "$\\rho_s$"),
     ]
 
-    if "FreeEnergy" in data:
-        data_specs.extend([(1, 0, data["FreeEnergy"]["iters"], data["FreeEnergy"]["value"] / N)])
-        format_specs.extend([(1, 0, "black", r"$\beta F(\rho)/N$", None)])
-    if "Entropy" in data:
-        data_specs.extend([(2, 0, data["Entropy"]["iters"], data["Entropy"]["Mean"] / N)])
-        format_specs.extend([(2, 0, "orange", r"$S(\rho)/N$", None)])
+    if has_free_energy:
+        data_specs.extend([(2, 0, data["FreeEnergy"]["iters"], data["FreeEnergy"]["value"] / N)])
+        format_specs.extend([(2, 0, "black", r"$\beta F(\rho)/N$", None)])
+    if has_entropy:
+        data_specs.extend([(2, 1, data["Entropy"]["iters"], data["Entropy"]["Mean"] / N)])
+        format_specs.extend([(2, 1, "orange", r"$S(\rho)/N$", None)])
+
+    if has_free_energy and has_entropy:
+        fig, axs = plt.subplots(3, 2, figsize=(9, 8))
+    else:
+        fig, axs = plt.subplots(2, 2, figsize=(9, 6), squeeze=False)
+    fig.suptitle(title_str)
 
     for data_spec, (_, _, color, ylabel, label) in zip(data_specs, format_specs):
         if data_spec:
@@ -163,7 +170,7 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
                 ax.legend(loc="best")    
 
     # Process the specific case for the subplot at position (1, 1) separately
-    ax = axs[1, 1]
+    ax = axs[0, 0]
     ax.plot(data["Energy"]["iters"], data["Energy"]["R_hat"], color="grey", marker="s", markersize=1, alpha=alpha, linestyle="None", label=None)
     ax.set_ylabel(r"$R_{hat}$")
     ax.set_xlabel("Iterations")
@@ -178,62 +185,70 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
     N_exact = data_exact["N"]
     vqs_name = data_vqs["name"]
 
-    fig, axs = plt.subplots(2, 2, figsize=(10, 6))
+    has_free_energy = "FreeEnergy" in data_vqs
+    has_entropy = "Entropy" in data_vqs
+
+    if has_free_energy or has_entropy:
+        fig, axs = plt.subplots(2, 2, figsize=(10, 6))
+    else:
+        fig, axs = plt.subplots(1, 2, figsize=(10, 3.75), squeeze=False)
+
     fig.suptitle(f"{title_str}")
-    sub_titles = [r"$\langle H \rangle/N$", r"$\langle O \rangle/N$", r"$\beta F(\rho)/N$", r"$S(\rho)/N$"]
-    x_labels = [r"$\beta_R$", None, r"$\beta_R$", None]
+    sub_titles = [r"$\langle H \rangle/N$", r"$\beta F(\rho)/N$", r"$\langle O \rangle/N$", r"$S(\rho)/N$"]
+    x_labels = [r"$\beta_R$", r"$\beta_R$", r"$\beta_R$", r"$\beta_R$"]
 
-    plots = [
-        (data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
-        (data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
+    data_specs = [
+        (0, 0, data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
+        (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
+        (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N),
     ]
-    if "FreeEnergy" in data_vqs:
-        plots.append((data_vqs["FreeEnergy"]["value"] / N, None))
 
-    if "Entropy" in data_vqs:
-        plots.append((data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N))
+    if has_free_energy:
+        data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None))
 
+    if has_entropy:
+        data_specs.append((1, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N))
 
     exact_plots = [
         (data_exact["energy"] / N_exact, Egs_exact / N),
         (data_exact["mx"] / N_exact, None),
+        (data_exact["mz"] / N_exact, None),
         (data_exact["freeEnergy"] / N_exact, None),
         (data_exact["entropy"] / N_exact, None),
     ]
 
     color_maps = [cm.Blues, cm.Greens, cm.Greys, cm.Oranges]
 
-    for idx, ax in enumerate(axs.flatten()):
-        if plots[idx][0] is not None and plots[idx][1] is not None:
+    for idx, (row, col, y, yerr) in enumerate(data_specs):
+        ax = axs[row, col]
+        if y is not None and yerr is not None:
             ax.errorbar(
-                data_vqs["beta"], plots[idx][0], yerr=plots[idx][1], color=color_maps[idx](0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name
+                data_vqs["beta"], y, yerr=yerr, color=color_maps[idx](0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name
             )
-
         if data_exact:
             ax.plot(data_exact["beta"], exact_plots[idx][0], color=color_maps[idx](0.8), linestyle="-", label=f"ED($N$={N_exact})")
-
+        
         if exact_plots[idx][1] is not None:
-            ax.axhline(y=exact_plots[idx][1], xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
-
+            ax.axhline(y=exact_plots[idx][1], xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N_exact})")
+        
         ax.set_xlim([0, np.max(data_vqs["beta"])])
         ax.set_ylabel(sub_titles[idx])
         ax.set_xlabel(x_labels[idx])
+        ax.legend(loc='best')
 
-        if idx == 2:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
-            ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
+    if has_free_energy:
+        min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
+        max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+        ax[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
-        if idx == 3:
-            ax.axhline(
-                y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
-            )
-            ax.set_ylim([0, np.log(2) + 0.1])
+    if has_entropy:
+        ax.axhline(y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$")
+        ax[1, 1].set_ylim([0, np.log(2) + 0.1])
 
-    ax.legend()
     fig.tight_layout()
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+
 
 
 def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_str=None, filename_saveto=None):
