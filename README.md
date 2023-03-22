@@ -30,7 +30,7 @@ And deep architectures:
 ## Installation
 To install the required dependencies, run the following command:
 ```
-pip install -r requirements.txt
+pip install -e .
 ```
 
 <a name="usage"></a>
