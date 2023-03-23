@@ -153,13 +153,14 @@ for i in range(2):
 
 print("\n### Initial expectation values")
 print(f"energy={energy}")
-print(f"entropy={entropy}, purity={purity}")
-if args.beta_mode:
-    free_energy = args.multiplier * energy.mean - entropy.mean
-    print(f"FreeEnergy(Beta): {free_energy}")
-elif args.lamda_mode:
-    free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
-    print(f"FreeEnergy(Lamda): {free_energy}")
+if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+    print(f"entropy={entropy}, purity={purity}")
+    if args.beta_mode:
+        free_energy = args.multiplier * energy.mean - entropy.mean
+        print(f"FreeEnergy(Beta): {free_energy}")
+    elif args.lamda_mode:
+        free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+        print(f"FreeEnergy(Lamda): {free_energy}")
 
 
 ## Driver
@@ -225,11 +226,10 @@ print(f"energy={energy}")
 if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
     entropy, purity = vs.entropy_sample()
     print(f"entropy={entropy}, purity={purity}")
-
-
-if args.beta_mode and args.monitor_free_energy:
-    free_energy = args.multiplier * energy.mean - entropy.mean
-    print(f"FreeEnergy(Beta): {free_energy}")
-elif args.lamda_mode and args.monitor_finite_energy:
-    free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
-    print(f"FreeEnergy(Lamda): {free_energy}")
+    
+    if args.beta_mode and args.monitor_free_energy:
+        free_energy = args.multiplier * energy.mean - entropy.mean
+        print(f"FreeEnergy(Beta): {free_energy}")
+    elif args.lamda_mode and args.monitor_finite_energy:
+        free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+        print(f"FreeEnergy(Lamda): {free_energy}")
