@@ -135,8 +135,9 @@ print("\n### Time it")
 for i in range(2):
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
-    with report_time("vs.entropy_sample()"):
-        entropy, purity = vs.entropy_sample()
+    if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+        with report_time("vs.entropy_sample()"):
+            entropy, purity = vs.entropy_sample()
     with report_time("vs.expect_and_grad_operator(ham)"):
         _, grad_ham = vs.expect_and_grad_operator(ham)
     with report_time("vs.entropy_grad()"):
@@ -220,13 +221,15 @@ print("\n## After the optimization")
 
 print("\n### Final expectation values")
 energy = vs.expect(ham)
-entropy, purity = vs.entropy_sample()
-
 print(f"energy={energy}")
-print(f"entropy={entropy}, purity={purity}")
-if args.beta_mode:
+if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+    entropy, purity = vs.entropy_sample()
+    print(f"entropy={entropy}, purity={purity}")
+
+
+if args.beta_mode and args.monitor_free_energy:
     free_energy = args.multiplier * energy.mean - entropy.mean
     print(f"FreeEnergy(Beta): {free_energy}")
-elif args.lamda_mode:
+elif args.lamda_mode and args.monitor_finite_energy:
     free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
     print(f"FreeEnergy(Lamda): {free_energy}")
