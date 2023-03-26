@@ -118,11 +118,12 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False):
 
     return obs
 
-import numpy as np
+import jax.numpy as jnp
 def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     sa_diag = None
     N = lattice.n_nodes
-    sa_dtype = np.int8
+    sa_dtype = jnp.int8
+    # sa_dtype = jnp.float32
 
     if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler for mixed sampler")
@@ -180,7 +181,8 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
 
 
 def get_sampler_pure(hi, lattice, args, ham=None):
-    sa_dtype = np.int8
+    sa_dtype = jnp.int8
+    # sa_dtype = jnp.float32
 
     N = lattice.n_nodes
     if args.exchange_sampler and N % 2 == 0:
