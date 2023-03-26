@@ -131,8 +131,16 @@ print("Diagonal vqs:\n", vs.diagonal)
 
 print("\n\n## Before the optimization")
 
+
+
 print("\n### Time it")
 for i in range(2):
+    with report_time("vs.sample()"):
+        vs.sample()
+        vs.samples.block_until_ready()
+    with report_time("vs.sample_diag()"):
+        vs.diagonal.sample()
+        vs.diagonal.samples.block_until_ready()
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
     if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
