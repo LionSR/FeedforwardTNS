@@ -129,7 +129,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         print("Using Exchange sampler for mixed sampler")
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
         sa = nk.sampler.MetropolisSampler(hi_hi, nkx.sampler.rules.CustomExchangeRule(graph=sa_graph, d_max=2), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
-        sa_diag = nk.sampler.MetropolisExchange(hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank, d_max=2, machine_pow=1, dtype=sa_dtype)
+        sa_diag = nk.sampler.MetropolisExchange(hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank_diag, d_max=2, machine_pow=1, dtype=sa_dtype)
         sa_name = "CustomEx"
         sa_diag_name = "DiagEx"
     elif args.custom_sampler:
@@ -138,10 +138,10 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_name = "CustomLocal"
         if args.twolocal_diagsampler:
             print("Using customized two local diag sampler for mixed sampler")
-            sa_diag = nk.sampler.MetropolisSampler(hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=args.n_chains_per_rank, machine_pow=1, dtype=sa_dtype)
+            sa_diag = nk.sampler.MetropolisSampler(hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
             sa_diag_name = "DiagTwoLocal"
         else:
-            sa_diag = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1, dtype=sa_dtype)
+            sa_diag = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
             sa_diag_name = "DiagLocal"
     elif args.ham_sampler:
         print("Using Hamiltonian sampler for mixed sampler")
@@ -155,25 +155,26 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
             machine_pow=2,
             dtype=sa_dtype,
         )
-        sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1, dtype=sa_dtype)
+        sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
         sa_name = "Ham"
         sa_diag_name = "DiagHam"
     elif args.exact_sampler:
         print("Using exact sampler for mixed sampler")
         sa = nk.sampler.ExactSampler(hi_hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=2, dtype=sa_dtype)
-        sa_diag = nk.sampler.ExactSampler(hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1, dtype=sa_dtype)
+        sa_diag = nk.sampler.ExactSampler(hi, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
         sa_name = "Exact"
         sa_diag_name = "DiagExact"
     else:
         # default: MetropolisLocal
         print("Using Local sampler for mixed sampler")
         sa = nk.sampler.MetropolisLocal(hi_hi, n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        sa_diag = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
         sa_name = "Local"
         sa_diag_name = "DiagLocal"
 
     if args.ham_diagsampler:
         print("Using Hamiltonian diagsampler for mixed sampler")
-        sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank, machine_pow=1, dtype=sa_dtype)
+        sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
         sa_diag_name = "DiagHam"
 
     sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ns{args.n_samples}nsd{args.n_samples_diag}"

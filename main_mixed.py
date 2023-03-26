@@ -44,8 +44,11 @@ print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 
 
 ## Parser
-# args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 args.n_chains_per_rank = args.n_chains
+if args.n_chains_diag is not None:
+    args.n_chains_per_rank_diag = args.n_chains_diag
+else:
+    args.n_chains_per_rank_diag = args.n_chains_per_rank
 dtype_mapping = {
     "complex64": jnp.complex64,
     "complex128": jnp.complex128,

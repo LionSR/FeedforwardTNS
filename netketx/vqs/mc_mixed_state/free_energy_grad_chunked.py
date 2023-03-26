@@ -17,18 +17,6 @@ from .kernels import local_values_op_op_cost_chunked
 
 from .state import free_energy_and_grad
 
-# fallback to the non-chunked version
-# @free_energy_and_grad.dispatch
-# def free_energy_and_grad_chunked(
-#     vstate: MCMixedState,
-#     operator: DiscreteOperator,
-#     beta: Union[float, int],
-#     chunk_size: int,
-#     *,
-#     mutable: CollectionFilter,
-# ):
-#     return free_energy_and_grad(vstate, operator, beta, None, mutable=mutable)
-
 
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_chunked(

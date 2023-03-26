@@ -17,19 +17,6 @@ from .kernels import local_values_op_op_cost_chunked
 
 from .state import finite_energy_and_grad
 
-# fallback to the non-chunked version
-# @finite_energy_and_grad.dispatch
-# def finite_energy_and_grad_chunked(
-#     vstate: MCMixedState,
-#     operator: DiscreteOperator,
-#     Etarget: Union[float, int],
-#     lamda: Union[float, int],
-#     chunk_size: int,
-#     *,
-#     mutable: CollectionFilter,
-# ):
-#     return finite_energy_and_grad(vstate, operator, Etarget, lamda, None, mutable=mutable)
-
 
 @finite_energy_and_grad.dispatch
 def finite_energy_and_grad_chunked(
@@ -101,14 +88,6 @@ def _finite_energy_and_grad_chunked(
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     σp, mel = local_value_args
-
-    # local_values_vmap = jax.vmap(
-    #     partial(local_values_kernel, logpsi),
-    #     in_axes=(None, 0, 0),
-    #     out_axes=0,
-    # )
-
-    # O_locs = local_values_vmap(parameters, σ, local_value_args)
 
     O_locs = local_values_kernel_chunked(
         model_apply_fun,

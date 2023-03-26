@@ -384,6 +384,14 @@ def get_parser_mixed():
         dest="n_chains",
         help="Number of Markov chains per rank",
     )
+    group.add_argument(
+        "--nchains_diag",
+        required=False,
+        type=int,
+        default=None,
+        dest="n_chains_diag",
+        help="Number of Markov chains per rank",
+    )
 
     group.add_argument(
         "--custom_sampler",
