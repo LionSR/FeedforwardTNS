@@ -142,6 +142,7 @@ def _free_energy_and_grad_chunked(
         raise NotImplementedError
 
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
+    # does the latter two needs to be chunked?
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[0]
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples) / n_samples)[0]
 

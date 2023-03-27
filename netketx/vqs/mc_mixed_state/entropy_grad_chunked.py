@@ -15,16 +15,6 @@ from netket.utils.types import PyTree, Array
 from .state import MCMixedState
 from .state import entropy_grad
 
-# fallback to the non-chunked version
-# @entropy_grad.dispatch
-# def entropy_grad_chunked(
-#     vstate: MCMixedState,
-#     chunk_size: int,
-#     *,
-#     mutable: CollectionFilter,
-# ):
-#     return entropy_grad(vstate, None, mutable=mutable)
-
 
 @entropy_grad.dispatch
 def entropy_grad_chunked(

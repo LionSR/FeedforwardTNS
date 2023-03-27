@@ -11,19 +11,6 @@ from netket.utils.types import PyTree, Array
 from .state import MCMixedState
 from .state import expect_and_grad_operator, expect_and_forces_operator
 
-# @expect_and_grad_operator.dispatch
-# def expect_and_grad_operator_chunked(
-#     vstate: MCMixedState,
-#     operator: DiscreteOperator,
-#     chunk_size: int,
-#     *args,
-#     **kwargs,
-# ):
-#     # return expect_and_grad_operator(vstate, operator, chunk_size, *args, **kwargs)
-
-#     # fallback to the non-chunked version
-#     return expect_and_grad_operator(vstate, operator, None, *args, **kwargs)
-
 
 @expect_and_grad_operator.dispatch
 def expect_and_grad_operator_chunked(
