@@ -12,11 +12,13 @@ if args.cpu:
 else:
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
     from mpi4py import MPI
+
     rank = MPI.COMM_WORLD.Get_rank()
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print("Using GPU")
 
 import jax
+
 key = jax.random.PRNGKey(0)
 
 import netket as nk
@@ -34,7 +36,6 @@ from get_utils import (
     get_sampler_mixed,
     get_model_mixed,
     get_mixed_task_name,
-    ensure_dir,
 )
 from netketx.utils import report_time
 
@@ -111,12 +112,8 @@ print(f"Model: {ma}")
 ## Variational state model
 print("\n\n## Variational State:")
 
-if args.cpu:
-    n_discard_per_chain = args.n_samples // 10
-    n_discard_per_chain_diag = args.n_samples_diag // 10
-else:
-    n_discard_per_chain = 20
-    n_discard_per_chain_diag = 20
+n_discard_per_chain = args.n_samples // 10 if args.cpu else 20
+n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 20
 
 vs = nkx.vqs.MCMixedState(
     sampler=sa,
@@ -132,7 +129,6 @@ print("Offdiagonal vqs:\n", vs)
 print("Diagonal vqs:\n", vs.diagonal)
 
 print("\n\n## Before the optimization")
-
 
 
 print("\n### Time it")
@@ -194,32 +190,30 @@ print(f"gs: {gs}")
 
 
 # filename
-dir_name = f"{ham_name}"
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
-# fullfilename = f"{dir_name}/Data/{filename}"
+if args.continue_niters > 0:
+    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
+    filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
+    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
 fullfilename = f"Data/{filename}"
-ensure_dir(fullfilename)
-
-
-if os.path.exists(fullfilename):
-    with open(f'{fullfilename}.mpack', 'rb') as file:
-        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
-        print("File already exists, continuing from there")
-        filename = f"{filename}continue"
-else:
-    print("File does not exist")
+nkx.utils.ensure_dir(fullfilename)
 
 if args.filename_loadfrom is not None:
-    with open(f'{args.filename_loadfrom}.mpack', 'rb') as file:
+    with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
         print(f"Loading from file: {args.filename_loadfrom}")
 
 print("\n\n## Optimization started\n")
-start = time.time()
 
+
+niters = args.niters
+if args.continue_niters > 0:
+    niters = args.continue_niters
+
+start = time.time()
 gs.run(
-    args.n_iters,
+    niters,
     out=fullfilename,
     obs=obs,
     callback=nkx.callbacks.MonitorAcceptanceRatioMixed,
@@ -236,7 +230,7 @@ print(f"energy={energy}")
 if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
     entropy, purity = vs.entropy_sample()
     print(f"entropy={entropy}, purity={purity}")
-    
+
     if args.beta_mode and args.monitor_free_energy:
         free_energy = args.multiplier * energy.mean - entropy.mean
         print(f"FreeEnergy(Beta): {free_energy}")

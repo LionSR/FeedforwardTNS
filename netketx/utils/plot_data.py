@@ -167,7 +167,7 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
             ax.set_ylabel(ylabel)
             ax.set_xlabel("Iterations")
             if label:
-                ax.legend(loc="best")    
+                ax.legend(loc="best")
 
     # Process the specific case for the subplot at position (1, 1) separately
     ax = axs[0, 0]
@@ -194,12 +194,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         fig, axs = plt.subplots(1, 2, figsize=(10, 3.75), squeeze=False)
 
     fig.suptitle(f"{title_str}")
-    sub_titles = {
-        (0, 0): r"$\langle H \rangle/N$",
-        (0, 1): r"$\langle O \rangle/N$",
-        (1, 0): r"$\beta F(\rho)/N$",
-        (1, 1): r"$S(\rho)/N$"
-    }
+    sub_titles = {(0, 0): r"$\langle H \rangle/N$", (0, 1): r"$\langle O \rangle/N$", (1, 0): r"$\beta F(\rho)/N$", (1, 1): r"$S(\rho)/N$"}
     x_labels = [r"$\beta_R$"] * 4
 
     data_specs = [
@@ -229,23 +224,18 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
             ax = axs[row, col]
             ax.plot(data_exact["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
 
-
     for row, col, y, yerr, y_color in data_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(
-                data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name
-            )
+            ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
 
-        
-        
         ax.set_xlim([0, np.max(data_vqs["beta"])])
         ax.set_ylabel(sub_titles[(row, col)])
         ax.set_xlabel(x_labels[row])
-        ax.legend(loc='best')
+        ax.legend(loc="best")
 
     if Egs_exact is not None:
-        axs[0, 0].axhline(y=Egs_exact/N, xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+        axs[0, 0].axhline(y=Egs_exact / N, xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
 
     if has_free_energy:
         min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
@@ -253,15 +243,14 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
         axs[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
-        axs[1, 1].axhline(y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$")
+        axs[1, 1].axhline(
+            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+        )
         axs[1, 1].set_ylim([0, np.log(2) + 0.1])
 
     fig.tight_layout()
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
-
-
-
 
 
 # def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=None):
@@ -311,10 +300,10 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
 #             )
 #         if data_exact:
 #             ax.plot(data_exact["beta"], exact_plots[idx][0], color=color_maps[idx](0.8), linestyle="-", label=f"ED($N$={N_exact})")
-        
+
 #         if exact_plots[idx][1] is not None:
 #             ax.axhline(y=exact_plots[idx][1], xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N_exact})")
-        
+
 #         ax.set_xlim([0, np.max(data_vqs["beta"])])
 #         ax.set_ylabel(sub_titles[idx])
 #         ax.set_xlabel(x_labels[idx])
@@ -332,7 +321,6 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
 #     fig.tight_layout()
 #     if filename_saveto:
 #         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
-
 
 
 def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_str=None, filename_saveto=None):

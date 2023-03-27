@@ -12,11 +12,13 @@ if args.cpu:
 else:
     os.environ["JAX_PLATFORM_NAME"] = "gpu"
     from mpi4py import MPI
+
     rank = MPI.COMM_WORLD.Get_rank()
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print(f"Using GPU (rank {rank})")
 
 import jax
+
 key = jax.random.PRNGKey(0)
 
 import netket as nk
@@ -29,16 +31,14 @@ import flax
 
 from mpi4py import MPI
 
-
 from get_utils import (
     get_obs,
     get_ham,
     get_optimizer,
     get_sampler_pure,
     get_model_pure,
-    ensure_dir,
 )
-from netketx.utils import report_time
+from netketx.utils import report_time, ensure_dir, load_latest_variational_state
 
 print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 # print(f"{rank} -> {jax.devices()}")
@@ -46,12 +46,12 @@ print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 ## Parser
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 dtype_mapping = {
-    "complex64": np.complex64,
-    "complex128": np.complex128,
-    "float64": np.float64,
-    "float32": np.float32,
-    "float": np.float64,
-    "complex": np.complex128,
+    "complex64": jnp.complex64,
+    "complex128": jnp.complex128,
+    "float64": jnp.float64,
+    "float32": jnp.float32,
+    "float": jnp.float64,
+    "complex": jnp.complex128,
 }
 args.dtype = dtype_mapping.get(args.dtype, args.dtype)
 
@@ -103,10 +103,7 @@ print(f"Model: {ma}")
 ## Variational state model
 print("\n\n## Variational State:")
 
-if args.cpu:
-    n_discard_per_chain = args.n_samples // 10
-else:
-    n_discard_per_chain = 20
+n_discard_per_chain = args.n_samples // 10 if args.cpu else 20
 
 vs = nk.vqs.MCState(
     sampler=sa,
@@ -145,32 +142,29 @@ print(f"gs: {gs}")
 
 
 # filename
-
-dir_name = f"{ham_name}"
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
-# fullfilename = f"{dir_name}/Data/{filename}"
+if args.continue_niters > 0:
+    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
+    filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
+    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
 fullfilename = f"Data/{filename}"
-ensure_dir(fullfilename)
-
-if os.path.exists(fullfilename):
-    with open(f'{fullfilename}.mpack', 'rb') as file:
-        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
-        print("File already exists, continuing from there")
-        filename = f"{filename}continue"
-else:
-    print("File does not exist")
+nkx.utils.ensure_dir(fullfilename)
 
 if args.filename_loadfrom is not None:
-    with open(f'{args.filename_loadfrom}.mpack', 'rb') as file:
+    with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
         print(f"Loading from file: {args.filename_loadfrom}")
 
 print("\n\n## Optimization started\n")
 start = time.time()
 
+niters = args.niters
+if args.continue_niters > 0:
+    niters = args.continue_niters
+
 gs.run(
-    args.n_iters,
+    niters,
     out=fullfilename,
     obs=obs,
     callback=nkx.callbacks.MonitorAcceptanceRatioPure,

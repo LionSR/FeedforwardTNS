@@ -4,6 +4,8 @@ from .plot_logger import plot_logger_energy, plot_logger_renyi
 
 from .eigenvalues import ground_state_energy
 
+from .load_data import ensure_dir, find_matching_file, load_latest_variational_state
+
 from .load_exact import load_from_matlab, get_exact_groundstate
 
 from .plot_data import (

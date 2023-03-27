@@ -118,7 +118,10 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False):
 
     return obs
 
+
 import jax.numpy as jnp
+
+
 def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     sa_diag = None
     N = lattice.n_nodes
@@ -128,8 +131,12 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler for mixed sampler")
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
-        sa = nk.sampler.MetropolisSampler(hi_hi, nkx.sampler.rules.CustomExchangeRule(graph=sa_graph, d_max=2), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
-        sa_diag = nk.sampler.MetropolisExchange(hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank_diag, d_max=2, machine_pow=1, dtype=sa_dtype)
+        sa = nk.sampler.MetropolisSampler(
+            hi_hi, nkx.sampler.rules.CustomExchangeRule(graph=sa_graph, d_max=2), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype
+        )
+        sa_diag = nk.sampler.MetropolisExchange(
+            hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank_diag, d_max=2, machine_pow=1, dtype=sa_dtype
+        )
         sa_name = "CustomEx"
         sa_diag_name = "DiagEx"
     elif args.custom_sampler:
@@ -138,7 +145,9 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_name = "CustomLocal"
         if args.twolocal_diagsampler:
             print("Using customized two local diag sampler for mixed sampler")
-            sa_diag = nk.sampler.MetropolisSampler(hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
+            sa_diag = nk.sampler.MetropolisSampler(
+                hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype
+            )
             sa_diag_name = "DiagTwoLocal"
         else:
             sa_diag = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
@@ -150,7 +159,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         hamham = ham_left - ham_right.H
         sa = nk.sampler.MetropolisHamiltonian(
             hi_hi,
-           hamiltonian=hamham,
+            hamiltonian=hamham,
             n_chains_per_rank=args.n_chains_per_rank,
             machine_pow=2,
             dtype=sa_dtype,
@@ -213,12 +222,12 @@ import optax
 
 def get_optimizer(args):
     if args.use_scheduler:
-        print(f"Using scheduler with {args.n_iters // 2} decay steps")
+        print(f"Using scheduler with {args.niters // 2} decay steps")
         modulus_schedule = optax.warmup_cosine_decay_schedule(
             init_value=args.lr * 0.1,
             peak_value=args.lr,
             warmup_steps=100,
-            decay_steps=args.n_iters // 2,
+            decay_steps=args.niters // 2,
             end_value=args.lr * 0.1,
         )
         lr_schedule = modulus_schedule
@@ -232,18 +241,18 @@ def get_optimizer(args):
         #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
         preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
-        op_name = f"SGDlr{args.lr}SRds{args.diag_shift}niters{args.n_iters}"
+        op_name = f"SGDlr{args.lr}SRds{args.diag_shift}niters{args.niters}"
     else:
         print("Using Adam optimizer")
         op = optax.adam(lr_schedule)
         preconditioner = None
-        op_name = f"Adamlr{args.lr}niters{args.n_iters}"
+        op_name = f"Adamlr{args.lr}niters{args.niters}"
 
     if args.sgd:
         print("Using SGD optimizer")
         op = optax.sgd(lr_schedule)
         preconditioner = None
-        op_name = f"SGDlr{args.lr}niters{args.n_iters}"
+        op_name = f"SGDlr{args.lr}niters{args.niters}"
 
     return op, preconditioner, op_name
 
@@ -397,15 +406,3 @@ def get_mixed_task_name(args):
         task_name = "ENERGY"
 
     return args, task_name
-
-
-import os
-
-
-def ensure_dir(filename):
-    dirname = os.path.dirname(filename)
-    if dirname:
-        try:
-            os.makedirs(dirname)
-        except OSError:
-            pass

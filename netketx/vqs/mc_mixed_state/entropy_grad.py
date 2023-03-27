@@ -32,7 +32,7 @@ def entropy_grad_nochunking(
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    print("σ_shape is=", σ.shape)
+    # print("σ_shape is=", σ.shape)
 
     grads, new_model_state = _entropy_grad_nochunking(
         vstate._apply_fun,

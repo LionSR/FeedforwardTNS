@@ -221,8 +221,6 @@ def get_exact_groundstate(problem, pbc, J, h, N):
             ]
         )
         data_pbc = dict([])
-                
-
 
     data = data_pbc if pbc else data_obc
 
