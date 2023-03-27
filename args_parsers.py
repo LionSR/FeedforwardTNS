@@ -178,6 +178,22 @@ def get_parser_mixed():
         dest="use_ancilla_bias",
         help="Use ancilla bias in NDM (True) or not (False)",
     )
+    sp_ndm.add_argument(
+        "--alpha_ndm_load_from",
+        required=False,
+        type=float,
+        default=1.0,
+        dest="alpha_ndm_load_from",
+        help="Alpha parameter of the NDM to be loaded from a previous run",
+    )
+    sp_ndm.add_argument(
+        "--beta_ndm_load_from",
+        required=False,
+        type=float,
+        default=1.0,
+        dest="beta_ndm_load_from",
+        help="Beta parameter of the NDM  to be loaded from a previous run",
+    )
 
     sp_mpdo = subparsers.add_parser("MPDO", help="Matrix Product Density Operator (MPDO) parameters")
     sp_mpdo.add_argument(
@@ -188,6 +204,16 @@ def get_parser_mixed():
         dest="bond_dim_mpdo",
         help="Bond dimension of the MPDO",
     )
+    sp_mpdo.add_argument(
+        "--bond_dim_mpdo_load_from",
+        required=False,
+        type=int,
+        default=3,
+        dest="bond_dim_mpdo_load_from",
+        help="Bond dimension of the MPDO to load from a previous run",
+    )
+
+
     sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="Snake-shaped String Bond Density Operator (SnakeSBDO) parameters")
     sp_snakesbdo.add_argument(
         "--bond_dim_snakesbdo",
@@ -624,6 +650,14 @@ def get_parser_pure():
         dest="use_hidden_bias",
         help="Use hidden bias (true) or not (false)",
     )
+    sp_rbm.add_argument(
+        "--alpha_rbm_load_from",
+        required=False,
+        type=float,
+        default=1.0,
+        dest="alpha_rbm_load_from",
+        help="Alpha parameter of the RBM to be loaded from file",
+    )
 
     sp_mps = subparsers.add_parser("MPS", help="Matrix Product States (MPS) parameters")
     sp_mps.add_argument(
@@ -633,6 +667,14 @@ def get_parser_pure():
         default=3,
         dest="bond_dim_mps",
         help="Bond dimension of the MPS",
+    )
+    sp_mps.add_argument(
+        "--bond_dim_mps_load_from",
+        required=False,
+        type=int,
+        default=0,
+        dest="bond_dim_mps_load_from",
+        help="Bond dimension of the MPS to be loaded from file",
     )
 
     sp_snakesbs = subparsers.add_parser("SnakeSBS", help="Snake String-Bond States (SnakeSBS) parameters")

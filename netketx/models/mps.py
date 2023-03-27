@@ -53,12 +53,7 @@ class MPSPeriodic(nn.Module):
             self._symperiod = self.symperiod
 
         if L % self._symperiod == 0 and self._symperiod > 0:
-            unit_cell_shape = (
-                self._symperiod,
-                d,
-                D,
-                D,
-            )
+            unit_cell_shape = (self._symperiod, d, D, D)
         else:
             raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
 
