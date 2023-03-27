@@ -34,7 +34,7 @@ class MPSLayer(nn.Module):
         iden_tensors = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], L * d, axis=0)
         iden_tensors = iden_tensors.reshape(x_shape[-2], x_shape[-1], D, D)
 
-        MPS_tensors = self.param("tensor", self.kernel_init, MPS_tensors_shape, self.param_dtype) + iden_tensors
+        MPS_tensors = self.param("tensors", self.kernel_init, MPS_tensors_shape, self.param_dtype) + iden_tensors
 
         def contract_mps(vecs):
             edge = jnp.eye(D, dtype=self.param_dtype)
@@ -71,7 +71,7 @@ class MPSDiagLayer(nn.Module):
         MPSDiag_tensors_shape = (L, d, D)
         iden_tensors = jnp.ones(MPSDiag_tensors_shape, dtype=self.param_dtype)
 
-        MPSDiag_tensors = self.param("tensor", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype) + iden_tensors
+        MPSDiag_tensors = self.param("tensors", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype) + iden_tensors
 
         def contract_tensor_diagonal(vec, tensor):
             return vec @ tensor
@@ -100,11 +100,11 @@ class SBSDiagLayer(nn.Module):
 
         SBSDiag_tensors_shape = (self.features, L, d, D)
 
-        SBSDiag_tensors = self.param("tensor", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
+        SBSDiag_tensors = self.param("tensors", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
 
         # iden_tensors = jnp.ones(SBSDiag_tensors_shape, dtype=self.param_dtype)
         # SBSDiag_tensors = (
-        #     self.param("tensor", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
+        #     self.param("tensors", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
         #     + iden_tensors
         # )
 

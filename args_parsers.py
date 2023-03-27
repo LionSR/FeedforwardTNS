@@ -213,7 +213,6 @@ def get_parser_mixed():
         help="Bond dimension of the MPDO to load from a previous run",
     )
 
-
     sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="Snake-shaped String Bond Density Operator (SnakeSBDO) parameters")
     sp_snakesbdo.add_argument(
         "--bond_dim_snakesbdo",

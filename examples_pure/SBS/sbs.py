@@ -36,7 +36,7 @@ class SBSDiag(nn.Module):
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
         all_tensors = (
             self.param(
-                "tensor",
+                "tensors",
                 self.kernel_init,
                 (self.num_strings, N, d, D),
                 self.param_dtype,

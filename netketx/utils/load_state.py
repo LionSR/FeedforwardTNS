@@ -52,7 +52,6 @@ def load_latest_variational_state(directory, base_filename, variational_state):
         return 0, variational_state
 
 
-
 def load_variational_state_mps_from_previous_mps():
     return None
 

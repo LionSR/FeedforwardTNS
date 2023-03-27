@@ -81,13 +81,13 @@ class MPSPeriodic(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D)
 
-        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     @nn.compact
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            tensor = jnp.einsum("ijk,kl->ijkl", self.tensor, jnp.eye(self.tensor.shape[-1]))
+            tensor = jnp.einsum("ijk,kl->ijkl", self.tensors, jnp.eye(self.tensor.shape[-1]))
         else:
             tensor = self.tensor
 
@@ -296,12 +296,12 @@ class MPSDiag(nn.Module):
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.ones((self._symperiod, d, D), dtype=self.param_dtype)
-        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
-        # self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype)
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        # self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
         # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(self.tensor, (self._L // self._symperiod, 1, 1))
+        all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1))
 
         # transform input to indices
         if len(x.shape) == 1:  # batch size is one

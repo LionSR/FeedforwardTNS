@@ -135,7 +135,7 @@ class SBSDiag(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        self.all_tensors = self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
+        self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
 
     def __call__(self, x: Array):
         x = jnp.atleast_2d(x)
@@ -180,7 +180,7 @@ class SBSDiag_optimal(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        self.all_tensors = self.param("tensor", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
+        self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
 
     def __call__(self, x: Array):
         x = jnp.atleast_2d(x)

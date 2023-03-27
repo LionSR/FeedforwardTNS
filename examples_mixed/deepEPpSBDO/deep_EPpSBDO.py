@@ -286,9 +286,9 @@ class MPSDiagLayer(nn.Module):
 
         # MPSDiag_tensors_shape = (self.num_strings, L, d, D)
         MPSDiag_tensors_shape = (L, d, D)
-        # MPSDiag_tensors =  self.param("tensor", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype)
+        # MPSDiag_tensors =  self.param("tensors", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype)
         iden_tensors = jnp.ones(MPSDiag_tensors_shape, dtype=self.param_dtype)
-        MPSDiag_tensors = self.param("tensor", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype) + iden_tensors
+        MPSDiag_tensors = self.param("tensors", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype) + iden_tensors
 
         out = jnp.einsum("ijkl,jkm,jln->ijmn", x, MPSDiag_tensors, jnp.conj(MPSDiag_tensors))
         out1 = jnp.prod(out, axis=-3)

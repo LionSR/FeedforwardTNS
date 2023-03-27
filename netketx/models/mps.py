@@ -65,13 +65,13 @@ class MPSPeriodic(nn.Module):
         )
         iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D)
 
-        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
         # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(self.tensor, (self._L // self._symperiod, 1, 1, 1))
+        all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
 
         ψ = jax.vmap(self.trace_mps, in_axes=(0, None))(qn_x, all_tensors)
         return jnp.log(ψ.astype(self.param_dtype_cplx))
@@ -249,7 +249,7 @@ class MPSDiag(nn.Module):
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.ones((L, d, D), dtype=self.param_dtype)
-        self.tensor = self.param("tensor", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -263,5 +263,5 @@ class MPSDiag(nn.Module):
             return jnp.sum(jnp.prod(selected_tensor, axis=-2), axis=-1)
 
         # selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_x)
-        ψ = jax.vmap(psi_all_tensors, (None, 0))(self.tensor, qn_x)
+        ψ = jax.vmap(psi_all_tensors, (None, 0))(self.tensors, qn_x)
         return jnp.log(ψ.astype(self.param_dtype_cplx))

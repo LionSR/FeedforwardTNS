@@ -64,7 +64,8 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
             energy, energy_err = energy / N, energy_err / N
 
         plot_data = [
-            (log.data["FreeEnergy(Beta)"].iters, log.data["FreeEnergy(Beta)"]["value"], None),
+            (log.data["FreeEnergy"].iters, log.data["FreeEnergy"]["value"], None),
+            # (log.data["FreeEnergy(Beta)"].iters, log.data["FreeEnergy(Beta)"]["value"], None),
             (log.data["energy"].iters, energy, energy_err),
             (log.data["Entropy"].iters, log.data["Entropy"].Mean.real, log.data["Entropy"].Sigma),
         ]
@@ -72,7 +73,8 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
         for i, (x, y, yerr) in enumerate(plot_data):
             axs[i].errorbar(x, y, yerr=yerr, label=log_name)
 
-    for i, label in enumerate(["FreeEnergy(Beta)", "Energy", "Entropy"]):
+    # for i, label in enumerate(["FreeEnergy(Beta)", "Energy", "Entropy"]):
+    for i, label in enumerate(["FreeEnergy", "Energy", "Entropy"]):
         ax = axs[i]
         ax.set_xlabel("Iterations")
         ax.set_ylabel(label + (" Density" if N and label == "Energy" else ""))
