@@ -18,9 +18,9 @@ from .orderings import get_orderings_2d_mixed
 class SnakeSBDOOpen(nn.Module):
     """
     The SnakeSBDOOpen class represents a String Bond Density Operator (SBDO) model.
-    It combines multiple MPDOOpen_triangle instances, each corresponding to a
+    It combines multiple MPDOOpen instances, each corresponding to a
     different snake ordering of sites, and computes the
-    resulting state as a sum of the individual MPDOOpen_triangle states.
+    resulting state as a sum of the individual MPDOOpen states.
     """
 
     hilbert: AbstractHilbert
