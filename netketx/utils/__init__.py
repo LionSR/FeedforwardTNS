@@ -8,6 +8,8 @@ from .load_state import ensure_dir, find_matching_file, load_latest_variational_
 
 from .load_exact import load_from_matlab, get_exact_groundstate
 
+from .save_data import save_data_to_hdf5
+
 from .plot_data import (
     dict_lists_to_dict_arrays,
     dict_tree_lists_to_dict_tree_arrays,
