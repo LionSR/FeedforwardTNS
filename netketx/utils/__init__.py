@@ -6,7 +6,7 @@ from .eigenvalues import ground_state_energy
 
 from .load_state import ensure_dir, find_matching_file, load_latest_variational_state
 
-from .load_exact import load_from_matlab, get_exact_groundstate
+from .load_exact import load_data_from_matlab, load_data_from_hdf5, get_exact_groundstate
 
 from .save_data import save_data_to_hdf5
 
