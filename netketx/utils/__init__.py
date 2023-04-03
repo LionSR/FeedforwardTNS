@@ -20,8 +20,9 @@ from .plot_data import plot_beta, plot_beta_all
 from .plot_data import plot_optimization_mixed, plot_optimization_pure
 from .plot_data import plot_data_energy
 
-from .plot_hdf5 import plot_energy_hdf5, plot_beta_hdf5
-from .plot_hdf5 import plot_all_energy_hdf5, plot_all_beta_hdf5
+from .plot_hdf5 import plot_energy_vs_beta_hdf5, plot_energy_vs_beta_hdf5_all
+from .plot_hdf5 import plot_obs_vs_energy_hdf5, plot_obs_vs_beta_hdf5
+from .plot_hdf5 import plot_obs_vs_energy_hdf5_all, plot_obs_vs_beta_hdf5_all
 
 from netket.utils import _hide_submodules
 

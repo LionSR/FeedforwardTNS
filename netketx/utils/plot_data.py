@@ -181,7 +181,7 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
 
 
 def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=None):
-    N = data_vqs["N"]
+    N = int(data_vqs["N"])
     N_exact = data_exact["N"]
     vqs_name = data_vqs["name"]
 
@@ -189,9 +189,9 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
     has_entropy = "Entropy" in data_vqs
 
     if has_free_energy or has_entropy:
-        fig, axs = plt.subplots(2, 2, figsize=(10, 6))
+        fig, axs = plt.subplots(2, 2, figsize=(10, 7.5))
     else:
-        fig, axs = plt.subplots(1, 2, figsize=(10, 3.75), squeeze=False)
+        fig, axs = plt.subplots(1, 2, figsize=(10, 4.25), squeeze=False)
 
     fig.suptitle(f"{title_str}")
     sub_titles = {(0, 0): r"$\langle H \rangle/N$", (0, 1): r"$\langle O \rangle/N$", (1, 0): r"$\beta F(\rho)/N$", (1, 1): r"$S(\rho)/N$"}
@@ -258,7 +258,7 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
 
 def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_str=None, filename_saveto=None):
     N_exact = data_exact["N"]
-    fig, axs = plt.subplots(2, 2, figsize=(10, 6))
+    fig, axs = plt.subplots(2, 2, figsize=(10, 7.5))
     fig.suptitle(f"{title_str}")
     sub_titles = [r"$\langle H \rangle/N$", r"$\langle O \rangle/N$", r"$\beta F(\rho)/N$", r"$S(\rho)/N$"]
     x_labels = [r"$\beta_R$", None, r"$\beta_R$", None]
