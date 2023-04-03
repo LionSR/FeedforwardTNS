@@ -2,6 +2,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.cm as cm
 
+from .load_state import ensure_dir
+
 plt.rcParams.update(
     {
         "savefig.dpi": 300,
@@ -49,6 +51,7 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"Results/{filename_saveto}.pdf")
         fig.savefig(f"Results/{filename_saveto}.pdf")
 
 def plot_energy_vs_beta_hdf5_all(data_exact, data_vqs_args, label_exact, label_vqs_args, Egs_exact=None, title_str=None, filename_saveto=None):
@@ -90,6 +93,7 @@ def plot_energy_vs_beta_hdf5_all(data_exact, data_vqs_args, label_exact, label_v
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
         fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
 
 
@@ -141,6 +145,7 @@ def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Eg
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"Results/{filename_saveto}.pdf")
         fig.savefig(f"Results/{filename_saveto}.pdf")
 
 
@@ -198,6 +203,7 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
         fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
 
 def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
@@ -243,9 +249,8 @@ def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, 
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"Results/{filename_saveto}.pdf")
         fig.savefig(f"Results/{filename_saveto}.pdf")
-
-
 
 
 
@@ -299,6 +304,7 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_ar
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
         fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
 
 
