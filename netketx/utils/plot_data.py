@@ -154,9 +154,9 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
         format_specs.extend([(2, 1, "orange", r"$S(\rho)/N$", None)])
 
     if has_free_energy and has_entropy:
-        fig, axs = plt.subplots(3, 2, figsize=(9, 8))
+        fig, axs = plt.subplots(3, 2, figsize=(9, 6))
     else:
-        fig, axs = plt.subplots(2, 2, figsize=(9, 6), squeeze=False)
+        fig, axs = plt.subplots(2, 2, figsize=(10, 7.5), squeeze=False)
     fig.suptitle(title_str)
 
     for data_spec, (_, _, color, ylabel, label) in zip(data_specs, format_specs):
@@ -251,9 +251,6 @@ def plot_beta(data_vqs, data_exact, Egs_exact, title_str=None, filename_saveto=N
     fig.tight_layout()
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
-
-
-
 
 
 def plot_beta_all(data_vqs_args, label_vqs_list, data_exact, Egs_exact, title_str=None, filename_saveto=None):
