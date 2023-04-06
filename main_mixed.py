@@ -112,8 +112,8 @@ print(f"Model: {ma}")
 ## Variational state model
 print("\n\n## Variational State:")
 
-n_discard_per_chain = args.n_samples // 10 if args.cpu else 20
-n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 20
+n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
+n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 2
 
 vs = nkx.vqs.MCMixedState(
     sampler=sa,
