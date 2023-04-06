@@ -80,9 +80,8 @@ def finite_energy_exact(x, unravel, vstate, H_dense, E, lamda):
     return finite_energy
 
 
-
-
 ## Exact calculations
+
 
 def entropy_exact_vstate(vstate):
     """
@@ -92,6 +91,7 @@ def entropy_exact_vstate(vstate):
     purity = np.real(jnp.trace(jnp.dot(rho, rho)))
     entropy = -np.log(purity)
     return entropy, purity
+
 
 def free_energy_exact_vstate(vstate, Ô_dense, invT):
     """
@@ -104,6 +104,7 @@ def free_energy_exact_vstate(vstate, Ô_dense, invT):
     free_energy = np.real(invT * expval - entropy)
     return free_energy
 
+
 def finite_energy_exact_vstate(vstate, Ô_dense, E, lamda):
     """
     Compute the exact finite energy of the variational state
@@ -114,5 +115,3 @@ def finite_energy_exact_vstate(vstate, Ô_dense, E, lamda):
     expval = jnp.trace(jnp.dot(Ô_dense, rho))
     finite_energy = np.real((lamda**2) / 2 * (expval - E) ** 2 - entropy)
     return finite_energy
-
-

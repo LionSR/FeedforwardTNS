@@ -26,7 +26,7 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
     fig, ax = plt.subplots(figsize=(5, 4.25))
 
     fig.suptitle(f"{title_str}")
-    if "ITensors" in label_ref:
+    if "ITensors" in label_ref or "Gibbs" in label_vqs:
         x_label = r"$\beta=\beta_R$"
     else:
         x_label = r"$\beta_R$"

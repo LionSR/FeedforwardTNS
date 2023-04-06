@@ -19,4 +19,3 @@ from .exact_grads import (
 from netket.utils import _hide_submodules
 
 _hide_submodules(__name__)
-
