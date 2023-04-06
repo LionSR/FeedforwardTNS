@@ -13,8 +13,8 @@ def load_data_from_hdf5(file_name):
     data_exact = {}
     with h5py.File(file_name, "r") as f:
         for key in f.keys():
-            if isinstance(f[key][()], np.ndarray):
-                value = f[key][()]
+            value = f[key][()]
+            if isinstance(value, np.ndarray):
                 if value.shape == (1,):
                     data_exact[key] = value.item()
                 elif len(value.shape) == 2 and value.shape[1] == 1:
@@ -22,10 +22,11 @@ def load_data_from_hdf5(file_name):
                 else:
                     data_exact[key] = value
             else:
-                value = f[key][()]
                 data_exact[key] = value
 
     return data_exact
+
+
 
 
 def get_exact_groundstate(problem, pbc, J, h, N):
