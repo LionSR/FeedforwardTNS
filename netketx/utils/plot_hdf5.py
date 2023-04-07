@@ -26,7 +26,7 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
     fig, ax = plt.subplots(figsize=(5, 4.25))
 
     fig.suptitle(f"{title_str}")
-    if "ITensors" in label_ref or "Gibbs" in label_vqs:
+    if "ITensors" in label_ref or "Gibbs" in label_ref:
         x_label = r"$\beta=\beta_R$"
     else:
         x_label = r"$\beta_R$"
@@ -56,22 +56,22 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
         fig.savefig(f"Results/{filename_saveto}.pdf")
 
 
-def plot_energy_vs_beta_hdf5_all(data_exact, data_vqs_args, label_exact, label_vqs_args, Egs_exact=None, title_str=None, filename_saveto=None):
-    N_exact = int(data_exact["N"])
+def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args, Egs_exact=None, title_str=None, filename_saveto=None):
+    N_exact = int(data_ref["N"])
 
     fig, ax = plt.subplots(figsize=(5, 4.25))
     fig.suptitle(f"{title_str}")
 
-    if "ITensors" in label_exact:
+    if "ITensors" in label_ref or "Gibbs" in label_ref:
         x_label = r"$\beta=\beta_R$"
     else:
         x_label = r"$\beta_R$"
 
     markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
-    if data_exact:
-        y, y_color, obs_name = data_exact["energy"] / N_exact, cm.Blues, "Energy"
-        ax.plot(data_exact["beta"], y, color=y_color(0.8), linestyle="-", label=f"{label_exact}, {obs_name}")
+    if data_ref:
+        y, y_color, obs_name = data_ref["energy"] / N_exact, cm.Blues, "Energy"
+        ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     num_curves = len(data_vqs_args)
 
@@ -109,8 +109,9 @@ def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Eg
     fig, axs = plt.subplots(1, 2, figsize=(10, 4.25), squeeze=False)
 
     fig.suptitle(f"{title_str}")
+
     sub_titles = {(0, 0): r"$\langle O \rangle/N$", (0, 1): r"$\langle C \rangle/N$"}
-    if "ITensors" in label_ref:
+    if "ITensors" in label_ref or "Gibbs" in label_ref:
         x_labels = [r"$\beta=\beta_R$"] * 4
     else:
         x_labels = [r"$\beta_R$"] * 4
@@ -162,7 +163,7 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args
         (1, 0): r"$\langle C_{xx} \rangle/N$",
         (1, 1): r"$\langle C_{zz} \rangle/N$",
     }
-    if "ITensors" in label_ref:
+    if "ITensors" in label_ref or "Gibbs" in label_ref:
         x_labels = [r"$\beta=\beta_R$"] * 4
     else:
         x_labels = [r"$\beta_R$"] * 4

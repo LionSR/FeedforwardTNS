@@ -112,8 +112,15 @@ print(f"Model: {ma}")
 ## Variational state model
 print("\n\n## Variational State:")
 
-n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
-n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 2
+# make n_discard_per_chain and n_discard_per_chain_diag dependent on the number of samples/chains are not good ideas.
+# Maybe it should be a fixed number, such as 10.
+# This makes sampling a lot faster when sampling is the bottleneck.
+
+n_discard_per_chain = 10 if args.cpu else 4
+n_discard_per_chain_diag = 10 if args.cpu else 2
+
+# n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
+# n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 2
 
 vs = nkx.vqs.MCMixedState(
     sampler=sa,
