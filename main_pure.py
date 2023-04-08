@@ -118,7 +118,38 @@ vs = nk.vqs.MCState(
     chunk_size=args.chunk_size,
 )
 
+
 print("Vqs:\n", vs)
+
+# filename
+filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
+print(f"\n\n## The filename is {filename}")
+
+# try to load from previous runs
+if args.continue_niters > 0:
+    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
+    filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
+    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
+
+    args.niters = args.continue_niters
+    if args.decrease_lr:
+        args.lr = args.lr * 0.1
+        print(f"Decrease learning rate to {args.lr}.")
+
+    op, preconditioner, op_name = get_optimizer(args)
+    print(f"New op_name: {op_name}")
+    print(f"New Optimizer: {op}")
+    print(f"New Preconditioner: {preconditioner}")
+
+fullfilename = f"Data/{filename}"
+nkx.utils.ensure_dir(fullfilename)
+
+
+if args.filename_loadfrom is not None:
+    with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
+        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
+        print(f"Loading from file: {args.filename_loadfrom}")
+
 
 print("\n\n## Before the optimization")
 
@@ -129,9 +160,14 @@ for i in range(2):
         vs.samples.block_until_ready()
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
+    with report_time("vs.expect_and_grad(ham)"):
+        _, F = vs.expect_and_grad(ham)
+        # might not be correct 
 
 print("\n### Initial expectation values")
 print(f"Energy={energy}")
+
+
 
 ## Driver
 print("\n\n## VMC Driver:")
@@ -144,22 +180,6 @@ gs = nk.VMC(
     preconditioner=preconditioner,
 )
 print(f"gs: {gs}")
-
-
-# filename
-filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
-print(f"\n\n## The filename is {filename}")
-if args.continue_niters > 0:
-    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
-    filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
-    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
-fullfilename = f"Data/{filename}"
-nkx.utils.ensure_dir(fullfilename)
-
-if args.filename_loadfrom is not None:
-    with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
-        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
-        print(f"Loading from file: {args.filename_loadfrom}")
 
 print("\n\n## Optimization started\n")
 start = time.time()
