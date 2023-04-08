@@ -135,6 +135,25 @@ vs = nkx.vqs.MCMixedState(
 print("Offdiagonal vqs:\n", vs)
 print("Diagonal vqs:\n", vs.diagonal)
 
+
+# filename
+filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
+print(f"\n\n## The filename is {filename}")
+
+# Try to load from files
+if args.continue_niters > 0:
+    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
+    filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
+    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
+
+fullfilename = f"Data/{filename}"
+nkx.utils.ensure_dir(fullfilename)
+
+if args.filename_loadfrom is not None:
+    with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
+        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
+        print(f"Loading from file: {args.filename_loadfrom}")
+
 print("\n\n## Before the optimization")
 
 
@@ -176,6 +195,8 @@ if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energ
         print(f"FreeEnergy(Lamda): {free_energy}")
 
 
+
+
 ## Driver
 print("\n\n## VMC Driver:")
 
@@ -195,24 +216,7 @@ gs = nkx.VMC_Renyi(
 )
 print(f"gs: {gs}")
 
-
-# filename
-filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
-print(f"\n\n## The filename is {filename}")
-if args.continue_niters > 0:
-    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
-    filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
-    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
-fullfilename = f"Data/{filename}"
-nkx.utils.ensure_dir(fullfilename)
-
-if args.filename_loadfrom is not None:
-    with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
-        vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
-        print(f"Loading from file: {args.filename_loadfrom}")
-
 print("\n\n## Optimization started\n")
-
 
 niters = args.niters
 if args.continue_niters > 0:
