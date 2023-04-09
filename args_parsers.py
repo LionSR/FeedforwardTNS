@@ -462,7 +462,14 @@ def get_parser_mixed():
     )
     group.add_argument("--niters", required=False, type=int, default=5, dest="niters", help="Number of optimization iterations")
     group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization")
-    group.add_argument('--decrease_lr', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="decrease_lr",help="whether to decrease the learning rate")
+    group.add_argument(
+        "--decrease_lr",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="decrease_lr",
+        help="whether to decrease the learning rate",
+    )
 
     group.add_argument(
         "--preconditioner",
@@ -823,7 +830,14 @@ def get_parser_pure():
     )
     group.add_argument("--niters", required=False, type=int, default=5, dest="niters", help="Number of optimization iterations")
     group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization")
-    group.add_argument('--decrease_lr', required=False, type=lambda x: (str(x).lower() == 'true'), default=False, dest="decrease_lr",help="whether to decrease the learning rate")
+    group.add_argument(
+        "--decrease_lr",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="decrease_lr",
+        help="whether to decrease the learning rate",
+    )
 
     group.add_argument(
         "--preconditioner",

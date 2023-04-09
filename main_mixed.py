@@ -116,7 +116,7 @@ print("\n\n## Variational State:")
 # Maybe it should be a fixed number, such as 10.
 # This makes sampling a lot faster when sampling is the bottleneck.
 
-n_discard_per_chain = 10 if args.cpu else 4
+n_discard_per_chain = 20 if args.cpu else 4
 n_discard_per_chain_diag = 10 if args.cpu else 2
 
 # n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
@@ -145,7 +145,7 @@ if args.continue_niters > 0:
     total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
     filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
-    
+
     args.niters = args.continue_niters
     if args.decrease_lr:
         args.lr = args.lr * 0.1
@@ -203,8 +203,6 @@ if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energ
     elif args.lamda_mode:
         free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
         print(f"FreeEnergy(Lamda): {free_energy}")
-
-
 
 
 ## Driver
