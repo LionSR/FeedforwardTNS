@@ -466,7 +466,7 @@ def get_parser_mixed():
         "--decrease_lr",
         required=False,
         type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        default=True,
         dest="decrease_lr",
         help="whether to decrease the learning rate",
     )
