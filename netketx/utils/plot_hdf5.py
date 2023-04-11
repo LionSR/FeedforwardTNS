@@ -97,7 +97,7 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
         N = data_vqs["N"]
         vqs_name = label_vqs_args[i]
 
-        y, yerr, y_color, obs_name = data_vqs["Energy"] / N, data_vqs["Energy_err"] / N, cm.Blues, "Energy"
+        y, yerr, y_color, obs_name = (data_vqs["Energy"] / N, data_vqs["Energy_err"] / N, cm.Blues, "Energy")
         color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of colormap
 
         if y is not None:

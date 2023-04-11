@@ -374,7 +374,7 @@ def get_parser_mixed():
         "--nchains_diag",
         required=False,
         type=int,
-        default=None,
+        default=0,
         dest="n_chains_diag",
         help="Number of Markov chains per rank",
     )
