@@ -131,14 +131,14 @@ def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Eg
     fig.suptitle(f"{title_str}")
 
     sub_titles = {(0, 0): r"$\langle O \rangle/N$", (0, 1): r"$\langle C \rangle/N$"}
-    if "ITensors" in label_ref or "Gibbs" in label_ref:
+    if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
         x_labels = [r"$\beta=\beta_R$"] * 4
     else:
         x_labels = [r"$\beta_R$"] * 4
 
     keys_vqs = ["mx_tot", "mx_tot_err", "mz_tot", "mz_tot_err", "corrxx", "corrxx_err", "corrzz", "corrzz_err"]
     keys_ref = ["mx", "mz", "corrxx", "corrzz"]
-    obs_name_traceless = ["$m_x$", "$m_z$"]
+    obs_name_traceless = ["$m_x$", "$m_z$", "$corr_{zz}$", "$corr_{xx}$"]
     data_vqs_values = {key: get_value_or_none(data_vqs, key, N) for key in keys_vqs}
     data_ref_values = {key: get_value_or_none(data_ref, key, N_exact) for key in keys_ref}
 
@@ -199,7 +199,7 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args
         (1, 0): r"$\langle C_{xx} \rangle/N$",
         (1, 1): r"$\langle C_{zz} \rangle/N$",
     }
-    if "ITensors" in label_ref or "Gibbs" in label_ref:
+    if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
         x_labels = [r"$\beta=\beta_R$"] * 4
     else:
         x_labels = [r"$\beta_R$"] * 4
@@ -208,7 +208,7 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args
 
     if data_ref:
         keys_ref = ["mx", "mz", "corrxx", "corrzz"]
-        obs_name_traceless = ["$m_x$", "$m_z$"]
+        obs_name_traceless = ["$m_x$", "$m_z$", "$corr_{zz}$", "$corr_{xx}$"]
         data_ref_values = {key: get_value_or_none(data_ref, key, N_exact) for key in keys_ref}
 
         exact_specs = [
