@@ -163,3 +163,5 @@ class CustomTwoLocalRule(MetropolisRule):
 
     def __repr__(self):
         return "CustomTwoLocalRule"
+
+

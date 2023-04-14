@@ -27,6 +27,20 @@ def compute_clusters(graph, d_max):
     return res_clusters
 
 
+from netket.graph.abstract_graph import AbstractGraph, Edge, ColoredEdge, EdgeSequence
+from netket.graph import Graph
+
+
+def DoubledGraphSym(graph: AbstractGraph) -> Graph:
+    n_v = graph.n_nodes
+    dedges = (
+        [(edge[0], edge[1]) for edge in graph.edges()]
+        + [(edge[0] + n_v, edge[1] + n_v) for edge in graph.edges()]
+        + [(node, node + n_v) for node in graph.nodes()]
+    )
+    return Graph(n_nodes=2 * n_v, edges=dedges)
+
+
 @struct.dataclass
 class ExchangeRule_(MetropolisRule):
     r"""
@@ -231,18 +245,7 @@ def CustomExchangeRule(
     return CustomExchangeRule_(jnp.array(clusters))
 
 
-from netket.graph.abstract_graph import AbstractGraph, Edge, ColoredEdge, EdgeSequence
-from netket.graph import Graph
 
-
-def DoubledGraphSym(graph: AbstractGraph) -> Graph:
-    n_v = graph.n_nodes
-    dedges = (
-        [(edge[0], edge[1]) for edge in graph.edges()]
-        + [(edge[0] + n_v, edge[1] + n_v) for edge in graph.edges()]
-        + [(node, node + n_v) for node in graph.nodes()]
-    )
-    return Graph(n_nodes=2 * n_v, edges=dedges)
 
 
 @struct.dataclass

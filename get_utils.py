@@ -188,11 +188,13 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
 
     if args.local_exchange_sampler:
         print("Using customized local/exchange sampler for mixed sampler")
-        sa = nk.sampler.MetropolisSampler(hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
-        sa_name = "CustomLocal"
+        # sa = nk.sampler.MetropolisSampler(hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        # sa_name = "CustomLocal"
+        sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
+        sa = nk.sampler.MetropolisSampler(hi_hi, nkx.sampler.rules.LocalExchangeRule(graph=sa_graph, d_max=2), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        sa_name = "LocalEx"
         sa_diag = nk.sampler.MetropolisSampler(hi, nkx.sampler.rules.LocalExchangeRule(graph=lattice, d_max=2), n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
-
-        sa_diag_name = "DiagEx"
+        sa_diag_name = "DiagLocalEx"
 
 
     sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ns{args.n_samples}nsd{args.n_samples_diag}"
