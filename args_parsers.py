@@ -775,6 +775,14 @@ def get_parser_pure():
         help="Use MetropolisExchange sampler",
     )
     group.add_argument(
+        "--local_exchange_sampler",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="local_exchange_sampler",
+        help="Use customized/combined MetropolisLocal + MetropolisExchange sampler",
+    )
+    group.add_argument(
         "--ham_sampler",
         required=False,
         type=lambda x: (str(x).lower() == "true"),

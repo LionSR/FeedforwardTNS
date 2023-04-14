@@ -186,6 +186,16 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_diag = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
         sa_diag_name = "DiagHam"
 
+    if args.local_exchange_sampler:
+        print("Using customized local/exchange sampler for mixed sampler")
+        sa = nk.sampler.MetropolisSampler(hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        sa_name = "CustomLocal"
+        sa_diag = nkx.sampler.MetropolisLocalExchange(
+            hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank_diag, d_max=2, machine_pow=1, dtype=sa_dtype
+        )
+        sa_diag_name = "DiagEx"
+
+
     sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ns{args.n_samples}nsd{args.n_samples_diag}"
     return sa, sa_diag, sampler_name
 
