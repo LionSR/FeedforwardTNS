@@ -182,7 +182,7 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
 
 def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=None):
     N = int(data_vqs["N"])
-    N_exact = data_ref["N"]
+    N_exact = int(data_ref["N"])
     vqs_name = data_vqs["name"]
 
     has_free_energy = "FreeEnergy" in data_vqs
