@@ -63,8 +63,11 @@ def _entropy_grad_chunked(
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
 
+    n_samples_per_rank = σσp.shape[0]
+    n_samples_diag_per_rank = σ.shape[0]
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
+    
     if mutable is False:
         vjp_fun_chunked = nkjax.vjp_chunked(
             lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
@@ -90,8 +93,8 @@ def _entropy_grad_chunked(
     else:
         raise NotImplementedError
 
-    der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples) / n_samples)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag).real / n_samples_diag)[0]
+    der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank).real / n_samples_diag)[0]
 
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 

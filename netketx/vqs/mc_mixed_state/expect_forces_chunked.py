@@ -67,7 +67,7 @@ def _forces_expect_hermitian_chunked(
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
 
-    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    # logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -75,6 +75,7 @@ def _forces_expect_hermitian_chunked(
 
     σp, mel = local_value_args
 
+    n_samples_per_rank = σ.shape[0]
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     O_locs = local_values_kernel_chunked(
@@ -118,7 +119,7 @@ def _forces_expect_hermitian_chunked(
         raise NotImplementedError
 
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag) / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_per_rank) / n_samples_diag)[0]
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
