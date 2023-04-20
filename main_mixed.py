@@ -46,11 +46,11 @@ print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
 
 ## Parser
 args.n_chains_per_rank = args.n_chains
-if args.n_chains_diag == 0:    
+if args.n_chains_diag == 0:
     args.n_chains_per_rank_diag = args.n_chains_per_rank
 else:
     args.n_chains_per_rank_diag = args.n_chains_diag
-    
+
 dtype_mapping = {
     "complex64": jnp.complex64,
     "complex128": jnp.complex128,
@@ -117,8 +117,8 @@ print("\n\n## Variational State:")
 # Maybe it should be a fixed number, such as 10.
 # This makes sampling a lot faster when sampling is the bottleneck.
 
-n_discard_per_chain = 20 if args.cpu else 4
-n_discard_per_chain_diag = 10 if args.cpu else 2
+n_discard_per_chain = 20 if args.cpu else 5
+n_discard_per_chain_diag = 10 if args.cpu else 5
 
 # n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
 # n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 2
@@ -149,7 +149,7 @@ if args.continue_niters > 0:
 
     args.niters = args.continue_niters
     if args.decrease_lr:
-        args.lr = args.lr * 0.1
+        args.lr = args.lr * 0.3
         print(f"Decrease learning rate to {args.lr}.")
 
     op, preconditioner, op_name = get_optimizer(args)
