@@ -117,8 +117,8 @@ print("\n\n## Variational State:")
 # Maybe it should be a fixed number, such as 10.
 # This makes sampling a lot faster when sampling is the bottleneck.
 
-n_discard_per_chain = 20 if args.cpu else 5
-n_discard_per_chain_diag = 10 if args.cpu else 5
+n_discard_per_chain = 50 if args.cpu else 5
+n_discard_per_chain_diag = 50 if args.cpu else 5
 
 # n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
 # n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 2
@@ -150,7 +150,8 @@ if args.continue_niters > 0:
     args.niters = args.continue_niters
     if args.decrease_lr:
         args.lr = args.lr * 0.3
-        print(f"Decrease learning rate to {args.lr}.")
+        args.diag_shift = args.diag_shift * 0.3
+        print(f"Decrease learning rate to {args.lr}, diag_shift decreased to {args.diag_shift}")
 
     op, preconditioner, op_name = get_optimizer(args)
     print(f"New op_name: {op_name}")
