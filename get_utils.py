@@ -224,7 +224,7 @@ def get_sampler_pure(hi, lattice, args, ham=None):
         sa = nk.sampler.MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
         sa_name = "Local"
 
-    sampler_name = f"{sa_name}ns{args.n_chains}ns{args.n_samples}"
+    sampler_name = f"{sa_name}nc{args.n_chains}ns{args.n_samples}"
     return sa, sampler_name
 
 

@@ -18,7 +18,7 @@ from .plot_data import (
 from .plot_data import append_dict_tree_values
 from .plot_data import plot_beta, plot_beta_all
 from .plot_data import plot_optimization_mixed, plot_optimization_pure
-from .plot_data import plot_data_energy
+from .plot_data import plot_data_energy, plot_data_energy_error
 
 from .plot_hdf5 import plot_energy_vs_beta_hdf5, plot_energy_vs_beta_hdf5_all
 from .plot_hdf5 import plot_obs_vs_energy_hdf5, plot_obs_vs_beta_hdf5

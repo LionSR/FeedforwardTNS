@@ -64,35 +64,51 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
 
 
 def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename_saveto=None):
-    fig, axs = plt.subplots(3, 2, figsize=(10, 8))
+    fig, axs = plt.subplots(3, 2, figsize=(10, 11))
     fig.suptitle(title_str)
     alpha = 0.7
 
     data_specs = [
-        (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]["real"]) / N),
-        (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"]["real"] / N),
-        (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"]["real"] / N),
-        (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"]["real"] / N),
-        (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
-        (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"]["real"] / N),
-        (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]["real"]) / N),
-        (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"]["real"] / N),
-        (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"]["real"] / N),
-        (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"]["real"] / N),
+        (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]) / N),
+        (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"] / N),
+        # (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"] / N),
+        (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"] / N),
+        (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
+        # (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"] / N),
+        (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]) / N),
+        (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"] / N),
+        # (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"] / N),
+        (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"] / N),
         (2, 0, data["Energy"]["iters"], data["Energy"]["R_hat"]),
         (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
     ]
 
+    # data_specs = [
+    #     (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]["real"]) / N),
+    #     (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]) / N),
+    #     (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"]["real"] / N),
+    #     (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"]["real"] / N),
+    #     (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"]["real"] / N),
+    #     (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
+    #     (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"]["real"] / N),
+    #     (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]["real"]) / N),
+    #     (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"]["real"] / N),
+    #     (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"]["real"] / N),
+    #     (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"]["real"] / N),
+    #     (2, 0, data["Energy"]["iters"], data["Energy"]["R_hat"]),
+    #     (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
+    # ]
+
     format_specs = [
         (0, 0, "blue", r"$\langle H \rangle/N$", ma_name_short),
         (0, 1, "orange", r"Observables", "$\\langle \sigma_x^i \sigma_x^j\\rangle/N$"),
-        (0, 1, "green", None, "$\\langle \sigma_y^i \sigma_y^j\\rangle/N$"),
+        # (0, 1, "green", None, "$\\langle \sigma_y^i \sigma_y^j\\rangle/N$"),
         (0, 1, "purple", None, "$\\langle \sigma_z^i \sigma_z^j\\rangle/N$"),
         (1, 1, "orange", r"Observables", "$\\langle \sigma_x^i \\rangle/N$"),
-        (1, 1, "green", None, "$\\langle \sigma_y^i \\rangle/N$"),
+        # (1, 1, "green", None, "$\\langle \sigma_y^i \\rangle/N$"),
         (1, 1, "purple", None, "$\\langle \sigma_z^i \\rangle/N$"),
         (1, 0, "orange", r"Observables", "$\\langle \sigma_x^i(-1)^i \\rangle/N$"),
-        (1, 0, "green", None, "$\\langle \sigma_y^i(-1)^i \\rangle/N$"),
+        # (1, 0, "green", None, "$\\langle \sigma_y^i(-1)^i \\rangle/N$"),
         (1, 0, "purple", None, "$\\langle \sigma_z^i(-1)^i \\rangle/N$"),
         (2, 0, "grey", r"$R_{hat}$", None),
         (2, 1, "red", r"Acceptance ratios", "$\|\\psi_s\|^2$"),
@@ -324,7 +340,7 @@ def plot_beta_all(data_vqs_args, label_vqs_list, data_ref, Egs_exact, title_str=
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
 
-def plot_data_energy(data_list, label_list, N=None, title=None, Egs=None, filename_saveto=None, ylim=None, E_ref=None, label_ref=None):
+def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, filename_saveto=None, ylim=None, E_ref=None, label_ref=None):
     """
     Plot the energy or energy density of data.
     """
@@ -340,7 +356,12 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs=None, filena
     for data, data_name in zip(data_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
-        y = energy["Mean"]["real"]
+        if "real" not in energy["Mean"]:
+            y = energy["Mean"]
+        else:
+            y = energy["Mean"]["real"]
+
+        # y = energy["Mean"] - Egs_exact if Egs_exact is not None else energy["Mean"]
         yerr = energy["Sigma"]
 
         if N:
@@ -349,8 +370,8 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs=None, filena
 
         ax.errorbar(energy["iters"], y, yerr=yerr, label=data_name)
 
-    if Egs is not None:
-        ax.axhline(y=Egs / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
+    if Egs_exact is not None:
+        ax.axhline(y=Egs_exact / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
 
     if E_ref is not None and label_ref:
         ax.axhline(y=E_ref / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="grey", linestyle="-", label=label_ref)
@@ -360,6 +381,50 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs=None, filena
 
     ax.set_xlabel("Iterations")
     ax.set_ylabel("Energy Density" if N else "Energy")
+    ax.legend(frameon=False)
+
+    fig.tight_layout()
+    if filename_saveto:
+        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+
+def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=None, filename_saveto=None, ylim=None):
+    """
+    Plot the energy or energy density of data.
+    """
+
+    # Ensure both data_list and label_list are lists or tuples
+    data_list = data_list if isinstance(data_list, (list, tuple)) else [data_list]
+    label_list = label_list if isinstance(label_list, (list, tuple)) else [label_list]
+
+    fig, ax = plt.subplots()
+    if title:
+        ax.set_title(title)
+
+    for data, data_name in zip(data_list, label_list):
+        data = dict_tree_lists_to_dict_tree_arrays(data)
+        energy = data["Energy"]
+        if "real" not in energy["Mean"]:
+            y = energy["Mean"]
+            y = energy["Mean"] - Egs_exact if Egs_exact is not None else energy["Mean"]
+        else:
+            y = energy["Mean"]["real"]
+            y = energy["Mean"]["real"] - Egs_exact if Egs_exact is not None else energy["Mean"]["real"]
+
+        yerr = energy["Sigma"]
+
+        if N:
+            y /= N
+            yerr /= N
+
+        ax.errorbar(energy["iters"], y, yerr=yerr, label=data_name)
+
+    ax.set_yscale("log")
+    if ylim:
+        ax.set_ylim(ylim)
+        
+
+    ax.set_xlabel("Iterations")
+    ax.set_ylabel("$(E-E_{gs})/N$" if N else "$(E-E_{gs})$")
     ax.legend(frameon=False)
 
     fig.tight_layout()
