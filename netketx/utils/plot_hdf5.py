@@ -15,6 +15,7 @@ plt.rcParams.update(
     }
 )
 
+
 def get_value_or_none(data, key, divisor):
     return data.get(key, None) / divisor if key in data else None
 
@@ -52,7 +53,7 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
     if y is not None:
         ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
 
-    ax.set_xlim([0, np.max(data_vqs["beta"])+0.02])
+    ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
     ax.set_ylabel(r"$\langle H \rangle/N$")
     ax.set_xlabel(x_label)
     ax.legend(loc="best")
@@ -81,7 +82,7 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
     exact_spec = (data_ref["energy"] / N_exact, cm.Blues, "Energy")
 
     if data_ref:
-        y, y_color, obs_name = exact_spec 
+        y, y_color, obs_name = exact_spec
         if data_ref["beta"][0] < data_ref["beta"][1]:
             x_data = np.concatenate(([0], data_ref["beta"]))
             y_data = np.concatenate(([0], y))
@@ -103,7 +104,7 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
         if y is not None:
             ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
 
-        ax.set_xlim([0, np.max(data_vqs["beta"])+0.02])
+        ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(r"$\langle H \rangle/N$")
         ax.set_xlabel(x_label)
         ax.legend(loc="best")
@@ -115,8 +116,6 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
     if filename_saveto:
         ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
         fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
-
-
 
 
 def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
@@ -176,7 +175,7 @@ def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Eg
         if y is not None:
             ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
 
-        ax.set_xlim([0, np.max(data_vqs["beta"])+0.02])
+        ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(sub_titles[(row, col)])
         ax.set_xlabel(x_labels[row])
         ax.legend(loc="best")
@@ -257,7 +256,7 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args
                     data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
                 )
 
-            ax.set_xlim([0, np.max(data_vqs["beta"])+0.02])
+            ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
             ax.set_ylabel(sub_titles[(row, col)])
             ax.set_xlabel(x_labels[row])
             ax.legend(loc="best")
@@ -366,7 +365,7 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_ar
                 else:
                     x_data = np.concatenate(([0], data_ref["energy"]))
                     y_data = np.concatenate(([0], y))
-                
+
                 ax.plot(x_data / N_exact, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
                 # ax.plot(data_ref["energy"] / N_exact, y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 

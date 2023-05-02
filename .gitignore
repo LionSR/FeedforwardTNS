@@ -135,3 +135,4 @@ Dev/h5py/Data/log_mps.mpack
 Dev/h5py/Data/log_mpsD8.h5
 Dev/h5py/Data/log_mpsD81.h5
 sync_every_hour.sh
+.vscode/settings.json

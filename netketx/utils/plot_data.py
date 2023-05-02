@@ -68,36 +68,36 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
     fig.suptitle(title_str)
     alpha = 0.7
 
-    data_specs = [
-        (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]) / N),
-        (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"] / N),
-        # (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"] / N),
-        (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"] / N),
-        (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
-        # (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"] / N),
-        (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]) / N),
-        (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"] / N),
-        # (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"] / N),
-        (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"] / N),
-        (2, 0, data["Energy"]["iters"], data["Energy"]["R_hat"]),
-        (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
-    ]
-
-    # data_specs = [
-    #     (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]["real"]) / N),
-    #     (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]) / N),
-    #     (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"]["real"] / N),
-    #     (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"]["real"] / N),
-    #     (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"]["real"] / N),
-    #     (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
-    #     (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"]["real"] / N),
-    #     (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]["real"]) / N),
-    #     (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"]["real"] / N),
-    #     (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"]["real"] / N),
-    #     (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"]["real"] / N),
-    #     (2, 0, data["Energy"]["iters"], data["Energy"]["R_hat"]),
-    #     (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
-    # ]
+    if isinstance(data["Energy"]["Mean"], dict):
+        data_specs = [
+            (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]["real"]) / N),
+            (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"]["real"] / N),
+            # (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"]["real"] / N),
+            (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"]["real"] / N),
+            (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
+            # (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"]["real"] / N),
+            (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]["real"]) / N),
+            (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"]["real"] / N),
+            # (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"]["real"] / N),
+            (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"]["real"] / N),
+            (2, 0, data["Energy"]["iters"], data["Energy"]["R_hat"]),
+            (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
+        ]
+    else:
+        data_specs = [
+            (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]) / N),
+            (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"] / N),
+            # (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"] / N),
+            (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"] / N),
+            (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
+            # (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"] / N),
+            (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]) / N),
+            (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"] / N),
+            # (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"] / N),
+            (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"] / N),
+            (2, 0, data["Energy"]["iters"], data["Energy"]["R_hat"]),
+            (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
+        ]
 
     format_specs = [
         (0, 0, "blue", r"$\langle H \rangle/N$", ma_name_short),
@@ -387,6 +387,7 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, 
     if filename_saveto:
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
+
 def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=None, filename_saveto=None, ylim=None):
     """
     Plot the energy or energy density of data.
@@ -403,12 +404,16 @@ def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=
     for data, data_name in zip(data_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
-        if "real" not in energy["Mean"]:
-            y = energy["Mean"]
-            y = energy["Mean"] - Egs_exact if Egs_exact is not None else energy["Mean"]
+
+        if isinstance(energy["Mean"], dict):
+            if "real" not in energy["Mean"]:
+                y = energy["Mean"]
+            else:
+                y = energy["Mean"]["real"]
         else:
-            y = energy["Mean"]["real"]
-            y = energy["Mean"]["real"] - Egs_exact if Egs_exact is not None else energy["Mean"]["real"]
+            y = energy["Mean"]
+
+        y = y - Egs_exact if Egs_exact is not None else y
 
         yerr = energy["Sigma"]
 
@@ -421,7 +426,6 @@ def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=
     ax.set_yscale("log")
     if ylim:
         ax.set_ylim(ylim)
-        
 
     ax.set_xlabel("Iterations")
     ax.set_ylabel("$(E-E_{gs})/N$" if N else "$(E-E_{gs})$")

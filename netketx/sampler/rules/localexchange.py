@@ -44,9 +44,7 @@ class LocalExchangeRule_(MetropolisRule):
         σp_local, _ = flip_state(hilb, key2, σ, indxs)
 
         # Exchange update
-        cluster_id = jax.random.randint(
-            key3, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0]
-        )
+        cluster_id = jax.random.randint(key3, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
 
         def scalar_update_fun(σ, cluster):
             si = rule.clusters[cluster, 0]
@@ -65,6 +63,7 @@ class LocalExchangeRule_(MetropolisRule):
 
     def __repr__(self):
         return f"CombinedRule(# of clusters: {len(self.clusters)})"
+
 
 def LocalExchangeRule(
     *,
@@ -172,7 +171,6 @@ def CustomLocalExchangeRule(
         )
 
     return CustomLocalExchangeRule_(jnp.array(clusters))
-
 
 
 @struct.dataclass

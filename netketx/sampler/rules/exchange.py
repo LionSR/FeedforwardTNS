@@ -75,9 +75,7 @@ class ExchangeRule_(MetropolisRule):
         n_chains = σ.shape[0]
 
         # pick a random cluster
-        cluster_id = jax.random.randint(
-            key, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0]
-        )
+        cluster_id = jax.random.randint(key, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
 
         def scalar_update_fun(σ, cluster):
             # sites to be exchanged,
@@ -94,8 +92,6 @@ class ExchangeRule_(MetropolisRule):
 
     def __repr__(self):
         return f"ExchangeRule(# of clusters: {len(self.clusters)})"
-
-
 
 
 def ExchangeRule(
@@ -143,6 +139,7 @@ def ExchangeRule(
         )
 
     return ExchangeRule_(jnp.array(clusters))
+
 
 @struct.dataclass
 class CustomExchangeRule_(MetropolisRule):
@@ -200,9 +197,6 @@ class CustomExchangeRule_(MetropolisRule):
         return f"CustomExchangeRule(# of clusters: {len(self.clusters)})"
 
 
-
-
-
 def CustomExchangeRule(
     *,
     clusters: Optional[List[List[int]]] = None,
@@ -243,9 +237,6 @@ def CustomExchangeRule(
         )
 
     return CustomExchangeRule_(jnp.array(clusters))
-
-
-
 
 
 @struct.dataclass
@@ -328,4 +319,3 @@ def CombineExchangeRule(
         )
 
     return CustomExchangeRule_(jnp.array(clusters))
-
