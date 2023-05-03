@@ -356,12 +356,16 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, 
     for data, data_name in zip(data_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
-        if "real" not in energy["Mean"]:
-            y = energy["Mean"]
-        else:
-            y = energy["Mean"]["real"]
 
-        # y = energy["Mean"] - Egs_exact if Egs_exact is not None else energy["Mean"]
+        if isinstance(energy["Mean"], dict):
+            if "real" not in energy["Mean"]:
+                y = energy["Mean"]
+            else:
+                y = energy["Mean"]["real"]
+        else:
+            y = energy["Mean"]
+
+        # y = y - Egs_exact if Egs_exact is not None else y
         yerr = energy["Sigma"]
 
         if N:
