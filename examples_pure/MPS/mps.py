@@ -168,9 +168,9 @@ class MPSOpen(nn.Module):
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
 
-        iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
+        iden_boundary_tensor = jnp.ones((d, D), dtype=self.param_dtype)
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
         if self.diag:

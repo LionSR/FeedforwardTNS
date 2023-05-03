@@ -144,9 +144,9 @@ class MPDOOpen(nn.Module):
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        iden_LRtensors = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
+        iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, D, Χ)
@@ -342,9 +342,9 @@ class MPDOOpen_suboptimal(nn.Module):
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        iden_LRtensors = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_LRtensors
+        iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, Χ) if self.diag else (L - 2, d, D, D, Χ)

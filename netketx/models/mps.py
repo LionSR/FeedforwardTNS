@@ -115,9 +115,9 @@ class MPSOpen(nn.Module):
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        iden_LRtensors = jnp.ones((d, D), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_LRtensors
+        iden_boundary_tensor = jnp.ones((d, D), dtype=self.param_dtype)
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, D)
@@ -176,9 +176,9 @@ class MPSOpen_last(nn.Module):
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        iden_LRtensors = jnp.ones((D, d), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (D, d), self.param_dtype) + iden_LRtensors
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (D, d), self.param_dtype) + iden_LRtensors
+        iden_boundary_tensor = jnp.ones((D, d), dtype=self.param_dtype)
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (D, d), self.param_dtype) + iden_boundary_tensor
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (D, d), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, D, D, d)
