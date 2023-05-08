@@ -107,6 +107,14 @@ def get_parser_mixed():
         dest="filename_loadfrom",
         help="Load variational state parameters from a file",
     )
+    parser.add_argument(
+        '--start_from_identity', 
+        required=False, 
+        type=lambda x: (str(x).lower() == 'true'), 
+        default=False, 
+        dest="start_from_identity",
+        help="start from identity matrix"
+    )
 
     ### Variational state model parameters
     subparsers = parser.add_subparsers(help="Choose a variational state model", dest="model", required=True)
@@ -290,7 +298,7 @@ def get_parser_mixed():
         required=False,
         type=float,
         default=5,
-        dest="tenbeta",
+        dest="tenbeta_previous",
         help="10 times beta (1/temperature)",
     )
     group.add_argument(
@@ -299,6 +307,64 @@ def get_parser_mixed():
         type=float,
         default=-1,
         dest="hundredbeta",
+        help="100 times beta (1/temperature)",
+    )
+    group.add_argument(
+        "--ten_beta_previous",
+        required=False,
+        type=float,
+        default=-1,
+        dest="tenbeta_previous",
+        help="10 times beta (1/temperature)",
+    )
+    group.add_argument(
+        "--hundred_beta_previous",
+        required=False,
+        type=float,
+        default=-1,
+        dest="hundredbeta_previous",
+        help="100 times beta (1/temperature)",
+    )
+
+
+    group.add_argument(
+        "--beta_step",
+        required=False,
+        type=float,
+        default=0,
+        dest="tenbeta_max",
+        help="10 times beta (1/temperature)",
+    )
+    group.add_argument(
+        "--ten_beta_min",
+        required=False,
+        type=float,
+        default=0,
+        dest="tenbeta_max",
+        help="10 times beta (1/temperature)",
+    )
+    group.add_argument(
+        "--ten_beta_max",
+        required=False,
+        type=float,
+        default=-1,
+        dest="tenbeta_max",
+        help="10 times beta (1/temperature)",
+    )
+    group.add_argument(
+        "--hundred_beta_min",
+        required=False,
+        type=float,
+        default=0,
+        dest="hundredbeta_max",
+        help="100 times beta (1/temperature)",
+    )
+    group.add_argument(
+        "--hundred_beta_max",
+        required=False,
+        type=float,
+        default=-1,
+        dest="hundredbeta_max",
         help="100 times beta (1/temperature)",
     )
     group.add_argument(

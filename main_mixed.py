@@ -63,7 +63,8 @@ args.dtype = dtype_mapping.get(args.dtype, args.dtype)
 N = args.N
 
 ## Mode
-args, task_name = get_mixed_task_name(args)
+# args, task_name = get_mixed_task_name(args)
+args, task_name, task_name_previous = get_mixed_task_name(args)
 
 ## Problem
 N = args.N

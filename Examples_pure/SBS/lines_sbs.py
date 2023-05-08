@@ -40,7 +40,7 @@ class Lines2DSBSOpen(nn.Module):
         self.right_tensors_vertical = self.param("right_tensors_vertical", self.kernel_init, (L, D, d), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
-        unit_cell_shape = (L-2, L, D, D, d)
+        unit_cell_shape = (L - 2, L, D, D, d)
         self.middle_tensors_horizontal = self.param("middle_tensors_horizontal", self.kernel_init, unit_cell_shape, self.param_dtype)
         self.middle_tensors_vertical = self.param("middle_tensors_vertical", self.kernel_init, unit_cell_shape, self.param_dtype)
 
@@ -74,9 +74,8 @@ class Lines2DSBSOpen(nn.Module):
             selected_tensor = jax.vmap(select_middle)(self.tensor, qn)
             # selected tenosor shape: (L,D,D)
             # edge shape: (L,D,D)
-            edge = jnp.einsum("ijk,ikl->ijl", edge, selected_tensor) 
+            edge = jnp.einsum("ijk,ikl->ijl", edge, selected_tensor)
             return edge, None
-
 
         edge_horizontal, _ = jax.lax.scan(scan_func, left_edge_horizontal, (self.middle_tensors_horizontal, qn[:, 1:-1]))
         psi_horizontal = edge_horizontal @ right_edge_horizontal
@@ -84,6 +83,7 @@ class Lines2DSBSOpen(nn.Module):
 
     def trace_LinesSBS_vertical(self, qn):
         qn = qn.T
+
         def select_edge(edge, qn):
             return edge[:, qn]
 
@@ -99,16 +99,9 @@ class Lines2DSBSOpen(nn.Module):
             selected_tensor = jax.vmap(select_middle)(self.tensor, qn)
             # selected tenosor shape: (L,D,D)
             # edge shape: (L,D,D)
-            edge = jnp.einsum("ijk,ikl->ijl", edge, selected_tensor) 
+            edge = jnp.einsum("ijk,ikl->ijl", edge, selected_tensor)
             return edge, None
 
         edge_vertical, _ = jax.lax.scan(scan_func, left_edge_vertical, (self.middle_tensors_vertical, qn[:, 1:-1]))
         psi_vertical = edge_vertical @ right_edge_vertical
         return psi_vertical
-
-
-
-
-
-
-

@@ -408,7 +408,14 @@ def get_mixed_task_name(args):
         print("## Mode: FreeEnergy(Beta) minimization")
         args.multiplier = args.hundredbeta / 100.0 if args.hundredbeta > 0 else args.tenbeta / 10.0
         task_name = f"BETA{args.multiplier:.2f}" if args.hundredbeta > 0 else f"BETA{args.multiplier:.1f}"
-        # task_name = f"BETA{args.multiplier}"
+        if args.hundredbeta_previous > 0:
+            args.multiplier_previous = args.hundredbeta_previous / 100.0
+            task_name_previous = f"BETA{args.multiplier_previous:.2f}"
+        elif args.tenbeta_previous > 0:
+            args.multiplier_previous = args.tenbeta_previous / 10.0
+            task_name_previous = f"BETA{args.multiplier_previous:.1f}"
+        else:
+            task_name_previous = task_name
     elif args.lamda_mode:
         print("## Mode: FreeEnergy(LAMDA) minimization")
         args.multiplier = args.lamda
@@ -423,4 +430,4 @@ def get_mixed_task_name(args):
         print("## Mode: Energy minimization")
         task_name = "ENERGY"
 
-    return args, task_name
+    return args, task_name, task_name_previous

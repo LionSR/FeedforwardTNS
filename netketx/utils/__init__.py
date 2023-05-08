@@ -1,7 +1,5 @@
 from .timer import report_time
 
-from .plot_logger import plot_logger_energy, plot_logger_renyi
-
 from .eigenvalues import ground_state_energy
 
 from .load_state import ensure_dir, find_matching_file, load_latest_variational_state
@@ -9,6 +7,10 @@ from .load_state import ensure_dir, find_matching_file, load_latest_variational_
 from .load_exact import load_data_from_matlab, load_data_from_hdf5, get_exact_groundstate
 
 from .save_data import save_data_to_hdf5
+
+from .iden_init import identity_initializer
+
+from .plot_logger import plot_logger_energy, plot_logger_renyi
 
 from .plot_data import (
     dict_lists_to_dict_arrays,
