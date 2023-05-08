@@ -298,7 +298,7 @@ def get_parser_mixed():
         required=False,
         type=float,
         default=5,
-        dest="tenbeta_previous",
+        dest="tenbeta",
         help="10 times beta (1/temperature)",
     )
     group.add_argument(
@@ -340,7 +340,7 @@ def get_parser_mixed():
         required=False,
         type=float,
         default=0,
-        dest="tenbeta_max",
+        dest="tenbeta_min",
         help="10 times beta (1/temperature)",
     )
     group.add_argument(
@@ -356,7 +356,7 @@ def get_parser_mixed():
         required=False,
         type=float,
         default=0,
-        dest="hundredbeta_max",
+        dest="hundredbeta_min",
         help="100 times beta (1/temperature)",
     )
     group.add_argument(
