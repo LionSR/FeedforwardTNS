@@ -4,7 +4,7 @@ import jax.numpy as jnp
 
 
 def identity_initializer(args, vs_parameters):
-    pars = flax.core.unfreeze(vs_parameters)
+    params = flax.core.unfreeze(vs_parameters)
 
     if args.model == "NDM":
         params["Mixed"]["Symm"]["kernel"] = params["Mixed"]["Symm"]["kernel"].at[0:N, 0:N].set(jnp.pi * jnp.eye(N) / 2)
