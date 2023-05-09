@@ -17,7 +17,7 @@ def identity_initializer(args, vs_parameters):
         Χ = args.kraus_dim
         bell_pair = jnp.diag(jnp.ones(2)) / jnp.sqrt(2)
         if args.pbc:
-            params["tensors"] = jnp.zeros_like(params["tensors"])
+            # params["tensors"] = jnp.zeros_like(params["tensors"])
             iden_tensors = jnp.repeat(
                 jnp.eye(D, dtype=args.dtype)[jnp.newaxis, :, :],
                 N * d * Χ,
@@ -29,9 +29,9 @@ def identity_initializer(args, vs_parameters):
 
             params["tensors"] = params["tensors"] - iden_tensors
         else:
-            params["left_tensors"] = jnp.zeros_like(params["left_tensors"])
-            params["right_tensors"] = jnp.zeros_like(params["right_tensors"])
-            params["middle_tensors"] = jnp.zeros_like(params["middle_tensors"])
+            # params["left_tensors"] = jnp.zeros_like(params["left_tensors"])
+            # params["right_tensors"] = jnp.zeros_like(params["right_tensors"])
+            # params["middle_tensors"] = jnp.zeros_like(params["middle_tensors"])
 
             iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=args.dtype)
             iden_tensors = jnp.repeat(
