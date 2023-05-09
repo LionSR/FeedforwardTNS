@@ -149,7 +149,7 @@ print(f"\n\n## The filename is {filename}")
 if task_name_previous != task_name:
     filename_previous = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
     total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename_previous, vs)
-    print(f"Continued for {total_continued_niters} iterations.\n The filename is {filename_previous}")
+    print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_previous}")
 
 
 # try to load from previous runs with the same beta

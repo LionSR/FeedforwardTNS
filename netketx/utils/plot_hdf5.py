@@ -47,7 +47,6 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
             x_data = np.concatenate((data_ref["beta"], [0]))
             y_data = np.concatenate((y, [0]))
         ax.plot(x_data, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
-        # ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     y, yerr, y_color, obs_name = vqs_spec
     if y is not None:
@@ -90,7 +89,6 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
             x_data = np.concatenate((data_ref["beta"], [0]))
             y_data = np.concatenate((y, [0]))
         ax.plot(x_data, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
-        # ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     num_curves = len(data_vqs_args)
 
@@ -99,7 +97,10 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
         vqs_name = label_vqs_args[i]
 
         y, yerr, y_color, obs_name = (data_vqs["Energy"] / N, data_vqs["Energy_err"] / N, cm.Blues, "Energy")
-        color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of colormap
+        if num_curves > 1:
+            color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of colormap
+        else:
+            color = y_color(0.5)  # Use middle value of colormap when num_curves is 1
 
         if y is not None:
             ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
@@ -248,7 +249,10 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args
         ]
 
         for row, col, y, yerr, y_color, obs_name in data_specs:
-            color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of colormap
+            if num_curves > 1:
+                color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of colormap
+            else:
+                color = y_color(0.5)
             ax = axs[row, col]
 
             if y is not None:
@@ -386,7 +390,10 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_ar
         ]
 
         for row, col, y, yerr, y_color, obs_name in data_specs:
-            color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of the colormap
+            if num_curves > 1:
+                color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of the colormap
+            else:
+                color = y_color(0.5)
             ax = axs[row, col]
             if y is not None:
                 ax.errorbar(
@@ -401,3 +408,4 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_ar
     if filename_saveto:
         ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
         fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
+

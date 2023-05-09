@@ -313,7 +313,7 @@ def get_parser_mixed():
         "--ten_beta_previous",
         required=False,
         type=float,
-        default=-1,
+        default=0,
         dest="tenbeta_previous",
         help="10 times beta (1/temperature)",
     )
@@ -321,7 +321,7 @@ def get_parser_mixed():
         "--hundred_beta_previous",
         required=False,
         type=float,
-        default=-1,
+        default=0,
         dest="hundredbeta_previous",
         help="100 times beta (1/temperature)",
     )
