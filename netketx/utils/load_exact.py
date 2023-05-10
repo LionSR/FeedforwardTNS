@@ -69,6 +69,30 @@ def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Da
     return data_ED_renyi, data_ED_gibbs, label_ED_renyi, label_ED_gibbs
 
 
+def load_QMC_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/QMC/Data_correlation/"):
+    if problem == "Ising2D":
+        J, h = params
+        params_str = f"J{J}h{h}"
+    elif problem == "XY2D":
+        J, h = params
+        params_str = f"J{J}h{h}"
+    elif problem == "Heis2D":
+        J, h = params
+        problem = "Heisenberg2D"
+        params_str = f"J{J}h{h}"
+    else:
+        raise ValueError("Invalid 'problem' argument. Must be 'Ising2D', 'XY2D' or 'Heis2D'.")
+
+    dir_name = f"{problem}{params_str}"
+    file_name_QMC = f"{problem}N{N}{params_str}pbc{str(pbc).lower()}_gibbs"
+
+    full_file_name_QMC = f"{dir_exact}/{dir_name}/{file_name_QMC}.h5"
+    data_QMC = load_data_from_hdf5(full_file_name_QMC)
+    label_QMC = f"QMC(N={N})"
+
+    return data_QMC, label_QMC
+
+
 def load_itensors_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ITensors/Data/"):
 
     if problem == "Ising1D":

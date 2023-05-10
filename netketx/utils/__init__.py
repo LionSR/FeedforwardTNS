@@ -5,7 +5,7 @@ from .eigenvalues import ground_state_energy
 from .load_state import ensure_dir, find_matching_file, load_latest_variational_state
 
 from .load_exact import load_data_from_matlab, load_data_from_hdf5, get_exact_groundstate
-from .load_exact import load_ED_data, load_itensors_data
+from .load_exact import load_ED_data, load_itensors_data, load_QMC_data
 
 from .save_data import save_data_to_hdf5
 
@@ -26,7 +26,7 @@ from .plot_data import plot_data_energy, plot_data_energy_error
 from .plot_hdf5 import plot_energy_vs_beta_hdf5, plot_energy_vs_beta_hdf5_all
 from .plot_hdf5 import plot_obs_vs_energy_hdf5, plot_obs_vs_beta_hdf5
 from .plot_hdf5 import plot_obs_vs_energy_hdf5_all, plot_obs_vs_beta_hdf5_all
-from .plot_hdf5 import create_methods_comparison_plots
+from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_all
 
 from netket.utils import _hide_submodules
 
