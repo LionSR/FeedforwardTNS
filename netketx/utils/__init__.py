@@ -2,7 +2,8 @@ from .timer import report_time
 
 from .eigenvalues import ground_state_energy
 
-from .load_state import ensure_dir, find_matching_file, load_latest_variational_state
+from .file_ops import ensure_dir, find_matching_file
+from .load_state import load_latest_variational_state
 
 from .load_exact import load_data_from_matlab, load_data_from_hdf5, get_exact_groundstate
 from .load_exact import load_ED_data, load_itensors_data, load_QMC_data
@@ -19,9 +20,13 @@ from .plot_data import (
     dict_tree_arrays_to_dict_tree_means,
 )
 from .plot_data import append_dict_tree_values
-from .plot_data import plot_beta, plot_beta_all
-from .plot_data import plot_optimization_mixed, plot_optimization_pure
+from .plot_data import plot_beta, plot_beta_all, get_data_vqs_beta
+
+from .plot_opt import plot_optimization_mixed, plot_optimization_pure
+from .plot_opt import plot_optimization_invT_all
+
 from .plot_data import plot_data_energy, plot_data_energy_error
+
 
 from .plot_hdf5 import plot_energy_vs_beta_hdf5, plot_energy_vs_beta_hdf5_all
 from .plot_hdf5 import plot_obs_vs_energy_hdf5, plot_obs_vs_beta_hdf5

@@ -2,7 +2,7 @@ import os
 from copy import deepcopy
 import h5py
 
-from .load_state import ensure_dir
+from .file_ops import ensure_dir
 
 
 def save_data_to_hdf5(file_name, data_vqs):

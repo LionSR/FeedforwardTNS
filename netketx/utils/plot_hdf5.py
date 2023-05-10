@@ -2,7 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.cm as cm
 
-from .load_state import ensure_dir
+from .file_ops import ensure_dir
 
 plt.rcParams.update(
     {
