@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import matplotlib.cm as cm
 
 import os, json
+import math
 
 
 plt.rcParams.update(
@@ -71,12 +72,27 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
 
 def get_data_vqs_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dirName="Data"):
     data_vqs = {"name": ma_name_short, "N": N, "beta": []}
+    multiplier = invT_list[0]
+    hundred_beta = False
+    ten_beta = False
+    if math.isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
+        hundred_beta = True
+    if math.isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
+        ten_beta = True
+
     for ind in range(len(invT_list)):
         multiplier = invT_list[ind]
-        task_name = f"BETA{multiplier:.1f}"
+        if hundred_beta and not ten_beta:
+            task_name = f"BETA{multiplier:.2f}"
+        else:
+            task_name = f"BETA{multiplier:.1f}"
+
         filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sa_name}_Optimizer{op_name}"
         full_filename = find_matching_file(dirName, filename, ".log")
-        print(full_filename)
+        if full_filename is not None:
+            print(full_filename)
+        else:
+            print(filename)
         try:
             data = json.load(open(full_filename))
             data = dict_tree_lists_to_dict_tree_arrays(data)
