@@ -26,6 +26,48 @@ def load_data_from_hdf5(file_name):
 
     return data_exact
 
+def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Data/"):
+    N_exact = N if N <= 16 else 16
+
+    if problem == "Ising1D":
+        J, h = params
+        params_str = f"J{J}h{h}"
+    elif problem == "Ising2D":
+        J, h = params
+        params_str = f"J{J}h{h}"
+    elif problem == "Heis1D":
+        J, h = params
+        problem = "Heisenberg1D"
+        params_str = f"J{J}h{h}"
+    elif problem == "Heis2D":
+        J, h = params
+        problem = "Heisenberg2D"
+        params_str = f"J{J}h{h}"
+    elif problem == "XY2D":
+        J, h = params
+        problem = "XY2D"
+        params_str = f"J{J}h{h}"
+    elif problem == "niIsing1D":
+        J, hx, hz = params
+        params_str = f"J{J}hx{hx}hz{hz}"
+    else:
+        raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'Ising2D', 'Heis1D', 'Heis2D', or 'niIsing1D'.")
+    
+    dir_name = f"{problem}{params_str}"
+    file_name_ED_renyi = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_renyi"
+    file_name_ED_gibbs = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_gibbs"
+
+    full_file_name_ED_renyi = f"{dir_exact}/{dir_name}/{file_name_ED_renyi}.hdf5"
+    data_ED_renyi = load_data_from_hdf5(full_file_name_ED_renyi)
+    label_ED_renyi = f"ED(N={N_exact},Renyi)"
+
+    full_file_name_ED_gibbs = f"{dir_exact}/{dir_name}/{file_name_ED_gibbs}.hdf5"
+    data_ED_gibbs = load_data_from_hdf5(full_file_name_ED_gibbs)
+    label_ED_gibbs = f"ED(N={N_exact},Gibbs)"
+
+    return data_ED_renyi, data_ED_gibbs, label_ED_renyi, label_ED_gibbs
+
+
 
 def get_exact_groundstate(problem, pbc, J, h, N):
     if problem == "Ising1D" and np.abs(J) == 1.0 and np.abs(J) == 1.0:

@@ -1,6 +1,10 @@
 import numpy as np
+
+from .load_state import ensure_dir
+
 import matplotlib.pyplot as plt
 import matplotlib.cm as cm
+
 
 plt.rcParams.update(
     {
@@ -136,7 +140,9 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
         )
 
     fig.tight_layout()
+    
     if filename_saveto:
+        ensure_dir(f"Figs/{filename_saveto}.pdf")
         fig.savefig(f"Figs/{filename_saveto}.pdf")
 
 
@@ -193,6 +199,7 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"Figs/{filename_saveto}.pdf")
         fig.savefig(f"Figs/{filename_saveto}.pdf")
 
 
@@ -266,6 +273,7 @@ def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=Non
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
 
@@ -337,6 +345,7 @@ def plot_beta_all(data_vqs_args, label_vqs_list, data_ref, Egs_exact, title_str=
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
 
@@ -389,6 +398,7 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, 
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
 
 
@@ -437,4 +447,5 @@ def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
