@@ -409,3 +409,38 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_ar
         ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
         fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
 
+
+def create_methods_comparison_plots(ham_name, ma_name_vqs, op_name_vqs, data_vqs, label_vqs, data_ref, label_ref, Egs_exact=None):
+    if "ED" and "Renyi" in label_ref:
+        method_title = "ED(Renyi)"
+        method_filename = "EDRenyi"
+    elif "ED" and "Gibbs" in label_ref:
+        method_title = "ED(Gibbs)"
+        method_filename = "EDGibbs"
+    elif "ITensors" in label_ref:
+        method_title = "ITensors(Gibbs)"
+        method_filename = "ITensors"
+    elif "QMC" in label_ref:
+        method_title = "QMC(Gibbs)"
+        method_filename = "QMC"
+    else:
+        raise ValueError("Invalid method argument. Must be one of ['ED(Renyi)', 'ED(Gibbs)', 'ED(ITensors)', 'ED(QMC)'].")
+
+    title_str_base_energy = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Energy"
+    title_str_base_obs = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Observables"
+    filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
+    filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
+    filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
+
+    # Energy vs beta
+    plot_energy_vs_beta_hdf5(
+        data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_energy, filename_saveto=filename_base_energy
+    )
+
+    # Observables vs beta
+    plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename_saveto=filename_base_obs)
+
+    # Observables vs energy
+    plot_obs_vs_energy_hdf5(
+        data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename_saveto=filename_base_energy_obs
+    )

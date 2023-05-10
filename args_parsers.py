@@ -108,12 +108,12 @@ def get_parser_mixed():
         help="Load variational state parameters from a file",
     )
     parser.add_argument(
-        '--start_from_identity', 
-        required=False, 
-        type=lambda x: (str(x).lower() == 'true'), 
-        default=False, 
+        "--start_from_identity",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
         dest="start_from_identity",
-        help="start from identity matrix"
+        help="start from identity matrix",
     )
 
     ### Variational state model parameters
@@ -325,7 +325,6 @@ def get_parser_mixed():
         dest="hundredbeta_previous",
         help="100 times beta (1/temperature)",
     )
-
 
     group.add_argument(
         "--beta_step",

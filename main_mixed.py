@@ -140,7 +140,7 @@ if args.start_from_identity:
     print("Starting from identity variational state")
     params_iden = nkx.utils.identity_initializer(args, vs.parameters)
     vs.parameters = params_iden
-    
+
 # filename
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")

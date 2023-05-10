@@ -2,7 +2,6 @@ import flax
 import jax.numpy as jnp
 
 
-
 def identity_initializer(args, vs_parameters):
     params = flax.core.unfreeze(vs_parameters)
 
@@ -51,4 +50,3 @@ def identity_initializer(args, vs_parameters):
             params["middle_tensors"] = params["middle_tensors"] - iden_tensors
 
     return params
-

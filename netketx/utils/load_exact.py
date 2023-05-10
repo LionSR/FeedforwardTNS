@@ -26,6 +26,7 @@ def load_data_from_hdf5(file_name):
 
     return data_exact
 
+
 def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Data/"):
     N_exact = N if N <= 16 else 16
 
@@ -52,7 +53,7 @@ def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Da
         params_str = f"J{J}hx{hx}hz{hz}"
     else:
         raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'Ising2D', 'Heis1D', 'Heis2D', or 'niIsing1D'.")
-    
+
     dir_name = f"{problem}{params_str}"
     file_name_ED_renyi = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_renyi"
     file_name_ED_gibbs = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_gibbs"
@@ -67,6 +68,30 @@ def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Da
 
     return data_ED_renyi, data_ED_gibbs, label_ED_renyi, label_ED_gibbs
 
+
+def load_itensors_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ITensors/Data/"):
+
+    if problem == "Ising1D":
+        J, h = params
+        params_str = f"J{J}h{h}"
+    elif problem == "niIsing1D":
+        J, hx, hz = params
+        params_str = f"J{J}hx{hx}hz{hz}"
+    elif problem == "Heis1D":
+        problem = "Heisenberg1D"
+        J, h = params
+        params_str = f"J{J}h{h}"
+    else:
+        raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'niIsing1D', or 'Heis1D'.")
+
+    dir_name = f"{problem}{params_str}"
+    file_name_itensors = f"{problem}N{N}{params_str}pbc{str(pbc).lower()}_gibbs_ITensors"
+
+    full_file_name_itensors = f"{dir_exact}/{dir_name}/{file_name_itensors}.hdf5"
+    data_itensors = load_data_from_hdf5(full_file_name_itensors)
+    label_itensors = f"ITensors(N={N})"
+
+    return data_itensors, label_itensors
 
 
 def get_exact_groundstate(problem, pbc, J, h, N):

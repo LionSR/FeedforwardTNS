@@ -140,7 +140,7 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
         )
 
     fig.tight_layout()
-    
+
     if filename_saveto:
         ensure_dir(f"Figs/{filename_saveto}.pdf")
         fig.savefig(f"Figs/{filename_saveto}.pdf")
