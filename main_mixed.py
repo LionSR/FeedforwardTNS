@@ -63,7 +63,6 @@ args.dtype = dtype_mapping.get(args.dtype, args.dtype)
 N = args.N
 
 ## Mode
-# args, task_name = get_mixed_task_name(args)
 args, task_name, task_name_previous = get_mixed_task_name(args)
 
 ## Problem
@@ -137,12 +136,23 @@ vs = nkx.vqs.MCMixedState(
 print("Offdiagonal vqs:\n", vs)
 print("Diagonal vqs:\n", vs.diagonal)
 
-
+if args.start_from_identity:
+    print("Starting from identity variational state")
+    params_iden = nkx.utils.identity_initializer(args, vs.parameters)
+    vs.parameters = params_iden
+    
 # filename
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
 
-# try to load from previous runs
+# try to load from previous with a slightly different betas
+if task_name_previous != task_name:
+    filename_previous = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
+    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename_previous, vs)
+    print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_previous}")
+
+
+# try to load from previous runs with the same beta
 if args.continue_niters > 0:
     total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
     filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
