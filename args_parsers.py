@@ -297,7 +297,7 @@ def get_parser_mixed():
         "--ten_beta",
         required=False,
         type=float,
-        default=5,
+        default=-1,
         dest="tenbeta",
         help="10 times beta (1/temperature)",
     )
