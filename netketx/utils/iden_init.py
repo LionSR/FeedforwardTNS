@@ -66,7 +66,7 @@ def identity_initializer(args, vs_parameters):
             if args.pbc:
                 # pars["tensors"] = jnp.zeros_like(pars["tensors"])
                 iden_tensors = jnp.repeat(
-                    jnp.eye(D, dtype=param_dtype)[jnp.newaxis, :, :],
+                    jnp.eye(D, dtype=args.dtype)[jnp.newaxis, :, :],
                     N * d * Χ,
                     axis=0,
                 )
@@ -81,9 +81,9 @@ def identity_initializer(args, vs_parameters):
                 # pars["right_tensors"] = jnp.zeros_like(pars["right_tensors"])
                 # pars["middle_tensors"] = jnp.zeros_like(pars["middle_tensors"])
 
-                iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=param_dtype)
+                iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=args.dtype)
                 iden_tensors = jnp.repeat(
-                    jnp.eye(D, dtype=param_dtype)[jnp.newaxis, :, :],
+                    jnp.eye(D, dtype=args.dtype)[jnp.newaxis, :, :],
                     (N - 2) * d * Χ,
                     axis=0,
                 )
