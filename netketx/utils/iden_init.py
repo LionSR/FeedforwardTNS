@@ -16,7 +16,10 @@ def identity_initializer(args, vs_parameters):
         Χ = args.kraus_dim
         bell_pair = jnp.diag(jnp.ones(2)) / jnp.sqrt(2)
         if args.pbc:
+            # we do not want to set the variational density matrix to be exactly the identity
+            # because that will leads to exploding/vanishing gradients
             # params["tensors"] = jnp.zeros_like(params["tensors"])
+
             iden_tensors = jnp.repeat(
                 jnp.eye(D, dtype=args.dtype)[jnp.newaxis, :, :],
                 N * d * Χ,
@@ -28,6 +31,8 @@ def identity_initializer(args, vs_parameters):
 
             params["tensors"] = params["tensors"] - iden_tensors
         else:
+            # we do not want to set the variational density matrix to be exactly the identity
+            # because that will leads to exploding/vanishing gradients
             # params["left_tensors"] = jnp.zeros_like(params["left_tensors"])
             # params["right_tensors"] = jnp.zeros_like(params["right_tensors"])
             # params["middle_tensors"] = jnp.zeros_like(params["middle_tensors"])

@@ -8,6 +8,7 @@ import matplotlib.cm as cm
 
 import json
 import os
+import math
 
 plt.rcParams.update(
     {
@@ -19,6 +20,7 @@ plt.rcParams.update(
         "lines.markersize": 4,
     }
 )
+
 
 def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename_saveto=None):
     fig, axs = plt.subplots(3, 2, figsize=(10, 11))
@@ -156,11 +158,23 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
         fig.savefig(f"Figs/{filename_saveto}.pdf")
 
 
-def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name, dirName='Data'):
+def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name, dirName="Data"):
+
+    multiplier = invT_list[0]
+    hundred_beta = False
+    ten_beta = False
+    if math.isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
+        hundred_beta = True
+    if math.isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
+        ten_beta = True
+
     for ind in range(len(invT_list)):
         multiplier = invT_list[ind]
+        if hundred_beta and not ten_beta:
+            task_name = f"BETA{multiplier:.2f}"
+        else:
+            task_name = f"BETA{multiplier:.1f}"
 
-        task_name = f"BETA{multiplier}"
         filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sa_name}_Optimizer{op_name}"
         full_filename = find_matching_file(dirName, filename, ".log")
         # full_filename = os.path.join(dirName, filename + ".log")
@@ -175,4 +189,3 @@ def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name
             # nkx.utils.plot_optimization_mixed(data, N, title_str, filename)
         except Exception as e:
             print(f"Error processing {multiplier}: {e}")
-

@@ -2,6 +2,7 @@ import os
 import re
 import glob
 
+
 def ensure_dir(filename):
     dirname = os.path.dirname(filename)
     if dirname:

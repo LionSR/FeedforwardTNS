@@ -1,6 +1,7 @@
 import mat4py
 import numpy as np
 import h5py
+import os
 
 
 def load_data_from_matlab(file_name):
@@ -10,6 +11,9 @@ def load_data_from_matlab(file_name):
 
 
 def load_data_from_hdf5(file_name):
+    if not os.path.exists(file_name):
+        return None
+
     data_exact = {}
     with h5py.File(file_name, "r") as f:
         for key in f.keys():

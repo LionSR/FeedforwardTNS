@@ -72,6 +72,7 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
 
 def get_data_vqs_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dirName="Data"):
     data_vqs = {"name": ma_name_short, "N": N, "beta": []}
+
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False
@@ -351,6 +352,3 @@ def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=
     if filename_saveto:
         ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
         fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
-
-
-

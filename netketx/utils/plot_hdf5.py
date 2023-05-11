@@ -21,6 +21,10 @@ def get_value_or_none(data, key, divisor):
 
 
 def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
+    if data_vqs is None:
+        print("No data to plot")
+        return None
+
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
 
@@ -55,10 +59,10 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
     ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
     ax.set_ylabel(r"$\langle H \rangle/N$")
     ax.set_xlabel(x_label)
-    ax.legend(loc="best")
 
     if Egs_exact is not None:
         ax.axhline(y=Egs_exact / N, xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+    ax.legend(loc="best")
 
     fig.tight_layout()
     if filename_saveto:
@@ -66,7 +70,7 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
         fig.savefig(f"Results/{filename_saveto}.pdf")
 
 
-def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args, Egs_exact=None, title_str=None, filename_saveto=None):
+def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args, Egs_exact=None, title_str=None, filename_saveto=None):    
     N_exact = int(data_ref["N"])
 
     fig, ax = plt.subplots(figsize=(5, 4.25))
@@ -108,10 +112,10 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(r"$\langle H \rangle/N$")
         ax.set_xlabel(x_label)
-        ax.legend(loc="best")
 
     if Egs_exact is not None:
         ax.axhline(y=Egs_exact / N, xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+    ax.legend(loc="best")
 
     fig.tight_layout()
     if filename_saveto:
@@ -120,6 +124,11 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_a
 
 
 def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
+    if data_vqs is None:
+        print("No data to plot")
+        return None
+
+
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
 
@@ -272,6 +281,11 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args
 
 
 def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
+    if data_vqs is None:
+        print("No data to plot")
+        return None
+
+
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
 
@@ -467,6 +481,16 @@ def create_methods_comparison_plots_all(ham_name, ma_name_short_vqs, data_vqs_li
     filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_short_vqs}"
     filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_short_vqs}"
     filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_short_vqs}"
+
+    num_curves = 0
+    for idx in range(len(data_vqs_list)):
+        if data_vqs_list[idx] is None:
+            break
+        if len(data_vqs_list[idx]["beta"]) > 0:
+            num_curves += 1
+    if num_curves == 1:
+        print("Only one vqs is given. Cannot create comparison plots.")
+        return None
 
     # Energy vs beta
     plot_energy_vs_beta_hdf5_all(
