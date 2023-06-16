@@ -35,7 +35,6 @@ class MPSOpen(nn.Module):
     def setup(self):
         L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self._L, self._d, self._D = L, d, D
-        self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_boundary_tensor = jnp.ones((d, D), dtype=self.param_dtype)
         self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
@@ -58,9 +57,6 @@ class MPSOpen(nn.Module):
 
         ψ = jax.vmap(self.trace_mps)(qn_x)
         return ψ
-        # return jnp.log(ψ.astype(self.param_dtype_cplx))
-        # log_ψ = jnp.log(ψ.astype(self.param_dtype_cplx))
-        # return log_ψ
 
     def trace_mps(self, qn):
         edge = self.left_tensors[qn[0], :]

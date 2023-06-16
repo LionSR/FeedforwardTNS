@@ -132,6 +132,7 @@ def forces_expect_hermitian_chunked(
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
     if mutable is False:
+        # vjp_fun_chunked, psi = nkjax.vjp_chunked(
         vjp_fun_chunked = nkjax.vjp_chunked(
             lambda w, σ: model_apply_fun({"params": w, **model_state}, σ),
             parameters,
@@ -146,7 +147,7 @@ def forces_expect_hermitian_chunked(
         raise NotImplementedError
 
     Ō_grad = vjp_fun_chunked(
-        (jnp.conjugate(O_loc) / n_samples),
+        (jnp.conjugate(O_loc)/psi / n_samples),
     )[0]
 
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
