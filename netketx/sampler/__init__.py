@@ -1,29 +1,21 @@
-from .base import (
-    Sampler,
-    SamplerState,
-    sampler_state,
-    reset,
-    sample,
-    samples,
-)
+from .exact import ExactSampler
 
-# from .exact import ExactSampler
-
-from .metropolis import (
+# from .metropolis import (
+from .metropolis_long import (
     MetropolisSampler,
     MetropolisLocal,
     MetropolisExchange,
     MetropolisRule,
-    MetropolisSamplerState,
+    # MetropolisSamplerState,
     MetropolisHamiltonian,
     MetropolisGaussian,
     MetropolisAdjustedLangevin,
-    sample_next,
+    # sample_next,
 )
 
 
 # Shorthand
-# Metropolis = MetropolisSampler
+Metropolis = MetropolisSampler
 # MetropolisNumpy = MetropolisSamplerNumpy
 
 # Replacements for efficiency

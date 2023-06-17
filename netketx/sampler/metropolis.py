@@ -1,17 +1,3 @@
-# Copyright 2021 The NetKet Authors - All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#    http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 from functools import partial
 from typing import Any, Callable, Optional, Tuple, Union
 from textwrap import dedent
@@ -28,186 +14,16 @@ from netket.utils.types import PyTree
 from netket.utils.deprecation import deprecated
 from netket.utils import struct
 
-from .base import Sampler, SamplerState
+from netket.sampler.base import Sampler, SamplerState
 
 from netket.sampler.rules import MetropolisRule
 
+#
+from netket.sampler import MetropolisSamplerState, MetropolisSampler
 
-@struct.dataclass
-class MetropolisSamplerState(SamplerState):
-    """
-    State for a Metropolis sampler.
+from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_sample_shape
 
-    Contains the current configuration, the RNG state and the (optional)
-    state of the transition rule.
-    """
-
-    σ: jnp.ndarray
-    """Current batch of configurations in the Markov chain."""
-    rng: jnp.ndarray
-    """State of the random number generator (key, in jax terms)."""
-    rule_state: Optional[Any]
-    """Optional state of the transition rule."""
-
-    # those are initialised to 0. We want to initialise them to zero arrays because they can
-    # be passed to jax jitted functions that require type invariance to avoid recompilation
-    n_steps_proc: int = struct.field(
-        default_factory=lambda: jnp.zeros((), dtype=jnp.int64)
-    )
-    """Number of moves performed along the chains in this process since the last reset."""
-    n_accepted_proc: int = struct.field(
-        default_factory=lambda: jnp.zeros((), dtype=jnp.int64)
-    )
-    """Number of accepted transitions among the chains in this process since the last reset."""
-
-    @property
-    def acceptance(self) -> float:
-        """The fraction of accepted moves across all chains and MPI processes.
-
-        The rate is computed since the last reset of the sampler.
-        Will return None if no sampling has been performed since then.
-        """
-        if self.n_steps == 0:
-            return None
-
-        return self.n_accepted / self.n_steps
-
-    @property
-    def n_steps(self) -> int:
-        """Total number of moves performed across all processes since the last reset."""
-        return self.n_steps_proc * mpi.n_nodes
-
-    @property
-    def n_accepted(self) -> int:
-        """Total number of moves accepted across all processes since the last reset."""
-        res, _ = mpi.mpi_sum_jax(self.n_accepted_proc)
-        return res
-
-    def __repr__(self):
-        if self.n_steps > 0:
-            acc_string = "# accepted = {}/{} ({}%), ".format(
-                self.n_accepted, self.n_steps, self.acceptance * 100
-            )
-        else:
-            acc_string = ""
-
-        return f"{type(self).__name__}({acc_string}rng state={self.rng})"
-
-
-def _assert_good_sample_shape(samples, shape, dtype, obj=""):
-    if samples.shape != shape or samples.dtype != dtype:
-        raise ValueError(
-            dedent(
-                f"""
-
-            The samples returned by the {obj} have `shape={samples.shape}` and
-            `dtype={samples.dtype}`, but the sampler requires `shape={shape} and
-            `dtype={dtype}`.
-
-            If you are using a custom transition rule, check that it returns the
-            correct shape and dtype.
-
-            If you are using a built-in transition rule, there might be a mismatch
-            between hilbert spaces, or it's a bug in NetKet.
-
-            """
-            )
-        )
-
-
-def _assert_good_log_prob_shape(log_prob, n_chains_per_rank, machine):
-    if log_prob.shape != (n_chains_per_rank,):
-        raise ValueError(
-            dedent(
-                f"""
-
-            The output of the model {machine} has `shape={log_prob.shape}`, but
-            `shape=({n_chains_per_rank},)` was expected.
-
-            This might be because of an hilbert space mismatch or because your
-            model is ill-configured.
-
-            """
-            )
-        )
-
-
-@struct.dataclass
-class MetropolisSampler(Sampler):
-    r"""
-    Metropolis-Hastings sampler for a Hilbert space according to a specific transition rule.
-
-    The transition rule is used to generate a proposed state :math:`s^\prime`, starting from the
-    current state :math:`s`. The move is accepted with probability
-
-    .. math::
-
-        A(s \rightarrow s^\prime) = \mathrm{min} \left( 1,\frac{P(s^\prime)}{P(s)} e^{L(s,s^\prime)} \right) ,
-
-    where the probability being sampled from is :math:`P(s)=|M(s)|^p`. Here :math:`M(s)` is a
-    user-provided function (the machine), :math:`p` is also user-provided with default value :math:`p=2`,
-    and :math:`L(s,s^\prime)` is a suitable correcting factor computed by the transition kernel.
-
-    The dtype of the sampled states can be chosen.
-    """
-
-    rule: MetropolisRule = None
-    """The Metropolis transition rule."""
-    n_sweeps: int = struct.field(pytree_node=False, default=None)
-    """Number of sweeps for each step along the chain. Defaults to the number
-    of sites in the Hilbert space."""
-    reset_chains: bool = struct.field(pytree_node=False, default=False)
-    """If True, resets the chain state when `reset` is called on every new sampling."""
-
-    def __pre_init__(self, hilbert: AbstractHilbert, rule: MetropolisRule, **kwargs):
-        """
-        Constructs a Metropolis Sampler.
-
-        Args:
-            hilbert: The Hilbert space to sample.
-            rule: A `MetropolisRule` to generate random transitions from a given state as
-                well as uniform random states.
-            n_chains: The total number of independent Markov chains across all MPI ranks.
-                Either specify this or `n_chains_per_rank`. If MPI is disabled, the two are equivalent;
-                if MPI is enabled and `n_chains` is specified, then every MPI rank will run
-                `n_chains/mpi.n_nodes` chains. In general, we recommend specifying `n_chains_per_rank`
-                as it is more portable.
-            n_chains_per_rank: Number of independent chains on every MPI rank (default = 16).
-            n_sweeps: Number of sweeps for each step along the chain.
-                This is equivalent to subsampling the Markov chain. (Defaults to the number of sites
-                in the Hilbert space.)
-            reset_chains: If True, resets the chain state when `reset` is called on every
-                new sampling (default = False).
-            machine_pow: The power to which the machine should be exponentiated to generate
-                the pdf (default = 2).
-            dtype: The dtype of the states sampled (default = np.float64).
-        """
-        # Validate the inputs
-        if not isinstance(rule, MetropolisRule):
-            raise TypeError(
-                f"The second positional argument, rule, must be a MetropolisRule but "
-                f"`type(rule)={type(rule)}`."
-            )
-
-        if "n_chains" not in kwargs and "n_chains_per_rank" not in kwargs:
-            kwargs["n_chains_per_rank"] = 16
-
-        # process arguments in the base
-        args, kwargs = super().__pre_init__(hilbert=hilbert, **kwargs)
-
-        kwargs["rule"] = rule
-
-        return args, kwargs
-
-    def __post_init__(self):
-        super().__post_init__()
-
-        if not isinstance(self.reset_chains, bool):
-            raise TypeError("reset_chains must be a boolean.")
-
-        # Default value of n_sweeps
-        if self.n_sweeps is None:
-            object.__setattr__(self, "n_sweeps", self.hilbert.size)
+class MetropolisSamplerReal(MetropolisSampler):
 
     def sample_next(
         sampler,
@@ -237,50 +53,6 @@ class MetropolisSampler(Sampler):
             state = sampler.reset(machine, parameters)
 
         return sampler._sample_next(wrap_afun(machine), parameters, state)
-
-    def _init_state(sampler, machine, params, key):
-        key_state, key_rule = jax.random.split(key, 2)
-        rule_state = sampler.rule.init_state(sampler, machine, params, key_rule)
-        σ = jnp.zeros(
-            (sampler.n_chains_per_rank, sampler.hilbert.size), dtype=sampler.dtype
-        )
-
-        state = MetropolisSamplerState(σ=σ, rng=key_state, rule_state=rule_state)
-
-        # If we don't reset the chain at every sampling iteration, then reset it
-        # now.
-        if not sampler.reset_chains:
-            key_state, rng = jax.random.split(key_state)
-            σ = sampler.rule.random_state(sampler, machine, params, state, rng)
-            _assert_good_sample_shape(
-                σ,
-                (sampler.n_chains_per_rank, sampler.hilbert.size),
-                sampler.dtype,
-                f"{sampler.rule}.random_state",
-            )
-            state = state.replace(σ=σ, rng=key_state)
-
-        return state
-
-    def _reset(sampler, machine, parameters, state):
-        new_rng, rng = jax.random.split(state.rng)
-
-        if sampler.reset_chains:
-            σ = sampler.rule.random_state(sampler, machine, parameters, state, rng)
-            _assert_good_sample_shape(
-                σ,
-                (sampler.n_chains_per_rank, sampler.hilbert.size),
-                sampler.dtype,
-                f"{sampler.rule}.random_state",
-            )
-        else:
-            σ = state.σ
-
-        rule_state = sampler.rule.reset(sampler, machine, parameters, state)
-
-        return state.replace(
-            σ=σ, rng=new_rng, rule_state=rule_state, n_steps_proc=0, n_accepted_proc=0
-        )
 
     def _sample_next(sampler, machine, parameters, state):
         """
@@ -378,58 +150,8 @@ class MetropolisSampler(Sampler):
 
         return samples, state
 
-    def __repr__(sampler):
-        return (
-            f"{type(sampler).__name__}("
-            + "\n  hilbert = {},".format(sampler.hilbert)
-            + "\n  rule = {},".format(sampler.rule)
-            + "\n  n_chains = {},".format(sampler.n_chains)
-            + "\n  n_sweeps = {},".format(sampler.n_sweeps)
-            + "\n  reset_chains = {},".format(sampler.reset_chains)
-            + "\n  machine_power = {},".format(sampler.machine_pow)
-            + "\n  dtype = {}".format(sampler.dtype)
-            + ")"
-        )
 
-    def __str__(sampler):
-        return (
-            f"{type(sampler).__name__}("
-            + "rule = {}, ".format(sampler.rule)
-            + "n_chains = {}, ".format(sampler.n_chains)
-            + "n_sweeps = {}, ".format(sampler.n_sweeps)
-            + "reset_chains = {}, ".format(sampler.reset_chains)
-            + "machine_power = {}, ".format(sampler.machine_pow)
-            + "dtype = {})".format(sampler.dtype)
-        )
-
-
-@deprecated(
-    "The module function `sample_next` is deprecated in favor of the class method `sample_next`."
-)
-def sample_next(
-    sampler: MetropolisSampler,
-    machine: Union[Callable, nn.Module],
-    parameters: PyTree,
-    state: Optional[SamplerState] = None,
-) -> Tuple[SamplerState, jnp.ndarray]:
-    """
-    Samples the next state in the Markov chain.
-
-    Args:
-        sampler: The Metropolis sampler.
-        machine: A Flax module or callable with the forward pass of the log-pdf.
-            If it is a callable, it should have the signature :code:`f(parameters, σ) -> jnp.ndarray`.
-        parameters: The PyTree of parameters of the model.
-        state: The current state of the sampler. If not specified, then initialize and reset it.
-
-    Returns:
-        state: The new state of the sampler.
-        σ: The next batch of samples.
-    """
-    return sampler.sample_next(machine, parameters, state)
-
-
-def MetropolisLocal(hilbert, **kwargs) -> MetropolisSampler:
+def MetropolisLocal(hilbert, **kwargs) -> MetropolisSamplerReal:
     r"""
     Sampler acting on one local degree of freedom.
 
@@ -472,7 +194,7 @@ def MetropolisLocal(hilbert, **kwargs) -> MetropolisSampler:
 
 def MetropolisExchange(
     hilbert, *, clusters=None, graph=None, d_max=1, **kwargs
-) -> MetropolisSampler:
+) -> MetropolisSamplerReal:
     r"""
     This sampler acts locally only on two local degree of freedom :math:`s_i` and :math:`s_j`,
     and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s^\prime_j \dots s_N`,
@@ -528,7 +250,7 @@ def MetropolisExchange(
     return MetropolisSampler(hilbert, rule, **kwargs)
 
 
-def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSampler:
+def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerReal:
     r"""
     Sampling based on the off-diagonal elements of a Hamiltonian (or a generic Operator).
     In this case, the transition matrix is taken to be:
@@ -582,7 +304,7 @@ def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSampler:
     return MetropolisSampler(hilbert, rule, **kwargs)
 
 
-def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSampler:
+def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerReal:
     """This sampler acts on all particle positions simultaneously
     and proposes a new state according to a Gaussian distribution
     with width `sigma`.
@@ -609,7 +331,7 @@ def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSampler:
 
 def MetropolisAdjustedLangevin(
     hilbert, dt=0.001, chunk_size=None, **kwargs
-) -> MetropolisSampler:
+) -> MetropolisSamplerReal:
     r"""This sampler acts on all particle positions simultaneously
     and takes a Langevin step [1]:
 

@@ -29,8 +29,9 @@ from netket import jax as nkjax
 from netket import nn
 from netket.stats import Stats
 from netket.operator import AbstractOperator, Squared
-# from netket.sampler import Sampler, SamplerState
-from netketx.sampler import Sampler, SamplerState
+
+from netket.sampler.base import Sampler, SamplerState
+
 from netket.utils import (
     maybe_wrap_module,
     mpi,

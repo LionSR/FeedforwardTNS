@@ -24,7 +24,7 @@ from netket.utils import struct
 from netket.utils.deprecation import warn_deprecation
 from netket.utils.types import PyTree, SeedT
 
-from .base import Sampler, SamplerState
+from netket.sampler.base import Sampler, SamplerState
 
 
 @struct.dataclass
