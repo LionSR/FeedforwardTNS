@@ -29,8 +29,8 @@ from netket.utils.deprecation import deprecated
 from netket.utils import struct
 
 from .base import Sampler, SamplerState
-# from .rules import MetropolisRule
-from .rulesNK import MetropolisRule
+
+from netket.sampler.rules import MetropolisRule
 
 
 @struct.dataclass
@@ -464,7 +464,8 @@ def MetropolisLocal(hilbert, **kwargs) -> MetropolisSampler:
         machine_pow: The power to which the machine should be exponentiated to generate the pdf (default = 2).
         dtype: The dtype of the states sampled (default = np.float64).
     """
-    from .rulesNK import LocalRule
+    
+    from netket.sampler.rules import LocalRule    
 
     return MetropolisSampler(hilbert, LocalRule(), **kwargs)
 
@@ -520,7 +521,8 @@ def MetropolisExchange(
           >>> print(sa)
           MetropolisSampler(rule = ExchangeRule(# of clusters: 200), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, dtype = <class 'numpy.float64'>)
     """
-    from .rulesNK import ExchangeRule
+    
+    from netket.sampler.rules import ExchangeRule
 
     rule = ExchangeRule(clusters=clusters, graph=graph, d_max=d_max)
     return MetropolisSampler(hilbert, rule, **kwargs)
@@ -572,7 +574,9 @@ def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSampler:
        >>> print(sa)
        MetropolisSampler(rule = HamiltonianRule(Ising(J=1.0, h=1.0; dim=100)), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, dtype = <class 'numpy.float64'>)
     """
-    from .rulesNK import HamiltonianRule
+    
+    from netket.sampler.rules import HamiltonianRule
+
 
     rule = HamiltonianRule(hamiltonian)
     return MetropolisSampler(hilbert, rule, **kwargs)
@@ -597,7 +601,7 @@ def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSampler:
     if not isinstance(hilbert, ContinuousHilbert):
         raise ValueError("This sampler only works for Continuous Hilbert spaces.")
 
-    from .rulesNK import GaussianRule
+    from netket.sampler.rules import GaussianRule
 
     rule = GaussianRule(sigma)
     return MetropolisSampler(hilbert, rule, **kwargs)
@@ -632,7 +636,7 @@ def MetropolisAdjustedLangevin(
     if not isinstance(hilbert, ContinuousHilbert):
         raise ValueError("This sampler only works for Continuous Hilbert spaces.")
 
-    from .rulesNK import LangevinRule
+    from netket.sampler.rules import LangevinRule
 
     rule = LangevinRule(dt=dt, chunk_size=chunk_size)
     return MetropolisSampler(hilbert, rule, **kwargs)

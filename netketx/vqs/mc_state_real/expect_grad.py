@@ -39,7 +39,7 @@ from netket.vqs.mc import (
     get_local_kernel,
 )
 
-from .state import MCState
+from .state import MCStateReal
 
 
 # Implementation of expect_and_grad for `use_covariance == True` (due to the TrueT
@@ -47,7 +47,7 @@ from .state import MCState
 # `expect_and_forces` and `_force_to_grad` functions.
 @expect_and_grad.dispatch
 def expect_and_grad_covariance(
-    vstate: MCState,
+    vstate: MCStateReal,
     Ô: AbstractOperator,
     use_covariance: TrueT,
     *,
@@ -79,9 +79,9 @@ def _force_to_grad(Ō_grad, parameters):
 # Specialized dispatch rule for pure states with squared operators as well as general operators
 # with use_covariance == False (experimental).
 @expect_and_grad.dispatch_multi(
-    (MCState, Squared[DiscreteOperator], FalseT),
-    (MCState, Squared[AbstractOperator], FalseT),
-    (MCState, AbstractOperator, FalseT),
+    (MCStateReal, Squared[DiscreteOperator], FalseT),
+    (MCStateReal, Squared[AbstractOperator], FalseT),
+    (MCStateReal, AbstractOperator, FalseT),
 )
 def expect_and_grad_nonherm(
     vstate,

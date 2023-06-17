@@ -36,13 +36,13 @@ from netketx.vqs import (
     get_local_kernel_arguments,
 )
 
-from .state import MCState
+from .state import MCStateReal
 
 
 # If batch_size is None, ignore it and remove it from signature
 @expect_and_forces.dispatch
 def expect_and_forces_nochunking(  # noqa: F811
-    vstate: MCState,
+    vstate: MCStateReal,
     operator: AbstractOperator,
     chunk_size: None,
     *args,
@@ -54,7 +54,7 @@ def expect_and_forces_nochunking(  # noqa: F811
 # if no implementation exists for batched, run the code unbatched
 @expect_and_forces.dispatch
 def expect_and_forces_fallback(  # noqa: F811
-    vstate: MCState,
+    vstate: MCStateReal,
     operator: AbstractOperator,
     chunk_size: Any,
     *args,
@@ -71,7 +71,7 @@ def expect_and_forces_fallback(  # noqa: F811
 
 @expect_and_forces.dispatch
 def expect_and_forces_impl(  # noqa: F811
-    vstate: MCState,
+    vstate: MCStateReal,
     Ô: AbstractOperator,
     chunk_size: int,
     *,

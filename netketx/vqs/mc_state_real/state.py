@@ -94,7 +94,7 @@ def jit_evaluate(fun: Callable, *args):
     return fun(*args)
 
 
-class MCState(VariationalState):
+class MCStateReal(VariationalState):
     """Variational State for a Variational Neural Quantum State.
 
     The state is sampled according to the provided sampler.
@@ -691,7 +691,7 @@ def _local_estimators_kernel(kernel, apply_fun, shape, variables, samples, extra
 
 
 def local_estimators(
-    state: MCState, op: AbstractOperator, *, chunk_size: Optional[int]
+    state: MCStateReal, op: AbstractOperator, *, chunk_size: Optional[int]
 ):
     s, extra_args = get_local_kernel_arguments(state, op)
 
@@ -744,7 +744,7 @@ def deserialize_MCState(vstate, state_dict):
 
 
 serialization.register_serialization_state(
-    MCState,
+    MCStateReal,
     serialize_MCState,
     deserialize_MCState,
 )

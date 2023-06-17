@@ -12,21 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from flax import struct
+from .state import MCStateReal
 
-from .base import MetropolisRule
+from . import expect
+from . import expect_grad
+from . import expect_forces
 
-
-@struct.dataclass
-class FixedRule(MetropolisRule):
-    r"""
-    A transition rule relaxing and doing nothing.
-
-    You can use it to make a CombinedRule not act on a certain subspace at all.
-    """
-
-    def transition(rule, sampler, machine, parameters, state, key, σ):
-        return σ, None
-
-    def __repr__(self):
-        return "FixedRule()"
+from . import expect_chunked
+from . import expect_grad_chunked
+from . import expect_forces_chunked

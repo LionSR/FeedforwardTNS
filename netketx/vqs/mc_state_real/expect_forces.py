@@ -37,12 +37,12 @@ from netketx.vqs import (
     get_local_kernel,
 )
 
-from .state import MCState
+from .state import MCStateReal
 
 
 @dispatch
 def expect_and_forces(  # noqa: F811
-    vstate: MCState,
+    vstate: MCStateReal,
     Ô: AbstractOperator,
     *,
     mutable: CollectionFilter,
