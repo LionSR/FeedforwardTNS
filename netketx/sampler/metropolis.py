@@ -23,6 +23,8 @@ from netket.sampler import MetropolisSamplerState, MetropolisSampler
 
 from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_sample_shape
 
+
+@struct.dataclass
 class MetropolisSamplerReal(MetropolisSampler):
 
     def sample_next(

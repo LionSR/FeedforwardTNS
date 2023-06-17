@@ -33,6 +33,7 @@ from netket.sampler.base import Sampler, SamplerState
 from netket.sampler.rules import MetropolisRule
 
 
+
 @struct.dataclass
 class MetropolisSamplerState(SamplerState):
     """
