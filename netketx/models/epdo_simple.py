@@ -10,7 +10,7 @@ from netket.jax import dtype_complex
 
 
 class EPDO_1d(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     width: int = 3
     """The width of the entangled plaquette kernel."""

@@ -24,7 +24,7 @@ class MPSPeriodic(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
@@ -145,7 +145,7 @@ class MPSOpen(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
@@ -258,7 +258,7 @@ class MPSDiag(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""

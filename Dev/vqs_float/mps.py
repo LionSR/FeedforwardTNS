@@ -8,12 +8,9 @@ from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
-from netket.graph import AbstractGraph, Chain
-from netket.hilbert import AbstractHilbert
+from netket.hilbert import AbstractHilbert, DiscreteHilbert
 from netket.utils.types import NNInitFunc
-
-from functools import partial
+from netket.jax import dtype_complex
 
 
 class MPSOpen(nn.Module):
@@ -26,107 +23,49 @@ class MPSOpen(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
-    diag: bool = False
-    """Whether or not to use diagonal matrices in the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = np.complex64
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-
-        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
-        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
+        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        self._L, self._d, self._D = L, d, D
 
         iden_boundary_tensor = jnp.ones((d, D), dtype=self.param_dtype)
         self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
         self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
-        if self.diag:
-            unit_cell_shape = (L - 2, d, D)
-        else:
-            unit_cell_shape = (L - 2, d, D, D)
+        unit_cell_shape = (L - 2, d, D, D)
 
-        # define diagonal tensors with correct unit cell shape
-        if self.diag:
-            iden_tensors = jnp.ones((L, d, D), dtype=self.param_dtype)
-        else:
-            iden_tensors = jnp.repeat(
-                jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :],
-                (L - 2) * d,
-                axis=0,
-            )
-            iden_tensors = iden_tensors.reshape(L - 2, d, D, D)
-
+        iden_tensors = jnp.repeat(
+            jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :],
+            (L - 2) * d,
+            axis=0,
+        )
+        iden_tensors = iden_tensors.reshape(L - 2, d, D, D)
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
-        # expand diagonal to square matrices if diagonal mps
-        if self.diag:
-            middle_tensors = jnp.einsum(
-                "ijk,kl->ijkl",
-                self.middle_tensors,
-                jnp.eye(self.middle_tensors.shape[-1]),
-            )
-        else:
-            middle_tensors = self.middle_tensors
-
-        # all_tensors = jnp.tile(middle_tensors, (1, 1, 1, 1))
-        left_tensors = self.left_tensors
-        right_tensors = self.right_tensors
-
-        x_shape = x.shape
-        if len(x_shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
-
-        # transform input to indices
+        x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        #         def trace_mps(tensors, qn):
-        #             left_tensors, middle_tensors, right_tensors = tensors
-        #             edge = left_tensors[qn[0], :]
-        #             def scan_func(edge, pair):
-        #                 tensor, qn = pair
-        #                 edge = edge @ tensor[qn, :]
-        #                 return edge, None
-
-        #             edge, _  = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
-        #             edge = right_tensors[qn[-1], :] @ edge
-        #             return edge
-
-        #         ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
-
-        def trace_mps(qn):
-            edge = left_tensors[qn[0], :]
-
-            def scan_func(edge, pair):
-                tensor, qn = pair
-                edge = edge @ tensor[qn, :]
-                return edge, None
-
-            edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
-            edge = right_tensors[qn[-1], :] @ edge
-            return edge
-
-        ψ = jax.vmap(trace_mps)(qn_x)
+        ψ = jax.vmap(self.trace_mps)(qn_x)
         return ψ
 
-        # if log:
-        #     return jnp.log(ψ)
-        # else:
-        #     return ψ
-        # return jnp.log(ψ)
+    def trace_mps(self, qn):
+        edge = self.left_tensors[qn[0], :]
+
+        def scan_func(edge, pair):
+            tensor, qn = pair
+            edge = edge @ tensor[qn, :]
+            return edge, None
+
+        edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]), unroll=4)
+        psi = self.right_tensors[qn[-1], :] @ edge
+        return psi

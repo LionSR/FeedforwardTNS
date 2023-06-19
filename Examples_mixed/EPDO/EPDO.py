@@ -31,7 +31,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class _EPDO(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)

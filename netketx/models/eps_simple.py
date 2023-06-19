@@ -12,7 +12,7 @@ import math
 
 
 class EPS_1d(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.float64
     """The dtype of the weights."""
@@ -71,7 +71,7 @@ class EPS_1d(nn.Module):
 
 
 class EPS_2d(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.float64
     """The dtype of the weights."""

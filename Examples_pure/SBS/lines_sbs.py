@@ -18,7 +18,7 @@ class Lines2DSBSOpen(nn.Module):
     resulting state as a sum of the individual MPSOpen states.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""

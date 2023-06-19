@@ -24,7 +24,7 @@ class MPDOPeriodic(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -131,7 +131,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -242,7 +242,7 @@ class MPDOOpen_suboptimal(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -358,7 +358,7 @@ class MPDOOpen(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -475,7 +475,7 @@ class MPDODiag(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""

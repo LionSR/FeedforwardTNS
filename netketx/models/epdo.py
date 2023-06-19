@@ -30,7 +30,7 @@ class _EPDO(nn.Module):
     The base class of EPDO (Entangled Plaquette Density Operator) model
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
     """The size of the entangled plaquette kernel."""

@@ -63,7 +63,7 @@ class XY(GraphOperator):
 
     def __init__(
         self,
-        hilbert: AbstractHilbert,
+        hilbert: DiscreteHilbert,
         graph: AbstractGraph,
         J: Union[float, Sequence[float]] = -1.0,
         *,

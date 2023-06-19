@@ -31,7 +31,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class _EPSFirstLayer(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)
@@ -194,7 +194,7 @@ def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...])
 
 
 class _EPSMiddleLayer(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)
@@ -353,7 +353,7 @@ class EPSSharedMiddleLayer(_EPSMiddleLayer):
 
 
 class _EPSFinalLayer(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)

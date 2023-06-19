@@ -21,7 +21,7 @@ class SnakeSBSOpen(nn.Module):
     resulting state as a sum of the individual MPSOpen states.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
@@ -65,7 +65,7 @@ class SnakeSBSPeriodic(nn.Module):
     and computes the resulting state as a sum of the individual MPSPeriodic states.
 
     Attributes:
-        hilbert: AbstractHilbert
+        hilbert: DiscreteHilbert
             The Hilbert space on which the state is defined.
         bond_dim: int
             The virtual dimension of the MPS tensors.
@@ -77,7 +77,7 @@ class SnakeSBSPeriodic(nn.Module):
             The initializer for the weights.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
@@ -117,7 +117,7 @@ class SnakeSBSPeriodic(nn.Module):
 
 
 class SBSDiag(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
     """The number of strings"""
@@ -162,7 +162,7 @@ class SBSDiag(nn.Module):
 
 
 class SBSDiag_optimal(nn.Module):
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
     """The number of strings"""

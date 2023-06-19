@@ -23,7 +23,7 @@ class SnakeSBDOOpen(nn.Module):
     resulting state as a sum of the individual MPDOOpen states.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -74,7 +74,7 @@ class SnakeSBDOPeriodic(nn.Module):
     resulting state as a sum of the individual MPDOPeriodic states.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -119,7 +119,7 @@ class SBDODiag(nn.Module):
     A String Bond Density Operator (SBDO) model with diagonal tensors.
     """
 
-    hilbert: AbstractHilbert
+    hilbert: DiscreteHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
