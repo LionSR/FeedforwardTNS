@@ -66,6 +66,6 @@ class MPSOpen(nn.Module):
             edge = edge @ tensor[qn, :]
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]), unroll=4)
+        edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]), unroll=1)
         psi = self.right_tensors[qn[-1], :] @ edge
         return psi

@@ -1,17 +1,3 @@
-# Copyright 2021 The NetKet Authors - All rights reserved.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#    http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 from functools import partial
 from typing import Any, Callable, Tuple
 import warnings
@@ -137,6 +123,7 @@ def forces_expect_hermitian_chunked(
             lambda w, σ: model_apply_fun({"params": w, **model_state}, σ),
             parameters,
             σ,
+            # return_forward=True,
             conjugate=True,
             chunk_size=chunk_size,
             chunk_argnums=1,
@@ -146,8 +133,24 @@ def forces_expect_hermitian_chunked(
     else:
         raise NotImplementedError
 
+    if chunk_size is not None:
+        apply_fun = nkjax.apply_chunked(
+            model_apply_fun, in_axes=(None, 0), chunk_size=chunk_size
+        )
+    psi = apply_fun({"params": parameters, **model_state}, σ)
+    # psi = model_apply_fun({"params": parameters, **model_state}, σ)
+
+
     Ō_grad = vjp_fun_chunked(
-        (jnp.conjugate(O_loc)/psi / n_samples),
+        (jnp.conjugate(O_loc)/ psi / n_samples),
     )[0]
+
+    # print("O_loc.shape=", O_loc.shape)
+    # psi, Ō_grad = vjp_fun_chunked(jnp.conjugate(O_loc) / n_samples)
+    # print("psi.shape=", psi.shape)
+    # print(Ō_grad)
+    # print("Ō_grad.shape=", Ō_grad.shape)
+    # Ō_grad = Ō_grad / psi
+    # Ō_grad = tree_map(lambda x: x / psi, Ō_grad)
 
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
