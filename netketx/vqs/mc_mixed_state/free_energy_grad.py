@@ -27,7 +27,6 @@ def free_energy_and_grad_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-
     σσp = vstate.samples
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
@@ -72,7 +71,6 @@ def _free_energy_and_grad_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-
     logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape

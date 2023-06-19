@@ -24,7 +24,7 @@ __all__ = [
     # "nn",
 ]
 
-# from . import jax
+from . import jax
 # from . import stats
 
 # from . import graph

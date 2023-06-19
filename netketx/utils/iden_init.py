@@ -60,7 +60,7 @@ def identity_initializer(args, vs_parameters):
         Χ = args.kraus_dim
         d = 2
         bell_pair = jnp.diag(jnp.ones(2)) / jnp.sqrt(2)
-        
+
         for idx_str in range(num_strs):
             pars = params[f"mpdo_list_{idx_str}"]
             if args.pbc:

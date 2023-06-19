@@ -129,7 +129,6 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union
 
 # Mixed state, Hermitian operator, Renyi free energy
 def free_energy_and_grad1(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union[float, int]):
-
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
     logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 

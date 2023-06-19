@@ -13,6 +13,7 @@ from netket.stats import Stats, statistics, mean
 
 from .kernels import local_values_op_op_cost
 
+
 # Mixed state, Hermitian operator
 def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     """
@@ -90,7 +91,6 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
 
 # Mixed state, Hermitian operator
 def expect_and_grad1(vstate: MCMixedState, Ô: DiscreteOperator):
-
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
     logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 

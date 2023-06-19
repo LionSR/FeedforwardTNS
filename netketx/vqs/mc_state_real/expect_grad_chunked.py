@@ -11,6 +11,7 @@ from netket.utils.types import PyTree
 from netket.utils.dispatch import TrueT, Bool
 
 from netket.vqs import expect_and_grad, expect_and_forces
+
 # from . import expect_and_grad, expect_and_forces
 
 from .state import MCStateReal
@@ -58,7 +59,6 @@ def expect_and_grad_covariance_chunked(  # noqa: F811
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-
     Ō, Ō_grad = expect_and_forces(vstate, Ô, chunk_size, mutable=mutable)
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad
@@ -67,9 +67,7 @@ def expect_and_grad_covariance_chunked(  # noqa: F811
 @jax.jit
 def _force_to_grad(Ō_grad, parameters):
     Ō_grad = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else 2 * x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else 2 * x.real).astype(target.dtype),
         Ō_grad,
         parameters,
     )

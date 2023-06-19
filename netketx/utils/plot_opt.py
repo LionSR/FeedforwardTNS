@@ -159,7 +159,6 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
 
 
 def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name, dirName="Data"):
-
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False

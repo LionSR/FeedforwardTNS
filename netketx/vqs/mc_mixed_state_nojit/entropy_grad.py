@@ -74,7 +74,6 @@ def entropy_and_grad(vstate: MCMixedState):
 
 
 def entropy_and_grad1(vstate: MCMixedState):
-
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
     logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 

@@ -92,7 +92,6 @@ def entropy_sample_cross(vstate, n_samples_diag=1024):
 
 
 def entropy_sample_cross1(vstate, n_samples_diag=1024):
-
     f = lambda x, y: vstate.log_value(jnp.hstack((x, y)))
     mp = vmap(vmap(f, (None, 0)), (0, None))
 

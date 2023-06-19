@@ -26,7 +26,6 @@ from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_lo
 
 @struct.dataclass
 class MetropolisSamplerReal(MetropolisSampler):
-
     def _sample_next(sampler, machine, parameters, state):
         """
         Implementation of `sample_next` for subclasses of `MetropolisSampler`.
@@ -39,28 +38,22 @@ class MetropolisSamplerReal(MetropolisSampler):
             # 1 to propagate for next iteration, 1 for uniform rng and n_chains for transition kernel
             s["key"], key1, key2 = jax.random.split(s["key"], 3)
 
-            σp, log_prob_correction = sampler.rule.transition(
-                sampler, machine, parameters, state, key1, s["σ"]
-            )
+            σp, log_prob_correction = sampler.rule.transition(sampler, machine, parameters, state, key1, s["σ"])
             _assert_good_sample_shape(
                 σp,
                 (sampler.n_chains_per_rank, sampler.hilbert.size),
                 sampler.dtype,
                 f"{sampler.rule}.transition",
             )
-            # 
+            #
             psi = machine.apply(parameters, σp)
             proposal_log_prob = sampler.machine_pow * jnp.log(jnp.abs(psi))
 
-            _assert_good_log_prob_shape(
-                proposal_log_prob, sampler.n_chains_per_rank, machine
-            )
+            _assert_good_log_prob_shape(proposal_log_prob, sampler.n_chains_per_rank, machine)
 
             uniform = jax.random.uniform(key2, shape=(sampler.n_chains_per_rank,))
             if log_prob_correction is not None:
-                do_accept = uniform < jnp.exp(
-                    proposal_log_prob - s["log_prob"] + log_prob_correction
-                )
+                do_accept = uniform < jnp.exp(proposal_log_prob - s["log_prob"] + log_prob_correction)
             else:
                 do_accept = uniform < jnp.exp(proposal_log_prob - s["log_prob"])
 
@@ -68,9 +61,7 @@ class MetropolisSamplerReal(MetropolisSampler):
             s["σ"] = jnp.where(do_accept.reshape(-1, 1), σp, s["σ"])
             s["accepted"] += do_accept.sum()
 
-            s["log_prob"] = jax.numpy.where(
-                do_accept.reshape(-1), proposal_log_prob, s["log_prob"]
-            )
+            s["log_prob"] = jax.numpy.where(do_accept.reshape(-1), proposal_log_prob, s["log_prob"])
 
             return s
 
@@ -90,12 +81,11 @@ class MetropolisSamplerReal(MetropolisSampler):
             rng=new_rng,
             σ=s["σ"],
             n_accepted_proc=s["accepted"],
-            n_steps_proc=state.n_steps_proc
-            + sampler.n_sweeps * sampler.n_chains_per_rank,
+            n_steps_proc=state.n_steps_proc + sampler.n_sweeps * sampler.n_chains_per_rank,
         )
 
         return new_state, new_state.σ
-    
+
     def sample_next(
         sampler,
         machine: Union[Callable, nn.Module],
@@ -188,15 +178,13 @@ def MetropolisLocal(hilbert, **kwargs) -> MetropolisSamplerReal:
         machine_pow: The power to which the machine should be exponentiated to generate the pdf (default = 2).
         dtype: The dtype of the states sampled (default = np.float64).
     """
-    
-    from netket.sampler.rules import LocalRule    
+
+    from netket.sampler.rules import LocalRule
 
     return MetropolisSamplerReal(hilbert, LocalRule(), **kwargs)
 
 
-def MetropolisExchange(
-    hilbert, *, clusters=None, graph=None, d_max=1, **kwargs
-) -> MetropolisSamplerReal:
+def MetropolisExchange(hilbert, *, clusters=None, graph=None, d_max=1, **kwargs) -> MetropolisSamplerReal:
     r"""
     This sampler acts locally only on two local degree of freedom :math:`s_i` and :math:`s_j`,
     and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s^\prime_j \dots s_N`,
@@ -245,7 +233,7 @@ def MetropolisExchange(
           >>> print(sa)
           MetropolisSampler(rule = ExchangeRule(# of clusters: 200), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, dtype = <class 'numpy.float64'>)
     """
-    
+
     from netket.sampler.rules import ExchangeRule
 
     rule = ExchangeRule(clusters=clusters, graph=graph, d_max=d_max)
@@ -298,9 +286,8 @@ def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerRe
        >>> print(sa)
        MetropolisSampler(rule = HamiltonianRule(Ising(J=1.0, h=1.0; dim=100)), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, dtype = <class 'numpy.float64'>)
     """
-    
-    from netket.sampler.rules import HamiltonianRule
 
+    from netket.sampler.rules import HamiltonianRule
 
     rule = HamiltonianRule(hamiltonian)
     return MetropolisSamplerReal(hilbert, rule, **kwargs)
@@ -331,9 +318,7 @@ def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerReal:
     return MetropolisSamplerReal(hilbert, rule, **kwargs)
 
 
-def MetropolisAdjustedLangevin(
-    hilbert, dt=0.001, chunk_size=None, **kwargs
-) -> MetropolisSamplerReal:
+def MetropolisAdjustedLangevin(hilbert, dt=0.001, chunk_size=None, **kwargs) -> MetropolisSamplerReal:
     r"""This sampler acts on all particle positions simultaneously
     and takes a Langevin step [1]:
 

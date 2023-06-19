@@ -60,7 +60,6 @@ def forces_expect_hermitian(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -92,7 +91,7 @@ def forces_expect_hermitian(
     # Ō_grad = vjp_fun(jnp.conjugate(O_loc) / n_samples)[0]
     # psi = model_apply_fun({"params": parameters, **model_state}, σ, mutable=mutable)
     # Ō_grad = vjp_fun(jnp.conjugate(O_loc/psi)/n_samples)[0]
-    Ō_grad = vjp_fun(O_loc/psi/n_samples)[0]
+    Ō_grad = vjp_fun(O_loc / psi / n_samples)[0]
 
     new_model_state = new_model_state[0] if is_mutable else None
 

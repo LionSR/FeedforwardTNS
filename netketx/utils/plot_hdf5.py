@@ -70,7 +70,7 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
         fig.savefig(f"Results/{filename_saveto}.pdf")
 
 
-def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args, Egs_exact=None, title_str=None, filename_saveto=None):    
+def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_args, Egs_exact=None, title_str=None, filename_saveto=None):
     N_exact = int(data_ref["N"])
 
     fig, ax = plt.subplots(figsize=(5, 4.25))
@@ -127,7 +127,6 @@ def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Eg
     if data_vqs is None:
         print("No data to plot")
         return None
-
 
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
@@ -284,7 +283,6 @@ def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, 
     if data_vqs is None:
         print("No data to plot")
         return None
-
 
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])

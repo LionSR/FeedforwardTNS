@@ -68,7 +68,7 @@ class _EPDO(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
 
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
+        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
                 # backward compatibility with using None as sentinel for
                 # broadcast 1

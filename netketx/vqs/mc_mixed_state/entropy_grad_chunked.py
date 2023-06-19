@@ -23,7 +23,6 @@ def entropy_grad_chunked(
     *,
     mutable: CollectionFilter = False,
 ) -> PyTree:
-
     σσp = vstate.samples
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
@@ -62,7 +61,6 @@ def _entropy_grad_chunked(
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
-
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = σσp.shape[0] * mpi.n_nodes

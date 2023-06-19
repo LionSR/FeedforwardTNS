@@ -183,7 +183,7 @@ def select_all_tensors_2d(all_tensors, indices):
     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
 
-def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
+def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
     if x is None:
         # backward compatibility with using None as sentinel for
         # broadcast 1

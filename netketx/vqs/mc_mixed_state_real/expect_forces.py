@@ -30,7 +30,6 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-
     σ = vstate.diagonal.samples
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -67,7 +66,6 @@ def _forces_expect_hermitian_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-
     logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape

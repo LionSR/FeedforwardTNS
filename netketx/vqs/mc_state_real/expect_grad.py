@@ -19,6 +19,7 @@ from netket.operator import (
 )
 
 from netket.vqs import expect_and_grad, expect_and_forces
+
 # from . import expect_and_grad, expect_and_forces
 
 from netket.vqs.mc import (
@@ -54,9 +55,7 @@ def _force_to_grad(Ō_grad, parameters):
     is 2 Re[F].
     """
     Ō_grad = jax.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else 2 * x.real).astype(
-            target.dtype
-        ),
+        lambda x, target: (x if jnp.iscomplexobj(target) else 2 * x.real).astype(target.dtype),
         Ō_grad,
         parameters,
     )
@@ -77,7 +76,6 @@ def expect_and_grad_nonherm(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-
     if not isinstance(Ô, Squared) and not config.netket_experimental:
         raise RuntimeError(
             """
@@ -122,18 +120,13 @@ def grad_expect_operator_kernel(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree, Stats]:
-
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
     is_mutable = mutable is not False
-    logpsi = lambda w, σ: model_apply_fun(
-        {"params": w, **model_state}, σ, mutable=mutable
-    )
-    log_pdf = (
-        lambda w, σ: machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
-    )
+    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    log_pdf = lambda w, σ: machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
 
     def expect_closure_pars(pars):
         return nkjax.expect(
@@ -145,9 +138,7 @@ def grad_expect_operator_kernel(
             n_chains=σ_shape[0],
         )
 
-    Ō, Ō_pb, Ō_stats = nkjax.vjp(
-        expect_closure_pars, parameters, has_aux=True, conjugate=True
-    )
+    Ō, Ō_pb, Ō_stats = nkjax.vjp(expect_closure_pars, parameters, has_aux=True, conjugate=True)
     Ō_pars_grad = Ō_pb(jnp.ones_like(Ō))[0]
 
     # This term below is needed otherwise it does not match the value obtained by
@@ -159,10 +150,7 @@ def grad_expect_operator_kernel(
     )
 
     if is_mutable:
-        raise NotImplementedError(
-            "gradient of non-hermitian operators over mutable models "
-            "is not yet implemented."
-        )
+        raise NotImplementedError("gradient of non-hermitian operators over mutable models " "is not yet implemented.")
     new_model_state = None
 
     return (

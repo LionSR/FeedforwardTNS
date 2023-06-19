@@ -44,7 +44,6 @@ class LocalRule(MetropolisRule):
 
 @struct.dataclass
 class TwoLocalRule(MetropolisRule):
-
     r"""
     A custom transition rule for Metropolis sampling with two flips each step.
     """

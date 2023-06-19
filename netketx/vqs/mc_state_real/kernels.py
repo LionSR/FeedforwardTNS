@@ -84,9 +84,7 @@ def local_value_kernel_chunked(
         σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
         mels = mels.reshape(σp.shape[:-1])
 
-    psi_chunked = nkjax.vmap_chunked(
-        partial(psi, pars), in_axes=0, chunk_size=chunk_size
-    )
+    psi_chunked = nkjax.vmap_chunked(partial(psi, pars), in_axes=0, chunk_size=chunk_size)
     N = σ.shape[-1]
 
     psi_σ = psi_chunked(σ.reshape((-1, N))).reshape(σ.shape[:-1] + (1,))
@@ -106,12 +104,7 @@ def local_value_squared_kernel_chunked(
     """
     local_value kernel for MCState and Squared (generic) operators
     """
-    return (
-        jnp.abs(
-            local_value_kernel_chunked(psi, pars, σ, args, chunk_size=chunk_size)
-        )
-        ** 2
-    )
+    return jnp.abs(local_value_kernel_chunked(psi, pars, σ, args, chunk_size=chunk_size)) ** 2
 
 
 def local_value_op_op_cost_chunked(
@@ -132,15 +125,10 @@ def local_value_op_op_cost_chunked(
         mels = mels.reshape(σp.shape[:-1])
 
     σ_σp = jax.vmap(
-        lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(
-            σpi, σi
-        ),
+        lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σpi, σi),
         in_axes=(0, 0),
         out_axes=0,
     )(σp, σ)
     σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
 
-    return local_value_kernel_chunked(
-        psi, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size
-    )
-
+    return local_value_kernel_chunked(psi, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)

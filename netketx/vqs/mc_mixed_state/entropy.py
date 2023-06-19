@@ -20,7 +20,6 @@ def entropy_sample_nochunking(
     vstate: MCMixedState,
     chunk_size: None,
 ) -> Tuple[Stats, Stats]:
-
     purity_stats = _purity_nochunking(
         purity_value_kernel,
         vstate._apply_fun,

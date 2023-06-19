@@ -22,7 +22,6 @@ def entropy_grad_nochunking(
     *,
     mutable: CollectionFilter = False,
 ) -> PyTree:
-
     σσp = vstate.samples
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
@@ -60,7 +59,6 @@ def _entropy_grad_nochunking(
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
-
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 

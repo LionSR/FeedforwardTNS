@@ -7,7 +7,9 @@ from jax import numpy as jnp
 from jax import tree_map
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
-from netket import jax as nkjax
+# from netket import jax as nkjax
+from netketx import jax as nkjax
+
 from netket.operator import AbstractOperator
 from netket.stats import Stats, statistics
 from netket.utils import mpi
@@ -16,7 +18,7 @@ from netket.utils.types import PyTree
 # from netket.vqs import expect_and_forces
 # from .state import expect_and_forces
 from .expect_forces import expect_and_forces
-# from .expect_forces import expect_and_forces
+
 
 from netketx.vqs import (
     get_local_kernel,
@@ -96,7 +98,6 @@ def forces_expect_hermitian_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -119,12 +120,10 @@ def forces_expect_hermitian_chunked(
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
     if mutable is False:
-        # vjp_fun_chunked, psi = nkjax.vjp_chunked(
         vjp_fun_chunked = nkjax.vjp_chunked(
             lambda w, σ: model_apply_fun({"params": w, **model_state}, σ),
             parameters,
             σ,
-            # return_forward=True,
             conjugate=True,
             chunk_size=chunk_size,
             chunk_argnums=1,
@@ -133,25 +132,9 @@ def forces_expect_hermitian_chunked(
         new_model_state = None
     else:
         raise NotImplementedError
-
-    if chunk_size is not None:
-        apply_fun = nkjax.apply_chunked(
-            model_apply_fun, in_axes=(None, 0), chunk_size=chunk_size
-        )
-    psi = apply_fun({"params": parameters, **model_state}, σ)
-    # psi = model_apply_fun({"params": parameters, **model_state}, σ)
-
-
+    
     Ō_grad = vjp_fun_chunked(
-        (jnp.conjugate(O_loc)/ psi / n_samples),
+        (jnp.conjugate(O_loc) / n_samples),
     )[0]
-
-    # print("O_loc.shape=", O_loc.shape)
-    # psi, Ō_grad = vjp_fun_chunked(jnp.conjugate(O_loc) / n_samples)
-    # print("psi.shape=", psi.shape)
-    # print(Ō_grad)
-    # print("Ō_grad.shape=", Ō_grad.shape)
-    # Ō_grad = Ō_grad / psi
-    # Ō_grad = tree_map(lambda x: x / psi, Ō_grad)
 
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

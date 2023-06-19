@@ -68,7 +68,7 @@ class _EPSFirstLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
 
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
+        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
                 # backward compatibility with using None as sentinel for
                 # broadcast 1
@@ -232,7 +232,7 @@ class _EPSMiddleLayer(nn.Module):
 
         # self.strides or (1,) * (inputs.ndim - 2)
 
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
+        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
                 # backward compatibility with using None as sentinel for
                 # broadcast 1
@@ -386,7 +386,7 @@ class _EPSFinalLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
 
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> (Tuple[int, ...]):
+        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
                 # backward compatibility with using None as sentinel for
                 # broadcast 1

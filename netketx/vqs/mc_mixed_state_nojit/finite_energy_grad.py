@@ -14,6 +14,7 @@ from netket.stats import Stats, statistics, mean
 
 from .kernels import local_values_op_op_cost
 
+
 # Mixed state, Hermitian operator, Renyi free energy
 def finite_energy_and_grad(
     vstate: MCMixedState,

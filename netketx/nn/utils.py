@@ -128,7 +128,6 @@ def _to_array_rank(apply_fun, variables, σ_rank, n_states, normalize, allgather
 
 
 def to_matrix(hilbert, machine, params, normalize=True):
-
     if not hilbert.is_indexable:
         raise RuntimeError("The hilbert space is not indexable")
 

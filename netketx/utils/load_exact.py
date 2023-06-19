@@ -98,7 +98,6 @@ def load_QMC_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/QMC/
 
 
 def load_itensors_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ITensors/Data/"):
-
     if problem == "Ising1D":
         J, h = params
         params_str = f"J{J}h{h}"

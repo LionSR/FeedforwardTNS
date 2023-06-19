@@ -58,9 +58,7 @@ class ExactSampler(Sampler):
             dtype: The dtype of the states sampled (default = np.float64).
         """
         if "n_chains" in kwargs or "n_chains_per_rank" in kwargs:
-            warn_deprecation(
-                "Specifying `n_chains` or `n_chains_per_rank` when constructing exact samplers is deprecated."
-            )
+            warn_deprecation("Specifying `n_chains` or `n_chains_per_rank` when constructing exact samplers is deprecated.")
 
         return super().__pre_init__(*args, **kwargs)
 
@@ -78,9 +76,7 @@ class ExactSampler(Sampler):
         return ExactSamplerState(pdf=pdf, rng=seed)
 
     def _reset(sampler, machine, parameters, state):
-        pdf = jnp.absolute(
-            to_array(sampler.hilbert, machine.apply, parameters) ** sampler.machine_pow
-        )
+        pdf = jnp.absolute(to_array(sampler.hilbert, machine.apply, parameters) ** sampler.machine_pow)
         pdf = pdf / pdf.sum()
 
         return state.replace(pdf=pdf)
@@ -120,8 +116,6 @@ class ExactSampler(Sampler):
             ),
             numbers,
         )
-        samples = jnp.asarray(samples, dtype=sampler.dtype).reshape(
-            chain_length, sampler.n_chains_per_rank, sampler.hilbert.size
-        )
+        samples = jnp.asarray(samples, dtype=sampler.dtype).reshape(chain_length, sampler.n_chains_per_rank, sampler.hilbert.size)
 
         return samples, state.replace(rng=new_rng)
