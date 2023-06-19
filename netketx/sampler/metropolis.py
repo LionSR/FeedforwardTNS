@@ -21,40 +21,11 @@ from netket.sampler.rules import MetropolisRule
 #
 from netket.sampler import MetropolisSamplerState, MetropolisSampler
 
-from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_sample_shape
+from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_log_prob_shape
 
 
 @struct.dataclass
 class MetropolisSamplerReal(MetropolisSampler):
-
-    def sample_next(
-        sampler,
-        machine: Union[Callable, nn.Module],
-        parameters: PyTree,
-        state: Optional[SamplerState] = None,
-    ) -> Tuple[SamplerState, jnp.ndarray]:
-        """
-        Samples the next state in the Markov chain.
-
-        Args:
-            machine: A Flax module or callable with the forward pass of the log-pdf.
-                If it is a callable, it should have the signature
-                :code:`f(parameters, σ) -> jnp.ndarray`.
-            parameters: The PyTree of parameters of the model.
-            state: The current state of the sampler. If not specified, then initialize and reset it.
-
-        Returns:
-            state: The new state of the sampler.
-            σ: The next batch of samples.
-
-        Note:
-            The return order is inverted wrt `sample` because when called inside of
-            a scan function the first returned argument should be the state.
-        """
-        if state is None:
-            state = sampler.reset(machine, parameters)
-
-        return sampler._sample_next(wrap_afun(machine), parameters, state)
 
     def _sample_next(sampler, machine, parameters, state):
         """
@@ -124,6 +95,35 @@ class MetropolisSamplerReal(MetropolisSampler):
         )
 
         return new_state, new_state.σ
+    
+    def sample_next(
+        sampler,
+        machine: Union[Callable, nn.Module],
+        parameters: PyTree,
+        state: Optional[SamplerState] = None,
+    ) -> Tuple[SamplerState, jnp.ndarray]:
+        """
+        Samples the next state in the Markov chain.
+
+        Args:
+            machine: A Flax module or callable with the forward pass of the log-pdf.
+                If it is a callable, it should have the signature
+                :code:`f(parameters, σ) -> jnp.ndarray`.
+            parameters: The PyTree of parameters of the model.
+            state: The current state of the sampler. If not specified, then initialize and reset it.
+
+        Returns:
+            state: The new state of the sampler.
+            σ: The next batch of samples.
+
+        Note:
+            The return order is inverted wrt `sample` because when called inside of
+            a scan function the first returned argument should be the state.
+        """
+        if state is None:
+            state = sampler.reset(machine, parameters)
+
+        return sampler._sample_next(wrap_afun(machine), parameters, state)
 
     @partial(jax.jit, static_argnums=(1, 4))
     def _sample_chain(sampler, machine, parameters, state, chain_length):
@@ -191,7 +191,7 @@ def MetropolisLocal(hilbert, **kwargs) -> MetropolisSamplerReal:
     
     from netket.sampler.rules import LocalRule    
 
-    return MetropolisSampler(hilbert, LocalRule(), **kwargs)
+    return MetropolisSamplerReal(hilbert, LocalRule(), **kwargs)
 
 
 def MetropolisExchange(
@@ -249,7 +249,7 @@ def MetropolisExchange(
     from netket.sampler.rules import ExchangeRule
 
     rule = ExchangeRule(clusters=clusters, graph=graph, d_max=d_max)
-    return MetropolisSampler(hilbert, rule, **kwargs)
+    return MetropolisSamplerReal(hilbert, rule, **kwargs)
 
 
 def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerReal:
@@ -303,7 +303,7 @@ def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerRe
 
 
     rule = HamiltonianRule(hamiltonian)
-    return MetropolisSampler(hilbert, rule, **kwargs)
+    return MetropolisSamplerReal(hilbert, rule, **kwargs)
 
 
 def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerReal:
@@ -328,7 +328,7 @@ def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerReal:
     from netket.sampler.rules import GaussianRule
 
     rule = GaussianRule(sigma)
-    return MetropolisSampler(hilbert, rule, **kwargs)
+    return MetropolisSamplerReal(hilbert, rule, **kwargs)
 
 
 def MetropolisAdjustedLangevin(
@@ -363,4 +363,4 @@ def MetropolisAdjustedLangevin(
     from netket.sampler.rules import LangevinRule
 
     rule = LangevinRule(dt=dt, chunk_size=chunk_size)
-    return MetropolisSampler(hilbert, rule, **kwargs)
+    return MetropolisSamplerReal(hilbert, rule, **kwargs)
