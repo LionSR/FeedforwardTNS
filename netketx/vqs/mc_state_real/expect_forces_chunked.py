@@ -14,7 +14,8 @@ from netket.utils import mpi
 from netket.utils.types import PyTree
 
 # from netket.vqs import expect_and_forces
-from .state import expect_and_forces
+# from .state import expect_and_forces
+from .expect_forces import expect_and_forces
 # from .expect_forces import expect_and_forces
 
 from netketx.vqs import (
