@@ -8,7 +8,7 @@ from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.hilbert import AbstractHilbert, DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, DiscreteHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 

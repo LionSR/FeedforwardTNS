@@ -10,7 +10,7 @@ from jax.nn.initializers import normal
 
 from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
-from netket.hilbert import AbstractHilbert
+from netket.hilbert import DiscreteHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
