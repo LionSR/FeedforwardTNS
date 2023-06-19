@@ -5,7 +5,9 @@ import jax
 from jax import numpy as jnp
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
-from netket import jax as nkjax
+# from netket import jax as nkjax
+from netketx import jax as nkjax
+
 from netket.stats import Stats, statistics
 from netket.utils import mpi
 from netket.utils.types import PyTree
@@ -81,17 +83,14 @@ def forces_expect_hermitian(
     # Code is a bit more complex than a standard one because we support
     # mutable state (if it's there)
     is_mutable = mutable is not False
-    psi, vjp_fun, *new_model_state = nkjax.vjp(
+    _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=False,
         has_aux=is_mutable,
     )
 
-    # Ō_grad = vjp_fun(jnp.conjugate(O_loc) / n_samples)[0]
-    # psi = model_apply_fun({"params": parameters, **model_state}, σ, mutable=mutable)
-    # Ō_grad = vjp_fun(jnp.conjugate(O_loc/psi)/n_samples)[0]
-    Ō_grad = vjp_fun(O_loc / psi / n_samples)[0]
+    Ō_grad = vjp_fun(O_loc / n_samples)[0]
 
     new_model_state = new_model_state[0] if is_mutable else None
 

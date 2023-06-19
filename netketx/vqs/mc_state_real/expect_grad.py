@@ -62,6 +62,7 @@ def _force_to_grad(Ō_grad, parameters):
     return Ō_grad
 
 
+# The following was left unchanged from logpsi to psi
 # Specialized dispatch rule for pure states with squared operators as well as general operators
 # with use_covariance == False (experimental).
 @expect_and_grad.dispatch_multi(
