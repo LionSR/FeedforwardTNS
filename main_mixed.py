@@ -123,16 +123,28 @@ n_discard_per_chain_diag = 50 if args.cpu else 5
 # n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
 # n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 2
 
-vs = nkx.vqs.MCMixedState(
-    sampler=sa,
-    model=ma,
-    sampler_diag=sa_diag,
-    n_samples=args.n_samples,
-    n_samples_diag=args.n_samples_diag,
-    n_discard_per_chain=n_discard_per_chain,
-    n_discard_per_chain_diag=n_discard_per_chain_diag,
-    chunk_size=args.chunk_size,
-)
+if args.real:
+    vs = nkx.vqs.MCMixedStateReal(
+        sampler=sa,
+        model=ma,
+        sampler_diag=sa_diag,
+        n_samples=args.n_samples,
+        n_samples_diag=args.n_samples_diag,
+        n_discard_per_chain=n_discard_per_chain,
+        n_discard_per_chain_diag=n_discard_per_chain_diag,
+        chunk_size=args.chunk_size,
+    )
+else:
+    vs = nkx.vqs.MCMixedState(
+        sampler=sa,
+        model=ma,
+        sampler_diag=sa_diag,
+        n_samples=args.n_samples,
+        n_samples_diag=args.n_samples_diag,
+        n_discard_per_chain=n_discard_per_chain,
+        n_discard_per_chain_diag=n_discard_per_chain_diag,
+        chunk_size=args.chunk_size,
+    )
 print("Offdiagonal vqs:\n", vs)
 print("Diagonal vqs:\n", vs.diagonal)
 

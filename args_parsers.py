@@ -100,6 +100,14 @@ def get_parser_mixed():
         help="Data type of variational state parameters",
     )
     group.add_argument(
+        "--real",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="real",
+        help="Real-to-Real model (True) or Otherwise (False)",
+    )
+    group.add_argument(
         "--filename",
         required=False,
         type=str,
@@ -667,6 +675,14 @@ def get_parser_pure():
         default="float64",
         choices=["float32", "float64", "complex64", "complex128"],
         help="Parameter data type (default: float64)",
+    )
+    group.add_argument(
+        "--real",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="real",
+        help="Real-to-Real model (True) or Otherwise (False)",
     )
     group.add_argument(
         "--filename",

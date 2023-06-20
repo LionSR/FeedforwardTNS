@@ -110,13 +110,22 @@ print("\n\n## Variational State:")
 n_discard_per_chain = 10 if args.cpu else 2
 # n_discard_per_chain = args.n_samples // 10 if args.cpu else 2
 
-vs = nk.vqs.MCState(
-    sampler=sa,
-    model=ma,
-    n_samples=args.n_samples,
-    n_discard_per_chain=n_discard_per_chain,
-    chunk_size=args.chunk_size,
-)
+if args.real:
+    vs = nkx.vqs.MCStateReal(
+        sampler=sa,
+        model=ma,
+        n_samples=args.n_samples,
+        n_discard_per_chain=n_discard_per_chain,
+        chunk_size=args.chunk_size,
+    )
+else:
+    vs = nk.vqs.MCState(
+        sampler=sa,
+        model=ma,
+        n_samples=args.n_samples,
+        n_discard_per_chain=n_discard_per_chain,
+        chunk_size=args.chunk_size,
+    )
 
 
 print("Vqs:\n", vs)

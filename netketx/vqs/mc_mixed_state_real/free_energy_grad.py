@@ -72,7 +72,7 @@ def _free_energy_and_grad_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -82,6 +82,7 @@ def _free_energy_and_grad_nochunking(
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     σp, mel = local_value_args
+    # print("mel.shape=", mel.shape)
 
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, rho),
