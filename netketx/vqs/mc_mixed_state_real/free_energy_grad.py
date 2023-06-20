@@ -121,7 +121,7 @@ def _free_energy_and_grad_nochunking(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
 
     # the first part of the entropy gradient
     σσp_shape = σσp.shape
