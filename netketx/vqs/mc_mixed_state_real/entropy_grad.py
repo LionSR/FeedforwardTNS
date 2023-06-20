@@ -14,6 +14,8 @@ from netket.utils.types import PyTree, Array
 from .state import MCMixedStateReal
 from .state import entropy_grad
 
+from netketx import jax as nkjax_real
+
 
 @entropy_grad.dispatch
 def entropy_grad_nochunking(
@@ -63,7 +65,7 @@ def _entropy_grad_nochunking(
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     is_mutable = mutable is not False
-    _, vjp_fun, *new_model_state = nkjax.vjp(
+    _, vjp_fun, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
         parameters,
         conjugate=True,
@@ -72,7 +74,7 @@ def _entropy_grad_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
-    _, vjp_fun_diag, *new_model_state = nkjax.vjp(
+    _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,

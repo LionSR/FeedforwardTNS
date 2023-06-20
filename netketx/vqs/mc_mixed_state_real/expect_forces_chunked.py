@@ -16,6 +16,7 @@ from .state import MCMixedStateReal
 from .state import expect_and_forces_operator
 
 from .kernels import local_values_op_op_cost_chunked
+from netketx import jax as nkjax_real
 
 
 @expect_and_forces_operator.dispatch
@@ -94,7 +95,7 @@ def _forces_expect_hermitian_chunked(
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
     if mutable is False:
-        vjp_fun_chunked = nkjax.vjp_chunked(
+        vjp_fun_chunked = nkjax_real.vjp_chunked(
             lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
             parameters,
             σ_σp,
@@ -104,7 +105,7 @@ def _forces_expect_hermitian_chunked(
             nondiff_argnums=1,
         )
 
-        vjp_fun_diag_chunked = nkjax.vjp_chunked(
+        vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
             lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
             parameters,
             σ,

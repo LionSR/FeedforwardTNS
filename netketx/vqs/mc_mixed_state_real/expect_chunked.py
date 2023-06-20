@@ -27,7 +27,7 @@ from netket.vqs.mc import (
 from . import expect
 
 from netketx.vqs.mc_state_real import kernels
-from . import kernels as kernels_real
+from . import kernels as kernels_mixed
 
 from .state import MCMixedStateReal
 

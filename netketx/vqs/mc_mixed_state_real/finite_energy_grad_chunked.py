@@ -16,6 +16,7 @@ from netket.utils.types import PyTree
 from .kernels import local_values_op_op_cost_chunked
 
 from .state import finite_energy_and_grad
+from netketx import jax as nkjax_real
 
 
 @finite_energy_and_grad.dispatch
@@ -111,7 +112,7 @@ def _finite_energy_and_grad_chunked(
 
     # Then compute the vjp.
     if mutable is False:
-        vjp_fun_chunked = nkjax.vjp_chunked(
+        vjp_fun_chunked = nkjax_real.vjp_chunked(
             lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
             parameters,
             σ_σp,
@@ -121,7 +122,7 @@ def _finite_energy_and_grad_chunked(
             nondiff_argnums=1,
         )
 
-        vjp_fun_diag_chunked = nkjax.vjp_chunked(
+        vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
             lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
             parameters,
             σ,
@@ -131,7 +132,7 @@ def _finite_energy_and_grad_chunked(
             nondiff_argnums=1,
         )
 
-        vjp_fun_chunked_σσp = nkjax.vjp_chunked(
+        vjp_fun_chunked_σσp = nkjax_real.vjp_chunked(
             lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
             parameters,
             σσp,

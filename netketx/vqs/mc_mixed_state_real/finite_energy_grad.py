@@ -16,6 +16,7 @@ from netket.utils.types import PyTree
 from .kernels import local_values_op_op_cost
 
 from .state import finite_energy_and_grad
+from netketx import jax as nkjax_real
 
 
 @finite_energy_and_grad.dispatch
@@ -107,7 +108,7 @@ def _finite_energy_and_grad_nochunking(
     # Then compute the vjp.
 
     is_mutable = mutable is not False
-    _, vjp_fun, *new_model_state = nkjax.vjp(
+    _, vjp_fun, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
         parameters,
         conjugate=True,
@@ -117,7 +118,7 @@ def _finite_energy_and_grad_nochunking(
     der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
 
     # The second part of the energy gradient: compute the vjp of logpsi_diag
-    _, vjp_fun_diag, *new_model_state = nkjax.vjp(
+    _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,
@@ -128,7 +129,7 @@ def _finite_energy_and_grad_nochunking(
 
     # the first part of the entropy gradient
 
-    _, vjp_fun, *new_model_state = nkjax.vjp(
+    _, vjp_fun, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
         parameters,
         conjugate=True,

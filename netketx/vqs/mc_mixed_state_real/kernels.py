@@ -15,7 +15,7 @@ def local_values_op_op_cost(psi: Callable, pars: PyTree, σ: Array, args: PyTree
     σp, mel = args
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
     σ_σ = jnp.hstack((σ, σ))
-    return mel * (psi(pars, σ_σp) - psi(pars, σ_σ))
+    return mel * (psi(pars, σ_σp) / psi(pars, σ_σ))
     # return mel * psi(pars, σ_σp) / psi(pars, σ_σ)
 
 
@@ -43,7 +43,7 @@ def local_values_kernel_chunked(
     psi_σ = psi_chunked(σ.reshape((-1, N))).reshape(σ.shape[:-1] + (1,))
     psi_σp = psi_chunked(σp.reshape((-1, N))).reshape(σp.shape[:-1])
 
-    return mels * (psi_σp - psi_σ)
+    return mels * (psi_σp / psi_σ)
 
 
 def local_values_op_op_cost_chunked(
