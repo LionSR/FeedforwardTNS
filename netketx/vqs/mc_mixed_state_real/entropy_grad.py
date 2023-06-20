@@ -81,7 +81,7 @@ def _entropy_grad_nochunking(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
 
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 

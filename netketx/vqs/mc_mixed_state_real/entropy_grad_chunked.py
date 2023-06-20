@@ -17,6 +17,7 @@ from .state import entropy_grad
 
 from netketx import jax as nkjax_real
 
+
 @entropy_grad.dispatch
 def entropy_grad_chunked(
     vstate: MCMixedStateReal,
@@ -93,7 +94,7 @@ def _entropy_grad_chunked(
         raise NotImplementedError
 
     der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank).real / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
 
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 

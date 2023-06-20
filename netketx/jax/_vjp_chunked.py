@@ -27,7 +27,6 @@ def _trash_tuple_elements(t, nums=()):
 
 
 def _vjp(fun, cotangents, *primals, nondiff_argnums=(), conjugate=False):
-
     # we pass a closure to vjp, capturing the nondiff_argnums
     # this is necessary to avoid errors when using integer arguments
     # resulting in float0 tangents, which nkvjp tries to conjugate, resulting in an error
@@ -40,15 +39,10 @@ def _vjp(fun, cotangents, *primals, nondiff_argnums=(), conjugate=False):
         n_args = len(nondiff_args) + len(diff_args)
         it_nondiff = iter(nondiff_args)
         it_diff = iter(diff_args)
-        args = tuple(
-            next(it_nondiff) if i in nondiff_argnums else next(it_diff)
-            for i in range(n_args)
-        )
+        args = tuple(next(it_nondiff) if i in nondiff_argnums else next(it_diff) for i in range(n_args))
         return fun(*args)
 
-    y, vjp_fun = nkvjp(
-        partial(_fun, nondiff_argnums, nondiff_args), *diff_args, conjugate=conjugate
-    )
+    y, vjp_fun = nkvjp(partial(_fun, nondiff_argnums, nondiff_args), *diff_args, conjugate=conjugate)
     res = vjp_fun(cotangents)
     return (y,) + res
 
@@ -64,13 +58,9 @@ def __vjp_fun_chunked(
     _vjp,
     _append_cond_fun,
 ):
-
     append_cond = _append_cond_fun(primals, nondiff_argnums, chunk_argnums)
     scan_fun = partial(scan_append_reduce, append_cond=append_cond)
-    primals = tuple(
-        _tree_chunk(p, chunk_size) if i in chunk_argnums else p
-        for i, p in enumerate(primals)
-    )
+    primals = tuple(_tree_chunk(p, chunk_size) if i in chunk_argnums else p for i, p in enumerate(primals))
     cotangents = _tree_chunk(cotangents, chunk_size)
     # cotangents, and whatever requested in primals; +2 since 0 is the function, and 1 is cotangents
     argnums = (1,) + tuple(map(lambda x: x + 2, chunk_argnums))
@@ -159,20 +149,13 @@ def vjp_chunked(
     """
 
     if not isinstance(primals, (tuple, list)):
-        raise TypeError(
-            "primal arguments to vjp_chunked must be a tuple or list; "
-            f"found {type(primals).__name__}."
-        )
+        raise TypeError("primal arguments to vjp_chunked must be a tuple or list; " f"found {type(primals).__name__}.")
 
     if isinstance(chunk_argnums, int):
         chunk_argnums = (chunk_argnums,)
 
     if not all(map(lambda x: (0 <= x) and (x < len(primals)), chunk_argnums)):
-        raise ValueError(
-            "chunk_argnums must index primals. Got chunk_argnums={} but len(primals)={}".format(
-                chunk_argnums, len(primals)
-            )
-        )
+        raise ValueError("chunk_argnums must index primals. Got chunk_argnums={} but len(primals)={}".format(chunk_argnums, len(primals)))
         # TODO also check they are unique?
 
     if isinstance(nondiff_argnums, int):
@@ -187,15 +170,12 @@ def vjp_chunked(
         # check that they are all the same size
         chunk_leaves = jax.tree_util.tree_leaves([primals[i] for i in chunk_argnums])
         if not all(map(lambda x: x.shape[0] == n_elements, chunk_leaves)):
-            raise ValueError(
-                "The chunked arguments have inconsistent leading array dimensions"
-            )
+            raise ValueError("The chunked arguments have inconsistent leading array dimensions")
 
         if chunk_size >= n_elements:
             chunk_size = None
 
     if chunk_size is None:
-
         y, vjp_fun = nkvjp(fun, *primals, conjugate=conjugate, has_aux=has_aux)
 
         if return_forward:

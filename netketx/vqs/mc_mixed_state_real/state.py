@@ -14,7 +14,9 @@ import jax.numpy as jnp
 from netket import jax as nkjax
 from netket.sampler import Sampler
 from netketx.vqs.mc_state_real import MCStateReal
+
 # from netket.vqs.mc_mixed_state import apply_diagonal
+
 
 def apply_diagonal(bare_afun, w, x, *args, **kwargs):
     x = jnp.hstack((x, x))
@@ -114,7 +116,6 @@ class MCMixedStateReal(MCMixedStateNK):
             sampler_seed=sampler_seed_diag,
             **kwargs,
         )
-
 
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.

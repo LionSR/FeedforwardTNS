@@ -85,7 +85,7 @@ def purity_value_kernel(
         σ_σ = psi(pars, jnp.hstack((x, x)))
         σp_σp = psi(pars, jnp.hstack((y, y)))
         # return σp_σ*σ_σp/σ_σ/σp_σp
-        return (σp_σ/σ_σ)*(σ_σp/σp_σp)
+        return (σp_σ / σ_σ) * (σ_σp / σp_σp)
 
     f = lambda x, y: gamma(psi, pars, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))

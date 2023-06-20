@@ -36,9 +36,7 @@ def _cmplx(re, im, conj=False):
             return re + 1j * im
 
 
-def vjp_cc(
-    fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False
-) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
+def vjp_cc(fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
     if has_aux:
         out, _vjp_fun, aux = jax.vjp(fun, *primals, has_aux=True)
     else:
@@ -47,13 +45,12 @@ def vjp_cc(
     def vjp_fun(ȳ):
         ȳ = jnp.asarray(ȳ, dtype=out.dtype)
 
-        dȳ = _vjp_fun(ȳ/out)
+        dȳ = _vjp_fun(ȳ / out)
 
         if conjugate:
             dȳ = tree_map(jnp.conjugate, dȳ)
 
         return dȳ
-
 
     if has_aux:
         return out, vjp_fun, aux
@@ -61,9 +58,7 @@ def vjp_cc(
         return out, vjp_fun
 
 
-def vjp_rr(
-    fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False
-) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
+def vjp_rr(fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
     if has_aux:
         primals_out, _vjp_fun, aux = jax.vjp(fun, *primals, has_aux=True)
     else:
@@ -74,15 +69,13 @@ def vjp_rr(
         function computing the vjp product for a R->R function.
         """
         if not jnp.iscomplexobj(ȳ):
-            out = _vjp_fun(jnp.asarray(ȳ, dtype=primals_out.dtype)/primals_out)
+            out = _vjp_fun(jnp.asarray(ȳ, dtype=primals_out.dtype) / primals_out)
         else:
-            out_r = _vjp_fun(jnp.asarray(ȳ.real, dtype=primals_out.dtype)/primals_out)
-            out_i = _vjp_fun(jnp.asarray(ȳ.imag, dtype=primals_out.dtype)/primals_out)
+            out_r = _vjp_fun(jnp.asarray(ȳ.real, dtype=primals_out.dtype) / primals_out)
+            out_i = _vjp_fun(jnp.asarray(ȳ.imag, dtype=primals_out.dtype) / primals_out)
             out = tree_map(partial(_cmplx, conj=conjugate), out_r, out_i)
 
         return out
-        # divide by forward pass value
-        # return tree_map(lambda x: x / primals_out, out)
 
     if has_aux:
         return primals_out, vjp_fun, aux
@@ -90,9 +83,7 @@ def vjp_rr(
         return primals_out, vjp_fun
 
 
-def vjp_rc(
-    fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False
-) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
+def vjp_rc(fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
     if has_aux:
 
         def real_fun(*primals):
@@ -144,10 +135,7 @@ def vjp_rc(
 
 
 # This function dispatches to the right
-def vjp(
-    fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False
-) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
-
+def vjp(fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
     # output dtype
     out_shape = eval_shape(fun, *primals, has_aux=has_aux)
 

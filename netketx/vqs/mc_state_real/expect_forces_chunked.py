@@ -132,7 +132,7 @@ def forces_expect_hermitian_chunked(
         new_model_state = None
     else:
         raise NotImplementedError
-    
+
     Ō_grad = vjp_fun_chunked(O_loc / n_samples)[0]
 
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

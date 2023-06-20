@@ -74,7 +74,7 @@ def _free_energy_and_grad_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    # rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -99,7 +99,7 @@ def _free_energy_and_grad_chunked(
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
     O_locs = O_locs.reshape(-1)  # added
 
-    # The first part of the energy gradient: compute the vjp of logpsi
+    # The first part of the energy gradient: compute the vjp of rho
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 

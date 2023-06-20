@@ -17,7 +17,6 @@ from netket.operator import (
 )
 
 
-
 from netket.vqs.mc import (
     get_local_kernel,
     get_local_kernel_arguments,
@@ -34,12 +33,11 @@ from .state import MCMixedStateReal
 
 # Dispatches to select what expect-kernel to use
 
+
 @dispatch
 def get_local_kernel(vstate: MCMixedStateReal, Ô: DiscreteOperator, chunk_size: int):  # noqa: F811
     # return kernels.local_value_kernel_chunked
     return kernels.local_value_op_op_cost_chunked
-
-
 
 
 # If batch_size is None, ignore it and remove it from signature so that we fall back
@@ -79,7 +77,7 @@ def expect_MCMixedStateReal_operator_chunked(vstate: MCMixedStateReal, Ô: Abst
     )
 
 
-# I have doubts about this function, 
+# I have doubts about this function,
 # log_pdf may not be used in the forward pass of nkjax.expect so the results are correct.
 @partial(jax.jit, static_argnums=(0, 1, 2))
 def _expect_chunking(

@@ -62,7 +62,6 @@ def expect(vstate: MCMixedStateReal, Ô: AbstractOperator) -> Stats:  # noqa: F
     )
 
 
-
 @partial(jax.jit, static_argnums=(0, 1))
 def _expect(
     local_value_kernel: Callable,
