@@ -171,7 +171,7 @@ for i in range(2):
         energy = vs.expect(ham)
     with report_time("vs.expect_and_grad(ham)"):
         _, F = vs.expect_and_grad(ham)
-        # might not be correct
+    
 
 print("\n### Initial expectation values")
 print(f"Energy={energy}")

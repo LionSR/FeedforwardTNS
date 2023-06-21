@@ -79,23 +79,23 @@ class MPDOPeriodic(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        # log_ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x,  all_tensors)
         ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x, all_tensors)
-        return jnp.log(ρ.astype(self.param_dtype_cplx))
-        # log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
+        log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
+        return log_ρ
+        
 
     def trace_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
 
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
-            tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), optimize="optimal")
+            tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor[qn_r, :], jnp.conj(tensor[qn_c, :]))
             matrix = tensor_contracted.reshape(self._D**2, self._D**2)
             edge = edge @ matrix
             return edge, None
 
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
-        edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c))
+        edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c), unroll=self.unroll)
         rho = jnp.trace(edge)
         return rho
 
@@ -134,8 +134,10 @@ class MPDOOpen(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
+        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
+        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
+        self.left_tensors = jax.ops.index_add(self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype), jax.ops.index[:], iden_boundary_tensor)
+        self.right_tensors = jax.ops.index_add(self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype), jax.ops.index[:], iden_boundary_tensor)
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, D, Χ)
@@ -155,8 +157,8 @@ class MPDOOpen(nn.Module):
 
         ρ = jax.vmap(self.trace_mpdo)(qn_x)
         # return ρ
-        return jnp.log(ρ.astype(self.param_dtype_cplx))
-        # log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
+        log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
+        return log_ρ
 
     def trace_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
