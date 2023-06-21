@@ -140,7 +140,7 @@ def _free_energy_and_grad_nochunking(
     )
     new_model_state = new_model_state[0] if is_mutable else None
     # der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
-    der_logs_ave = vjp_fun(n_samples_per_rank, jnp.full(1.0/n_samples))[0]
+    der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0/n_samples))[0]
     
     # Compute gradients
     grads = tree_map(
