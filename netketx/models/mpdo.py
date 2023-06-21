@@ -134,10 +134,8 @@ class MPDOOpen(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        self.left_tensors = jax.ops.index_add(self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype), jax.ops.index[:], iden_boundary_tensor)
-        self.right_tensors = jax.ops.index_add(self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype), jax.ops.index[:], iden_boundary_tensor)
+        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
+        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, D, Χ)
