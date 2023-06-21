@@ -25,7 +25,7 @@ class SBDODiag(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""

@@ -63,7 +63,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class _EPDOFirstLayer(nn.Module):
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int = 2
     kraus_dim: int = 2

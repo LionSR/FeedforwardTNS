@@ -34,7 +34,7 @@ class _EPS(nn.Module):
     The base class of EPS (Entangled Plaquette State) model
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)

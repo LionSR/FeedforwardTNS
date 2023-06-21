@@ -77,8 +77,7 @@ class SnakeSBSPeriodic(nn.Module):
     """Initializer for the weights."""
 
     def setup(self):
-        N = self.hilbert.size
-        D = self.bond_dim
+        N, D = self.hilbert.size, self.bond_dim
 
         self.mps_list = [
             MPSPeriodic(
@@ -117,9 +116,7 @@ class SBSDiag(nn.Module):
     """Initializer for the weights."""
 
     def setup(self):
-        N = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
+        N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
@@ -158,9 +155,7 @@ class SBSDiag_optimal(nn.Module):
     """Initializer for the weights."""
 
     def setup(self):
-        N = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
+        N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)

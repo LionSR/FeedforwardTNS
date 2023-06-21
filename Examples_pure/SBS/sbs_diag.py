@@ -10,7 +10,7 @@ from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 
 
 class SBSDiag(nn.Module):
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
     """The number of strings"""

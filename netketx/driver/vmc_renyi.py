@@ -31,8 +31,8 @@ class VMC_Renyi(AbstractVariationalDriver):
 
     Constructor Parameters:
         hamiltonian: The Hamiltonian of the system.
-        optimizer: Determines how optimization steps are performed given the bare energy gradient.
-        multiplier: The Renyi parameter alpha or lambda.
+        optimizer: Determines how many optimization steps are performed given the bare energy gradient.
+        multiplier: The Renyi parameter beta or lambda.
         Etarget: The target energy value used in finite energy mode.
         energy_mode: If True, the driver optimizes the energy.
         entropy_mode: If True, the driver optimizes the entropy.
@@ -54,17 +54,17 @@ class VMC_Renyi(AbstractVariationalDriver):
         hamiltonian: DiscreteOperator,
         optimizer,
         *args,
-        multiplier=None,
-        Etarget=None,
-        energy_mode=False,
-        entropy_mode=False,
+        multiplier: Union[float, int] = 0.0,
+        Etarget: Optional[Union[float, int]] = None,
+        energy_mode: bool = False,
+        entropy_mode: bool = False,
         beta_mode: bool = False,
-        lamda_mode: bool =False,
-        monitor_entropy=False,
-        monitor_free_energy=False,
-        monitor_finite_energy=False,
+        lamda_mode: bool = False,
+        monitor_entropy: bool = False,
+        monitor_free_energy: bool = False,
+        monitor_finite_energy: bool = False,
         variational_state: Optional[Union[MCMixedState, MCMixedStateReal]] = None,
-        preconditioner: PreconditionerT = identity_preconditioner,
+        preconditioner: Optional[PreconditionerT] = identity_preconditioner,
         **kwargs,
     ):
         """

@@ -37,9 +37,7 @@ class SnakeSBDOOpen(nn.Module):
     """Initializer for the weights."""
 
     def setup(self):
-        N = self.hilbert.size
-        D = self.bond_dim
-        Χ = self.kraus_dim
+        N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
 
         self.mpdo_list = [
             MPDOOpen(
@@ -56,6 +54,7 @@ class SnakeSBDOOpen(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
 
+        # use vmap?
         log_ρ = 0.0
         for mpdo, ordering in zip(self.mpdo_list, self.orderings):
             log_ρ += mpdo(x[:, ordering])
@@ -88,9 +87,7 @@ class SnakeSBDOPeriodic(nn.Module):
     """Initializer for the weights."""
 
     def setup(self):
-        N = self.hilbert.size
-        D = self.bond_dim
-        Χ = self.kraus_dim
+        N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
 
         self.mpdo_list = [
             MPDOPeriodic(

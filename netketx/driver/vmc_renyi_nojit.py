@@ -23,7 +23,6 @@ from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 
 from netketx.vqs import entropy_sample
 
-from scipy import sparse
 import numpy as np
 
 

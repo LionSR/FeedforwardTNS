@@ -77,7 +77,7 @@ def _finite_energy_and_grad_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -113,7 +113,8 @@ def _finite_energy_and_grad_chunked(
     # Then compute the vjp.
     if mutable is False:
         vjp_fun_chunked = nkjax_real.vjp_chunked(
-            lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
+            # lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
+            rho,
             parameters,
             σ_σp,
             conjugate=True,
@@ -133,7 +134,8 @@ def _finite_energy_and_grad_chunked(
         )
 
         vjp_fun_chunked_σσp = nkjax_real.vjp_chunked(
-            lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
+            # lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
+            rho,
             parameters,
             σσp,
             conjugate=True,

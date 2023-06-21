@@ -38,7 +38,7 @@ class MPSPeriodicNK(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     graph: AbstractGraph
     """The graph on which the system is defined."""
