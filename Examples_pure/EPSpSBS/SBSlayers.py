@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Optional
 import warnings
 
 import igraph as ig
@@ -11,7 +11,7 @@ from jax import vmap
 
 from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
 

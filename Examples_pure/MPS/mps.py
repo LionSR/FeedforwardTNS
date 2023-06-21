@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Optional
 import warnings
 
 import igraph as ig
@@ -10,7 +10,7 @@ from jax.nn.initializers import normal
 
 from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
 
@@ -30,7 +30,7 @@ class MPSPeriodic(nn.Module):
     """Virtual dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
-    symperiod: bool = None
+    symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPS tensors.
     The chain of MPS tensors is constructed as a sequence of identical
@@ -262,7 +262,7 @@ class MPSDiag(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
-    symperiod: bool = None
+    symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPS tensors.
     The chain of MPS tensors is constructed as a sequence of identical

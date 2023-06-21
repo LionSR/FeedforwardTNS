@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Optional
 import warnings
 
 import igraph as ig
@@ -10,7 +10,7 @@ from jax.nn.initializers import normal
 
 from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
 
@@ -32,7 +32,7 @@ class MPDOPeriodic(nn.Module):
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    symperiod: bool = None
+    symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -155,7 +155,7 @@ class MPDODiag(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int
     """Bond dimension of the MPDO tensors."""
-    symperiod: bool = None
+    symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical

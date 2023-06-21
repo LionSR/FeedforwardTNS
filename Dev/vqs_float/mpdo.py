@@ -1,16 +1,13 @@
-from typing import Any
+from typing import Any, Optional
 import warnings
 
-import igraph as ig
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
-from netket.graph import AbstractGraph, Chain
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
@@ -32,13 +29,13 @@ class MPDOPeriodic(nn.Module):
     .. math:: A^{\alpha_N}[s_1, s_1'] = A^{\alpha_1}[s_1, s_1'] \delta_{s_N, s_N'}
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int
     """Kraus dimension of the MPDO tensors."""
-    symperiod: Optional[int] = None
+    symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -121,7 +118,7 @@ class MPDOOpen(nn.Module):
     .. math:: A[s_1, s_1']^{\alpha_0} = A[s_N, s_N']^{\alpha_N} = \delta_{s_1, s_1'} \delta_{s_N, s_N'}
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -197,7 +194,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     .. math:: A^{\alpha_N}[s_1, s_1'] = A^{\alpha_1}[s_1, s_1'] \delta_{s_N, s_N'}
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -205,7 +202,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    symperiod: bool = None
+    symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -302,7 +299,7 @@ class MPDOOpen_suboptimal(nn.Module):
     .. math:: A[s_1, s_1']^{\alpha_0} = A[s_N, s_N']^{\alpha_N} = \delta_{s_1, s_1'} \delta_{s_N, s_N'}
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -399,7 +396,7 @@ class MPDODiag(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""

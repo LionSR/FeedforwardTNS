@@ -6,7 +6,7 @@ import jax.numpy as jnp
 from jax import vmap
 from jax.nn.initializers import normal, constant
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.jax import dtype_complex
 
 from .mps import MPSPeriodic, MPSOpen
@@ -21,7 +21,7 @@ class SnakeSBSOpen(nn.Module):
     resulting state as a sum of the individual MPSOpen states.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
@@ -63,21 +63,9 @@ class SnakeSBSPeriodic(nn.Module):
     The SnakeSBSPeriodic class represents a String Bond State (SBS) model with periodic boundary conditions.
     It combines multiple MPSPeriodic instances, each corresponding to a different snake ordering of sites,
     and computes the resulting state as a sum of the individual MPSPeriodic states.
-
-    Attributes:
-        hilbert: DiscreteHilbert
-            The Hilbert space on which the state is defined.
-        bond_dim: int
-            The virtual dimension of the MPS tensors.
-        num_strings: int
-            The number of snake orderings (MPSPeriodic instances) to use.
-        param_dtype: Any, default=jnp.float64
-            The dtype of the weights.
-        kernel_init: NNInitFunc, default=normal(stddev=0.01)
-            The initializer for the weights.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""
@@ -117,7 +105,7 @@ class SnakeSBSPeriodic(nn.Module):
 
 
 class SBSDiag(nn.Module):
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
     """The number of strings"""
@@ -152,17 +140,13 @@ class SBSDiag(nn.Module):
 
         y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
         y = y.astype(self.param_dtype_cplx)
-        # y = y+0j
-        # log_y_real = jnp.log(jnp.abs(y))
-        # log_y_imag = jnp.angle(y)
-        # log_y = log_y_real + 1j * log_y_imag
         log_y = jnp.log(y)
         log_ψ = jnp.sum(log_y, axis=-1)
         return log_ψ
 
 
 class SBSDiag_optimal(nn.Module):
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
     """The number of strings"""

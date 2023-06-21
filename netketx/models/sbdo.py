@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Optional
 
 from flax import linen as nn
 import jax
@@ -6,7 +6,7 @@ from jax import numpy as jnp
 from jax import vmap
 from jax.nn.initializers import normal
 
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
@@ -23,7 +23,7 @@ class SnakeSBDOOpen(nn.Module):
     resulting state as a sum of the individual MPDOOpen states.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -74,7 +74,7 @@ class SnakeSBDOPeriodic(nn.Module):
     resulting state as a sum of the individual MPDOPeriodic states.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
@@ -119,7 +119,7 @@ class SBDODiag(nn.Module):
     A String Bond Density Operator (SBDO) model with diagonal tensors.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""

@@ -141,9 +141,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa = MetropolisSampler(
             hi_hi, nkx.sampler.rules.CustomExchangeRule(graph=sa_graph, d_max=2), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype
         )
-        sa_diag = MetropolisExchange(
-            hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank_diag, d_max=2, machine_pow=1, dtype=sa_dtype
-        )
+        sa_diag = MetropolisExchange(hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank_diag, d_max=2, machine_pow=1, dtype=sa_dtype)
         sa_name = "CustomEx"
         sa_diag_name = "DiagEx"
     elif args.custom_sampler:

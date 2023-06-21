@@ -53,7 +53,7 @@ from typing import List, Sequence, Union
 
 from netket.graph import AbstractGraph, Graph
 from netket.operator._graph_operator import GraphOperator
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 
 
 class XY(GraphOperator):

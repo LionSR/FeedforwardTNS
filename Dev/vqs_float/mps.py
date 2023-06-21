@@ -1,14 +1,13 @@
-from typing import Any
+from typing import Any, Optional
 import warnings
 
-import igraph as ig
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.hilbert import DiscreteHilbert, DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
@@ -23,7 +22,7 @@ class MPSOpen(nn.Module):
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
 
-    hilbert: DiscreteHilbert
+    hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Virtual dimension of the MPS tensors."""

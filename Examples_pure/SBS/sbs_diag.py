@@ -6,7 +6,7 @@ import jax.numpy as jnp
 from jax import vmap
 from jax.nn.initializers import normal, constant
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 
 
 class SBSDiag(nn.Module):

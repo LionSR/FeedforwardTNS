@@ -5,7 +5,7 @@ from jax import vmap
 from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert
+from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.jax import dtype_complex
 
 import math
@@ -62,8 +62,8 @@ class EPS_1d(nn.Module):
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
 
-        #         def logpsi_all_tensors(all_tensors, indices):
-        #             return jnp.sum(jnp.log(vmap(vmap(select_tensor), (0, None))(all_tensors, out), axis=-1))
+        # def logpsi_all_tensors(all_tensors, indices):
+        #     return jnp.sum(jnp.log(vmap(vmap(select_tensor), (0, None))(all_tensors, out), axis=-1))
         selected_tensors = vmap(select_all_tensors, (None, 0))(EPS, out)
         selected_tensors = selected_tensors.astype(dtype_complex(self.param_dtype))
         y = jnp.sum(jnp.log(selected_tensors), axis=-1)

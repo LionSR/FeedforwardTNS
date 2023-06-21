@@ -6,11 +6,10 @@ from .mps_netket import MPSPeriodicNK
 
 from .mpdo import (
     MPDOPeriodic,
-    MPDOPeriodic_suboptimal,
     MPDOOpen,
-    MPDOOpen_suboptimal,
     MPDODiag,
 )
+from .mpdo_suboptimal import MPDOPeriodic_suboptimal, MPDOOpen_suboptimal
 from .mpdo_netket import MPDOPeriodicNK, MPDODiagNK
 
 from .sbs import SnakeSBSOpen, SnakeSBSPeriodic

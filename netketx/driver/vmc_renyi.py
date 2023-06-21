@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, Union
 import jax
 import jax.numpy as jnp
 
@@ -8,6 +8,7 @@ from netket.utils.types import PyTree
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netketx.vqs import MCMixedState
+from netketx.vqs import MCMixedStateReal
 
 from netket.optimizer import (
     identity_preconditioner,
@@ -57,12 +58,12 @@ class VMC_Renyi(AbstractVariationalDriver):
         Etarget=None,
         energy_mode=False,
         entropy_mode=False,
-        beta_mode=False,
-        lamda_mode=False,
+        beta_mode: bool = False,
+        lamda_mode: bool =False,
         monitor_entropy=False,
         monitor_free_energy=False,
         monitor_finite_energy=False,
-        variational_state: MCMixedState = None,
+        variational_state: Optional[Union[MCMixedState, MCMixedStateReal]] = None,
         preconditioner: PreconditionerT = identity_preconditioner,
         **kwargs,
     ):
@@ -141,7 +142,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         if mode == "beta":
             self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(self._ham, self._multiplier)
         elif mode == "lamda":
-            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._E, self._multiplier)
+            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._Etarget, self._multiplier)
         elif mode == "entropy":
             self._loss_grad = self.state.entropy_grad()
         elif mode == "energy":
@@ -155,7 +156,7 @@ class VMC_Renyi(AbstractVariationalDriver):
             self._loss_stats = (self._multiplier * self._loss_stats.mean - self._entropy_stats.mean).real
         elif self._monitor_finite_energy and mode == "lamda":
             self._entropy_stats, _ = self.state.entropy_sample()
-            self._loss_stats = ((self._multiplier**2) / 2 * (self._loss_stats.mean - self._E) ** 2 - self._entropy_stats.mean).real
+            self._loss_stats = ((self._multiplier**2) / 2 * (self._loss_stats.mean - self._Etarget) ** 2 - self._entropy_stats.mean).real
 
         # if it's the identity it does self._dp = self._loss_grad
         self._dp = self.preconditioner(self.state, self._loss_grad, self.step_count)
