@@ -9,14 +9,14 @@ from netket.utils import mpi
 from netket.utils.types import PyTree
 
 from netket import jax as nkjax
-
+from netketx import jax as nkjax_real
 from netket.operator import DiscreteOperator
 
 from .state import MCMixedStateReal
 from .state import expect_and_forces_operator
 
 from .kernels import local_values_op_op_cost_chunked
-from netketx import jax as nkjax_real
+
 
 
 @expect_and_forces_operator.dispatch
@@ -37,7 +37,6 @@ def expect_and_forces_operator_chunked(
     args = Ô.get_conn_padded(σ)
 
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
-        # local_values_op_op_cost,
         local_values_op_op_cost_chunked,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,

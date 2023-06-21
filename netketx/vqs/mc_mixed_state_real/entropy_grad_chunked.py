@@ -98,10 +98,11 @@ def _entropy_grad_chunked(
 
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 
-    grads = jax.tree_map(
+    grads = tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )
 
-    return jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    return tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+

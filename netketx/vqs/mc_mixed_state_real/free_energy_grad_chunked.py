@@ -159,10 +159,10 @@ def _free_energy_and_grad_chunked(
         der_logs_ave,
     )
 
-    grads = jax.tree_map(
+    grads = tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )
 
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state

@@ -9,13 +9,13 @@ from jax import tree_map
 from .state import MCMixedStateReal
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
-from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
 from .kernels import local_values_op_op_cost
 
 from .state import free_energy_and_grad
+from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
 
@@ -138,17 +138,18 @@ def _free_energy_and_grad_nochunking(
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
     ## add two parts (energy, entropy) together
-    grads = jax.tree_map(
+    grads = tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
         der_loc_vals,
         der_logs_diag_ave,
         der_logs_ave,
     )
 
-    grads = jax.tree_map(
+    grads = tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )
 
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+

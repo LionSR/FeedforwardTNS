@@ -10,7 +10,6 @@ from jax import vmap
 
 from netket.stats import Stats, statistics as mpi_statistics
 
-# from netket.stats import mean
 from .state import MCMixedStateReal
 from .state import entropy_sample, purity_sample
 
@@ -57,9 +56,8 @@ def _purity_nochunking(
     model_apply_fun: Callable,
     parameters: PyTree,
     σ0: jnp.ndarray,
-) -> Stats:
-    def psi(w, σ):
-        return model_apply_fun({"params": w}, σ)
+) -> Stats:    
+    psi = lambda w, σ: model_apply_fun({"params": w}, σ)
 
     σ0_shape = σ0.shape
     if jnp.ndim(σ0) != 2:
@@ -74,19 +72,18 @@ def _purity_nochunking(
 
 
 def purity_value_kernel(
-    psi: Callable,
+    rho: Callable,
     pars: PyTree,
     σ: Array,
     σp: Array,
 ):
-    def gamma(psi: Callable, pars: PyTree, x: Array, y: Array):
-        σ_σp = psi(pars, jnp.hstack((x, y)))
+    def gamma(rho: Callable, pars: PyTree, x: Array, y: Array):
+        σ_σp = rho(pars, jnp.hstack((x, y)))
         σp_σ = jnp.conj(σ_σp)
-        σ_σ = psi(pars, jnp.hstack((x, x)))
-        σp_σp = psi(pars, jnp.hstack((y, y)))
-        # return σp_σ*σ_σp/σ_σ/σp_σp
+        σ_σ = rho(pars, jnp.hstack((x, x)))
+        σp_σp = rho(pars, jnp.hstack((y, y)))
         return (σp_σ / σ_σ) * (σ_σp / σp_σp)
 
-    f = lambda x, y: gamma(psi, pars, x, y)
+    f = lambda x, y: gamma(rho, pars, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
     return mp(σ, σp)

@@ -7,13 +7,14 @@ from flax.core.scope import CollectionFilter
 from jax import tree_map
 
 from netket.utils import mpi
-from netket import jax as nkjax
+
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree, Array
 
 from .state import MCMixedStateReal
 from .state import entropy_grad
 
+from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
 
