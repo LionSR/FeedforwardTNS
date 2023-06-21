@@ -21,7 +21,7 @@ class Lines2DSBSOpen(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)

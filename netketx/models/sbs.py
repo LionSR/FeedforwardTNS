@@ -24,7 +24,7 @@ class SnakeSBSOpen(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     num_strings: int
     """The number of snake orderings (MPSOpen instances) to use."""
     param_dtype: Any = jnp.float64
@@ -68,7 +68,7 @@ class SnakeSBSPeriodic(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     num_strings: int
     """The number of snake orderings (MPSPeriodic instances) to use."""
     param_dtype: Any = jnp.float64

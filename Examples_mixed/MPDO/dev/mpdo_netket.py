@@ -8,8 +8,6 @@ from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
-from netket.graph import AbstractGraph, Chain
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
@@ -28,7 +26,7 @@ class MPDOPeriodic(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -153,7 +151,7 @@ class MPDODiag(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
     symperiod: Optional[bool] = None
     """

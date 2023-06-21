@@ -31,7 +31,7 @@ class MPDOPeriodic(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     symperiod: Optional[bool] = None
     """
@@ -40,6 +40,8 @@ class MPDOPeriodic(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
+    unroll: int = 1
+    """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -89,9 +91,6 @@ class MPDOPeriodic(nn.Module):
             tensor, qn_r, qn_c = pair
             tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), optimize="optimal")
             matrix = tensor_contracted.reshape(self._D**2, self._D**2)
-            # matrix = (
-            #     jnp.tensordot(tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), axes=([2], [2])).transpose(0, 2, 1, 3).reshape(self._D**2, self._D**2)
-            # )
             edge = edge @ matrix
             return edge, None
 
@@ -120,8 +119,10 @@ class MPDOOpen(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
+    unroll: int = 1
+    """the number of scan iterations to unroll within a single iteration of a loop.""" 
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -152,8 +153,6 @@ class MPDOOpen(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        # log_ρ = jax.vmap(self.trace_mpdo)(qn_x)
-
         ρ = jax.vmap(self.trace_mpdo)(qn_x)
         # return ρ
         return jnp.log(ρ.astype(self.param_dtype_cplx))
@@ -166,14 +165,11 @@ class MPDOOpen(nn.Module):
 
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
-            # triangle_tensor = jnp.tensordot(tensor[qn_r, :], edge, axes=([0], [0]))
-            # edge = jnp.tensordot(triangle_tensor, jnp.conj(tensor[qn_c, :]), axes=([1, 2], [2, 0]))
-
             triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
             edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]))
+        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
 
         # rho = jnp.einsum("ij,ij->", edge, right_edge)
         rho = jnp.sum(jnp.multiply(edge, right_edge))
@@ -195,8 +191,10 @@ class MPDODiag(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
+    unroll: int = 1
+    """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -232,6 +230,7 @@ class MPDODiag(nn.Module):
             return edge, None
 
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
-        edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c))
+        edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll)
         rho = jnp.sum(edge)
         return rho
+

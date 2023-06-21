@@ -17,7 +17,7 @@ from netket.utils.types import NNInitFunc
 
 class MPSLayer(nn.Module):
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
@@ -55,7 +55,7 @@ class MPSLayer(nn.Module):
 
 class MPSDiagLayer(nn.Module):
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
@@ -85,7 +85,7 @@ class SBSDiagLayer(nn.Module):
     features: int = 2
     """The number of strings"""
     bond_dim: int = 3
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128

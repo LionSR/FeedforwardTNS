@@ -27,7 +27,7 @@ class SnakeSBDOOpen(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
     num_strings: int = 2
     """The number of snake orderings (MPDOOpen instances) to use."""
@@ -77,7 +77,7 @@ class SnakeSBDOPeriodic(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
     num_strings: int = 2
     """The number of snake orderings (MPDOPeriodic instances) to use."""
@@ -120,7 +120,7 @@ class SBDODiag(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
     num_strings: int = 2
     """The number of strings"""

@@ -25,7 +25,7 @@ class MPSPeriodic(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
     symperiod: Optional[bool] = None
@@ -35,6 +35,8 @@ class MPSPeriodic(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
+    unroll: int = 1
+    """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = np.float64
@@ -85,7 +87,7 @@ class MPSPeriodic(nn.Module):
             edge = edge @ tensor[qn, :]
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn))
+        edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn), unroll=self.unroll)
 
         return jnp.trace(edge)
 
@@ -103,7 +105,9 @@ class MPSOpen(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
+    unroll: int = 1
+    """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -146,7 +150,7 @@ class MPSOpen(nn.Module):
             edge = edge @ tensor[qn, :]
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]))
+        edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]), unroll=self.unroll)
         psi = self.right_tensors[qn[-1], :] @ edge
         return psi
 
@@ -164,7 +168,7 @@ class MPSOpen_last(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -233,7 +237,7 @@ class MPSDiag(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64

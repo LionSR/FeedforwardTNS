@@ -27,7 +27,7 @@ class MPSPeriodic(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
     symperiod: Optional[bool] = None
@@ -148,7 +148,7 @@ class MPSOpen(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -261,7 +261,7 @@ class MPSDiag(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPS tensors.

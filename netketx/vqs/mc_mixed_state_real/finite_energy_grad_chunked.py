@@ -78,6 +78,7 @@ def _finite_energy_and_grad_chunked(
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:

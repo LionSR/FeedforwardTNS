@@ -43,7 +43,7 @@ class MPSPeriodicNK(nn.Module):
     graph: AbstractGraph
     """The graph on which the system is defined."""
     bond_dim: int
-    """Virtual dimension of the MPS tensors."""
+    """Bond dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
     symperiod: Optional[bool] = None

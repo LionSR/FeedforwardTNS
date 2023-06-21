@@ -73,9 +73,10 @@ def _forces_expect_hermitian_nochunking(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
-    σp, mel = local_value_args
+    σp, _ = local_value_args
 
-    n_samples_diag = σ.shape[0] * mpi.n_nodes
+    n_samples_diag_per_rank = σ.shape[0]
+    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, rho),
@@ -93,17 +94,15 @@ def _forces_expect_hermitian_nochunking(
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
     # Then compute the vjp.
-    # Code is a bit more complex than a standard one because we support
-    # mutable state (if it's there)
     is_mutable = mutable is not False
-    _, vjp_fun, *new_model_state = nkjax_real.vjp(
+    _, vjp_fun_vals, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
         parameters,
         conjugate=True,
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
+    der_loc_vals = vjp_fun_vals(O_locs / n_samples_diag)[0]
 
     # The second part of the energy gradient: compute the vjp of rho_diag
     _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
@@ -113,7 +112,7 @@ def _forces_expect_hermitian_nochunking(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 

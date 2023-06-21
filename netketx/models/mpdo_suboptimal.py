@@ -31,7 +31,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -137,7 +137,7 @@ class MPDOOpen_suboptimal(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""

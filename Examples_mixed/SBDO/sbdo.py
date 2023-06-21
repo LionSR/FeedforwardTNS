@@ -9,7 +9,6 @@ import numpy as np
 from jax import vmap
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
 from netket.graph import AbstractGraph, Chain
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
@@ -29,7 +28,7 @@ class SBDODiag(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
     num_strings: int = 1
     """The number of strings"""

@@ -75,19 +75,23 @@ def _free_energy_and_grad_chunked(
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
+    σσp_shape = σσp.shape
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp_shape[-1]))
+
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
-    n_samples = σσp.shape[0] * mpi.n_nodes
-    n_samples_diag = σ.shape[0] * mpi.n_nodes
+    n_samples = n_samples_per_rank * mpi.n_nodes
+    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    σp, mel = local_value_args
-    # print("mel.shape=", mel.shape)
+    # Get operator connections
+    σp, _ = local_value_args
 
     O_locs = local_values_kernel_chunked(
         model_apply_fun,
@@ -105,13 +109,9 @@ def _free_energy_and_grad_chunked(
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-
     # Then compute the vjp.
     if mutable is False:
-        vjp_fun_chunked = nkjax_real.vjp_chunked(
+        vjp_fun_chunked_vals = nkjax_real.vjp_chunked(
             # lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
             rho,
             parameters,
@@ -123,7 +123,8 @@ def _free_energy_and_grad_chunked(
         )
 
         vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            # lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            rho_diag,
             parameters,
             σ,
             conjugate=True,
@@ -132,7 +133,7 @@ def _free_energy_and_grad_chunked(
             nondiff_argnums=1,
         )
 
-        vjp_fun_chunked_σσp = nkjax_real.vjp_chunked(
+        vjp_fun_chunked = nkjax_real.vjp_chunked(
             # lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
             rho,
             parameters,
@@ -146,10 +147,10 @@ def _free_energy_and_grad_chunked(
     else:
         raise NotImplementedError
 
-    der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
+    der_loc_vals = vjp_fun_chunked_vals(O_locs / n_samples_diag)[0]
     # does the latter two needs to be chunked?
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
-    der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples_per_rank) / n_samples)[0]
+    der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
     ## add two parts (energy, entropy) together
     grads = tree_map(

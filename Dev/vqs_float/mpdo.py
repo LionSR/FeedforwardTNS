@@ -33,7 +33,7 @@ class MPDOPeriodic(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     symperiod: Optional[bool] = None
     """
@@ -87,13 +87,10 @@ class MPDOPeriodic(nn.Module):
 
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
-            # tensor_contracted = jnp.einsum(
-            #     "ijk,lmk->iljm", tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), optimize="optimal"
-            # )
-            # matrix = tensor_contracted.reshape(self._D**2, self._D**2)
-            matrix = (
-                jnp.tensordot(tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), axes=([2], [2])).transpose(0, 2, 1, 3).reshape(self._D**2, self._D**2)
+            tensor_contracted = jnp.einsum(
+                "ijk,lmk->iljm", tensor[qn_r, :], jnp.conj(tensor[qn_c, :]), optimize="optimal"
             )
+            matrix = tensor_contracted.reshape(self._D**2, self._D**2)
             edge = edge @ matrix
             return edge, None
 
@@ -122,7 +119,7 @@ class MPDOOpen(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
@@ -163,11 +160,8 @@ class MPDOOpen(nn.Module):
 
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
-            triangle_tensor = jnp.tensordot(tensor[qn_r, :], edge, axes=([0], [0]))
-            edge = jnp.tensordot(triangle_tensor, jnp.conj(tensor[qn_c, :]), axes=([1, 2], [2, 0]))
-
-            # triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
-            # edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
+            triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
+            edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]))
@@ -198,7 +192,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -268,7 +262,6 @@ class MPDOPeriodic_suboptimal(nn.Module):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
                 tensor_down = tensor[qn_c, :]
-
                 triangle_tensor = jnp.einsum("ijk,nil->nljk", tensor_up, edge)
                 edge = jnp.einsum("nljk,lmk->njm", triangle_tensor, jnp.conj(tensor_down))
 
@@ -303,7 +296,7 @@ class MPDOOpen_suboptimal(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -400,7 +393,7 @@ class MPDODiag(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""

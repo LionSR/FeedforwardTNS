@@ -72,10 +72,10 @@ def _forces_expect_hermitian_chunked(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
-    σp, mel = local_value_args
+    σp, _ = local_value_args
 
-    n_samples_per_rank = σ.shape[0]
-    n_samples_diag = σ.shape[0] * mpi.n_nodes
+    n_samples_diag_per_rank = σ.shape[0]
+    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
     O_locs = local_values_kernel_chunked(
         model_apply_fun,
@@ -94,7 +94,7 @@ def _forces_expect_hermitian_chunked(
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
     if mutable is False:
-        vjp_fun_chunked = nkjax_real.vjp_chunked(
+        vjp_fun_vals_chunked = nkjax_real.vjp_chunked(
             lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
             parameters,
             σ_σp,
@@ -117,8 +117,8 @@ def _forces_expect_hermitian_chunked(
     else:
         raise NotImplementedError
 
-    der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_per_rank) / n_samples_diag)[0]
+    der_loc_vals = vjp_fun_vals_chunked(O_locs / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 

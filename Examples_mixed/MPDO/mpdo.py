@@ -28,7 +28,7 @@ class MPDOPeriodic(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -45,15 +45,9 @@ class MPDOPeriodic(nn.Module):
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
+        L, d, D, Χ  = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
 
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
         if self.symperiod is None:
@@ -96,7 +90,7 @@ class MPDOPeriodic(nn.Module):
             x = jnp.expand_dims(x, 0)
 
         if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
+            x = x.reshape((-1, x.shape[-1]))
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
@@ -135,7 +129,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -246,7 +240,7 @@ class MPDOOpen_suboptimal(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -362,7 +356,7 @@ class MPDOOpen(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
@@ -479,7 +473,7 @@ class MPDODiag(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
-    kraus_dim: int
+    kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
     symperiod: Optional[bool] = None
     """
