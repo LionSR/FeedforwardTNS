@@ -18,7 +18,6 @@ from .state import expect_and_forces_operator
 from .kernels import local_values_op_op_cost_chunked
 
 
-
 @expect_and_forces_operator.dispatch
 def expect_and_forces_operator_chunked(
     vstate: MCMixedStateReal,

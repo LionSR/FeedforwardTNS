@@ -56,7 +56,7 @@ def _purity_nochunking(
     model_apply_fun: Callable,
     parameters: PyTree,
     σ0: jnp.ndarray,
-) -> Stats:    
+) -> Stats:
     psi = lambda w, σ: model_apply_fun({"params": w}, σ)
 
     σ0_shape = σ0.shape

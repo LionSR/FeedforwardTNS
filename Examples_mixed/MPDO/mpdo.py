@@ -45,7 +45,7 @@ class MPDOPeriodic(nn.Module):
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L, d, D, Χ  = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
 
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
 

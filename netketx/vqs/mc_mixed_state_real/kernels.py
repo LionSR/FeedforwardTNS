@@ -6,16 +6,47 @@ import jax.numpy as jnp
 
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
+import netketx.jax as nkjax_real
 
 
-def local_values_op_op_cost(psi: Callable, pars: PyTree, σ: Array, args: PyTree):
+def local_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
     local_value kernel for MCMixedState and generic operators
     """
     σp, mel = args
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
     σ_σ = jnp.hstack((σ, σ))
-    return mel * (psi(pars, σ_σp) / psi(pars, σ_σ))
+    return jnp.sum(mel * (rho(pars, σ_σp) / rho(pars, σ_σ)))
+
+
+def local_values_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree):
+    """
+    local_value kernel for MCMixedState and generic operators
+    """
+    σp, mel = args
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
+    σ_σ = jnp.hstack((σ, σ))
+    return mel * (rho(pars, σ_σp) / rho(pars, σ_σ))
+
+
+def local_grad_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree):
+    """
+    local_value kernel for MCMixedState and generic operators
+    """
+    σp, mel = args
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
+    σ_σ = jnp.hstack((σ, σ))
+    O_loc = mel / rho(pars, σ_σ)
+
+    _, vjp_fun_vals, *new_model_state = nkjax.vjp(
+        rho,
+        pars,
+        σ_σp,
+        conjugate=True,
+        has_aux=False,
+    )
+    der_loc_vals = vjp_fun_vals(O_loc)[0]
+    return der_loc_vals
 
 
 ## Chunked versions of those kernels are defined below.
@@ -46,7 +77,7 @@ def local_values_kernel_chunked(
 
 
 def local_values_op_op_cost_chunked(
-    psi: Callable,
+    rho: Callable,
     pars: PyTree,
     σ: Array,
     args: PyTree,
@@ -68,4 +99,4 @@ def local_values_op_op_cost_chunked(
     )(σp, σ)
     σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
 
-    return local_values_kernel_chunked(psi, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)
+    return local_values_kernel_chunked(rho, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)

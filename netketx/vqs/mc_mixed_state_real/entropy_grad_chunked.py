@@ -105,4 +105,3 @@ def _entropy_grad_chunked(
     )
 
     return tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
-

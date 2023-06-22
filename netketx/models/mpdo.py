@@ -82,7 +82,6 @@ class MPDOPeriodic(nn.Module):
         ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x, all_tensors)
         log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
         return log_ρ
-        
 
     def trace_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
@@ -122,7 +121,7 @@ class MPDOOpen(nn.Module):
     kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
     unroll: int = 1
-    """the number of scan iterations to unroll within a single iteration of a loop.""" 
+    """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -171,8 +170,8 @@ class MPDOOpen(nn.Module):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
 
-        # rho = jnp.einsum("ij,ij->", edge, right_edge)
-        rho = jnp.sum(jnp.multiply(edge, right_edge))
+        rho = jnp.einsum("ij,ij->", edge, right_edge)
+        # rho = jnp.sum(jnp.multiply(edge, right_edge))
         # rho = jnp.tensordot(edge, right_edge, axes=2)
         return rho
 
@@ -233,4 +232,3 @@ class MPDODiag(nn.Module):
         edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll)
         rho = jnp.sum(edge)
         return rho
-
