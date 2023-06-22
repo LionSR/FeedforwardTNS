@@ -13,6 +13,8 @@ from netket.jax import dtype_complex
 
 from typing import Optional
 
+from functools import partial
+
 
 class MPDOPeriodic(nn.Module):
     r"""
@@ -163,6 +165,7 @@ class MPDOOpen(nn.Module):
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
         
         @jax.checkpoint
+        # @partial(jax.checkpoint, policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable)
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
