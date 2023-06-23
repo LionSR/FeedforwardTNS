@@ -56,7 +56,7 @@ def forces_expect_hermitian(
     model_state: PyTree,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> Tuple[PyTree, PyTree, PyTree]:
     # Reshape σ if needed
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -84,7 +84,7 @@ def forces_expect_hermitian(
         has_aux=is_mutable,
     )
 
-    Ō_grad = vjp_fun(O_loc / n_samples)[0]
+    Ō_grad = vjp_fun(O_loc / n_samples)[0]
 
     new_model_state = new_model_state[0] if is_mutable else None
 

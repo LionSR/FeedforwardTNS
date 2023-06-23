@@ -79,13 +79,8 @@ def _finite_energy_and_grad_nochunking(
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples if necessary
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
-
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
+    σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
+    σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
 
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
@@ -99,7 +94,7 @@ def _finite_energy_and_grad_nochunking(
         out_axes=0,
     )
     O_loc = local_value_vmap(parameters, σ, local_value_args)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
 
     # Compute the vjp of rho for the first part of the energy gradient
     local_grad_values_vmap = jax.vmap(

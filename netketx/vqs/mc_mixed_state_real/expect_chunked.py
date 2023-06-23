@@ -1,5 +1,5 @@
-from functools import partial
 from typing import Callable
+from functools import partial
 import warnings
 
 import jax
@@ -15,27 +15,22 @@ from netket.operator import (
     DiscreteOperator,
 )
 
-
 from netket.vqs.mc import (
     get_local_kernel,
     get_local_kernel_arguments,
 )
 
+from .state import MCMixedStateReal
+
 # from netket.vqs import expect
 from . import expect
-
-from netketx.vqs.mc_state_real import kernels
 from . import kernels as kernels_mixed
-
-from .state import MCMixedStateReal
 
 
 # Dispatches to select what expect-kernel to use
-
-
 @dispatch
 def get_local_kernel(vstate: MCMixedStateReal, Ô: DiscreteOperator, chunk_size: int):  # noqa: F811
-    return kernels.local_value_op_op_cost_chunked
+    return kernels_mixed.local_value_op_op_cost_chunked
 
 
 # If batch_size is None, ignore it and remove it from signature so that we fall back

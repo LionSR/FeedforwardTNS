@@ -21,7 +21,6 @@ from netket.vqs.mc import (
 
 from .state import MCMixedStateReal
 
-from netketx.vqs.mc_state_real import kernels
 from . import kernels as kernels_mixed
 
 
@@ -42,7 +41,7 @@ def get_local_kernel(vstate: MCMixedStateReal, Ô: DiscreteOperator):  # noqa: 
     """
     Get the local kernel for a given state and operator.
     """
-    return kernels.local_value_op_op_cost
+    return kernels_mixed.local_value_op_op_cost_batch
 
 
 @dispatch
@@ -86,9 +85,8 @@ def _expect(
 
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
-    def psi(w, σ):
-        return model_apply_fun({"params": w, **model_state}, σ)
+    
+    psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
     L_σ = local_value_kernel(psi, parameters, σ, local_value_args)
     L_σ = L_σ.reshape((σ_shape[0], -1))

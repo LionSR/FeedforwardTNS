@@ -86,7 +86,7 @@ def _forces_expect_hermitian_chunked(
         local_value_args,
         chunk_size=chunk_size,
     )
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
 
     # Compute the gradient of the local values
 
@@ -121,9 +121,9 @@ def _forces_expect_hermitian_chunked(
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
     # Adjust gradients for real and complex parameters
-    grads = tree_map(
+    Ō_grad = tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        grads,
+        Ō_grad,
         parameters,
     )
 

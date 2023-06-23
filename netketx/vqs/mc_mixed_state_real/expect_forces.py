@@ -85,7 +85,7 @@ def _forces_expect_hermitian_nochunking(
     )
 
     O_loc = local_value_vmap(parameters, σ, local_value_args)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
 
     # Compute the gradient of the local values
     local_grad_values_vmap = jax.vmap(
