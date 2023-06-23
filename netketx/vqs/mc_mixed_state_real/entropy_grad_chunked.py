@@ -60,7 +60,7 @@ def _entropy_grad_chunked(
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
-    # Define rho and rho_diag functions
+    # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functionss
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 

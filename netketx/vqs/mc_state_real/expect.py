@@ -91,7 +91,6 @@ def expect(vstate: MCStateReal, Ô: AbstractOperator) -> Stats:  # noqa: F811
     )
 
 
-# I have doubts about this function,
 @partial(jax.jit, static_argnums=(0, 1))
 def _expect(
     local_value_kernel: Callable,

@@ -14,6 +14,7 @@ from netket.vqs import expect_and_grad, expect_and_forces
 
 from .state import MCStateReal
 
+
 # If batch_size is None, ignore it and remove it from signature
 @expect_and_grad.dispatch
 def expect_and_grad_nochunking(  # noqa: F811

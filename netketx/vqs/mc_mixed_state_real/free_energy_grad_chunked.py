@@ -18,7 +18,7 @@ from netket.stats import Stats, statistics, mean
 from .state import MCMixedStateReal
 from .state import free_energy_and_grad
 
-from .kernels import local_values_op_op_cost_chunked
+from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
 
 
 @free_energy_and_grad.dispatch
@@ -30,7 +30,7 @@ def free_energy_and_grad_chunked(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples and diagonal samples
+    # Get samples, diagonal samples, and args
     σ = vstate.diagonal.samples
     σσp = vstate.samples
 
@@ -38,7 +38,8 @@ def free_energy_and_grad_chunked(
 
     Ō, grads, new_model_state = _free_energy_and_grad_chunked(
         beta,
-        local_values_op_op_cost_chunked,
+        local_value_op_op_cost_chunked,
+        local_grad_value_op_op_cost_chunked,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -56,10 +57,11 @@ def free_energy_and_grad_chunked(
     return Ō, grads
 
 
-@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
 def _free_energy_and_grad_chunked(
     beta: Union[float, int],
-    local_values_kernel_chunked: Callable,
+    local_value_kernel_chunked: Callable,
+    local_grad_value_kernel_chunked: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -70,7 +72,7 @@ def _free_energy_and_grad_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define rho function
+    # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functions
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
@@ -88,37 +90,29 @@ def _free_energy_and_grad_chunked(
     n_samples = n_samples_per_rank * mpi.n_nodes
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute local values of the operator
-    σp, _ = local_value_args
-
-    O_locs = local_values_kernel_chunked(
+    # Compute the local values
+    O_loc = local_value_kernel_chunked(
         model_apply_fun,
         {"params": parameters, **model_state},
         σ,
         local_value_args,
         chunk_size=chunk_size,
     )
-
-    O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
-    O_locs = O_locs.reshape(-1)  # added
 
-    # The first part of the energy gradient: compute the vjp of rho
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
+    # Compute the gradient of the local values
+    der_loc_vals = local_grad_value_kernel_chunked(
+        rho,
+        parameters,
+        σ,
+        local_value_args,
+        chunk_size=chunk_size,
+    )
+    # the following line should go inside the local_grad_value_kernel_chunked
+    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
-    # Then compute the vjp.
+    # Compute the vjp of the density matrix
     if mutable is False:
-        vjp_fun_chunked_vals = nkjax_real.vjp_chunked(
-            rho,
-            parameters,
-            σ_σp,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
-
         vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
             rho_diag,
             parameters,
@@ -142,13 +136,11 @@ def _free_energy_and_grad_chunked(
     else:
         raise NotImplementedError
 
-    der_loc_vals = vjp_fun_chunked_vals(O_locs / n_samples_diag)[0]
-
     # does the latter two needs to be chunked?
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
     der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
-    ## add two parts (energy, entropy) together
+    ## add two parts of the gradients (energy, entropy) together
     grads = tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
         der_loc_vals,

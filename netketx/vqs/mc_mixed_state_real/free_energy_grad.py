@@ -34,6 +34,8 @@ def free_energy_and_grad_nochunking(
     # Get samples and diagonal samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
+    σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
+    σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
 
     args = Ô.get_conn_padded(σ)
 
@@ -72,7 +74,7 @@ def _free_energy_and_grad_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define rho and rho_diag functions
+    # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functionss
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 

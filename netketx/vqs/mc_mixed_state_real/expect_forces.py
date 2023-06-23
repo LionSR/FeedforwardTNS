@@ -29,8 +29,11 @@ def expect_and_forces_operator_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get diagonal samples
+    # Get samples and args
     σ = vstate.diagonal.samples
+    σ_shape = σ.shape
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ_shape[-1]))
     args = Ô.get_conn_padded(σ)
 
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
@@ -63,7 +66,7 @@ def _forces_expect_hermitian_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define rho function
+    # Define rho=<s|rho|s'> and rho_diag=<s|rho|s>  functions
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples if necessary
@@ -108,9 +111,9 @@ def _forces_expect_hermitian_nochunking(
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
     # Adjust gradients for real and complex parameters
-    grads = tree_map(
+    Ō_grad = tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        grads,
+        Ō_grad,
         parameters,
     )
 

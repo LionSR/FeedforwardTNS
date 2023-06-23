@@ -115,13 +115,17 @@ def grad_expect_operator_kernel(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree, Stats]:
+    # Reshape σ if needed
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
     is_mutable = mutable is not False
     logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    # I have doubts about the following line
     log_pdf = lambda w, σ: machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
+    # it should be related to the absolute values of the wavefunction as something like
+    # log_pdf = lambda w, σ: machine_pow * jnp.log(jnp.abs(model_apply_fun({"params": w, **model_state}, σ)))
 
     def expect_closure_pars(pars):
         return nkjax.expect(
@@ -136,8 +140,7 @@ def grad_expect_operator_kernel(
     Ō, Ō_pb, Ō_stats = nkjax.vjp(expect_closure_pars, parameters, has_aux=True, conjugate=True)
     Ō_pars_grad = Ō_pb(jnp.ones_like(Ō))[0]
 
-    # This term below is needed otherwise it does not match the value obtained by
-    # (ha@ha).collect(). I'm unsure of why it is needed.
+    # Adjust the gradient for real and complex parameters
     Ō_pars_grad = jax.tree_map(
         lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
         Ō_pars_grad,

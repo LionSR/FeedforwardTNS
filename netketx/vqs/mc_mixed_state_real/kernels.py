@@ -100,3 +100,65 @@ def local_values_op_op_cost_chunked(
     σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
 
     return local_values_kernel_chunked(rho, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)
+
+# the following two functions are wrong and should be fixed
+def local_value_op_op_cost_chunked(
+    rho: Callable,
+    pars: PyTree,
+    σ: Array,
+    args: PyTree,
+    *,
+    chunk_size: Optional[int] = None,
+):
+    """
+    Compute the local value for MCMixedState and generic operators in chunks.
+    """
+    σp, mel = args
+    if jnp.ndim(σp) != 3:
+        σp = jnp.reshape(σp, (σ.shape[0], -1, σ.shape[-1]))
+        mel = jnp.reshape(mel, σp.shape[:-1])
+
+    σ_σp = jax.vmap(
+        lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σpi, σi),
+        in_axes=(0, 0),
+        out_axes=0,
+    )(σp, σ)
+    σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
+
+    return jnp.sum(local_values_kernel_chunked(rho, pars, σ_σ, (σ_σp, mel), chunk_size=chunk_size))
+
+def local_grad_value_op_op_cost_chunked(
+    rho: Callable,
+    pars: PyTree,
+    σ: Array,
+    args: PyTree,
+    *,
+    chunk_size: Optional[int] = None,
+):
+    """
+    Compute the local gradient value for MCMixedState and generic operators in chunks.
+    """
+    σp, mel = args
+    if jnp.ndim(σp) != 3:
+        σp = jnp.reshape(σp, (σ.shape[0], -1, σ.shape[-1]))
+        mel = jnp.reshape(mel, σp.shape[:-1])
+
+    σ_σp = jax.vmap(
+        lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σpi, σi),
+        in_axes=(0, 0),
+        out_axes=0,
+    )(σp, σ)
+    σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
+
+    O_loc = mel / rho(pars, σ_σ)
+
+    _, vjp_fun_vals, *new_model_state = nkjax.vjp(
+        rho,
+        pars,
+        σ_σp,
+        conjugate=True,
+        has_aux=False,
+    )
+    der_loc_vals = vjp_fun_vals(O_loc)[0]
+    return der_loc_vals
+    
