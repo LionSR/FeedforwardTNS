@@ -3,21 +3,21 @@ from functools import partial
 
 import jax
 import jax.numpy as jnp
-from flax.core.scope import CollectionFilter
 from jax import tree_map
 
-from netket.utils import mpi
-
-from netket.stats import Stats, statistics, mean
-from netket.utils.types import PyTree, Array
-
-from .state import MCMixedStateReal
-from .state import entropy_grad
+from flax.core.scope import CollectionFilter
 
 from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
-# Dispatch function for entropy gradient calculation without chunking
+from netket.utils import mpi
+from netket.utils.types import PyTree, Array
+from netket.stats import Stats, statistics, mean
+
+from .state import MCMixedStateReal
+from .state import entropy_grad
+
+
 @entropy_grad.dispatch
 def entropy_grad_nochunking(
     vstate: MCMixedStateReal,
@@ -52,6 +52,7 @@ def entropy_grad_nochunking(
 
     return grads
 
+
 # JIT compiled function for entropy gradient calculation without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2))
 def _entropy_grad_nochunking(
@@ -70,7 +71,7 @@ def _entropy_grad_nochunking(
     # Check if mutable
     is_mutable = mutable is not False
 
-    # Calculate gradients and new model state for σσp
+    # Calculate gradients for σσp
     _, vjp_fun, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
         parameters,
@@ -80,7 +81,7 @@ def _entropy_grad_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
-    # Calculate gradients and new model state for σ
+    # Calculate gradients for σ
     _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,

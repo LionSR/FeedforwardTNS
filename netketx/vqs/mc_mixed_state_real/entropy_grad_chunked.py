@@ -3,19 +3,19 @@ from functools import partial
 
 import jax
 import jax.numpy as jnp
-from flax.core.scope import CollectionFilter
 from jax import tree_map
 
+from flax.core.scope import CollectionFilter
+
+from netket import jax as nkjax
+from netketx import jax as nkjax_real
 
 from netket.utils import mpi
-from netket import jax as nkjax
-from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree, Array
+from netket.stats import Stats, statistics, mean
 
 from .state import MCMixedStateReal
 from .state import entropy_grad
-
-from netketx import jax as nkjax_real
 
 
 @entropy_grad.dispatch
@@ -25,16 +25,11 @@ def entropy_grad_chunked(
     *,
     mutable: CollectionFilter = False,
 ) -> PyTree:
-    σσp = vstate.samples
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-
+    # Get samples and diagonal samples
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    σσp = vstate.samples
 
+    # Calculate gradients and new model state
     grads, new_model_state = _entropy_grad_chunked(
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
@@ -46,12 +41,14 @@ def entropy_grad_chunked(
         σσp,
     )
 
+    # Update model state if mutable
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return grads
 
 
+# JIT compiled function for entropy gradient calculation with chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))
 def _entropy_grad_chunked(
     model_apply_fun: Callable,
@@ -63,15 +60,26 @@ def _entropy_grad_chunked(
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
+    # Define rho and rho_diag functions
+    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+
+    # Reshape samples if necessary
+    σσp_shape = σσp.shape
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp_shape[-1]))
+    σ_shape = σ.shape
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ_shape[-1]))
+
+    # Calculate number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
-
     if mutable is False:
+        # Calculate gradients for σσp
         vjp_fun_chunked = nkjax_real.vjp_chunked(
             rho,
             parameters,
@@ -82,6 +90,7 @@ def _entropy_grad_chunked(
             nondiff_argnums=1,
         )
 
+        # Calculate gradients for σ
         vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
             rho_diag,
             parameters,
@@ -99,12 +108,15 @@ def _entropy_grad_chunked(
     der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
 
+    # Calculate final gradients
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 
+    # Adjust gradients for complex parameters
     grads = tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )
 
+    # Return gradients and new model state
     return tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state

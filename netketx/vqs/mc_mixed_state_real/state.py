@@ -1,19 +1,22 @@
 from typing import Any, Callable, Dict, Optional, Tuple, Union
 
+import jax
+import jax.numpy as jnp
+from flax.core.scope import CollectionFilter
+
+from netket import jax as nkjax
+
 from netket.stats import Stats
 from netket.operator import DiscreteOperator
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
 
-from flax.core.scope import CollectionFilter
+# should it be the netketx version?
+from netket.sampler import Sampler
 
 from netket.vqs import MCMixedState as MCMixedStateNK
-
-import jax
-import jax.numpy as jnp
-from netket import jax as nkjax
-from netket.sampler import Sampler
 from netketx.vqs.mc_state_real import MCStateReal
+
 
 def apply_diagonal(bare_afun, w, x, *args, **kwargs):
     x = jnp.hstack((x, x))
@@ -21,8 +24,7 @@ def apply_diagonal(bare_afun, w, x, *args, **kwargs):
 
 
 class MCMixedStateReal(MCMixedStateNK):
-    """A class representing a Monte Carlo mixed state of real parameters.
-    """
+    """A class representing a Monte Carlo mixed state of real parameters."""
 
     def __init__(
         self,
@@ -347,5 +349,5 @@ def finite_energy_and_grad(
 
     Returns:
         An estimate of the quantum expectation value <O>.
-        An estimate of the gradient of the finite  energy.
+        An estimate of the gradient of the finite energy.
     """

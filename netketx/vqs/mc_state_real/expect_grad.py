@@ -19,13 +19,7 @@ from netket.operator import (
 )
 
 from netket.vqs import expect_and_grad, expect_and_forces
-
-# from . import expect_and_grad, expect_and_forces
-
-from netket.vqs.mc import (
-    get_local_kernel_arguments,
-    get_local_kernel,
-)
+from netket.vqs.mc import get_local_kernel, get_local_kernel_arguments
 
 from .state import MCStateReal
 

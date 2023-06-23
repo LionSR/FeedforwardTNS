@@ -13,7 +13,6 @@ from netket.utils.dispatch import dispatch
 from netket.operator import (
     AbstractOperator,
     DiscreteOperator,
-    Squared,
 )
 
 
@@ -36,7 +35,6 @@ from .state import MCMixedStateReal
 
 @dispatch
 def get_local_kernel(vstate: MCMixedStateReal, Ô: DiscreteOperator, chunk_size: int):  # noqa: F811
-    # return kernels.local_value_kernel_chunked
     return kernels.local_value_op_op_cost_chunked
 
 

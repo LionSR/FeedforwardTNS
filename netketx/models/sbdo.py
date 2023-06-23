@@ -61,9 +61,6 @@ class SnakeSBDOOpen(nn.Module):
 
         return log_ρ
 
-        # x_orderings = [x[:, ordering] for ordering in self.orderings]
-        # return sum(mpdo(x_ordered) for mpdo, x_ordered in zip(self.mpdo_list, x_orderings))
-
 
 class SnakeSBDOPeriodic(nn.Module):
     """

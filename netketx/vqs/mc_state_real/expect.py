@@ -21,9 +21,7 @@ from netket.vqs.mc import (
     get_local_kernel,
 )
 
-from . import (
-    kernels,
-)
+from . import kernels
 
 from .state import MCStateReal
 
@@ -104,13 +102,13 @@ def _expect(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Stats:
-    σ_shape = σ.shape
+    # Define psi(w, σ) = <σ|ψ(w)>
+    psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
+    # Reshape σ if needed
+    σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
-    def psi(w, σ):
-        return model_apply_fun({"params": w, **model_state}, σ)
 
     L_σ = local_value_kernel(psi, parameters, σ, local_value_args)
     L_σ = L_σ.reshape((σ_shape[0], -1))

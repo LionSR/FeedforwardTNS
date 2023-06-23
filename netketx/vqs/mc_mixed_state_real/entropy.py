@@ -13,6 +13,7 @@ from netket.stats import Stats, statistics as mpi_statistics
 from .state import MCMixedStateReal
 from .state import entropy_sample, purity_sample
 
+
 # Calculate entropy without chunking
 @entropy_sample.dispatch
 def entropy_sample_nochunking(
@@ -35,6 +36,7 @@ def entropy_sample_nochunking(
     )
     return entropy_stats, purity_stats
 
+
 # Calculate purity without chunking
 @purity_sample.dispatch
 def purity_sample_nochunking(
@@ -48,7 +50,7 @@ def purity_sample_nochunking(
         vstate.diagonal.samples,
     )
 
-# Calculate purity without chunking, with JIT compilation
+
 @partial(jax.jit, static_argnums=(0, 1))
 def _purity_nochunking(
     purity_value_kernel: Callable,
@@ -56,8 +58,10 @@ def _purity_nochunking(
     parameters: PyTree,
     σ0: jnp.ndarray,
 ) -> Stats:
+    # Define psi function
     psi = lambda w, σ: model_apply_fun({"params": w}, σ)
 
+    # Reshape σ0 if necessary
     σ0_shape = σ0.shape
     if jnp.ndim(σ0) != 2:
         σ0 = σ0.reshape((-1, σ0_shape[-1]))
@@ -69,20 +73,20 @@ def _purity_nochunking(
     purity_stats = nk.stats.statistics(purity)
     return purity_stats
 
-# Calculate the purity value
+
 def purity_value_kernel(
     rho: Callable,
     pars: PyTree,
     σ: Array,
     σp: Array,
 ):
-    def gamma(rho: Callable, pars: PyTree, x: Array, y: Array):
+    def Gamma(rho: Callable, pars: PyTree, x: Array, y: Array):
         σ_σp = rho(pars, jnp.hstack((x, y)))
         σp_σ = jnp.conj(σ_σp)
         σ_σ = rho(pars, jnp.hstack((x, x)))
         σp_σp = rho(pars, jnp.hstack((y, y)))
         return (σp_σ / σ_σ) * (σ_σp / σp_σp)
 
-    f = lambda x, y: gamma(rho, pars, x, y)
+    f = lambda x, y: Gamma(rho, pars, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
     return mp(σ, σp)

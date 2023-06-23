@@ -3,20 +3,22 @@ from functools import partial
 
 import jax
 import jax.numpy as jnp
-from flax.core.scope import CollectionFilter
 from jax import tree_map
 
-from .state import MCMixedStateReal
+from flax.core.scope import CollectionFilter
+
+from netket import jax as nkjax
+from netketx import jax as nkjax_real
+
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
-from netket import jax as nkjax
-from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
+from netket.stats import Stats, statistics, mean
+
+from .state import MCMixedStateReal
+from .state import finite_energy_and_grad
 
 from .kernels import local_values_op_op_cost_chunked
-
-from .state import finite_energy_and_grad
-from netketx import jax as nkjax_real
 
 
 @finite_energy_and_grad.dispatch
@@ -29,15 +31,9 @@ def finite_energy_and_grad_chunked(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    σσp = vstate.samples
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-
+    # Get samples and diagonal samples
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    σσp = vstate.samples
 
     args = Ô.get_conn_padded(σ)
 
@@ -77,9 +73,11 @@ def _finite_energy_and_grad_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
+    # Define rho and rho_diag function
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
+    # Reshape samples if necessary
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -152,6 +150,7 @@ def _finite_energy_and_grad_chunked(
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
+    # Add two parts of the gradients (energy, entropy) together
     grads = tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,
@@ -159,6 +158,7 @@ def _finite_energy_and_grad_chunked(
         der_logs_ave,
     )
 
+    # Adjust gradients for real and complex parameters
     grads = tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,

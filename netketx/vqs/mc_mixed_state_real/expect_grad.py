@@ -5,11 +5,11 @@ import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
 
-from .state import MCMixedStateReal
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netket.utils.types import PyTree, Array
 
+from .state import MCMixedStateReal
 from .state import expect_and_grad_operator, expect_and_forces_operator
 
 

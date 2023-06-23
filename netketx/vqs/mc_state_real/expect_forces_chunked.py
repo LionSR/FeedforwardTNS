@@ -98,6 +98,10 @@ def forces_expect_hermitian_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
+    # Define psi(w, σ) = <σ|ψ(w)>
+    psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
+
+    # Reshape σ if needed
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -121,7 +125,7 @@ def forces_expect_hermitian_chunked(
     # mutable state (if it's there)
     if mutable is False:
         vjp_fun_chunked = nkjax.vjp_chunked(
-            lambda w, σ: model_apply_fun({"params": w, **model_state}, σ),
+            psi,
             parameters,
             σ,
             conjugate=True,

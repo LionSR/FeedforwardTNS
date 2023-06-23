@@ -6,13 +6,17 @@ from jax import numpy as jnp
 from flax.core.scope import CollectionFilter
 
 from netketx import jax as nkjax
+
 from netket.stats import Stats, statistics
 from netket.utils import mpi
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
+
 from netket.operator import AbstractOperator
+
 from netketx.vqs import get_local_kernel_arguments, get_local_kernel
 from .state import MCStateReal
+
 
 # Dispatch function to calculate expectation and forces
 @dispatch
@@ -41,6 +45,7 @@ def expect_and_forces(
 
     return Ō, Ō_grad
 
+
 # Function to calculate forces and expectation for hermitian operators
 @partial(jax.jit, static_argnums=(0, 1, 2))
 def forces_expect_hermitian(
@@ -52,6 +57,7 @@ def forces_expect_hermitian(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
+    # Reshape σ if needed
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))

@@ -1,24 +1,26 @@
-from functools import partial
 from typing import Callable, Tuple
+from functools import partial
 
 import jax
 from jax import numpy as jnp
+from jax import tree_map
+
 from flax.core.scope import CollectionFilter
 
 from netket import jax as nkjax
-from netket.stats import Stats, statistics
-from netket.utils import mpi
-from netket.utils.types import PyTree
-from netket.utils.dispatch import dispatch
-
-from netket.operator import DiscreteOperator
-from .state import MCMixedStateReal
-from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
-from .state import expect_and_forces_operator
 from netketx import jax as nkjax_real
 
+from netket.utils import mpi
+from netket.utils.types import PyTree
+from netket.stats import Stats, statistics
+from netket.operator import DiscreteOperator
 
-# Dispatch function for the operator without chunking
+from .state import MCMixedStateReal
+from .state import expect_and_forces_operator
+
+from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+
+
 @expect_and_forces_operator.dispatch
 def expect_and_forces_operator_nochunking(
     vstate: MCMixedStateReal,
@@ -27,15 +29,10 @@ def expect_and_forces_operator_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get the samples from the diagonal of the state
+    # Get diagonal samples
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
-
     args = Ô.get_conn_padded(σ)
 
-    # Compute the expectation and gradient of the hermitian operator
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
         local_value_op_op_cost,
         local_grad_value_op_op_cost,
@@ -48,14 +45,12 @@ def expect_and_forces_operator_nochunking(
         args,
     )
 
-    # Update the model state if mutable
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return Ō, Ō_grad
 
 
-# Function to compute the expectation and gradient of the hermitian operator without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
 def _forces_expect_hermitian_nochunking(
     local_value_kernel: Callable,
@@ -68,9 +63,10 @@ def _forces_expect_hermitian_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define the density matrix
+    # Define rho function
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
+    # Reshape samples if necessary
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -95,7 +91,7 @@ def _forces_expect_hermitian_nochunking(
         out_axes=0,
     )
     der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
-    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
+    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the gradient of the diagonal of the density matrix
     is_mutable = mutable is not False
@@ -108,7 +104,14 @@ def _forces_expect_hermitian_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
 
-    # Compute the gradient of the operator
-    Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
+    # Compute the final gradient of the operator
+    Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
+    # Adjust gradients for real and complex parameters
+    grads = tree_map(
+        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
+        grads,
+        parameters,
+    )
+
+    return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

@@ -19,9 +19,10 @@ from netket.vqs.mc import (
     get_local_kernel,
 )
 
+from .state import MCMixedStateReal
+
 from netketx.vqs.mc_state_real import kernels
 from . import kernels as kernels_mixed
-from .state import MCMixedStateReal
 
 
 @dispatch

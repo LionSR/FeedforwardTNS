@@ -1,10 +1,10 @@
 from typing import Callable, Tuple
-from netket.operator import DiscreteOperator
 
 import jax
 from jax import numpy as jnp
 from flax.core.scope import CollectionFilter
 
+from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netket.utils.types import PyTree, Array
 

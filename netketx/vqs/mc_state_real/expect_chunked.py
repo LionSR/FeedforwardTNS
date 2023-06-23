@@ -18,18 +18,13 @@ from netket.operator import (
 )
 
 from netket.vqs import expect
-
 from netket.vqs.mc import (
     get_local_kernel,
     get_local_kernel_arguments,
 )
 
-from . import (
-    kernels,
-    # expect,
-)
-
 from .state import MCStateReal
+from . import kernels
 
 
 # Dispatches to select what expect-kernel to use
@@ -103,13 +98,13 @@ def _expect_chunking(
     σ: jnp.ndarray,
     args: PyTree,
 ) -> Stats:
-    σ_shape = σ.shape
+    # Define psi(w, σ) = <σ|ψ(w)>
+    psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
+    # Reshape samples if necessary
+    σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
-    def psi(w, σ):
-        return model_apply_fun({"params": w, **model_state}, σ)
 
     def log_pdf(w, σ):
         return machine_pow * model_apply_fun({"params": w, **model_state}, σ).real

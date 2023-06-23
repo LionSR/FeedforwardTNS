@@ -157,7 +157,6 @@ class MPDOOpen(nn.Module):
         log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
         return log_ρ
 
-    
     def trace_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
