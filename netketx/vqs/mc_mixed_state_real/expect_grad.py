@@ -13,6 +13,7 @@ from netket.utils.types import PyTree, Array
 from .state import expect_and_grad_operator, expect_and_forces_operator
 
 
+# Dispatch function for expectation and gradient operator without chunking
 @expect_and_grad_operator.dispatch
 def expect_and_grad_operator_nochunking(
     vstate: MCMixedStateReal,
@@ -27,9 +28,7 @@ def expect_and_grad_operator_nochunking(
     return Ō, Ō_grad
 
 
-# the code is the same as in the chunked version. Therefore there is no need to duplicate it.
-
-
+# JIT compiled function to convert forces vector to observable gradient
 @jax.jit
 def _force_to_grad(Ō_grad, parameters):
     """

@@ -13,7 +13,7 @@ from netket.stats import Stats, statistics as mpi_statistics
 from .state import MCMixedStateReal
 from .state import entropy_sample, purity_sample
 
-
+# Calculate entropy without chunking
 @entropy_sample.dispatch
 def entropy_sample_nochunking(
     vstate: MCMixedStateReal,
@@ -35,7 +35,7 @@ def entropy_sample_nochunking(
     )
     return entropy_stats, purity_stats
 
-
+# Calculate purity without chunking
 @purity_sample.dispatch
 def purity_sample_nochunking(
     vstate: MCMixedStateReal,
@@ -48,8 +48,7 @@ def purity_sample_nochunking(
         vstate.diagonal.samples,
     )
 
-
-# Does it re-compiling for every iteration?
+# Calculate purity without chunking, with JIT compilation
 @partial(jax.jit, static_argnums=(0, 1))
 def _purity_nochunking(
     purity_value_kernel: Callable,
@@ -70,7 +69,7 @@ def _purity_nochunking(
     purity_stats = nk.stats.statistics(purity)
     return purity_stats
 
-
+# Calculate the purity value
 def purity_value_kernel(
     rho: Callable,
     pars: PyTree,

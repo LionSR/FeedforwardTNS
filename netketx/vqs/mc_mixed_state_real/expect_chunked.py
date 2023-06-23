@@ -95,15 +95,14 @@ def _expect_chunking(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
-    def psi(w, σ):
-        return model_apply_fun({"params": w, **model_state}, σ)
+    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
     def log_pdf(w, σ):
         return machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
 
     _, Ō_stats = nkjax.expect(
         log_pdf,
-        partial(local_value_kernel, psi, chunk_size=chunk_size),
+        partial(local_value_kernel, rho, chunk_size=chunk_size),
         parameters,
         σ,
         args,

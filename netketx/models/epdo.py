@@ -168,10 +168,12 @@ class _EPDO(nn.Module):
         def select_tensor(tensor, index):
             return tensor[index.astype(int), :]
 
+        log_ρ = 0.0
         if self.shared_weights:
             # NOT SUPPORTED YET
             selected_tensors_r = vmap(select_tensor, (None, 0))(EPS, patches_r)
             selected_tensors_c = vmap(select_tensor, (None, 0))(EPS, patches_c)
+            raise NotImplementedError
         else:
             if len(kernel_size) == 1:
 
@@ -184,7 +186,7 @@ class _EPDO(nn.Module):
                 # print(selected_tensors_c.shape)
                 y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
                 y = y.astype(dtype_complex(self.param_dtype))
-                log_psi = jnp.sum(jnp.log(y), axis=-1)
+                log_ρ = jnp.sum(jnp.log(y), axis=-1)
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
@@ -195,8 +197,8 @@ class _EPDO(nn.Module):
 
                 y = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
                 y = y.astype(dtype_complex(self.param_dtype))
-                log_psi = jnp.sum(jnp.log(y), axis=(-1, -2))
-        return log_psi
+                log_ρ = jnp.sum(jnp.log(y), axis=(-1, -2))
+        return log_ρ
 
     def __str__(self):
         # Get a list of all the attributes of the object

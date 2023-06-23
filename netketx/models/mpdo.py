@@ -95,8 +95,8 @@ class MPDOPeriodic(nn.Module):
 
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c), unroll=self.unroll)
-        rho = jnp.trace(edge)
-        return rho
+        ρ = jnp.trace(edge)
+        return ρ
 
 
 class MPDOOpen(nn.Module):
@@ -157,11 +157,13 @@ class MPDOOpen(nn.Module):
         log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
         return log_ρ
 
+    
     def trace_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
 
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
@@ -170,10 +172,8 @@ class MPDOOpen(nn.Module):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
 
-        rho = jnp.einsum("ij,ij->", edge, right_edge)
-        # rho = jnp.sum(jnp.multiply(edge, right_edge))
-        # rho = jnp.tensordot(edge, right_edge, axes=2)
-        return rho
+        ρ = jnp.einsum("ij,ij->", edge, right_edge)
+        return ρ
 
 
 class MPDODiag(nn.Module):
@@ -230,5 +230,5 @@ class MPDODiag(nn.Module):
 
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll)
-        rho = jnp.sum(edge)
-        return rho
+        ρ = jnp.sum(edge)
+        return ρ

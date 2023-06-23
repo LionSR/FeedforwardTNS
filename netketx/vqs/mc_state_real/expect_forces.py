@@ -3,30 +3,20 @@ from typing import Callable, Tuple
 
 import jax
 from jax import numpy as jnp
-from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
+from flax.core.scope import CollectionFilter
 
-# from netket import jax as nkjax
 from netketx import jax as nkjax
-
 from netket.stats import Stats, statistics
 from netket.utils import mpi
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
-
-from netket.operator import (
-    AbstractOperator,
-)
-
-from netketx.vqs import (
-    get_local_kernel_arguments,
-    get_local_kernel,
-)
-
+from netket.operator import AbstractOperator
+from netketx.vqs import get_local_kernel_arguments, get_local_kernel
 from .state import MCStateReal
 
-
+# Dispatch function to calculate expectation and forces
 @dispatch
-def expect_and_forces(  # noqa: F811
+def expect_and_forces(
     vstate: MCStateReal,
     Ô: AbstractOperator,
     *,
@@ -51,7 +41,7 @@ def expect_and_forces(  # noqa: F811
 
     return Ō, Ō_grad
 
-
+# Function to calculate forces and expectation for hermitian operators
 @partial(jax.jit, static_argnums=(0, 1, 2))
 def forces_expect_hermitian(
     local_value_kernel: Callable,
@@ -79,9 +69,7 @@ def forces_expect_hermitian(
 
     O_loc -= Ō.mean
 
-    # Then compute the vjp.
-    # Code is a bit more complex than a standard one because we support
-    # mutable state (if it's there)
+    # Compute the vjp, considering mutable state if present
     is_mutable = mutable is not False
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable),

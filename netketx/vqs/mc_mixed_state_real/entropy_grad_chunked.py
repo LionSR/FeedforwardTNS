@@ -68,9 +68,12 @@ def _entropy_grad_chunked(
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
+    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+
     if mutable is False:
         vjp_fun_chunked = nkjax_real.vjp_chunked(
-            lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
+            rho,
             parameters,
             σσp,
             conjugate=True,
@@ -80,7 +83,7 @@ def _entropy_grad_chunked(
         )
 
         vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            rho_diag,
             parameters,
             σ,
             conjugate=True,

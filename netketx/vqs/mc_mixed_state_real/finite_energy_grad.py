@@ -13,7 +13,6 @@ from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
-from .kernels import local_values_op_op_cost
 from .kernels import local_value_op_op_cost
 from .kernels import local_grad_value_op_op_cost
 
@@ -21,6 +20,7 @@ from .state import finite_energy_and_grad
 from netketx import jax as nkjax_real
 
 
+# Dispatch function for finite energy and gradient without chunking
 @finite_energy_and_grad.dispatch
 def finite_energy_and_grad_nochunking(
     vstate: MCMixedStateReal,
@@ -46,7 +46,7 @@ def finite_energy_and_grad_nochunking(
     Ō, grads, new_model_state = _finite_energy_and_grad_nochunking(
         Etarget,
         lamda,
-        local_values_op_op_cost,
+        local_value_op_op_cost,
         local_grad_value_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
@@ -104,7 +104,7 @@ def _finite_energy_and_grad_nochunking(
     O_loc = local_value_vmap(parameters, σ, local_value_args)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 
-    # The first part of the energy gradient: compute the vjp of rho
+    # Compute the vjp of rho for the first part of the energy gradient
     local_grad_values_vmap = jax.vmap(
         partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
@@ -113,7 +113,7 @@ def _finite_energy_and_grad_nochunking(
     der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
-    # The second part of the energy gradient: compute the vjp of rho_diag
+    # Compute the vjp of rho_diag for the second part of the energy gradient
     is_mutable = mutable is not False
     _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
@@ -122,10 +122,9 @@ def _finite_energy_and_grad_nochunking(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    # der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
-    # the first part of the entropy gradient
+    # Compute the first part of the entropy gradient
     _, vjp_fun, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
         parameters,
@@ -133,10 +132,9 @@ def _finite_energy_and_grad_nochunking(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    # der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
-    ## add two parts of the gradients (energy, entropy) together
+    # Add two parts of the gradients (energy, entropy) together
     grads = tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,

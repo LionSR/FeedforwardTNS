@@ -11,7 +11,7 @@ import netketx.jax as nkjax_real
 
 def local_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
-    local_value kernel for MCMixedState and generic operators
+    Compute the local value for MCMixedState and generic operators.
     """
     σp, mel = args
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
@@ -21,7 +21,7 @@ def local_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree)
 
 def local_values_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
-    local_value kernel for MCMixedState and generic operators
+    Compute the local values for MCMixedState and generic operators.
     """
     σp, mel = args
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
@@ -31,7 +31,7 @@ def local_values_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree
 
 def local_grad_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
-    local_value kernel for MCMixedState and generic operators
+    Compute the local gradient value for MCMixedState and generic operators.
     """
     σp, mel = args
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
@@ -49,7 +49,7 @@ def local_grad_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: Py
     return der_loc_vals
 
 
-## Chunked versions of those kernels are defined below.
+# Chunked versions of the above kernels are defined below.
 def local_values_kernel_chunked(
     psi: Callable,
     pars: PyTree,
@@ -59,7 +59,7 @@ def local_values_kernel_chunked(
     chunk_size: Optional[int] = None,
 ):
     """
-    local_value kernel for MCState and generic operators
+    Compute the local values for MCState and generic operators in chunks.
     """
     σp, mels = args
 
@@ -85,7 +85,7 @@ def local_values_op_op_cost_chunked(
     chunk_size: Optional[int] = None,
 ):
     """
-    local_value kernel for MCMixedState and generic operators
+    Compute the local values for MCMixedState and generic operators in chunks.
     """
     σp, mels = args
     if jnp.ndim(σp) != 3:

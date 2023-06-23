@@ -112,7 +112,6 @@ def _free_energy_and_grad_chunked(
     # Then compute the vjp.
     if mutable is False:
         vjp_fun_chunked_vals = nkjax_real.vjp_chunked(
-            # lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
             rho,
             parameters,
             σ_σp,
@@ -123,7 +122,6 @@ def _free_energy_and_grad_chunked(
         )
 
         vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-            # lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
             rho_diag,
             parameters,
             σ,
@@ -134,7 +132,6 @@ def _free_energy_and_grad_chunked(
         )
 
         vjp_fun_chunked = nkjax_real.vjp_chunked(
-            # lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
             rho,
             parameters,
             σσp,

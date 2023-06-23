@@ -31,7 +31,6 @@ def expect_and_forces_operator_chunked(
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    # print("σ_shape is=", σ.shape, "chunk_size=", chunk_size)
 
     args = Ô.get_conn_padded(σ)
 
@@ -65,7 +64,8 @@ def _forces_expect_hermitian_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -94,7 +94,7 @@ def _forces_expect_hermitian_chunked(
 
     if mutable is False:
         vjp_fun_vals_chunked = nkjax_real.vjp_chunked(
-            lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
+            rho,
             parameters,
             σ_σp,
             conjugate=True,
@@ -104,7 +104,7 @@ def _forces_expect_hermitian_chunked(
         )
 
         vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            rho_diag,
             parameters,
             σ,
             conjugate=True,
