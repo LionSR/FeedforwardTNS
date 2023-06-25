@@ -20,8 +20,9 @@ from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 
-
-# Dispatch function for finite energy and gradient without chunking
+# Dispatch function for calculating finite energy and gradient without chunking
+# This function takes in a mixed state, a discrete operator, a target energy, a lambda value, and a chunk size
+# It returns a tuple containing the statistics of the operator and the gradient of the PyTree
 @finite_energy_and_grad.dispatch
 def finite_energy_and_grad_nochunking(
     vstate: MCMixedStateReal,
@@ -32,15 +33,16 @@ def finite_energy_and_grad_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples and diagonal samples
+    # Extract samples and diagonal samples from the mixed state
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-    # Reshape if necessary
+    # Reshape samples and diagonal samples if they are not 2-dimensional
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
-    # Get local args of σ
+    # Get local arguments of σ using the discrete operator
     args = Ô.get_conn_padded(σ)
 
+    # Calculate the finite energy and gradient without chunking
     Ō, grads, new_model_state = _finite_energy_and_grad_nochunking(
         Etarget,
         lamda,
@@ -56,12 +58,15 @@ def finite_energy_and_grad_nochunking(
         args,
     )
 
+    # Update the model state if mutable is not False
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return Ō, grads
 
-
+# This function calculates the finite energy and gradient without chunking
+# It takes in a target energy, a lambda value, two kernel functions, two model apply functions, a mutable filter, parameters, model state, two sample arrays, and local value arguments
+# It returns a tuple containing the PyTree of the operator, the gradient of the PyTree, and the new model state
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
 def _finite_energy_and_grad_nochunking(
     Etarget: Union[float, int],
@@ -77,18 +82,20 @@ def _finite_energy_and_grad_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
+    # Define a function rho that applies the model to the parameters and samples
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
-    # Reshape samples if necessary
+    # Reshape samples and diagonal samples if they are not 2-dimensional
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
 
+    # Calculate the number of samples per rank and the total number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = n_samples_per_rank * mpi.n_nodes
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute local values of the operator
+    # Compute local values of the operator using the local value kernel and the rho function
     local_value_vmap = jax.vmap(
         partial(local_value_kernel, rho),
         in_axes=(None, 0, 0),
@@ -97,7 +104,7 @@ def _finite_energy_and_grad_nochunking(
     O_loc = local_value_vmap(parameters, σ, local_value_args)
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
 
-    # Compute the vjp of rho for the first part of the energy gradient
+    # Compute the vjp of rho for the first part of the energy gradient using the local grad value kernel and the rho function
     local_grad_values_vmap = jax.vmap(
         partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
@@ -127,7 +134,7 @@ def _finite_energy_and_grad_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
-    # Add two parts of the gradients (energy, entropy) together
+    # Add the two parts of the gradients (energy, entropy) together
     grads = tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,
@@ -142,4 +149,5 @@ def _finite_energy_and_grad_nochunking(
         parameters,
     )
 
+    # Return the operator statistics, the gradient, and the new model state
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state

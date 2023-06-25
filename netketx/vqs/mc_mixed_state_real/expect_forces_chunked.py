@@ -21,7 +21,7 @@ from .state import expect_and_forces_operator
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
 
-
+# Register a new method for the expect_and_forces_operator function
 @expect_and_forces_operator.dispatch
 def expect_and_forces_operator_chunked(
     vstate: MCMixedStateReal,
@@ -31,15 +31,16 @@ def expect_and_forces_operator_chunked(
     mutable: CollectionFilter,
     **kwargs,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples and diagonal samples
+    # Extract samples and diagonal samples from the state
     σ = vstate.diagonal.samples
     σ_shape = σ.shape
-    # Reshape samples if necessary
+    # Reshape samples to 2D if they are not already
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    # Get local args of σ
+    # Get the local arguments of σ
     args = Ô.get_conn_padded(σ)
 
+    # Compute the expectation value and its gradient
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
         local_value_op_op_cost_chunked,
         local_grad_value_op_op_cost,
@@ -53,12 +54,13 @@ def expect_and_forces_operator_chunked(
         args,
     )
 
+    # Update the model state if it is mutable
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return Ō, Ō_grad
 
-
+# Define a function to compute the expectation value and its gradient in chunks
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _forces_expect_hermitian_chunked(
     local_value_kernel_chunked: Callable,
@@ -72,20 +74,20 @@ def _forces_expect_hermitian_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functions
+    # Define functions for the density matrix elements
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
-    # Reshape samples if necessary
+    # Reshape samples to 2D if they are not already
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
-    # Get number of samples
+    # Compute the total number of samples
     n_samples_diag_per_rank = σ.shape[0]
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute the local values
+    # Compute the local values in chunks
     O_loc = local_value_kernel_chunked(
         rho,
         parameters,
@@ -93,9 +95,10 @@ def _forces_expect_hermitian_chunked(
         local_value_args,
         chunk_size=chunk_size,
     )
+    # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
 
-    # Compute the gradient of the local values
+    # Compute the gradient of the local values in chunks
     local_grad_values_vmap = nkjax.vmap_chunked(
         partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
@@ -103,7 +106,7 @@ def _forces_expect_hermitian_chunked(
     )
     der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
 
-    # the following line should go inside the local_grad_value_kernel_chunked
+    # Normalize the gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the gradient of the diagonal of the density matrix
@@ -121,6 +124,7 @@ def _forces_expect_hermitian_chunked(
     else:
         raise NotImplementedError
 
+    # Compute the average gradient of the diagonal
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
 
     # Compute the final gradient of the operator

@@ -17,7 +17,7 @@ from .kernels import local_values_op_op_cost_chunked
 
 from .state import free_energy_and_grad
 
-
+# Dispatch function for free energy and gradient calculation with chunked data
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_chunked(
     vstate: MCMixedState,
@@ -27,6 +27,7 @@ def free_energy_and_grad_chunked(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
+    # Prepare the samples
     σσp = vstate.samples
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
@@ -37,8 +38,10 @@ def free_energy_and_grad_chunked(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
+    # Get the connection arguments
     args = Ô.get_conn_padded(σ)
 
+    # Calculate the free energy and gradient
     Ō, grads, new_model_state = _free_energy_and_grad_chunked(
         beta,
         local_values_op_op_cost_chunked,
@@ -53,12 +56,13 @@ def free_energy_and_grad_chunked(
         args,
     )
 
+    # Update the model state if mutable
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return Ō, grads
 
-
+# JIT compiled function for free energy and gradient calculation with chunked data
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _free_energy_and_grad_chunked(
     beta: Union[float, int],
@@ -73,43 +77,50 @@ def _free_energy_and_grad_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    # Define logrho function
+    logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
+    # Prepare the samples
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
+    σσp_shape = σσp.shape
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp_shape[-1]))
 
+    # Calculate the number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
+    # Get the local values
     σp, mel = local_value_args
 
+    # Calculate the local values with the kernel
     O_locs = local_values_kernel_chunked(
-        model_apply_fun,
-        {"params": parameters, **model_state},
+        logrho,
+        parameters,
         σ,
         local_value_args,
         chunk_size=chunk_size,
     )
 
+    # Calculate the local energy and reshape the local values
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
-    O_locs = O_locs.reshape(-1)  # added
+    O_locs = O_locs.reshape(-1)
 
-    # The first part of the energy gradient: compute the vjp of logpsi
+    # Prepare the samples for the vjp calculation
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
+    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))
 
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-
-    # Then compute the vjp.
+    # Compute the vjp
     if mutable is False:
+        # Define the vjp functions for chunked data
         vjp_fun_chunked = nkjax.vjp_chunked(
-            lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
+            logrho,
             parameters,
             σ_σp,
             conjugate=True,
@@ -119,7 +130,7 @@ def _free_energy_and_grad_chunked(
         )
 
         vjp_fun_diag_chunked = nkjax.vjp_chunked(
-            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            logrho_diag,
             parameters,
             σ,
             conjugate=True,
@@ -129,7 +140,7 @@ def _free_energy_and_grad_chunked(
         )
 
         vjp_fun_chunked_σσp = nkjax.vjp_chunked(
-            lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
+            logrho,
             parameters,
             σσp,
             conjugate=True,
@@ -141,12 +152,12 @@ def _free_energy_and_grad_chunked(
     else:
         raise NotImplementedError
 
+    # Calculate the gradients
     der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    # does the latter two needs to be chunked?
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
-    ## add two parts (energy, entropy) together
+    # Combine the gradients
     grads = tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
         der_loc_vals,
@@ -154,10 +165,12 @@ def _free_energy_and_grad_chunked(
         der_logs_ave,
     )
 
+    # Adjust the gradients to match the parameter types
     grads = jax.tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )
 
+    # Return the local energy, the gradients and the new model state
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state

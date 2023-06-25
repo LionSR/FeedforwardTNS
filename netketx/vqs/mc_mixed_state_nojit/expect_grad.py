@@ -19,11 +19,11 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     """
     Computes the expectation value of the operator Ô and its gradient
     """
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    logrho = lambda w, σ: vstate._apply_fun({"params": w}, σ)
+    logrho_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     local_values_vmap = jax.vmap(
-        partial(local_values_op_op_cost, logpsi),
+        partial(local_values_op_op_cost, logrho),
         in_axes=(None, 0, 0, 0),
         out_axes=0,
     )
@@ -91,11 +91,11 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
 
 # Mixed state, Hermitian operator
 def expect_and_grad1(vstate: MCMixedState, Ô: DiscreteOperator):
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    logrho = lambda w, σ: vstate._apply_fun({"params": w}, σ)
+    logrho_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     local_values_vmap = jax.vmap(
-        partial(local_values_op_op_cost, logpsi),
+        partial(local_values_op_op_cost, logrho),
         in_axes=(None, 0, 0, 0),
         out_axes=0,
     )

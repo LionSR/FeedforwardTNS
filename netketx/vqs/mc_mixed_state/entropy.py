@@ -58,7 +58,7 @@ def _purity_nochunking(
     parameters: PyTree,
     σ0: jnp.ndarray,
 ) -> Stats:
-    def logpsi(w, σ):
+    def logrho(w, σ):
         return model_apply_fun({"params": w}, σ)
 
     σ0_shape = σ0.shape
@@ -67,25 +67,25 @@ def _purity_nochunking(
 
     σ, σp = jax.numpy.split(σ0, 2, axis=-2)
 
-    purity = purity_value_kernel(logpsi, parameters, σ, σp)
+    purity = purity_value_kernel(logrho, parameters, σ, σp)
 
     purity_stats = nk.stats.statistics(purity)
     return purity_stats
 
 
 def purity_value_kernel(
-    logpsi: Callable,
+    logrho: Callable,
     pars: PyTree,
     σ: Array,
     σp: Array,
 ):
-    def gamma(logpsi: Callable, pars: PyTree, x: Array, y: Array):
-        logσ_σp = logpsi(pars, jnp.hstack((x, y)))
+    def gamma(logrho: Callable, pars: PyTree, x: Array, y: Array):
+        logσ_σp = logrho(pars, jnp.hstack((x, y)))
         logσp_σ = jnp.conj(logσ_σp)
-        logσ_σ = logpsi(pars, jnp.hstack((x, x)))
-        logσp_σp = logpsi(pars, jnp.hstack((y, y)))
+        logσ_σ = logrho(pars, jnp.hstack((x, x)))
+        logσp_σp = logrho(pars, jnp.hstack((y, y)))
         return jnp.exp(jnp.real(logσp_σ + logσ_σp - logσ_σ - logσp_σp))
 
-    f = lambda x, y: gamma(logpsi, pars, x, y)
+    f = lambda x, y: gamma(logrho, pars, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
     return mp(σ, σp)

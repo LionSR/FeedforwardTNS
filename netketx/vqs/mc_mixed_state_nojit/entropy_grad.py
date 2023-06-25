@@ -14,8 +14,8 @@ def entropy_and_grad(vstate: MCMixedState):
     """
     Computes the gradient of the entropy of the variational state
     """
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    logrho = lambda w, σ: vstate._apply_fun({"params": w}, σ)
+    logrho_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     # The first term of the log purity gradient:
     σσp = vstate.samples
@@ -74,8 +74,8 @@ def entropy_and_grad(vstate: MCMixedState):
 
 
 def entropy_and_grad1(vstate: MCMixedState):
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    logrho = lambda w, σ: vstate._apply_fun({"params": w}, σ)
+    logrho_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     # The first term of the log purity gradient:
     σσp = vstate.samples

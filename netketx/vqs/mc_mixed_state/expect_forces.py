@@ -30,7 +30,9 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
+    # Get samples
     σ = vstate.diagonal.samples
+    # Reshape samples if necessary
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -65,18 +67,19 @@ def _forces_expect_hermitian_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-
+    # Define log(rho_w)=log(<σ|rho_w|σ'>) and log(rho_diag(s))=log<σ|rho_w|σ>  functions
+    logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    # Reshape if necessary
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
+    
     σp, mel = local_value_args
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     local_values_vmap = jax.vmap(
-        partial(local_values_kernel, logpsi),
+        partial(local_values_kernel, logrho),
         in_axes=(None, 0, 0),
         out_axes=0,
     )
@@ -86,7 +89,7 @@ def _forces_expect_hermitian_nochunking(
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
 
-    # The first part of the energy gradient: compute the vjp of logpsi
+    # The first part of the energy gradient: compute the vjp of logrho
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
@@ -104,7 +107,7 @@ def _forces_expect_hermitian_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
 
-    # The second part of the energy gradient: compute the vjp of logpsi_diag
+    # The second part of the energy gradient: compute the vjp of logrho_diag
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,

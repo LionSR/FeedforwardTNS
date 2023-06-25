@@ -76,11 +76,16 @@ def _finite_energy_and_grad_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    # Define logrho function
+    logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
+    σσp_shape = σσp.shape
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp_shape[-1]))
 
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
@@ -90,8 +95,8 @@ def _finite_energy_and_grad_chunked(
     σp, mel = local_value_args
 
     O_locs = local_values_kernel_chunked(
-        model_apply_fun,
-        {"params": parameters, **model_state},
+        logrho,
+        parameters,
         σ,
         local_value_args,
         chunk_size=chunk_size,
@@ -105,14 +110,10 @@ def _finite_energy_and_grad_chunked(
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-
     # Then compute the vjp.
     if mutable is False:
         vjp_fun_chunked = nkjax.vjp_chunked(
-            lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
+            logrho,
             parameters,
             σ_σp,
             conjugate=True,
@@ -122,7 +123,7 @@ def _finite_energy_and_grad_chunked(
         )
 
         vjp_fun_diag_chunked = nkjax.vjp_chunked(
-            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            logrho_diag,
             parameters,
             σ,
             conjugate=True,
@@ -132,7 +133,7 @@ def _finite_energy_and_grad_chunked(
         )
 
         vjp_fun_chunked_σσp = nkjax.vjp_chunked(
-            lambda w, σσp: model_apply_fun({"params": w, **model_state}, σσp),
+            logrho,
             parameters,
             σσp,
             conjugate=True,

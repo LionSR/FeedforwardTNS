@@ -25,11 +25,11 @@ def finite_energy_and_grad(
     """
     Computes the gradient of the finite energy of the variational state
     """
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    logrho = lambda w, σ: vstate._apply_fun({"params": w}, σ)
+    logrho_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     local_values_vmap = jax.vmap(
-        partial(local_values_op_op_cost, logpsi),
+        partial(local_values_op_op_cost, logrho),
         in_axes=(None, 0, 0, 0),
         out_axes=0,
     )

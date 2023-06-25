@@ -21,7 +21,7 @@ from .state import free_energy_and_grad
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
 
-
+# Dispatch method for free_energy_and_grad function
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_chunked(
     vstate: MCMixedStateReal,
@@ -31,17 +31,18 @@ def free_energy_and_grad_chunked(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples and diagonal samples
+    # Extract samples and diagonal samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-    # Reshape if necessary
+    # Reshape samples if necessary
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ.shape[-1]))
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp.shape[-1]))
-    # Get local args of σ
+    # Extract local arguments of σ
     args = Ô.get_conn_padded(σ)
 
+    # Compute free energy, gradients, and new model state
     Ō, grads, new_model_state = _free_energy_and_grad_chunked(
         beta,
         local_value_op_op_cost_chunked,
@@ -57,12 +58,13 @@ def free_energy_and_grad_chunked(
         args,
     )
 
+    # Update model state if mutable
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return Ō, grads
 
-
+# JIT-compiled helper function for free_energy_and_grad_chunked
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
 def _free_energy_and_grad_chunked(
     beta: Union[float, int],
@@ -78,7 +80,7 @@ def _free_energy_and_grad_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functions
+    # Define density matrix functions
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
@@ -88,13 +90,13 @@ def _free_energy_and_grad_chunked(
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp.shape[-1]))
 
-    # Get number of samples
+    # Compute number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = n_samples_per_rank * mpi.n_nodes
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute the local values
+    # Compute local values and statistics
     O_loc = local_value_kernel_chunked(
         rho,
         parameters,
@@ -104,7 +106,7 @@ def _free_energy_and_grad_chunked(
     )
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
 
-    # Compute the gradient of the local values
+    # Compute gradient of local values
     local_grad_values_vmap = nkjax.vmap_chunked(
         partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
@@ -112,10 +114,10 @@ def _free_energy_and_grad_chunked(
     )
     der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
 
-    # the following line should go inside the local_grad_value_kernel_chunked
+    # Normalize gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
-    # Compute the vjp of the density matrix
+    # Compute vjp of the density matrix
     if mutable is False:
         vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
             rho_diag,
@@ -140,11 +142,11 @@ def _free_energy_and_grad_chunked(
     else:
         raise NotImplementedError
 
-    # does the latter two needs to be chunked?
+    # Compute average gradients
     der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
     der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
-    ## add two parts of the gradients (energy, entropy) together
+    # Combine gradients
     grads = tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
         der_loc_vals,

@@ -186,7 +186,7 @@ class _EPDO(nn.Module):
                 # print(selected_tensors_c.shape)
                 y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
 
-                logpsi = jnp.sum(jnp.log(y), axis=-1)
+                logrho = jnp.sum(jnp.log(y), axis=-1)
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
@@ -195,8 +195,8 @@ class _EPDO(nn.Module):
                 selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(EPS, patches_r)
                 selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(EPS, patches_c)
                 y = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
-                logpsi = jnp.sum(jnp.log(y), axis=(-1, -2))
-        return logpsi
+                logrho = jnp.sum(jnp.log(y), axis=(-1, -2))
+        return logrho
 
 
 class EPDO(_EPDO):

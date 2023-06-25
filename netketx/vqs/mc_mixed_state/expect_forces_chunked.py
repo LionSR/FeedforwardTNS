@@ -27,11 +27,12 @@ def expect_and_forces_operator_chunked(
     mutable: CollectionFilter,
     **kwargs,
 ) -> Tuple[Stats, PyTree]:
+    # Get samples
     σ = vstate.diagonal.samples
     σ_shape = σ.shape
+    # Reshape samples if necessary
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    # print("σ_shape is=", σ.shape, "chunk_size=", chunk_size)
 
     args = Ô.get_conn_padded(σ)
 
@@ -66,7 +67,8 @@ def _forces_expect_hermitian_chunked(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # logpsi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
@@ -89,13 +91,13 @@ def _forces_expect_hermitian_chunked(
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
     O_locs = O_locs.reshape(-1)  # added
 
-    # The first part of the energy gradient: compute the vjp of logpsi
+    # The first part of the energy gradient: compute the vjp of logrho
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
     if mutable is False:
         vjp_fun_chunked = nkjax.vjp_chunked(
-            lambda w, σ_σp: model_apply_fun({"params": w, **model_state}, σ_σp),
+            logrho,
             parameters,
             σ_σp,
             conjugate=True,
@@ -105,7 +107,7 @@ def _forces_expect_hermitian_chunked(
         )
 
         vjp_fun_diag_chunked = nkjax.vjp_chunked(
-            lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ),
+            logrho_diag,
             parameters,
             σ,
             conjugate=True,

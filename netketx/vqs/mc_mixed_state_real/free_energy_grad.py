@@ -21,7 +21,9 @@ from .state import MCMixedStateReal
 from .state import free_energy_and_grad
 
 
-# Dispatch function for free energy and gradient without chunking
+# Dispatch function for calculating free energy and gradient without chunking
+# This function takes in a mixed state, an operator, a beta value, and a chunk size
+# It returns a tuple of statistics and a PyTree
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_nochunking(
     vstate: MCMixedStateReal,
@@ -31,15 +33,16 @@ def free_energy_and_grad_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples and diagonal samples
+    # Extract samples and diagonal samples from the mixed state
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-    # Reshape if necessary
+    # Reshape samples if they are not 2-dimensional
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
-    # Get local args of σ
+    # Get local arguments of σ
     args = Ô.get_conn_padded(σ)
 
+    # Compute free energy and gradient
     Ō, grads, new_model_state = _free_energy_and_grad_nochunking(
         beta,
         local_value_op_op_cost,
@@ -54,6 +57,7 @@ def free_energy_and_grad_nochunking(
         args,
     )
 
+    # Update model state if mutable is not False
     if mutable is not False:
         vstate.model_state = new_model_state
 
@@ -61,6 +65,9 @@ def free_energy_and_grad_nochunking(
 
 
 # Function to compute free energy and gradient without chunking
+# This function takes in a beta value, two kernel functions, two model apply functions, a mutable filter,
+# a PyTree of parameters and model state, two arrays of samples, and a PyTree of local value arguments
+# It returns a tuple of PyTree
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _free_energy_and_grad_nochunking(
     beta: Union[float, int],
@@ -75,15 +82,15 @@ def _free_energy_and_grad_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functionss
+    # Define functions for rho and rho_diag
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
-    # Reshape samples if necessary
+    # Reshape samples if they are not 2-dimensional
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
 
-    # Get number of samples
+    # Compute number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = n_samples_per_rank * mpi.n_nodes
@@ -117,7 +124,7 @@ def _free_energy_and_grad_nochunking(
     )
     new_model_state = new_model_state[0] if is_mutable else None
 
-    # der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
+    # Compute average of vjp_fun_diag
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
     # Compute the vjp of rho
@@ -128,7 +135,7 @@ def _free_energy_and_grad_nochunking(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    # der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
+    # Compute average of vjp_fun
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
     # Compute gradients
