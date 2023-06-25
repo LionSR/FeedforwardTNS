@@ -16,6 +16,7 @@ from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost
 
 from .state import MCMixedStateReal
 from .state import free_energy_and_grad
@@ -43,8 +44,7 @@ def free_energy_and_grad_nochunking(
     # Compute free energy and gradient
     Ō, grads, new_model_state = _free_energy_and_grad_nochunking(
         beta,
-        local_value_op_op_cost,
-        local_grad_value_op_op_cost,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -63,14 +63,10 @@ def free_energy_and_grad_nochunking(
 
 
 # Function to compute free energy and gradient without chunking
-# This function takes in a beta value, two kernel functions, two model apply functions, a mutable filter,
-# a PyTree of parameters and model state, two arrays of samples, and a PyTree of local value arguments
-# It returns a tuple of PyTree
-@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
 def _free_energy_and_grad_nochunking(
     beta: Union[float, int],
-    local_value_kernel: Callable,
-    local_grad_value_kernel: Callable,
+    local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     mutable: CollectionFilter,
@@ -94,22 +90,15 @@ def _free_energy_and_grad_nochunking(
     n_samples = n_samples_per_rank * mpi.n_nodes
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute local values of the operator
-    local_value_vmap = jax.vmap(
-        partial(local_value_kernel, rho),
+    # Compute local values and gradients of the operator
+    local_value_and_grad_vmap = jax.vmap(
+        partial(local_value_and_grad_kernel, rho),
         in_axes=(None, 0, 0),
         out_axes=0,
     )
-    O_loc = local_value_vmap(parameters, σ, local_value_args)
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
+    
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
-
-    # Compute the vjp with O_loc
-    local_grad_values_vmap = jax.vmap(
-        partial(local_grad_value_kernel, rho),
-        in_axes=(None, 0, 0),
-        out_axes=0,
-    )
-    der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho_diag

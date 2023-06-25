@@ -105,12 +105,12 @@ def _finite_energy_and_grad_nochunking(
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
 
     # Compute the vjp of rho for the first part of the energy gradient using the local grad value kernel and the rho function
-    local_grad_values_vmap = jax.vmap(
+    local_grad_value_vmap = jax.vmap(
         partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
         out_axes=0,
     )
-    der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
+    der_loc_vals = local_grad_value_vmap(parameters, σ, local_value_args)
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho_diag for the second part of the energy gradient

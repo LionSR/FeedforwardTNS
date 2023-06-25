@@ -113,12 +113,12 @@ def _finite_energy_and_grad_chunked(
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 
     # Compute the gradient of the local values
-    local_grad_values_vmap = nkjax.vmap_chunked(
+    local_grad_value_vmap = nkjax.vmap_chunked(
         partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
         chunk_size=chunk_size,
     )
-    der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
+    der_loc_vals = local_grad_value_vmap(parameters, σ, local_value_args)
     # Normalize the local gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 

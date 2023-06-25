@@ -99,12 +99,12 @@ def _forces_expect_hermitian_chunked(
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
 
     # Compute the gradient of the local values in chunks
-    local_grad_values_vmap = nkjax.vmap_chunked(
+    local_grad_value_vmap = nkjax.vmap_chunked(
         partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
         chunk_size=chunk_size,
     )
-    der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
+    der_loc_vals = local_grad_value_vmap(parameters, σ, local_value_args)
 
     # Normalize the gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
