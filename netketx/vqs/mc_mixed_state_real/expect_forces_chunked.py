@@ -19,6 +19,7 @@ from .state import MCMixedStateReal
 from .state import expect_and_forces_operator
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost
 
 
 # Register a new method for the expect_and_forces_operator function
@@ -42,8 +43,7 @@ def expect_and_forces_operator_chunked(
 
     # Compute the expectation value and its gradient
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
-        local_value_op_op_cost,
-        local_grad_value_op_op_cost,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -62,10 +62,9 @@ def expect_and_forces_operator_chunked(
 
 
 # Define a function to compute the expectation value and its gradient in chunks
-@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
 def _forces_expect_hermitian_chunked(
-    local_value_kernel: Callable,
-    local_grad_value_kernel: Callable,
+    local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -88,25 +87,17 @@ def _forces_expect_hermitian_chunked(
     n_samples_diag_per_rank = σ.shape[0]
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute the local values in chunks
-    local_value_vmap = jax.vmap(
-        partial(local_value_kernel, rho),
-        in_axes=(None, 0, 0),
-        out_axes=0,
-    )
-    O_loc = local_value_vmap(parameters, σ, local_value_args)
-    # Compute the statistics of the local values
-    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
-
-    # Compute the gradient of the local values in chunks
-    local_grad_value_vmap = nkjax.vmap_chunked(
-        partial(local_grad_value_kernel, rho),
+    # Compute local values and gradients of the operator
+    local_value_and_grad_vmap = nkjax.vmap_chunked(
+        partial(local_value_and_grad_kernel, rho),
         in_axes=(None, 0, 0),
         chunk_size=chunk_size,
     )
-    der_loc_vals = local_grad_value_vmap(parameters, σ, local_value_args)
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
 
-    # Normalize the gradient values
+    # Compute the statistics of the local values
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+    # Normalize gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     is_mutable = mutable is not False

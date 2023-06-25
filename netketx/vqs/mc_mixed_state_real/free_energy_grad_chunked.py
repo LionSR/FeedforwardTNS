@@ -19,6 +19,7 @@ from .state import MCMixedStateReal
 from .state import free_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost
 
 
 # Dispatch method for free_energy_and_grad function
@@ -45,8 +46,7 @@ def free_energy_and_grad_chunked(
     # Compute free energy, gradients, and new model state
     Ō, grads, new_model_state = _free_energy_and_grad_chunked(
         beta,
-        local_value_op_op_cost,
-        local_grad_value_op_op_cost,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -66,11 +66,10 @@ def free_energy_and_grad_chunked(
 
 
 # JIT-compiled helper function for free_energy_and_grad_chunked
-@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _free_energy_and_grad_chunked(
     beta: Union[float, int],
-    local_value_kernel: Callable,
-    local_grad_value_kernel: Callable,
+    local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -97,24 +96,16 @@ def _free_energy_and_grad_chunked(
     n_samples = n_samples_per_rank * mpi.n_nodes
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute local values of the operator
-    local_value_vmap = jax.vmap(
-        partial(local_value_kernel, rho),
-        in_axes=(None, 0, 0),
-        out_axes=0,
-    )
-    O_loc = local_value_vmap(parameters, σ, local_value_args)
-    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
-
-    # Compute gradient of local values
-    local_grad_value_vmap = nkjax.vmap_chunked(
-        partial(local_grad_value_kernel, rho),
+    # Compute local values and gradients of the operator
+    local_value_and_grad_vmap = nkjax.vmap_chunked(
+        partial(local_value_and_grad_kernel, rho),
         in_axes=(None, 0, 0),
         chunk_size=chunk_size,
     )
-    der_loc_vals = local_grad_value_vmap(parameters, σ, local_value_args)
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
 
     # Normalize gradient values
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho_diag
