@@ -74,6 +74,7 @@ def _forces_expect_hermitian_nochunking(
 ) -> Tuple[PyTree, PyTree]:
     # Define functions for rho=<s|rho|s'> and rho_diag=<s|rho|s>
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples to 2D if they are not
     σ_shape = σ.shape
@@ -104,7 +105,9 @@ def _forces_expect_hermitian_nochunking(
     )
     O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
 
+    # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+    # Normalize gradient values
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the final gradient of the operator

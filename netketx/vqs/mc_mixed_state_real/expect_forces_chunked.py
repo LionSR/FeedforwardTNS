@@ -88,6 +88,7 @@ def _forces_expect_hermitian_chunked(
     n_samples_diag_per_rank = σ.shape[0]
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
+    # Compute the gradient of the diagonal of the density matrix
     is_mutable = mutable is not False
     ρσ_σ, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
@@ -98,7 +99,6 @@ def _forces_expect_hermitian_chunked(
     new_model_state = new_model_state[0] if is_mutable else None
     # der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(ρσ_σ) / n_samples_diag)[0]
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
-
 
     # Compute local values and gradients of the operator
     local_value_and_grad_vmap = nkjax.vmap_chunked(

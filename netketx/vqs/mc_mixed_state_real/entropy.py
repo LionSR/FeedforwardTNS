@@ -59,7 +59,7 @@ def _purity_nochunking(
     σ0: jnp.ndarray,
 ) -> Stats:
     # Define psi function
-    psi = lambda w, σ: model_apply_fun({"params": w}, σ)
+    rho = lambda w, σ: model_apply_fun({"params": w}, σ)
 
     # Reshape σ0 if necessary
     σ0_shape = σ0.shape
@@ -68,7 +68,7 @@ def _purity_nochunking(
 
     σ, σp = jax.numpy.split(σ0, 2, axis=-2)
 
-    purity = purity_value_kernel(psi, parameters, σ, σp)
+    purity = purity_value_kernel(rho, parameters, σ, σp)
 
     purity_stats = nk.stats.statistics(purity)
     return purity_stats
