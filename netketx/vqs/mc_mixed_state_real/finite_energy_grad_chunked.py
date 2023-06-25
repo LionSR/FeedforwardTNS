@@ -20,6 +20,7 @@ from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost2
 
 
 # Dispatch method for finite_energy_and_grad function
@@ -48,7 +49,7 @@ def finite_energy_and_grad_chunked(
     Ō, grads, new_model_state = _finite_energy_and_grad_chunked(
         Etarget,
         lamda,
-        local_value_and_grad_op_op_cost,
+        local_value_and_grad_op_op_cost2,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -101,31 +102,30 @@ def _finite_energy_and_grad_chunked(
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    # Compute local values and gradients of the operator
-    local_value_and_grad_vmap = nkjax.vmap_chunked(
-        partial(local_value_and_grad_kernel, rho),
-        in_axes=(None, 0, 0),
-        chunk_size=chunk_size,
-    )
-    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
-
-    # Normalize the local gradient values
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
-
-    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
-
     # Compute the vjp of rho_diag
     is_mutable = mutable is not False
-    _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
+    ρσ_σ, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-
     # Compute average of vjp_fun_diag
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+
+    # Compute local values and gradients of the operator
+    local_value_and_grad_vmap = nkjax.vmap_chunked(
+        partial(local_value_and_grad_kernel, rho),
+        in_axes=(None, 0, 0),
+        chunk_size=chunk_size,
+    )
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
+
+    # Normalize the local gradient values
+    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+
+    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho
     _, vjp_fun, *new_model_state = nkjax_real.vjp(
