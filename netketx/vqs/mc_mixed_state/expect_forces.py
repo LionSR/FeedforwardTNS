@@ -75,8 +75,6 @@ def _forces_expect_hermitian_nochunking(
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    
-
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, logpsi),
         in_axes=(None, 0, 0),
@@ -118,9 +116,9 @@ def _forces_expect_hermitian_nochunking(
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
-    grads = jax.tree_map(
+    Ō_grad = jax.tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        grads,
+        Ō_grad,
         parameters,
     )
 

@@ -88,6 +88,7 @@ def local_value_kernel_chunked(
 
     return jnp.sum(mels * psi_σp / psi_σ, axis=-1)
 
+
 def local_values_kernel_chunked(
     psi: Callable,
     pars: PyTree,
@@ -112,6 +113,7 @@ def local_values_kernel_chunked(
     psi_σp = psi_chunked(σp.reshape((-1, N))).reshape(σp.shape[:-1])
 
     return mels * (psi_σp / psi_σ)
+
 
 def local_value_op_op_cost_chunked(
     rho: Callable,
@@ -139,6 +141,7 @@ def local_value_op_op_cost_chunked(
 
     return local_value_kernel_chunked(rho, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)
 
+
 def local_values_op_op_cost_chunked(
     rho: Callable,
     pars: PyTree,
@@ -163,6 +166,7 @@ def local_values_op_op_cost_chunked(
     σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
 
     return local_values_kernel_chunked(rho, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)
+
 
 # the following function is wrong and should be fixed
 def local_grad_value_op_op_cost_chunked(
@@ -197,7 +201,7 @@ def local_grad_value_op_op_cost_chunked(
     rho_chunked = nkjax.vmap_chunked(partial(rho, pars), in_axes=0, chunk_size=chunk_size)
     N = σ.shape[-1]
 
-    rho_σ = rho_chunked(σ_σ.reshape((-1, 2*N))).reshape(σ_σ.shape[:-1] + (1,))
+    rho_σ = rho_chunked(σ_σ.reshape((-1, 2 * N))).reshape(σ_σ.shape[:-1] + (1,))
     print("rho_σ shape:", rho_σ.shape)
     O_locs = mel / rho_σ
     print("mel shape:", mel.shape)
@@ -217,4 +221,3 @@ def local_grad_value_op_op_cost_chunked(
 
     der_loc_vals = vjp_fun_chunked(O_locs)[0]
     return der_loc_vals
-    

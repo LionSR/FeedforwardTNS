@@ -109,12 +109,7 @@ def _expect(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
-    L_σ = local_value_kernel(
-        psi, 
-        parameters, 
-        σ, 
-        local_value_args
-    )
+    L_σ = local_value_kernel(psi, parameters, σ, local_value_args)
     L_σ = L_σ.reshape((σ_shape[0], -1))
     Ō_stats = mpi_statistics(L_σ.T)
 

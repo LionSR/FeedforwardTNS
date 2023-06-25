@@ -85,7 +85,7 @@ def _expect(
 
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    
+
     psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
     L_σ = local_value_kernel(psi, parameters, σ, local_value_args)

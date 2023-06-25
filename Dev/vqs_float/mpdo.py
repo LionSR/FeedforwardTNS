@@ -85,7 +85,7 @@ class MPDOPeriodic(nn.Module):
 
         ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x, all_tensors)
         return ρ
-    
+
     def trace_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
 

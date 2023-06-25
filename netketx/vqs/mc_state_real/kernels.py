@@ -30,8 +30,6 @@ def local_value_squared_kernel(psi: Callable, pars: PyTree, σ: Array, args: PyT
     return jnp.abs(local_value_kernel(psi, pars, σ, args)) ** 2
 
 
-
-
 ## Chunked versions of those kernels are defined below.
 def local_value_kernel_chunked(
     psi: Callable,
@@ -71,6 +69,3 @@ def local_value_squared_kernel_chunked(
     local_value kernel for MCState and Squared (generic) operators
     """
     return jnp.abs(local_value_kernel_chunked(psi, pars, σ, args, chunk_size=chunk_size)) ** 2
-
-
-

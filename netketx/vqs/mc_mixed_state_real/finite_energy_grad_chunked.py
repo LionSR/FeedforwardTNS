@@ -92,14 +92,14 @@ def _finite_energy_and_grad_chunked(
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
-    
+
     # Get number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    # Compute the local values 
+    # Compute the local values
     O_loc = local_value_kernel_chunked(
         model_apply_fun,
         {"params": parameters, **model_state},
@@ -116,7 +116,7 @@ def _finite_energy_and_grad_chunked(
         chunk_size=chunk_size,
     )
     der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
-    
+
     # the following line should go inside the local_grad_value_kernel_chunked
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 

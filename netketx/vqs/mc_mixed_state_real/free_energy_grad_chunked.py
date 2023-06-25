@@ -87,7 +87,7 @@ def _free_energy_and_grad_chunked(
         σ = σ.reshape((-1, σ.shape[-1]))
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp.shape[-1]))
-    
+
     # Get number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
