@@ -20,6 +20,7 @@ from .state import expect_and_forces_operator
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost2
 
 
 # Register a new method for the expect_and_forces_operator function
@@ -42,7 +43,7 @@ def expect_and_forces_operator_nochunking(
 
     # Compute the expectation value and its gradient without chunking
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
-        local_value_and_grad_op_op_cost,
+        local_value_and_grad_op_op_cost2,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -83,27 +84,28 @@ def _forces_expect_hermitian_nochunking(
     n_samples_diag_per_rank = σ.shape[0]
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Compute local values and gradients of the operator
-    local_value_and_grad_vmap = jax.vmap(
-        partial(local_value_and_grad_kernel, rho),
-        in_axes=(None, 0, 0),
-        out_axes=0,
-    )
-    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
-
-    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
-    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
-
     # Compute the gradient of the diagonal of the density matrix
     is_mutable = mutable is not False
-    _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
+    ρσ_σ, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
         conjugate=True,
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
+    # der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(ρσ_σ) / n_samples_diag)[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+
+    # Compute local values and gradients of the operator
+    local_value_and_grad_vmap = jax.vmap(
+        partial(local_value_and_grad_kernel, rho),
+        in_axes=(None, 0, 0, 0),
+        out_axes=0,
+    )
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
+
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the final gradient of the operator
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
