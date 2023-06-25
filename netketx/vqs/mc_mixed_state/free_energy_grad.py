@@ -92,7 +92,6 @@ def _free_energy_and_grad_nochunking(
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
-    # Ō = statistics(jnp.sum(O_locs, axis=1).reshape(σ_shape[:-1]).T)
 
     # The first part of the energy gradient: compute the vjp of logpsi
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)

@@ -116,16 +116,6 @@ def _finite_energy_and_grad_chunked(
         chunk_size=chunk_size,
     )
     der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
-
-
-    # Compute the gradient of the local values
-    # der_loc_vals = local_grad_value_kernel_chunked(
-    #     rho,
-    #     parameters,
-    #     σ,
-    #     local_value_args,
-    #     chunk_size=chunk_size,
-    # )
     
     # the following line should go inside the local_grad_value_kernel_chunked
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)

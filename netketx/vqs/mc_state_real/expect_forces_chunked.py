@@ -105,19 +105,18 @@ def forces_expect_hermitian_chunked(
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
+    
+    # Get number of samples
     n_samples = σ.shape[0] * mpi.n_nodes
 
     O_loc = local_value_kernel_chunked(
-        model_apply_fun,
-        {"params": parameters, **model_state},
+        psi,
+        parameters,
         σ,
         local_value_args,
         chunk_size=chunk_size,
     )
-
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
-
     O_loc -= Ō.mean
 
     # Then compute the vjp.

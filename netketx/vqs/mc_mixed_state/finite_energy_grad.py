@@ -127,7 +127,6 @@ def _finite_energy_and_grad_nochunking(
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
 
     # the first part of the entropy gradient
-
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
         parameters,
@@ -138,7 +137,6 @@ def _finite_energy_and_grad_nochunking(
     der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
 
     ## add two parts (energy, entropy) together
-
     grads = tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,

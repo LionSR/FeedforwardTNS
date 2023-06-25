@@ -57,16 +57,19 @@ def forces_expect_hermitian(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree, PyTree]:
+    # Define psi(w, σ) = <σ|ψ(w)>
+    psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+
     # Reshape σ if needed
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
+    # Get number of samples
     n_samples = σ.shape[0] * mpi.n_nodes
 
     O_loc = local_value_kernel(
-        model_apply_fun,
-        {"params": parameters, **model_state},
+        psi,
+        parameters,
         σ,
         local_value_args,
     )

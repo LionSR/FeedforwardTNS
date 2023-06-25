@@ -34,7 +34,6 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    # print("σ_shape is=", σ.shape)
 
     args = Ô.get_conn_padded(σ)
 
@@ -76,12 +75,15 @@ def _forces_expect_hermitian_nochunking(
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
+    
+
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, logpsi),
         in_axes=(None, 0, 0),
         out_axes=0,
     )
 
+    # Compute the local values of the operator
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
@@ -115,5 +117,11 @@ def _forces_expect_hermitian_nochunking(
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
+
+    grads = jax.tree_map(
+        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
+        grads,
+        parameters,
+    )
 
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
