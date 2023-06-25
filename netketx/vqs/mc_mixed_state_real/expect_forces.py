@@ -88,9 +88,8 @@ def _forces_expect_hermitian_nochunking(
         in_axes=(None, 0, 0),
         out_axes=0,
     )
-
-    # Compute the expectation value
     O_loc = local_value_vmap(parameters, σ, local_value_args)
+    # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
 
     # Compute the gradient of the local values using vmap

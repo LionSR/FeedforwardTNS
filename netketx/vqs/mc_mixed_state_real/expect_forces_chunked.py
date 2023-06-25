@@ -42,7 +42,7 @@ def expect_and_forces_operator_chunked(
 
     # Compute the expectation value and its gradient
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
-        local_value_op_op_cost_chunked,
+        local_value_op_op_cost,
         local_grad_value_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
@@ -63,7 +63,7 @@ def expect_and_forces_operator_chunked(
 # Define a function to compute the expectation value and its gradient in chunks
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _forces_expect_hermitian_chunked(
-    local_value_kernel_chunked: Callable,
+    local_value_kernel: Callable,
     local_grad_value_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
@@ -88,13 +88,19 @@ def _forces_expect_hermitian_chunked(
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
     # Compute the local values in chunks
-    O_loc = local_value_kernel_chunked(
-        rho,
-        parameters,
-        σ,
-        local_value_args,
-        chunk_size=chunk_size,
+    # O_loc = local_value_kernel_chunked(
+    #     rho,
+    #     parameters,
+    #     σ,
+    #     local_value_args,
+    #     chunk_size=chunk_size,
+    # )
+    local_value_vmap = jax.vmap(
+        partial(local_value_kernel, rho),
+        in_axes=(None, 0, 0),
+        out_axes=0,
     )
+    O_loc = local_value_vmap(parameters, σ, local_value_args)
     # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
 
@@ -109,23 +115,34 @@ def _forces_expect_hermitian_chunked(
     # Normalize the gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
-    # Compute the gradient of the diagonal of the density matrix
-    if mutable is False:
-        vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-            rho_diag,
-            parameters,
-            σ,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
-        new_model_state = None
-    else:
-        raise NotImplementedError
+    # # Compute the gradient of the diagonal of the density matrix
+    # if mutable is False:
+    #     vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
+    #         rho_diag,
+    #         parameters,
+    #         σ,
+    #         conjugate=True,
+    #         chunk_size=chunk_size,
+    #         chunk_argnums=1,
+    #         nondiff_argnums=1,
+    #     )
+    #     new_model_state = None
+    # else:
+    #     raise NotImplementedError
+    # # Compute the average gradient of the diagonal
+    # der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
 
-    # Compute the average gradient of the diagonal
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
+    is_mutable = mutable is not False
+    _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
+        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
+        parameters,
+        conjugate=True,
+        has_aux=is_mutable,
+    )
+    new_model_state = new_model_state[0] if is_mutable else None
+    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
+
+
 
     # Compute the final gradient of the operator
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)

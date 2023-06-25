@@ -79,6 +79,9 @@ class MCMixedStateReal(MCMixedStateNK):
             variables=variables,
         )
 
+        self.chunk_size_grad = chunk_size_grad
+        self.chunk_size_entropy = chunk_size_entropy
+
         if sampler_diag is None:
             sampler_diag = sampler.replace(hilbert=hilbert_physical)
 
@@ -135,7 +138,7 @@ class MCMixedStateReal(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return expect_and_grad_operator(self, Ô, self.chunk_size, mutable=mutable)
+        return expect_and_grad_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
 
     def expect_and_forces_operator(
         self,
@@ -155,7 +158,7 @@ class MCMixedStateReal(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return expect_and_forces_operator(self, Ô, self.chunk_size, mutable=mutable)
+        return expect_and_forces_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
 
     def entropy_grad(self, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
         """Estimates the gradients of the Renyi-2 entropy.
@@ -191,7 +194,7 @@ class MCMixedStateReal(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return free_energy_and_grad(self, Ô, beta, self.chunk_size, mutable=mutable)
+        return free_energy_and_grad(self, Ô, beta, self.chunk_size_grad, mutable=mutable)
 
     def finite_energy_and_grad(
         self,
@@ -215,7 +218,7 @@ class MCMixedStateReal(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size, mutable=mutable)
+        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable)
 
 
 @dispatch.abstract
