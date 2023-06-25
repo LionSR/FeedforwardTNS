@@ -10,16 +10,17 @@ from jax import vmap
 
 from netket.stats import Stats, statistics as mpi_statistics
 
-# from netket.stats import mean
 from .state import MCMixedState
 from .state import entropy_sample, purity_sample
 
 
+# Dispatching the entropy_sample function to calculate entropy without chunking
 @entropy_sample.dispatch
 def entropy_sample_nochunking(
     vstate: MCMixedState,
     chunk_size: None,
 ) -> Tuple[Stats, Stats]:
+    # Calculate purity statistics
     purity_stats = _purity_nochunking(
         purity_value_kernel,
         vstate._apply_fun,
@@ -27,6 +28,7 @@ def entropy_sample_nochunking(
         vstate.diagonal.samples,
     )
     purity_mean = purity_stats.mean
+    # Calculate entropy statistics
     entropy_stats = nk.stats.Stats(
         -jnp.log(purity_mean),
         purity_stats.error_of_mean / purity_mean,
@@ -37,6 +39,7 @@ def entropy_sample_nochunking(
     return entropy_stats, purity_stats
 
 
+# Dispatching the purity_sample function to calculate purity without chunking
 @purity_sample.dispatch
 def purity_sample_nochunking(
     vstate: MCMixedState,
@@ -50,7 +53,8 @@ def purity_sample_nochunking(
     )
 
 
-# Does it re-compiling for every iteration?
+# Function to calculate purity without chunking
+# Note: This function is compiled just once and reused in every iteration
 @partial(jax.jit, static_argnums=(0, 1))
 def _purity_nochunking(
     purity_value_kernel: Callable,
@@ -58,27 +62,31 @@ def _purity_nochunking(
     parameters: PyTree,
     σ0: jnp.ndarray,
 ) -> Stats:
-    def logrho(w, σ):
-        return model_apply_fun({"params": w}, σ)
-
+    # Function to calculate logrho
+    logrho = lambda w, σ: model_apply_fun({"params": w}, σ)
+    
     σ0_shape = σ0.shape
     if jnp.ndim(σ0) != 2:
         σ0 = σ0.reshape((-1, σ0_shape[-1]))
 
     σ, σp = jax.numpy.split(σ0, 2, axis=-2)
 
+    # Calculate purity
     purity = purity_value_kernel(logrho, parameters, σ, σp)
 
+    # Calculate purity statistics
     purity_stats = nk.stats.statistics(purity)
     return purity_stats
 
 
+# Function to calculate purity value kernel
 def purity_value_kernel(
     logrho: Callable,
     pars: PyTree,
     σ: Array,
     σp: Array,
 ):
+    # Function to calculate gamma
     def gamma(logrho: Callable, pars: PyTree, x: Array, y: Array):
         logσ_σp = logrho(pars, jnp.hstack((x, y)))
         logσp_σ = jnp.conj(logσ_σp)
@@ -86,6 +94,7 @@ def purity_value_kernel(
         logσp_σp = logrho(pars, jnp.hstack((y, y)))
         return jnp.exp(jnp.real(logσp_σ + logσ_σp - logσ_σ - logσp_σp))
 
+    # Function to map gamma over σ and σp
     f = lambda x, y: gamma(logrho, pars, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
     return mp(σ, σp)

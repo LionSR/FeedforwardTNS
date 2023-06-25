@@ -30,15 +30,16 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples
+    # Extract samples from the state
     σ = vstate.diagonal.samples
-    # Reshape samples if necessary
+    # Reshape samples to 2D if they are not
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
     args = Ô.get_conn_padded(σ)
 
+    # Compute expectation values and gradients
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
         local_values_op_op_cost,
         vstate._apply_fun,
@@ -50,6 +51,7 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
         args,
     )
 
+    # Update model state if mutable
     if mutable is not False:
         vstate.model_state = new_model_state
 
@@ -67,9 +69,10 @@ def _forces_expect_hermitian_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define log(rho_w)=log(<σ|rho_w|σ'>) and log(rho_diag(s))=log<σ|rho_w|σ>  functions
+    # Define log-density functions
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    # Reshape if necessary
+    
+    # Reshape samples to 2D if they are not
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
@@ -78,25 +81,24 @@ def _forces_expect_hermitian_nochunking(
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
+    # Vectorize local values computation
     local_values_vmap = jax.vmap(
         partial(local_values_kernel, logrho),
         in_axes=(None, 0, 0),
         out_axes=0,
     )
 
-    # Compute the local values of the operator
+    # Compute local values and their statistics
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
 
-    # The first part of the energy gradient: compute the vjp of logrho
+    # Prepare for vjp computation
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
 
-    # Then compute the vjp.
-    # Code is a bit more complex than a standard one because we support
-    # mutable state (if it's there)
+    # Compute vjp for logrho
     is_mutable = mutable is not False
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
@@ -107,7 +109,7 @@ def _forces_expect_hermitian_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
 
-    # The second part of the energy gradient: compute the vjp of logrho_diag
+    # Compute vjp for logrho_diag
     _, vjp_fun_diag, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
@@ -117,12 +119,14 @@ def _forces_expect_hermitian_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / n_samples_diag)[0]
 
+    # Compute gradient of the expectation value
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
+    # Adjust gradient for complex parameters
     Ō_grad = jax.tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         Ō_grad,
         parameters,
     )
 
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
+    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

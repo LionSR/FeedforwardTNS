@@ -105,7 +105,7 @@ def _finite_energy_and_grad_chunked(
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 
-    # The first part of the energy gradient: compute the vjp of logpsi
+    # The first part of the energy gradient: compute the vjp of logrho
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     O_locs = O_locs.reshape(-1)  # added
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
