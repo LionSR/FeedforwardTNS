@@ -19,7 +19,7 @@ from .state import MCMixedStateReal
 from .state import free_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
-from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
+
 
 # Dispatch method for free_energy_and_grad function
 @free_energy_and_grad.dispatch
@@ -64,6 +64,7 @@ def free_energy_and_grad_chunked(
 
     return Ō, grads
 
+
 # JIT-compiled helper function for free_energy_and_grad_chunked
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
 def _free_energy_and_grad_chunked(
@@ -103,16 +104,6 @@ def _free_energy_and_grad_chunked(
         out_axes=0,
     )
     O_loc = local_value_vmap(parameters, σ, local_value_args)
-
-    # Compute local values and statistics
-    # O_loc = local_value_kernel_chunked(
-    #     rho,
-    #     parameters,
-    #     σ,
-    #     local_value_args,
-    #     chunk_size=chunk_size,
-    # )
-
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
 
     # Compute gradient of local values
@@ -125,36 +116,6 @@ def _free_energy_and_grad_chunked(
 
     # Normalize gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
-
-    # Compute vjp of the density matrix
-    # if mutable is False:
-    #     vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-    #         rho_diag,
-    #         parameters,
-    #         σ,
-    #         conjugate=True,
-    #         chunk_size=chunk_size,
-    #         chunk_argnums=1,
-    #         nondiff_argnums=1,
-    #     )
-
-    #     vjp_fun_chunked = nkjax_real.vjp_chunked(
-    #         rho,
-    #         parameters,
-    #         σσp,
-    #         conjugate=True,
-    #         chunk_size=chunk_size,
-    #         chunk_argnums=1,
-    #         nondiff_argnums=1,
-    #     )
-    #     new_model_state = None
-    # else:
-    #     raise NotImplementedError
-
-    # # Compute the average of the gradients
-    # der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
-    # der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
-
 
     # Compute the vjp of rho_diag
     is_mutable = mutable is not False

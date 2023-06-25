@@ -19,7 +19,7 @@ from .state import MCMixedStateReal
 from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
-from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
+
 
 # Dispatch method for finite_energy_and_grad function
 @finite_energy_and_grad.dispatch
@@ -66,6 +66,7 @@ def finite_energy_and_grad_chunked(
 
     return Ō, grads
 
+
 # Function to compute the finite energy and gradients in chunks
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6, 7))
 def _finite_energy_and_grad_chunked(
@@ -101,15 +102,6 @@ def _finite_energy_and_grad_chunked(
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    # Compute the local values using the provided kernel
-    # O_loc = local_value_kernel(
-    #     rho,
-    #     parameters,
-    #     σ,
-    #     local_value_args,
-    #     chunk_size=chunk_size,
-    # )
-
     # Compute local values of the operator
     local_value_vmap = jax.vmap(
         partial(local_value_kernel, rho),
@@ -129,36 +121,6 @@ def _finite_energy_and_grad_chunked(
     der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
     # Normalize the local gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
-
-    # # Compute the vjp of the density matrix
-    # if mutable is False:
-    #     vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-    #         rho_diag,
-    #         parameters,
-    #         σ,
-    #         conjugate=True,
-    #         chunk_size=chunk_size,
-    #         chunk_argnums=1,
-    #         nondiff_argnums=1,
-    #     )
-
-    #     vjp_fun_chunked = nkjax_real.vjp_chunked(
-    #         rho,
-    #         parameters,
-    #         σσp,
-    #         conjugate=True,
-    #         chunk_size=chunk_size,
-    #         chunk_argnums=1,
-    #         nondiff_argnums=1,
-    #     )
-
-    #     new_model_state = None
-    # else:
-    #     raise NotImplementedError
-
-    # # Compute the average of the gradients
-    # der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
-    # der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
     # Compute the vjp of rho_diag
     is_mutable = mutable is not False

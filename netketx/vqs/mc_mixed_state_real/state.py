@@ -172,7 +172,7 @@ class MCMixedStateReal(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return entropy_grad(self, self.chunk_size, mutable=mutable)
+        return entropy_grad(self, self.chunk_size_grad, mutable=mutable)
 
     def free_energy_and_grad(
         self,

@@ -71,12 +71,12 @@ def _forces_expect_hermitian_nochunking(
 ) -> Tuple[PyTree, PyTree]:
     # Define log-density functions
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    
+
     # Reshape samples to 2D if they are not
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-    
+
     σp, mel = local_value_args
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
@@ -121,12 +121,5 @@ def _forces_expect_hermitian_nochunking(
 
     # Compute gradient of the expectation value
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
-
-    # Adjust gradient for complex parameters
-    Ō_grad = jax.tree_map(
-        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        Ō_grad,
-        parameters,
-    )
 
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

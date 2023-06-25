@@ -76,35 +76,61 @@ def _entropy_grad_chunked(
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
-    if mutable is False:
-        # Calculate gradients for σσp
-        vjp_fun_chunked = nkjax_real.vjp_chunked(
-            rho,
-            parameters,
-            σσp,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
+    # # Compute the vjp of rho and rho_diag
+    # if mutable is False:
+    #     # Calculate gradients for σσp
+    #     vjp_fun_chunked = nkjax_real.vjp_chunked(
+    #         rho,
+    #         parameters,
+    #         σσp,
+    #         conjugate=True,
+    #         chunk_size=chunk_size,
+    #         chunk_argnums=1,
+    #         nondiff_argnums=1,
+    #     )
 
-        # Calculate gradients for σ
-        vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-            rho_diag,
-            parameters,
-            σ,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
+    #     # Calculate gradients for σ
+    #     vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
+    #         rho_diag,
+    #         parameters,
+    #         σ,
+    #         conjugate=True,
+    #         chunk_size=chunk_size,
+    #         chunk_argnums=1,
+    #         nondiff_argnums=1,
+    #     )
 
-        new_model_state = None
-    else:
-        raise NotImplementedError
+    #     new_model_state = None
+    # else:
+    #     raise NotImplementedError
 
-    der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
+    # der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
+    # der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
+
+    # Compute the vjp of rho_diag
+    is_mutable = mutable is not False
+    _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
+        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
+        parameters,
+        conjugate=True,
+        has_aux=is_mutable,
+    )
+    new_model_state = new_model_state[0] if is_mutable else None
+
+    # Compute average of vjp_fun_diag
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+
+    # Compute the vjp of rho
+    _, vjp_fun, *new_model_state = nkjax_real.vjp(
+        lambda w: model_apply_fun({"params": w, **model_state}, σσp, mutable=mutable),
+        parameters,
+        conjugate=True,
+        has_aux=is_mutable,
+    )
+    new_model_state = new_model_state[0] if is_mutable else None
+    # Compute average of vjp_fun
+    der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
+
 
     # Calculate final gradients
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)

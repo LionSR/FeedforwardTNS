@@ -17,6 +17,7 @@ from .kernels import local_values_op_op_cost
 
 from .state import finite_energy_and_grad
 
+
 # Dispatch function for finite energy and gradient calculation without chunking
 @finite_energy_and_grad.dispatch
 def finite_energy_and_grad_nochunking(
@@ -62,6 +63,7 @@ def finite_energy_and_grad_nochunking(
 
     return Ō, grads
 
+
 # JIT compiled function for finite energy and gradient calculation without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _finite_energy_and_grad_nochunking(
@@ -105,11 +107,11 @@ def _finite_energy_and_grad_nochunking(
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
-    O_locs = O_locs.reshape(-1)  
+    O_locs = O_locs.reshape(-1)
 
     # Compute the vjp of logrho
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  
+    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))
 
     # Compute the vjp
     is_mutable = mutable is not False

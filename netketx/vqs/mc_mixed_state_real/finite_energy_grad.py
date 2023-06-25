@@ -20,6 +20,7 @@ from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 
+
 # Dispatch function for calculating finite energy and gradient without chunking
 # This function takes in a mixed state, a discrete operator, a target energy, a lambda value, and a chunk size
 # It returns a tuple containing the statistics of the operator and the gradient of the PyTree
@@ -63,6 +64,7 @@ def finite_energy_and_grad_nochunking(
         vstate.model_state = new_model_state
 
     return Ō, grads
+
 
 # This function calculates the finite energy and gradient without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))

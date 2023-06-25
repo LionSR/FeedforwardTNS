@@ -95,12 +95,12 @@ def _forces_expect_hermitian_chunked(
 
     # Calculate expectation value
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  
-    O_locs = O_locs.reshape(-1)  
+    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    O_locs = O_locs.reshape(-1)
 
     # Compute vjp of logrho
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  
+    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))
 
     if mutable is False:
         # Compute vjp for chunked dataset

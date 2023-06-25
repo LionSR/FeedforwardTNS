@@ -20,6 +20,7 @@ from .state import expect_and_forces_operator
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 
+
 # Register a new method for the expect_and_forces_operator function
 @expect_and_forces_operator.dispatch
 def expect_and_forces_operator_nochunking(
@@ -56,6 +57,7 @@ def expect_and_forces_operator_nochunking(
         vstate.model_state = new_model_state
 
     return Ō, Ō_grad
+
 
 # Define a function to compute the expectation value and its gradient without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
@@ -114,12 +116,5 @@ def _forces_expect_hermitian_nochunking(
 
     # Compute the final gradient of the operator
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
-
-    # Adjust gradients for real and complex parameters
-    Ō_grad = tree_map(
-        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        Ō_grad,
-        parameters,
-    )
 
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

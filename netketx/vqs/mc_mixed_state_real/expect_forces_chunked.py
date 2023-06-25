@@ -19,7 +19,7 @@ from .state import MCMixedStateReal
 from .state import expect_and_forces_operator
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
-from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
+
 
 # Register a new method for the expect_and_forces_operator function
 @expect_and_forces_operator.dispatch
@@ -60,6 +60,7 @@ def expect_and_forces_operator_chunked(
 
     return Ō, Ō_grad
 
+
 # Define a function to compute the expectation value and its gradient in chunks
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _forces_expect_hermitian_chunked(
@@ -88,13 +89,6 @@ def _forces_expect_hermitian_chunked(
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
     # Compute the local values in chunks
-    # O_loc = local_value_kernel_chunked(
-    #     rho,
-    #     parameters,
-    #     σ,
-    #     local_value_args,
-    #     chunk_size=chunk_size,
-    # )
     local_value_vmap = jax.vmap(
         partial(local_value_kernel, rho),
         in_axes=(None, 0, 0),
@@ -115,23 +109,6 @@ def _forces_expect_hermitian_chunked(
     # Normalize the gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
-    # # Compute the gradient of the diagonal of the density matrix
-    # if mutable is False:
-    #     vjp_fun_diag_chunked = nkjax_real.vjp_chunked(
-    #         rho_diag,
-    #         parameters,
-    #         σ,
-    #         conjugate=True,
-    #         chunk_size=chunk_size,
-    #         chunk_argnums=1,
-    #         nondiff_argnums=1,
-    #     )
-    #     new_model_state = None
-    # else:
-    #     raise NotImplementedError
-    # # Compute the average gradient of the diagonal
-    # der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
-
     is_mutable = mutable is not False
     _, vjp_fun_diag, *new_model_state = nkjax_real.vjp(
         lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
@@ -142,16 +119,7 @@ def _forces_expect_hermitian_chunked(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_) / n_samples_diag)[0]
 
-
-
     # Compute the final gradient of the operator
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
-
-    # Adjust gradients for real and complex parameters
-    Ō_grad = tree_map(
-        lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        Ō_grad,
-        parameters,
-    )
 
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

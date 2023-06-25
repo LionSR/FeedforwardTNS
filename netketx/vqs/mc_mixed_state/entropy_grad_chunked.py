@@ -14,6 +14,7 @@ from netket.utils.types import PyTree, Array
 from .state import MCMixedState
 from .state import entropy_grad
 
+
 # Dispatch function for entropy gradient calculation with chunking
 @entropy_grad.dispatch
 def entropy_grad_chunked(
@@ -51,6 +52,7 @@ def entropy_grad_chunked(
         vstate.model_state = new_model_state
 
     return grads
+
 
 # JIT compiled function for chunked entropy gradient calculation
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))

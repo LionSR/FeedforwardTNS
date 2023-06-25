@@ -64,7 +64,7 @@ def _purity_nochunking(
 ) -> Stats:
     # Function to calculate logrho
     logrho = lambda w, σ: model_apply_fun({"params": w}, σ)
-    
+
     σ0_shape = σ0.shape
     if jnp.ndim(σ0) != 2:
         σ0 = σ0.reshape((-1, σ0_shape[-1]))

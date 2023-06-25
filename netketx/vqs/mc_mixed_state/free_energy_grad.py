@@ -17,6 +17,7 @@ from .kernels import local_values_op_op_cost
 
 from .state import free_energy_and_grad
 
+
 # Dispatch function for free energy and gradient calculation without chunking
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_nochunking(
@@ -60,6 +61,7 @@ def free_energy_and_grad_nochunking(
         vstate.model_state = new_model_state
 
     return Ō, grads
+
 
 # JIT compiled function for free energy and gradient calculation without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
