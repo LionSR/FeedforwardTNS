@@ -49,7 +49,7 @@ def local_grad_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: Py
     σp, mel = args
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
     σ_σ = jnp.hstack((σ, σ))
-    O_loc = mel / rho(pars, σ_σ)
+    O_locs = mel / rho(pars, σ_σ)
 
     _, vjp_fun, *new_model_state = nkjax.vjp(
         rho,
@@ -58,7 +58,7 @@ def local_grad_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: Py
         conjugate=True,
         has_aux=False,
     )
-    der_loc_vals = vjp_fun(O_loc)[0]
+    der_loc_vals = vjp_fun(O_locs)[0]
     return der_loc_vals
 
 
@@ -181,28 +181,29 @@ def local_grad_value_op_op_cost_chunked(
         σp = jnp.reshape(σp, (σ.shape[0], -1, σ.shape[-1]))
         mel = jnp.reshape(mel, σp.shape[:-1])
 
-    # print("σp shape:", σp.shape)
-    # print("σ shape:", σ.shape)
+    print("σp shape:", σp.shape)
+    print("σ shape:", σ.shape)
     σ_σp = jax.vmap(
         lambda σpi, σi: jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σpi, σi),
         in_axes=(0, 0),
         out_axes=0,
     )(σp, σ)
-    # print("σ_σp shape:", σ_σp.shape)
+    print("σ_σp shape:", σ_σp.shape)
     # optimizable?
     σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))  # added
-    # print("σ_σp shape:", σ_σp.shape)
-    σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
+    print("σ_σp shape:", σ_σp.shape)
 
+    σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
     rho_chunked = nkjax.vmap_chunked(partial(rho, pars), in_axes=0, chunk_size=chunk_size)
     N = σ.shape[-1]
 
     rho_σ = rho_chunked(σ_σ.reshape((-1, 2*N))).reshape(σ_σ.shape[:-1] + (1,))
-    # print("rho_σ shape:", rho_σ.shape)
+    print("rho_σ shape:", rho_σ.shape)
     O_locs = mel / rho_σ
-    # print("mel shape:", mel.shape)
-    # print("O_loc shape:", O_locs.shape)
+    print("mel shape:", mel.shape)
+    print("O_loc shape:", O_locs.shape)
     O_locs = O_locs.reshape(-1)  # added
+    print("O_loc shape:", O_locs.shape)
 
     vjp_fun_chunked = nkjax.vjp_chunked(
         rho,

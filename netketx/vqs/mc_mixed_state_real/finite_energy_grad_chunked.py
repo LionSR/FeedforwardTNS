@@ -18,6 +18,7 @@ from netket.stats import Stats, statistics, mean
 from .state import MCMixedStateReal
 from .state import finite_energy_and_grad
 
+from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
 
 
@@ -34,7 +35,12 @@ def finite_energy_and_grad_chunked(
     # Get samples and diagonal samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-
+    # Reshape if necessary
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ.shape[-1]))
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp.shape[-1]))
+    # Get local args of σ
     args = Ô.get_conn_padded(σ)
 
     Ō, grads, new_model_state = _finite_energy_and_grad_chunked(
@@ -64,7 +70,7 @@ def _finite_energy_and_grad_chunked(
     Etarget: Union[float, int],
     lamda: Union[float, int],
     local_value_kernel_chunked: Callable,
-    local_grad_value_kernel_chunked: Callable,
+    local_grad_value_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -86,7 +92,8 @@ def _finite_energy_and_grad_chunked(
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
-
+    
+    # Get number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = σσp.shape[0] * mpi.n_nodes
@@ -103,13 +110,23 @@ def _finite_energy_and_grad_chunked(
     Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
 
     # Compute the gradient of the local values
-    der_loc_vals = local_grad_value_kernel_chunked(
-        rho,
-        parameters,
-        σ,
-        local_value_args,
+    local_grad_values_vmap = nkjax.vmap_chunked(
+        partial(local_grad_value_kernel, rho),
+        in_axes=(None, 0, 0),
         chunk_size=chunk_size,
     )
+    der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
+
+
+    # Compute the gradient of the local values
+    # der_loc_vals = local_grad_value_kernel_chunked(
+    #     rho,
+    #     parameters,
+    #     σ,
+    #     local_value_args,
+    #     chunk_size=chunk_size,
+    # )
+    
     # the following line should go inside the local_grad_value_kernel_chunked
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 

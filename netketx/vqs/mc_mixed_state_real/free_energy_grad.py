@@ -34,9 +34,10 @@ def free_energy_and_grad_nochunking(
     # Get samples and diagonal samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
+    # Reshape if necessary
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
-
+    # Get local args of σ
     args = Ô.get_conn_padded(σ)
 
     Ō, grads, new_model_state = _free_energy_and_grad_nochunking(
@@ -77,11 +78,12 @@ def _free_energy_and_grad_nochunking(
     # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functionss
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
-
+    
     # Reshape samples if necessary
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
 
+    # Get number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = n_samples_per_rank * mpi.n_nodes

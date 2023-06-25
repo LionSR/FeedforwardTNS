@@ -18,6 +18,7 @@ from netket.stats import Stats, statistics, mean
 from .state import MCMixedStateReal
 from .state import free_energy_and_grad
 
+from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
 
 
@@ -30,16 +31,21 @@ def free_energy_and_grad_chunked(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples, diagonal samples, and args
+    # Get samples and diagonal samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-
+    # Reshape if necessary
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ.shape[-1]))
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp.shape[-1]))
+    # Get local args of σ
     args = Ô.get_conn_padded(σ)
 
     Ō, grads, new_model_state = _free_energy_and_grad_chunked(
         beta,
         local_value_op_op_cost_chunked,
-        local_grad_value_op_op_cost_chunked,
+        local_grad_value_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -61,7 +67,7 @@ def free_energy_and_grad_chunked(
 def _free_energy_and_grad_chunked(
     beta: Union[float, int],
     local_value_kernel_chunked: Callable,
-    local_grad_value_kernel_chunked: Callable,
+    local_grad_value_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -77,14 +83,12 @@ def _free_energy_and_grad_chunked(
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples if necessary
-    σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
-
-    σσp_shape = σσp.shape
+        σ = σ.reshape((-1, σ.shape[-1]))
     if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-
+        σσp = σσp.reshape((-1, σσp.shape[-1]))
+    
+    # Get number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = n_samples_per_rank * mpi.n_nodes
@@ -92,22 +96,31 @@ def _free_energy_and_grad_chunked(
 
     # Compute the local values
     O_loc = local_value_kernel_chunked(
-        model_apply_fun,
-        {"params": parameters, **model_state},
-        σ,
-        local_value_args,
-        chunk_size=chunk_size,
-    )
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
-
-    # Compute the gradient of the local values
-    der_loc_vals = local_grad_value_kernel_chunked(
         rho,
         parameters,
         σ,
         local_value_args,
         chunk_size=chunk_size,
     )
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+
+    # Compute the gradient of the local values
+    local_grad_values_vmap = nkjax.vmap_chunked(
+        partial(local_grad_value_kernel, rho),
+        in_axes=(None, 0, 0),
+        chunk_size=chunk_size,
+    )
+    der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
+
+    # Compute the gradient of the local values
+    # der_loc_vals = local_grad_value_kernel_chunked(
+    #     rho,
+    #     parameters,
+    #     σ,
+    #     local_value_args,
+    #     chunk_size=chunk_size,
+    # )
+
     # the following line should go inside the local_grad_value_kernel_chunked
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 

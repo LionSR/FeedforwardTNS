@@ -25,15 +25,9 @@ def entropy_grad_nochunking(
     *,
     mutable: CollectionFilter = False,
 ) -> PyTree:
-    # Get samples and reshape if necessary
-    σσp = vstate.samples
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp.shape[-1]))
-
-    # Get diagonal samples and reshape if necessary
+    # Get samples and diagonal samples
     σ = vstate.diagonal.samples
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ.shape[-1]))
+    σσp = vstate.samples
 
     # Calculate gradients and new model state
     grads, new_model_state = _entropy_grad_nochunking(
@@ -64,6 +58,12 @@ def _entropy_grad_nochunking(
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
+    # Reshape samples if necessary
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ.shape[-1]))
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp.shape[-1]))
+
     # Calculate number of samples
     n_samples = σσp.shape[0] * mpi.n_nodes
     n_samples_diag = σ.shape[0] * mpi.n_nodes

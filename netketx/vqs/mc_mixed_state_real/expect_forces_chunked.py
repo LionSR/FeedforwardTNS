@@ -18,6 +18,7 @@ from netket.operator import DiscreteOperator
 from .state import MCMixedStateReal
 from .state import expect_and_forces_operator
 
+from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_op_op_cost_chunked, local_grad_value_op_op_cost_chunked
 
 
@@ -30,13 +31,18 @@ def expect_and_forces_operator_chunked(
     mutable: CollectionFilter,
     **kwargs,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples and args
+    # Get samples and diagonal samples
     σ = vstate.diagonal.samples
+    σ_shape = σ.shape
+    # Reshape samples if necessary
+    if jnp.ndim(σ) != 2:
+        σ = σ.reshape((-1, σ_shape[-1]))
+    # Get local args of σ
     args = Ô.get_conn_padded(σ)
 
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
         local_value_op_op_cost_chunked,
-        local_grad_value_op_op_cost_chunked,
+        local_grad_value_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -56,7 +62,7 @@ def expect_and_forces_operator_chunked(
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _forces_expect_hermitian_chunked(
     local_value_kernel_chunked: Callable,
-    local_grad_value_kernel_chunked: Callable,
+    local_grad_value_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -75,6 +81,7 @@ def _forces_expect_hermitian_chunked(
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
 
+    # Get number of samples
     n_samples_diag_per_rank = σ.shape[0]
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
@@ -89,14 +96,23 @@ def _forces_expect_hermitian_chunked(
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)  # mpi_statistics?
 
     # Compute the gradient of the local values
-
-    der_loc_vals = local_grad_value_kernel_chunked(
-        rho,
-        parameters,
-        σ,
-        local_value_args,
+    local_grad_values_vmap = nkjax.vmap_chunked(
+        partial(local_grad_value_kernel, rho),
+        in_axes=(None, 0, 0),
+        # out_axes=0,
         chunk_size=chunk_size,
     )
+    der_loc_vals = local_grad_values_vmap(parameters, σ, local_value_args)
+
+    # Compute the gradient of the local values
+    # der_loc_vals = local_grad_value_kernel_chunked(
+    #     rho,
+    #     parameters,
+    #     σ,
+    #     local_value_args,
+    #     chunk_size=chunk_size,
+    # )
+
     # the following line should go inside the local_grad_value_kernel_chunked
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 

@@ -65,12 +65,10 @@ def _entropy_grad_chunked(
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples if necessary
-    σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-    σ_shape = σ.shape
+        σσp = σσp.reshape((-1, σσp.shape[-1]))
     if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+        σ = σ.reshape((-1, σ.shape[-1]))
 
     # Calculate number of samples
     n_samples_per_rank = σσp.shape[0]

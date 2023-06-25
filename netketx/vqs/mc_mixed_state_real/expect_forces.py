@@ -29,11 +29,13 @@ def expect_and_forces_operator_nochunking(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Get samples and args
+    # Get samples and diagonal samples
     σ = vstate.diagonal.samples
     σ_shape = σ.shape
+    # Reshape samples if necessary
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
+    # Get local args of σ
     args = Ô.get_conn_padded(σ)
 
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
@@ -57,7 +59,7 @@ def expect_and_forces_operator_nochunking(
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
 def _forces_expect_hermitian_nochunking(
     local_value_kernel: Callable,
-    local_grad_values_kernel: Callable,
+    local_grad_value_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     mutable: CollectionFilter,
@@ -73,7 +75,8 @@ def _forces_expect_hermitian_nochunking(
     σ_shape = σ.shape
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ_shape[-1]))
-
+    
+    # Get number of samples
     n_samples_diag_per_rank = σ.shape[0]
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
@@ -89,7 +92,7 @@ def _forces_expect_hermitian_nochunking(
 
     # Compute the gradient of the local values
     local_grad_values_vmap = jax.vmap(
-        partial(local_grad_values_kernel, rho),
+        partial(local_grad_value_kernel, rho),
         in_axes=(None, 0, 0),
         out_axes=0,
     )
