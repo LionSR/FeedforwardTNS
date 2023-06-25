@@ -18,7 +18,7 @@ from netket.sampler.base import Sampler, SamplerState
 
 from netket.sampler.rules import MetropolisRule
 
-#
+
 from netket.sampler import MetropolisSamplerState, MetropolisSampler
 
 from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_log_prob_shape

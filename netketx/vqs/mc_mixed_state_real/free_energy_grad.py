@@ -22,8 +22,6 @@ from .state import free_energy_and_grad
 
 
 # Dispatch function for calculating free energy and gradient without chunking
-# This function takes in a mixed state, an operator, a beta value, and a chunk size
-# It returns a tuple of statistics and a PyTree
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_nochunking(
     vstate: MCMixedStateReal,
@@ -138,7 +136,7 @@ def _free_energy_and_grad_nochunking(
     # Compute average of vjp_fun
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
-    # Compute gradients
+    # Combine two parts of the gradients (energy, entropy) together
     grads = tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
         der_loc_vals,

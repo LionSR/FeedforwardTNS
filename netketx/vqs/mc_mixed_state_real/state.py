@@ -36,6 +36,7 @@ class MCMixedStateReal(MCMixedStateNK):
         n_samples_per_rank_diag: Optional[int] = None,
         n_discard_per_chain_diag: Optional[int] = None,
         chunk_size_grad: Optional[int] = None,
+        chunk_size_entropy: Optional[int] = None,
         seed=None,
         sampler_seed: Optional[int] = None,
         variables=None,
@@ -110,7 +111,7 @@ class MCMixedStateReal(MCMixedStateNK):
         Returns:
             An estimation of the Renyi-2 entropy and the purity.
         """
-        return entropy_sample(self, self.chunk_size)
+        return entropy_sample(self, self.chunk_size_entropy)
 
     def purity_sample(self) -> Stats:
         """Estimates the purity.
@@ -118,7 +119,7 @@ class MCMixedStateReal(MCMixedStateNK):
         Returns:
             An estimation of the the purity.
         """
-        return purity_sample(self, self.chunk_size)
+        return purity_sample(self, self.chunk_size_entropy)
 
     def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
         """Estimates the quantum expectation value and its gradient for a given operator O.

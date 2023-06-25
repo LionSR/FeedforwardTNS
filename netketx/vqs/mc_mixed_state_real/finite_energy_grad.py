@@ -65,8 +65,6 @@ def finite_energy_and_grad_nochunking(
     return Ō, grads
 
 # This function calculates the finite energy and gradient without chunking
-# It takes in a target energy, a lambda value, two kernel functions, two model apply functions, a mutable filter, parameters, model state, two sample arrays, and local value arguments
-# It returns a tuple containing the PyTree of the operator, the gradient of the PyTree, and the new model state
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
 def _finite_energy_and_grad_nochunking(
     Etarget: Union[float, int],
@@ -134,7 +132,7 @@ def _finite_energy_and_grad_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
-    # Add the two parts of the gradients (energy, entropy) together
+    # Combine two parts of the gradients (energy, entropy) together
     grads = tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,
