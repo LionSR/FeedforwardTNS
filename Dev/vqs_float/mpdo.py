@@ -1,5 +1,4 @@
 from typing import Any, Optional
-import warnings
 
 from flax import linen as nn
 import jax
