@@ -21,7 +21,6 @@ from .state import free_energy_and_grad
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
 
-
 # Dispatch method for free_energy_and_grad function
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_chunked(
@@ -104,8 +103,9 @@ def _free_energy_and_grad_chunked(
     )
     O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
 
-    # Normalize gradient values
+    # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+    # Normalize gradient values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho_diag
