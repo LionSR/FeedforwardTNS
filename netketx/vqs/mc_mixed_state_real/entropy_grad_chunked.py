@@ -131,7 +131,6 @@ def _entropy_grad_chunked(
     # Compute average of vjp_fun
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
-
     # Calculate final gradients
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 

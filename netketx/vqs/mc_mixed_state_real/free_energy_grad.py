@@ -97,7 +97,7 @@ def _free_energy_and_grad_nochunking(
         out_axes=0,
     )
     O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
-    
+
     Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 

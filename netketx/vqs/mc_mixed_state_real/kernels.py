@@ -61,6 +61,7 @@ def local_grad_value_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: Py
     der_loc_vals = vjp_fun(O_locs)[0]
     return der_loc_vals
 
+
 def local_value_and_grad_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
     Compute the local gradient value for MCMixedState and generic operators.
@@ -163,6 +164,7 @@ def local_value_op_op_cost_chunked(
     σ_σ = jax.vmap(lambda σi: jnp.hstack((σi, σi)), in_axes=0)(σ)
 
     return local_value_kernel_chunked(rho, pars, σ_σ, (σ_σp, mels), chunk_size=chunk_size)
+
 
 # not used right now
 def local_values_op_op_cost_chunked(

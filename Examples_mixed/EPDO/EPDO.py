@@ -173,7 +173,8 @@ class _EPDO(nn.Module):
 
         if self.shared_weights:
             # here it is wrong
-            selected_tensors = vmap(select_tensor, (None, 0))(EPS, patches)
+            # selected_tensors = vmap(select_tensor, (None, 0))(EPS, patches)
+            raise NotImplementedError
         else:
             if len(kernel_size) == 1:
 

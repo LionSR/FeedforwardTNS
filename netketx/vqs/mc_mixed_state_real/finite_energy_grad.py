@@ -19,11 +19,10 @@ from .state import MCMixedStateReal
 from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost
 
 
 # Dispatch function for calculating finite energy and gradient without chunking
-# This function takes in a mixed state, a discrete operator, a target energy, a lambda value, and a chunk size
-# It returns a tuple containing the statistics of the operator and the gradient of the PyTree
 @finite_energy_and_grad.dispatch
 def finite_energy_and_grad_nochunking(
     vstate: MCMixedStateReal,
@@ -47,8 +46,7 @@ def finite_energy_and_grad_nochunking(
     Ō, grads, new_model_state = _finite_energy_and_grad_nochunking(
         Etarget,
         lamda,
-        local_value_op_op_cost,
-        local_grad_value_op_op_cost,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -67,12 +65,11 @@ def finite_energy_and_grad_nochunking(
 
 
 # This function calculates the finite energy and gradient without chunking
-@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _finite_energy_and_grad_nochunking(
     Etarget: Union[float, int],
     lamda: Union[float, int],
-    local_value_kernel: Callable,
-    local_grad_value_kernel: Callable,
+    local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     mutable: CollectionFilter,
@@ -96,21 +93,14 @@ def _finite_energy_and_grad_nochunking(
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
     # Compute local values of the operator using the local value kernel and the rho function
-    local_value_vmap = jax.vmap(
-        partial(local_value_kernel, rho),
+    local_value_and_grad_vmap = jax.vmap(
+        partial(local_value_and_grad_kernel, rho),
         in_axes=(None, 0, 0),
         out_axes=0,
     )
-    O_loc = local_value_vmap(parameters, σ, local_value_args)
-    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, local_value_args)
 
-    # Compute the vjp of rho for the first part of the energy gradient using the local grad value kernel and the rho function
-    local_grad_value_vmap = jax.vmap(
-        partial(local_grad_value_kernel, rho),
-        in_axes=(None, 0, 0),
-        out_axes=0,
-    )
-    der_loc_vals = local_grad_value_vmap(parameters, σ, local_value_args)
+    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho_diag for the second part of the energy gradient
