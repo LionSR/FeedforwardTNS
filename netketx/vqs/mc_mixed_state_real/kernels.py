@@ -84,6 +84,7 @@ def local_value_and_grad_op_op_cost(rho: Callable, pars: PyTree, σ: Array, args
     O_loc = jnp.sum(mel * (ρσ_σp / ρσ_σ))
     return O_loc, der_loc_vals
 
+
 def local_value_and_grad_op_op_cost2(rho: Callable, pars: PyTree, σ: Array, ρσ_σ: Array, args: PyTree):
     """
     Compute the local gradient value for MCMixedState and generic operators.

@@ -22,6 +22,7 @@ from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost2
 
+
 # Dispatch method for free_energy_and_grad function
 @free_energy_and_grad.dispatch
 def free_energy_and_grad_chunked(

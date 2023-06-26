@@ -58,7 +58,7 @@ def _purity_nochunking(
     parameters: PyTree,
     σ0: jnp.ndarray,
 ) -> Stats:
-    # Define psi function
+    # Define rho function
     rho = lambda w, σ: model_apply_fun({"params": w}, σ)
 
     # Reshape σ0 if necessary
