@@ -39,10 +39,6 @@ def finite_energy_and_grad_nochunking(
     σ = vstate.diagonal.samples
     σσp = vstate.samples
     
-    # Reshape samples if they are not 2-dimensional
-    # σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
-    # σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
-    
     # Get local arguments of σ using the discrete operator
     args = Ô.get_conn_padded(σ)
 

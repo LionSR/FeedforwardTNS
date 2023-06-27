@@ -36,9 +36,6 @@ def expect_and_forces_operator_nochunking(
     # Extract samples and diagonal samples from the state
     σ = vstate.diagonal.samples
 
-    # Reshape samples if they are not 2-dimensional
-    σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
-
     # Get local arguments of σ
     args = Ô.get_conn_padded(σ)
 
