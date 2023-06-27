@@ -30,7 +30,9 @@ class SnakeSBSOpen(nn.Module):
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
+    log_mode: bool = True
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         N = self.hilbert.size
@@ -42,6 +44,7 @@ class SnakeSBSOpen(nn.Module):
                 bond_dim=D,
                 param_dtype=self.param_dtype,
                 kernel_init=self.kernel_init,
+                log_mode=True,
             )
             for _ in range(self.num_strings)
         ]
@@ -74,7 +77,9 @@ class SnakeSBSPeriodic(nn.Module):
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
+    log_mode: bool = True
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         N, D = self.hilbert.size, self.bond_dim
@@ -85,6 +90,7 @@ class SnakeSBSPeriodic(nn.Module):
                 bond_dim=D,
                 param_dtype=self.param_dtype,
                 kernel_init=self.kernel_init,
+                log_mode=True,
             )
             for _ in range(self.num_strings)
         ]
@@ -113,7 +119,7 @@ class SBSDiag(nn.Module):
     param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
 
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
@@ -152,7 +158,7 @@ class SBSDiag_optimal(nn.Module):
     param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
 
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim

@@ -34,7 +34,9 @@ class SnakeSBDOOpen(nn.Module):
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
         N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
@@ -81,7 +83,9 @@ class SnakeSBDOPeriodic(nn.Module):
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
         N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
@@ -125,6 +129,8 @@ class SBDODiag(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim

@@ -42,7 +42,7 @@ class _EPSFirstLayer(nn.Module):
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
 
     @property
     def shared_weights(self) -> bool:
@@ -205,7 +205,7 @@ class _EPSMiddleLayer(nn.Module):
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
 
     @property
     def shared_weights(self) -> bool:
@@ -363,7 +363,7 @@ class _EPSFinalLayer(nn.Module):
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
 
     @nn.compact
     def __call__(self, inputs: Array):

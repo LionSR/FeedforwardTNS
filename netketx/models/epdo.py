@@ -47,7 +47,9 @@ class _EPDO(nn.Module):
     param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     @property
     def shared_weights(self) -> bool:

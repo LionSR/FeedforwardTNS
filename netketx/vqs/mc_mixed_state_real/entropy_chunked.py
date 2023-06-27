@@ -61,6 +61,7 @@ def purity_sample_chunked(
         vstate.diagonal.samples,
     )
 
+
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))
 def _purity_chunked(
     purity_value_kernel: Callable,
@@ -82,10 +83,11 @@ def _purity_chunked(
     σs, σps = jax.numpy.split(σ0, 2, axis=-2)
 
     purity_chunked = purity_value_kernel(rho, rho_diag, parameters, σs, σps, chunk_size)
-    
+
     # Compute the statistics of the purity
     purity_chunked_stats = nk.stats.statistics(purity_chunked)
     return purity_chunked_stats
+
 
 def purity_value_kernel_chunked(
     rho: Callable,
@@ -115,5 +117,5 @@ def purity_value_kernel_chunked(
         in_axes=(0, None),
         chunk_size=chunk_size,
     )(σs, σps)
-    
+
     return purity_chunked

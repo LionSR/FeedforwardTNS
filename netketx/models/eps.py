@@ -50,7 +50,9 @@ class _EPS(nn.Module):
     param_dtype: DType = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @property
     def shared_weights(self) -> bool:

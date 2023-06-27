@@ -25,7 +25,7 @@ class Lines2DSBSOpen(nn.Module):
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
 
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim

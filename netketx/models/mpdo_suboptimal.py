@@ -46,6 +46,8 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
@@ -114,8 +116,10 @@ class MPDOPeriodic_suboptimal(nn.Module):
 
         # ρ = jax.vmap(trace_mpdo, (None, 0))(all_tensors, qn)
         ρ = jax.vmap(trace_mpdo)(qn_x)
-        ρ = ρ.astype(self.param_dtype_cplx)
-        return jnp.log(ρ)
+        if self.log_mode:
+            return jnp.log(ρ.astype(self.param_dtype_cplx))
+        else:
+            return ρ
 
 
 class MPDOOpen_suboptimal(nn.Module):
@@ -145,6 +149,8 @@ class MPDOOpen_suboptimal(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
@@ -217,5 +223,7 @@ class MPDOOpen_suboptimal(nn.Module):
             return edge
 
         ρ = jax.vmap(trace_mpdo)(qn_x)
-        ρ = ρ.astype(self.param_dtype_cplx)
-        return jnp.log(ρ)
+        if self.log_mode:
+            return jnp.log(ρ.astype(self.param_dtype_cplx))
+        else:
+            return ρ

@@ -15,12 +15,14 @@ class EPS_1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
     width: int = 3
     strides: int = 1
     dilation: int = 1
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, x: Array):
@@ -74,13 +76,15 @@ class EPS_2d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
     width: int = 3
     height: int = 3
     strides: int = 1
     dilation: int = 1
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, x: Array):

@@ -16,7 +16,7 @@ class EPS_1d(nn.Module):
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
     width: int = 3
     strides: int = 1
     dilation: int = 1
@@ -74,7 +74,7 @@ class EPS_2d(nn.Module):
     param_dtype: DType = jnp.complex128
     """The dtype of the weights."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the weights."""
+    """Initializer for the parameters."""
     width: int = 3
     height: int = 3
     strides: int = 1
