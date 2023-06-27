@@ -36,9 +36,9 @@ def free_energy_and_grad_nochunking(
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     args = Ô.get_conn_padded(σ)
 
@@ -82,9 +82,9 @@ def _free_energy_and_grad_nochunking(
     logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape σ to 2D if it is not
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     # Compute the number of samples
     n_samples = σσp.shape[0] * mpi.n_nodes
@@ -102,7 +102,7 @@ def _free_energy_and_grad_nochunking(
     # Compute the local values of the operator
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    Ō = statistics(O_loc.reshape((n_chains, -1)))
 
     # Compute the vjp of logrho
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)

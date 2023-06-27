@@ -105,12 +105,11 @@ def _expect(
     psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
     # Reshape σ if needed
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     L_σ = local_value_kernel(psi, parameters, σ, local_value_args)
-    L_σ = L_σ.reshape((σ_shape[0], -1))
-    Ō_stats = mpi_statistics(L_σ.T)
+    Ō_stats = mpi_statistics(L_σ.reshape((n_chains, -1)))
 
     return Ō_stats

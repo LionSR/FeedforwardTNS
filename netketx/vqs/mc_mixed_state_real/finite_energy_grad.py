@@ -37,9 +37,11 @@ def finite_energy_and_grad_nochunking(
     # Extract samples and diagonal samples from the mixed state
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-    # Reshape samples and diagonal samples if they are not 2-dimensional
+    
+    # Reshape samples if they are not 2-dimensional
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
+    
     # Get local arguments of σ using the discrete operator
     args = Ô.get_conn_padded(σ)
 
@@ -84,8 +86,11 @@ def _finite_energy_and_grad_nochunking(
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples and diagonal samples if they are not 2-dimensional
-    σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
-    σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
+    if σσp.ndim >= 3:
+        σσp = jax.lax.collapse(σσp, 0, 2)
 
     # Calculate the number of samples per rank and the total number of samples
     n_samples_per_rank = σσp.shape[0]
@@ -113,7 +118,7 @@ def _finite_energy_and_grad_nochunking(
     )
     O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
 
-    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+    Ō = statistics(O_loc.reshape((n_chains, -1)))
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the first part of the entropy gradient

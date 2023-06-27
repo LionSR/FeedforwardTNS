@@ -35,9 +35,9 @@ def free_energy_and_grad_chunked(
         σσp = σσp.reshape((-1, σσp_shape[-1]))
 
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     # Get the connection arguments
     args = Ô.get_conn_padded(σ)
@@ -84,9 +84,9 @@ def _free_energy_and_grad_chunked(
     logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Prepare the samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
@@ -94,8 +94,8 @@ def _free_energy_and_grad_chunked(
     # Calculate the number of samples
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
-    n_samples = σσp.shape[0] * mpi.n_nodes
-    n_samples_diag = σ.shape[0] * mpi.n_nodes
+    n_samples = n_samples_per_rank * mpi.n_nodes
+    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
     # Get the local values
     σp, mel = local_value_args
@@ -111,7 +111,7 @@ def _free_energy_and_grad_chunked(
 
     # Calculate the local energy and reshape the local values
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    Ō = statistics(O_loc.reshape((n_chains, -1)))
     O_locs = O_locs.reshape(-1)
 
     # Prepare the samples for the vjp calculation

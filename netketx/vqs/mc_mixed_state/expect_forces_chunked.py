@@ -30,11 +30,11 @@ def expect_and_forces_operator_chunked(
 ) -> Tuple[Stats, PyTree]:
     # Get samples from the state
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    # Reshape samples to 2D if not already
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
 
+    # Reshape samples if they are not 2-dimensional
+    σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
+
+    # Get local arguments of σ
     args = Ô.get_conn_padded(σ)
 
     # Calculate expectation value and gradient
@@ -74,10 +74,10 @@ def _forces_expect_hermitian_chunked(
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
-    σ_shape = σ.shape
     # Reshape samples to 2D if not already
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     σp, mel = local_value_args
 
@@ -95,7 +95,7 @@ def _forces_expect_hermitian_chunked(
 
     # Calculate expectation value
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    Ō = statistics(O_loc.reshape((n_chains, -1)))
     O_locs = O_locs.reshape(-1)
 
     # Compute vjp of logrho

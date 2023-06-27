@@ -59,10 +59,11 @@ def _entropy_grad_nochunking(
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
     # Reshape samples if necessary
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ.shape[-1]))
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp.shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
+    if σσp.ndim >= 3:
+        σσp = jax.lax.collapse(σσp, 0, 2)
 
     # Calculate number of samples
     n_samples = σσp.shape[0] * mpi.n_nodes

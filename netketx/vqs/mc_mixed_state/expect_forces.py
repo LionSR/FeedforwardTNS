@@ -33,9 +33,9 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
     # Extract samples from the state
     σ = vstate.diagonal.samples
     # Reshape samples to 2D if they are not
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     args = Ô.get_conn_padded(σ)
 
@@ -73,9 +73,9 @@ def _forces_expect_hermitian_nochunking(
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples to 2D if they are not
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     σp, mel = local_value_args
 
@@ -91,7 +91,7 @@ def _forces_expect_hermitian_nochunking(
     # Compute local values and their statistics
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)  # mpi_statistics?
+    Ō = statistics(O_loc.reshape((n_chains, -1)))
 
     # Prepare for vjp computation
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)

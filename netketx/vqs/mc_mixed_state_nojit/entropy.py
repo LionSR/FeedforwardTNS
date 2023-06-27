@@ -46,15 +46,15 @@ def entropy_sample(vstate):
 
 ### legacy implementations
 
-
+# might not work after netket#1502
 def entropy_sample_cross0(vstate):
     f = lambda x, y: gamma(vstate, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
 
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     purity = mp(σ, σ)
     purity_stats = nk.stats.statistics(purity)
@@ -68,15 +68,15 @@ def entropy_sample_cross0(vstate):
 
     return entropy_stats, purity_stats
 
-
+# might not work after netket#1502
 def entropy_sample_cross(vstate, n_samples_diag=1024):
     f = lambda x, y: gamma(vstate, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
 
     σ = vstate.diagonal.sample(n_samples=n_samples_diag)
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     purity = mp(σ, σ)
     purity_stats = nk.stats.statistics(purity)
@@ -90,15 +90,15 @@ def entropy_sample_cross(vstate, n_samples_diag=1024):
 
     return entropy_stats, purity_stats
 
-
+# might not work after netket#1502
 def entropy_sample_cross1(vstate, n_samples_diag=1024):
     f = lambda x, y: vstate.log_value(jnp.hstack((x, y)))
     mp = vmap(vmap(f, (None, 0)), (0, None))
 
     σ = vstate.diagonal.sample(n_samples=n_samples_diag)
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     logσ_σp = mp(σ, σ)
     logσp_σ = jnp.conj(logσ_σp)
@@ -122,11 +122,12 @@ def entropy_sample_cross1(vstate, n_samples_diag=1024):
     return entropy_stats, purity_stats
 
 
+# might not work after netket#1502
 def entropy_sample_cross2(vstate, n_samples_diag=1024):
     σ = vstate.diagonal.sample(n_samples=n_samples_diag)
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     σ_shape = σ.shape
 
@@ -167,9 +168,9 @@ def entropy_sample0(vstate):
     vstate.diagonal.sample()
     σp = vstate.diagonal.samples
 
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     σp_shape = σp.shape
     if jnp.ndim(σp) != 2:
@@ -201,9 +202,9 @@ def entropy_sample1(vstate):
     vstate.diagonal.sample(n_samples=vstate.n_samples_diag)
     σp = vstate.diagonal.samples
 
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     σp_shape = σp.shape
     if jnp.ndim(σp) != 2:

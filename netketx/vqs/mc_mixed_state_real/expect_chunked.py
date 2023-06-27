@@ -83,10 +83,10 @@ def _expect_chunking(
     σ: jnp.ndarray,
     args: PyTree,
 ) -> Stats:
-    σ_shape = σ.shape
-
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
@@ -99,7 +99,7 @@ def _expect_chunking(
         parameters,
         σ,
         args,
-        n_chains=σ_shape[0],
+        n_chains=n_chains,
     )
 
     return Ō_stats

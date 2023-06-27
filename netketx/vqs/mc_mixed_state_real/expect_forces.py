@@ -34,10 +34,10 @@ def expect_and_forces_operator_nochunking(
 ) -> Tuple[Stats, PyTree]:
     # Extract samples and diagonal samples from the state
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    # Reshape samples to 2D if they are not
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+
+    # Reshape samples if they are not 2-dimensional
+    σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
+    
     # Get local arguments of σ
     args = Ô.get_conn_padded(σ)
 
@@ -77,9 +77,9 @@ def _forces_expect_hermitian_nochunking(
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples to 2D if they are not
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     # Compute the total number of samples
     n_samples_diag_per_rank = σ.shape[0]
@@ -106,7 +106,7 @@ def _forces_expect_hermitian_nochunking(
     O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
 
     # Compute the statistics of the local values
-    Ō = statistics(O_loc.reshape(σ.shape[:-1]).T)
+    Ō = statistics(O_loc.reshape((n_chains, -1)))
     # Normalize gradient values
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 

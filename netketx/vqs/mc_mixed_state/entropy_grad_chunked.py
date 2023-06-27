@@ -31,9 +31,9 @@ def entropy_grad_chunked(
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     # Compute entropy gradient and new model state
     grads, new_model_state = _entropy_grad_chunked(
@@ -69,8 +69,8 @@ def _entropy_grad_chunked(
     # Compute number of samples per rank and total
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
-    n_samples = σσp.shape[0] * mpi.n_nodes
-    n_samples_diag = σ.shape[0] * mpi.n_nodes
+    n_samples = n_samples_per_rank * mpi.n_nodes
+    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
     # If mutable is False, compute chunked VJP functions
     if mutable is False:

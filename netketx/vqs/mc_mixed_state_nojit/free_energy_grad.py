@@ -32,9 +32,9 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta: Union
     σ = vstate.diagonal.samples
     σp, mels = Ô.get_conn_padded(np.asarray(σ.reshape((-1, σ.shape[-1]))))
 
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     O_locs = local_values_vmap(vstate.parameters, σ, σp, mels)
@@ -141,9 +141,9 @@ def free_energy_and_grad1(vstate: MCMixedState, Ô: DiscreteOperator, beta: Unio
     σ = vstate.diagonal.samples
     σp, mels = Ô.get_conn_padded(np.asarray(σ.reshape((-1, σ.shape[-1]))))
 
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
     O_locs = local_values_vmap(vstate.parameters, σ, σp, mels)

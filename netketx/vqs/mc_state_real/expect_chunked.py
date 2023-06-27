@@ -102,12 +102,14 @@ def _expect_chunking(
     psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
     # Reshape samples if necessary
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
-    def log_pdf(w, σ):
-        return machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
+    # def log_pdf(w, σ):
+    #     return machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
+    
+    log_pdf = lambda w, σ: machine_pow * jnp.log(jnp.abs(model_apply_fun({"params": w, **model_state}, σ)))
 
     _, Ō_stats = nkjax.expect(
         log_pdf,
@@ -115,7 +117,7 @@ def _expect_chunking(
         parameters,
         σ,
         args,
-        n_chains=σ_shape[0],
+        n_chains=n_chains,
     )
 
     return Ō_stats

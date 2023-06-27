@@ -36,9 +36,9 @@ def finite_energy_and_grad_nochunking(
         σσp = σσp.reshape((-1, σσp_shape[-1]))
 
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     args = Ô.get_conn_padded(σ)
 
@@ -83,9 +83,9 @@ def _finite_energy_and_grad_nochunking(
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
     # Prepare samples and reshape if necessary
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
@@ -106,7 +106,7 @@ def _finite_energy_and_grad_nochunking(
     # Calculate local values and statistics
     O_locs = local_values_vmap(parameters, σ, local_value_args)
     O_loc = jnp.sum(O_locs, axis=1)
-    Ō = statistics(O_loc.reshape(σ_shape[:-1]).T)
+    Ō = statistics(O_loc.reshape((n_chains, -1)))
     O_locs = O_locs.reshape(-1)
 
     # Compute the vjp of logrho

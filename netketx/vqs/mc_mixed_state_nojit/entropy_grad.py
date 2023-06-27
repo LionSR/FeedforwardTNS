@@ -41,9 +41,9 @@ def entropy_and_grad(vstate: MCMixedState):
 
     # The second part of the log purity gradient:
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
@@ -101,9 +101,9 @@ def entropy_and_grad1(vstate: MCMixedState):
 
     # The second part of the log purity gradient:
     σ = vstate.diagonal.samples
-    σ_shape = σ.shape
-    if jnp.ndim(σ) != 2:
-        σ = σ.reshape((-1, σ_shape[-1]))
+    n_chains = σ.shape[0]
+    if σ.ndim >= 3:
+        σ = jax.lax.collapse(σ, 0, 2)
 
     n_samples_diag = σ.shape[0] * mpi.n_nodes
 
