@@ -17,7 +17,7 @@ class SBSDiag(nn.Module):
     bond_dim: Union[float, int] = 3
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.complex128
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
 

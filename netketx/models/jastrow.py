@@ -16,7 +16,7 @@ class Jastrow(nn.Module):
     during computation by doing :code:`W = W + W.T` in the computation.
     """
     param_dtype: DType = jnp.complex128
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
 
@@ -51,7 +51,7 @@ class Jastrow_nobias(nn.Module):
     """
 
     param_dtype: DType = jnp.complex128
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
 

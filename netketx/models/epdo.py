@@ -15,7 +15,7 @@ from jax import eval_shape
 from jax import ShapedArray
 
 # Need to know the spatial output shape of a standard convolution to
-# create the unshared convolution kernel.
+# create the unshared EntanglePlaquettes kernel.
 
 from typing import Any, List, Optional, Sequence, Tuple, Union
 
@@ -45,7 +45,7 @@ class _EPDO(nn.Module):
     kraus_dim: int = 2
     """The Kraus dimension of each entangled plaquette."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
     log_mode: bool = False
@@ -56,9 +56,9 @@ class _EPDO(nn.Module):
         """Defines whether weights are shared or not between different pixels.
 
         Returns:
-          `True` to use shared weights in convolution (regular convolution).
+          `True` to use shared weights in EntanglePlaquettes (regular EntanglePlaquettes).
           `False` to use different weights at different pixels, a.k.a.
-          "locally connected layer", "unshared convolution", or "local convolution".
+          "locally connected layer", "unshared EntanglePlaquettes", or "local EntanglePlaquettes".
 
         """
         ...
@@ -170,7 +170,6 @@ class _EPDO(nn.Module):
         def select_tensor(tensor, index):
             return tensor[index.astype(int), :]
 
-        log_ρ = 0.0
         if self.shared_weights:
             # NOT SUPPORTED YET
             selected_tensors_r = vmap(select_tensor, (None, 0))(EPS, patches_r)
@@ -186,9 +185,15 @@ class _EPDO(nn.Module):
                 selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPS, patches_c)
                 # print(selected_tensors_r.shape)
                 # print(selected_tensors_c.shape)
-                y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
-                y = y.astype(dtype_complex(self.param_dtype))
-                log_ρ = jnp.sum(jnp.log(y), axis=-1)
+                out = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(out, axis=-1)
+                    return ρ
+
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
@@ -197,10 +202,14 @@ class _EPDO(nn.Module):
                 selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_r)
                 selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_c)
 
-                y = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
-                y = y.astype(dtype_complex(self.param_dtype))
-                log_ρ = jnp.sum(jnp.log(y), axis=(-1, -2))
-        return log_ρ
+                out = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(out, axis=(-1, -2))
+                    return ρ
 
     def __str__(self):
         # Get a list of all the attributes of the object
@@ -236,7 +245,7 @@ class EPDO(_EPDO):
 
 
 class EPDO_shared(_EPDO):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:

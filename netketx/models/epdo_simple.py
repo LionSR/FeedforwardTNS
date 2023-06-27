@@ -21,7 +21,7 @@ class EPDO_1d(nn.Module):
     kraus_dim: int = 2
     """The Kraus dimension of each entangled plaquette."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
     log_mode: bool = False
@@ -29,6 +29,8 @@ class EPDO_1d(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
+        N, d, w, Χ = self.hilbert.size, self.hilbert.local_size, self.width, self.kraus_dim
+
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
@@ -39,12 +41,7 @@ class EPDO_1d(nn.Module):
         xr_indices = jnp.expand_dims(xr_indices, axis=-1)
         xc_indices = jnp.expand_dims(xc_indices, axis=-1)
 
-        N = self.hilbert.size
-        d = self.hilbert.local_size
-        w = self.width
-        D = self.kraus_dim
-
-        EPS_shape = (N - w + self.strides, d**w, D)
+        EPS_shape = (N - w + self.strides, d**w, Χ)
 
         initializer = normal(stddev=1 / jnp.sqrt(d**w))
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
@@ -82,7 +79,11 @@ class EPDO_1d(nn.Module):
 
         selected_tensors_r = vmap(select_all_tensors, (None, 0))(EPS, outr)
         selected_tensors_c = vmap(select_all_tensors, (None, 0))(EPS, outc)
-        y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
-        y = y.astype(dtype_complex(self.param_dtype))
-        log_psi = jnp.sum(jnp.log(y), axis=-1)
-        return log_psi
+        out = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+        if self.log_mode:
+            out = out.astype(dtype_complex(self.param_dtype))
+            log_ρ = jnp.sum(jnp.log(out), axis=-1)
+            return log_ρ
+        else:
+            ρ = jnp.prod(out, axis=-1)
+            return ρ

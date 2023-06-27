@@ -28,7 +28,7 @@ class SnakeSBSOpen(nn.Module):
     num_strings: int
     """The number of snake orderings (MPSOpen instances) to use."""
     param_dtype: Any = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
     log_mode: bool = True
@@ -44,7 +44,7 @@ class SnakeSBSOpen(nn.Module):
                 bond_dim=D,
                 param_dtype=self.param_dtype,
                 kernel_init=self.kernel_init,
-                log_mode=True,
+                log_mode=self.log_mode,
             )
             for _ in range(self.num_strings)
         ]
@@ -54,11 +54,16 @@ class SnakeSBSOpen(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
 
-        log_ψ = 0.0
-        for mps, ordering in zip(self.mps_list, self.orderings):
-            log_ψ += mps(x[:, ordering])
-
-        return log_ψ
+        if self.log_mode:
+            log_ψ = 0.0
+            for mps, ordering in zip(self.mps_list, self.orderings):
+                log_ψ += mps(x[:, ordering])
+            return log_ψ
+        else:
+            ψ = 1.0
+            for mps, ordering in zip(self.mps_list, self.orderings):
+                ψ *= mps(x[:, ordering])
+            return ψ
 
 
 class SnakeSBSPeriodic(nn.Module):
@@ -75,7 +80,7 @@ class SnakeSBSPeriodic(nn.Module):
     num_strings: int
     """The number of snake orderings (MPSPeriodic instances) to use."""
     param_dtype: Any = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
     log_mode: bool = True
@@ -90,7 +95,7 @@ class SnakeSBSPeriodic(nn.Module):
                 bond_dim=D,
                 param_dtype=self.param_dtype,
                 kernel_init=self.kernel_init,
-                log_mode=True,
+                log_mode=self.log_mode,
             )
             for _ in range(self.num_strings)
         ]
@@ -102,11 +107,17 @@ class SnakeSBSPeriodic(nn.Module):
 
         # here it is possible to do a vmap/lifted trasnformation
         # maybe also possible to use the jit function with static_argnums.
-        log_ψ = 0
-        for mps, ordering in zip(self.mps_list, self.orderings):
-            log_ψ += mps(x[:, ordering])
 
-        return log_ψ
+        if self.log_mode:
+            log_ψ = 0.0
+            for mps, ordering in zip(self.mps_list, self.orderings):
+                log_ψ += mps(x[:, ordering])
+            return log_ψ
+        else:
+            ψ = 1.0
+            for mps, ordering in zip(self.mps_list, self.orderings):
+                ψ *= mps(x[:, ordering])
+            return ψ
 
 
 class SBSDiag(nn.Module):
@@ -117,9 +128,11 @@ class SBSDiag(nn.Module):
     bond_dim: Union[float, int] = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = True
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
@@ -141,6 +154,7 @@ class SBSDiag(nn.Module):
                 axis=-1,
             )
 
+        # log_mode=False not yet implemented
         y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
         y = y.astype(self.param_dtype_cplx)
         log_y = jnp.log(y)
@@ -156,9 +170,11 @@ class SBSDiag_optimal(nn.Module):
     bond_dim: Union[float, int] = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = True
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
@@ -180,6 +196,7 @@ class SBSDiag_optimal(nn.Module):
                 axis=-1,
             )
 
+        # log_mode=False not yet implemented
         y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
         y = y.astype(self.param_dtype_cplx)
         log_ψ = jnp.sum(jnp.log(y), axis=-1)

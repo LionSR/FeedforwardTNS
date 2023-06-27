@@ -21,7 +21,7 @@ from jax import ShapedArray
 from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
-# create the unshared convolution kernel.
+# create the unshared EntanglePlaquettes.
 
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
@@ -35,24 +35,30 @@ class _EPSFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
+    """Number of output features."""
     kernel_size: Sequence[int] = (3,)
+    """Size of the EntanglePlaquette kernel."""
     strides: Sequence[int] = (1,)
+    """Stride of the EntanglePlaquettes."""
     padding: PaddingLike = "VALID"
+    """Padding mode for the EntanglePlaquettes."""
     input_dilation: Union[None, int, Sequence[int]] = 1
+    """Dilation rate for input of the EntanglePlaquettes."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    """Dilation rate for kernel of the EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """Data type of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the parameters."""
+    """Initializer for the EntanglePlaquette kernel."""
 
     @property
     def shared_weights(self) -> bool:
         """Defines whether weights are shared or not between different pixels.
 
         Returns:
-          `True` to use shared weights in convolution (regular convolution).
+          `True` to use shared weights in EntanglePlaquettes (regular EntanglePlaquettes).
           `False` to use different weights at different pixels, a.k.a.
-          "locally connected layer", "unshared convolution", or "local convolution".
+          "locally connected layer", "unshared EntanglePlaquettes", or "local EntanglePlaquettes".
 
         """
         ...
@@ -126,7 +132,7 @@ class _EPSFirstLayer(nn.Module):
             # One shared EPS kernel for all spins in the output.
             EPS_shape = (EPS_features, features)
         else:
-            # One (unshared) convolutional kernel per each pixel in the output.
+            # One (unshared) EntanglePlaquette kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features, features)
 
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
@@ -158,7 +164,7 @@ class _EPSFirstLayer(nn.Module):
 
 
 class EPSFirstLayer(_EPSFirstLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -166,7 +172,7 @@ class EPSFirstLayer(_EPSFirstLayer):
 
 
 class EPSSharedFirstLayer(_EPSFirstLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -195,26 +201,32 @@ def select_all_tensors_2d(all_tensors, indices):
 
 class _EPSMiddleLayer(nn.Module):
     hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
+    """Defines the Hilbert space."""
     features: int = 1
+    """Number of output features."""
     kernel_size: Sequence[int] = (3,)
+    """Size of the EntanglePlaquette kernel."""
     strides: Sequence[int] = (1,)
+    """Stride of the EntanglePlaquettes."""
     padding: PaddingLike = "VALID"
+    """Padding mode for the EntanglePlaquettes."""
     input_dilation: Union[None, int, Sequence[int]] = 1
+    """Dilation rate for input of the EntanglePlaquettes."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    """Dilation rate for kernel of the EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """Data type of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the parameters."""
+    """Initializer for the EntanglePlaquettes."""
 
     @property
     def shared_weights(self) -> bool:
         """Defines whether weights are shared or not between different pixels.
 
         Returns:
-          `True` to use shared weights in convolution (regular convolution).
+          `True` to use shared weights in EntanglePlaquettes (regular EntanglePlaquettes).
           `False` to use different weights at different pixels, a.k.a.
-          "locally connected layer", "unshared convolution", or "local convolution".
+          "locally connected layer", "unshared EntanglePlaquettes", or "local EntanglePlaquettes".
 
         """
         ...
@@ -275,7 +287,7 @@ class _EPSMiddleLayer(nn.Module):
             # One shared EPS kernel for all spins in the output.
             EPS_shape = (features, EPS_features)
         else:
-            # One (unshared) convolutional kernel per each pixel in the output.
+            # One (unshared) EntanglePlaquette kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (features, EPS_features)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
@@ -347,7 +359,7 @@ def contract_all_tensors_shared_2d(all_tensors, vecs):
 
 
 class EPSMiddleLayer(_EPSMiddleLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -355,7 +367,7 @@ class EPSMiddleLayer(_EPSMiddleLayer):
 
 
 class EPSSharedMiddleLayer(_EPSMiddleLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -366,14 +378,21 @@ class _EPSFinalLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
+    """EntanglePlaquettes size."""
     strides: Sequence[int] = (1,)
+    """Stride of the EntanglePlaquettes."""
     padding: PaddingLike = "VALID"
+    """Padding mode for the EntanglePlaquettes."""
     input_dilation: Union[None, int, Sequence[int]] = 1
+    """Input dilation rate for EntanglePlaquettes."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    """Kernel dilation rate for EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, inputs: Array):
@@ -430,7 +449,7 @@ class _EPSFinalLayer(nn.Module):
             # One shared EPS kernel for all spins in the output.
             EPS_shape = (EPS_features,)
         else:
-            # One (unshared) convolutional kernel per each pixel in the output.
+            # One (unshared) EntanglePlaquette kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features,)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
@@ -456,27 +475,48 @@ class _EPSFinalLayer(nn.Module):
         if self.shared_weights:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS, patches)
-                out = out.astype(dtype_complex(self.param_dtype))
-                logpsi = jnp.sum(jnp.log(out), axis=-1)
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=-1)
+                    return ψ
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS, patches)
-                out = out.astype(dtype_complex(self.param_dtype))
-                logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=(-1, -2))
+                    return ψ
+
         else:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_1d, (None, 0))(EPS, patches)
-                out = out.astype(dtype_complex(self.param_dtype))
-                logpsi = jnp.sum(jnp.log(out), axis=-1)
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=-1)
+                    return ψ
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_2d, (None, 0))(EPS, patches)
-                out = out.astype(dtype_complex(self.param_dtype))
-                logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=(-1, -2))
+                    return ψ
 
-        return logpsi
+        return log_ψ
 
 
 class EPSFinalLayer(_EPSFinalLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -484,7 +524,7 @@ class EPSFinalLayer(_EPSFinalLayer):
 
 
 class EPSSharedFinalLayer(_EPSFinalLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:

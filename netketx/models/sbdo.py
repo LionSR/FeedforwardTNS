@@ -32,7 +32,7 @@ class SnakeSBDOOpen(nn.Module):
     num_strings: int = 2
     """The number of snake orderings (MPDOOpen instances) to use."""
     param_dtype: Any = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
     log_mode: bool = False
@@ -81,7 +81,7 @@ class SnakeSBDOPeriodic(nn.Module):
     num_strings: int = 2
     """The number of snake orderings (MPDOPeriodic instances) to use."""
     param_dtype: Any = jnp.float64
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
     log_mode: bool = False
@@ -96,6 +96,7 @@ class SnakeSBDOPeriodic(nn.Module):
                 bond_dim=D,
                 kraus_dim=Χ,
                 param_dtype=self.param_dtype,
+                log_mode=self.log_mode,
             )
             for _ in range(self.num_strings)
         ]
@@ -104,12 +105,16 @@ class SnakeSBDOPeriodic(nn.Module):
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
-
-        log_ρ = 0.0
-        for mpdo, ordering in zip(self.mpdo_list, self.orderings):
-            log_ρ += mpdo(x[:, ordering])
-
-        return log_ρ
+        if self.log_mode:
+            log_ρ = 0.0
+            for mpdo, ordering in zip(self.mpdo_list, self.orderings):
+                log_ρ += mpdo(x[:, ordering])
+            return log_ρ
+        else:
+            ρ = 0.0
+            for mpdo, ordering in zip(self.mpdo_list, self.orderings):
+                ρ += mpdo(x[:, ordering])
+            return ρ
 
 
 class SBDODiag(nn.Module):
@@ -181,7 +186,8 @@ class SBDODiag(nn.Module):
             return jnp.sum(edge)
 
         ρ = jax.vmap(jax.vmap(trace_mpdo), (0, None))(contracted_tensors, edges)
-        ρ = ρ.astype(self.param_dtype_cplx)
-
-        log_ρ = jnp.sum(jnp.log(ρ), axis=0)
-        return log_ρ
+        if self.log_mode:
+            log_ρ = jnp.sum(jnp.log(ρ.astype(self.param_dtype_cplx)), axis=0)
+            return log_ρ
+        else:
+            return ρ

@@ -20,7 +20,7 @@ from jax import ShapedArray
 from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
-# create the unshared convolution kernel.
+# create the unshared EntanglePlaquettes kernel.
 
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
@@ -52,7 +52,7 @@ from jax import ShapedArray
 from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
-# create the unshared convolution kernel.
+# create the unshared EntanglePlaquettes kernel.
 
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
@@ -73,7 +73,7 @@ class _EPDOFirstLayer(nn.Module):
     input_dilation: Union[None, int, Sequence[int]] = 1
     kernel_dilation: Union[None, int, Sequence[int]] = 1
     param_dtype: DType = jnp.complex128
-    """The dtype of the weights."""
+    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
 
@@ -82,9 +82,9 @@ class _EPDOFirstLayer(nn.Module):
         """Defines whether weights are shared or not between different pixels.
 
         Returns:
-          `True` to use shared weights in convolution (regular convolution).
+          `True` to use shared weights in EntanglePlaquettes (regular EntanglePlaquettes).
           `False` to use different weights at different pixels, a.k.a.
-          "locally connected layer", "unshared convolution", or "local convolution".
+          "locally connected layer", "unshared EntanglePlaquettes", or "local EntanglePlaquettes".
 
         """
         ...
@@ -221,7 +221,7 @@ class _EPDOFirstLayer(nn.Module):
 
 
 class EPDOFirstLayer(_EPDOFirstLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -229,7 +229,7 @@ class EPDOFirstLayer(_EPDOFirstLayer):
 
 
 class EPDOSharedFirstLayer(_EPDOFirstLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -252,7 +252,7 @@ def select_all_tensors_2d(all_tensors, indices):
 
 
 class EPDOFirstLayer(_EPDOFirstLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
@@ -260,7 +260,7 @@ class EPDOFirstLayer(_EPDOFirstLayer):
 
 
 class EPDOFirstLayer_shared(_EPDOFirstLayer):
-    """Convolution Module wrapping `lax.conv_general_dilated`."""
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
     @property
     def shared_weights(self) -> bool:
