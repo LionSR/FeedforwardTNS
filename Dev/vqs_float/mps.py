@@ -29,6 +29,8 @@ class MPSOpen(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
@@ -99,6 +101,8 @@ class MPSPeriodic(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = np.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     def setup(self):
         L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim

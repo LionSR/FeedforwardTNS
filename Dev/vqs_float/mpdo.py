@@ -49,6 +49,8 @@ class MPDOPeriodic(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
@@ -129,6 +131,8 @@ class MPDOOpen(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
@@ -203,6 +207,8 @@ class MPDOOpen_loop(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
@@ -267,6 +273,8 @@ class MPDODiag(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim

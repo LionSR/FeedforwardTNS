@@ -38,15 +38,15 @@ class _EPS(nn.Module):
     """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)
-    """The size of the entangled plaquette kernel."""
+    """The size of the EntangledPlaquette kernel."""
     strides: Sequence[int] = (1,)
-    """The stride of the entangled plaquette."""
+    """The stride of the EntangledPlaquettes."""
     padding: PaddingLike = "VALID"
-    """The padding used in the entangled plaquette transformation."""
+    """The padding used in the EntangledPlaquette transformation."""
     input_dilation: Union[None, int, Sequence[int]] = 1
     """The dilation applied to the input."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
-    """The dilation applied to the EP kernel."""
+    """The dilation applied to the EntangledPlaquette kernel."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)

@@ -13,13 +13,13 @@ class EPDO_1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     width: int = 3
-    """The width of the entangled plaquette kernel."""
+    """The width of the EntangledPlaquette kernel."""
     strides: int = 1
-    """The stride of the entangled plaquette."""
+    """The stride of the EntangledPlaquettes."""
     dilation: int = 1
     """The dilation applied to the input."""
     kraus_dim: int = 2
-    """The Kraus dimension of each entangled plaquette."""
+    """The Kraus dimension of each EntangledPlaquettes."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
