@@ -97,7 +97,6 @@ def _forces_expect_hermitian_chunked(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    # der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(ρσ_σ) / n_samples_diag)[0]
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
     # Compute local values and gradients of the operator
