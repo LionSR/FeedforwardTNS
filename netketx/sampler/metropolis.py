@@ -59,7 +59,7 @@ class MetropolisSamplerReal(MetropolisSampler):
 
             # do_accept must match ndim of proposal and state (which is 2)
             s["σ"] = jnp.where(do_accept.reshape(-1, 1), σp, s["σ"])
-            s["accepted"] += do_accept.sum()
+            s["accepted"] += do_accept
 
             s["log_prob"] = jax.numpy.where(do_accept.reshape(-1), proposal_log_prob, s["log_prob"])
 
