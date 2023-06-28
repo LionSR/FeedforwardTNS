@@ -8,7 +8,7 @@ from netket.utils.types import PyTree
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netketx.vqs import MCMixedState
-from netketx.vqs import MCMixedStateReal
+from netketx.vqs import MCMixedStateRho
 
 from netket.optimizer import (
     identity_preconditioner,
@@ -63,7 +63,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         monitor_entropy: bool = False,
         monitor_free_energy: bool = False,
         monitor_finite_energy: bool = False,
-        variational_state: Optional[Union[MCMixedState, MCMixedStateReal]] = None,
+        variational_state: Optional[Union[MCMixedState, MCMixedStateRho]] = None,
         preconditioner: Optional[PreconditionerT] = identity_preconditioner,
         **kwargs,
     ):

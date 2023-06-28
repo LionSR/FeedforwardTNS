@@ -15,7 +15,7 @@ from netket.utils import mpi
 from netket.utils.types import PyTree
 from netket.stats import Stats, statistics, mean
 
-from .state import MCMixedStateReal
+from .state import MCMixedStateRho
 from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
@@ -26,7 +26,7 @@ from .kernels import local_value_and_grad_op_op_cost_batch
 # Dispatch function for calculating finite energy and gradient without chunking
 @finite_energy_and_grad.dispatch
 def finite_energy_and_grad_nochunking(
-    vstate: MCMixedStateReal,
+    vstate: MCMixedStateRho,
     Ô: DiscreteOperator,
     Etarget: Union[float, int],
     lamda: Union[float, int],

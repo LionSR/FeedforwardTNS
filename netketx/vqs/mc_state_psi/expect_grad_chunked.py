@@ -12,13 +12,13 @@ from netket.utils.dispatch import TrueT, Bool
 
 from netket.vqs import expect_and_grad, expect_and_forces
 
-from .state import MCStateReal
+from .state import MCStatePsi
 
 
 # If batch_size is None, ignore it and remove it from signature
 @expect_and_grad.dispatch
 def expect_and_grad_nochunking(  # noqa: F811
-    vstate: MCStateReal,
+    vstate: MCStatePsi,
     operator: AbstractOperator,
     use_covariance: Bool,
     chunk_size: None,
@@ -31,7 +31,7 @@ def expect_and_grad_nochunking(  # noqa: F811
 # if no implementation exists for batched, run the code unbatched
 @expect_and_grad.dispatch
 def expect_and_grad_fallback(  # noqa: F811
-    vstate: MCStateReal,
+    vstate: MCStatePsi,
     operator: AbstractOperator,
     use_covariance: Bool,
     chunk_size: Any,
@@ -50,7 +50,7 @@ def expect_and_grad_fallback(  # noqa: F811
 # dispatch for given chunk_size and use_covariance == True
 @expect_and_grad.dispatch
 def expect_and_grad_covariance_chunked(  # noqa: F811
-    vstate: MCStateReal,
+    vstate: MCStatePsi,
     Ô: AbstractOperator,
     use_covariance: TrueT,
     chunk_size: int,

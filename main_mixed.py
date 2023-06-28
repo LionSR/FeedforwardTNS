@@ -125,7 +125,7 @@ n_discard_per_chain_diag = 50 if args.cpu else 5
 
 if args.real:
     print("Using real vqs")
-    vs = nkx.vqs.MCMixedStateReal(
+    vs = nkx.vqs.MCMixedStateRho(
         sampler=sa,
         model=ma,
         sampler_diag=sa_diag,

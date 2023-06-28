@@ -1,4 +1,4 @@
-from .state import MCStateReal
+from .state import MCStatePsi
 
 from . import expect
 from . import expect_grad

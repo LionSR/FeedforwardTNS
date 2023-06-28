@@ -9,14 +9,14 @@ from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netket.utils.types import PyTree, Array
 
-from .state import MCMixedStateReal
+from .state import MCMixedStateRho
 from .state import expect_and_grad_operator, expect_and_forces_operator
 
 
 # Dispatch function for expectation and gradient operator without chunking
 @expect_and_grad_operator.dispatch
 def expect_and_grad_operator_nochunking(
-    vstate: MCMixedStateReal,
+    vstate: MCMixedStateRho,
     Ô: DiscreteOperator,
     chunk_size: None,
     *,

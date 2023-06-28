@@ -5,8 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "NetKetX"
 readme = "README.md"
-version = "0.2.0"
-requires-python = ">=3.7"
+version = "0.3.0"
+requires-python = ">=3.8"
 
 [tool.hatch.build]
 include = ["netketx"]
@@ -14,7 +14,7 @@ include = ["netketx"]
 
 [tool.black]
 line-length = 150
-target-version = ['py37', 'py38', 'py39']
+target-version = ['py38', 'py39', 'py310', 'py311']
 include = '\.(pyi?|ipynb)$'
 exclude = '''
 /(

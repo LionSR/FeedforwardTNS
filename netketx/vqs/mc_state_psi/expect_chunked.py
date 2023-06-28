@@ -23,18 +23,18 @@ from netket.vqs.mc import (
     get_local_kernel_arguments,
 )
 
-from .state import MCStateReal
+from .state import MCStatePsi
 from . import kernels
 
 
 # Dispatches to select what expect-kernel to use
 @dispatch
-def get_local_kernel(vstate: MCStateReal, Ô: Squared, chunk_size: int):  # noqa: F811
+def get_local_kernel(vstate: MCStatePsi, Ô: Squared, chunk_size: int):  # noqa: F811
     return kernels.local_value_squared_kernel_chunked
 
 
 @dispatch
-def get_local_kernel(vstate: MCStateReal, Ô: DiscreteOperator, chunk_size: int):  # noqa: F811
+def get_local_kernel(vstate: MCStatePsi, Ô: DiscreteOperator, chunk_size: int):  # noqa: F811
     return kernels.local_value_kernel_chunked
 
 
@@ -46,20 +46,20 @@ def _local_continuous_kernel(kernel, logpsi, pars, σ, args, *, chunk_size=None)
 
 
 @dispatch
-def get_local_kernel(vstate: MCStateReal, Ô: ContinuousOperator, chunk_size: int):  # noqa: F811
+def get_local_kernel(vstate: MCStatePsi, Ô: ContinuousOperator, chunk_size: int):  # noqa: F811
     return nkjax.HashablePartial(_local_continuous_kernel, Ô._expect_kernel)
 
 
 # If batch_size is None, ignore it and remove it from signature so that we fall back
 # to already implemented methods
 @expect.dispatch
-def expect_nochunking(vstate: MCStateReal, operator: AbstractOperator, chunk_size: None):
+def expect_nochunking(vstate: MCStatePsi, operator: AbstractOperator, chunk_size: None):
     return expect(vstate, operator)
 
 
 # if no implementation exists for batched, fall back to unbatched methods.
 @expect.dispatch
-def expect_fallback(vstate: MCStateReal, operator: AbstractOperator, chunk_size):  # noqa: F811
+def expect_fallback(vstate: MCStatePsi, operator: AbstractOperator, chunk_size):  # noqa: F811
     warnings.warn(
         f"Ignoring chunk_size={chunk_size} for expect_and_grad method with signature "
         f"({type(vstate)}, {type(operator)}) because no implementation supporting "
@@ -70,7 +70,7 @@ def expect_fallback(vstate: MCStateReal, operator: AbstractOperator, chunk_size)
 
 
 @expect.dispatch
-def expect_MCStateReal_operator_chunked(vstate: MCStateReal, Ô: AbstractOperator, chunk_size: int) -> Stats:  # noqa: F811
+def expect_MCStatePsi_operator_chunked(vstate: MCStatePsi, Ô: AbstractOperator, chunk_size: int) -> Stats:  # noqa: F811
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
     local_estimator_fun = get_local_kernel(vstate, Ô, chunk_size)

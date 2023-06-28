@@ -15,13 +15,13 @@ from netket.utils.dispatch import dispatch
 from netket.operator import AbstractOperator
 
 from netketx.vqs import get_local_kernel_arguments, get_local_kernel
-from .state import MCStateReal
+from .state import MCStatePsi
 
 
 # Dispatch function to calculate expectation and forces
 @dispatch
 def expect_and_forces(
-    vstate: MCStateReal,
+    vstate: MCStatePsi,
     Ô: AbstractOperator,
     *,
     mutable: CollectionFilter,

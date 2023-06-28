@@ -19,13 +19,13 @@ from netket.vqs.mc import (
     get_local_kernel,
 )
 
-from .state import MCMixedStateReal
+from .state import MCMixedStateRho
 
 from . import kernels as kernels_mixed
 
 
 @dispatch
-def get_local_kernel_arguments(vstate: MCMixedStateReal, Ô: DiscreteOperator):  # noqa: F811
+def get_local_kernel_arguments(vstate: MCMixedStateRho, Ô: DiscreteOperator):  # noqa: F811
     """
     Get the local kernel arguments for a given state and operator.
     """
@@ -37,7 +37,7 @@ def get_local_kernel_arguments(vstate: MCMixedStateReal, Ô: DiscreteOperator):
 
 
 @dispatch
-def get_local_kernel(vstate: MCMixedStateReal, Ô: DiscreteOperator):  # noqa: F811
+def get_local_kernel(vstate: MCMixedStateRho, Ô: DiscreteOperator):  # noqa: F811
     """
     Get the local kernel for a given state and operator.
     """
@@ -45,7 +45,7 @@ def get_local_kernel(vstate: MCMixedStateReal, Ô: DiscreteOperator):  # noqa: 
 
 
 @dispatch
-def expect(vstate: MCMixedStateReal, Ô: AbstractOperator) -> Stats:  # noqa: F811
+def expect(vstate: MCMixedStateRho, Ô: AbstractOperator) -> Stats:  # noqa: F811
     """
     Standard implementation of expect for an MCState (pure) and a generic operator.
     The dispatch rule is not strictly needed, as everything currently implemented

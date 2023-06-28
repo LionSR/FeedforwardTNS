@@ -12,40 +12,46 @@ from netketx import jax as nkjax_real
 
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
-from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
+from netket.stats import Stats, statistics, mean
+
+from .state import MCMixedStateRho
+from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost_batch
-
-from .state import MCMixedStateReal
-from .state import free_energy_and_grad
 
 
-# Dispatch function for calculating free energy and gradient without chunking
-@free_energy_and_grad.dispatch
-def free_energy_and_grad_nochunking(
-    vstate: MCMixedStateReal,
+# Dispatch method for finite_energy_and_grad function
+@finite_energy_and_grad.dispatch
+def finite_energy_and_grad_chunked(
+    vstate: MCMixedStateRho,
     Ô: DiscreteOperator,
-    beta: Union[float, int],
-    chunk_size: None,
+    Etarget: Union[float, int],
+    lamda: Union[float, int],
+    chunk_size: int,
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Extract samples and diagonal samples from the mixed state
+    # Extract samples and diagonal samples from the state
     σ = vstate.diagonal.samples
     σσp = vstate.samples
 
-    # Get local arguments of σ
+    # Reshape samples if they are not 2-dimensional
+    σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
+    σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
+
+    # Get local arguments of σ from the operator
     args = Ô.get_conn_padded(σ)
 
-    # Compute free energy and gradient
-    Ō, grads, new_model_state = _free_energy_and_grad_nochunking(
-        beta,
-        local_value_and_grad_op_op_cost_batch,
+    # Compute the finite energy, gradients, and new model state
+    Ō, grads, new_model_state = _finite_energy_and_grad_chunked(
+        Etarget,
+        lamda,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
+        chunk_size,
         mutable,
         vstate.parameters,
         vstate.model_state,
@@ -54,20 +60,22 @@ def free_energy_and_grad_nochunking(
         args,
     )
 
-    # Update model state if mutable is not False
+    # Update the model state if mutable is not False
     if mutable is not False:
         vstate.model_state = new_model_state
 
     return Ō, grads
 
 
-# Function to compute free energy and gradient without chunking
-@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
-def _free_energy_and_grad_nochunking(
-    beta: Union[float, int],
+# Function to compute the finite energy and gradients in chunks
+@partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
+def _finite_energy_and_grad_chunked(
+    Etarget: Union[float, int],
+    lamda: Union[float, int],
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
+    chunk_size: int,
     mutable: CollectionFilter,
     parameters: PyTree,
     model_state: PyTree,
@@ -75,18 +83,18 @@ def _free_energy_and_grad_nochunking(
     σ: jnp.ndarray,
     local_value_args: PyTree,
 ) -> Tuple[PyTree, PyTree]:
-    # Define functions for rho and rho_diag
+    # Define functions for rho=<s|rho|s'> and rho_diag=<s|rho|s>
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
-    # Reshape samples
+    # Reshape samples and diagonal samples if they are not 2D
     n_chains = σ.shape[0]
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
     if σσp.ndim >= 3:
         σσp = jax.lax.collapse(σσp, 0, 2)
 
-    # Compute number of samples
+    # Compute the number of samples per rank and total
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]
     n_samples = n_samples_per_rank * mpi.n_nodes
@@ -105,10 +113,17 @@ def _free_energy_and_grad_nochunking(
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
     # Compute local values and gradients of the operator
-    O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
+    local_value_and_grad_vmap = nkjax.vmap_chunked(
+        partial(local_value_and_grad_kernel, rho),
+        in_axes=(None, 0, 0),
+        chunk_size=chunk_size,
+    )
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
 
+    # Normalize the local gradient values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
-    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
+
+    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho
     _, vjp_fun, *new_model_state = nkjax_real.vjp(
@@ -121,9 +136,9 @@ def _free_energy_and_grad_nochunking(
     # Compute average of vjp_fun
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
-    # Combine two parts of the gradients (energy, entropy) together
+    # Combine the gradients from the energy and entropy parts
     grads = tree_map(
-        lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
+        lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,
         der_logs_diag_ave,
         der_logs_ave,

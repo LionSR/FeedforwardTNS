@@ -15,7 +15,7 @@ from netket.utils.dispatch import dispatch
 from netket.sampler import Sampler
 
 from netket.vqs import MCMixedState as MCMixedStateNK
-from netketx.vqs.mc_state_real import MCStateReal
+from netketx.vqs.mc_state_psi import MCStatePsi
 
 
 def apply_diagonal(bare_afun, w, x, *args, **kwargs):
@@ -23,7 +23,7 @@ def apply_diagonal(bare_afun, w, x, *args, **kwargs):
     return bare_afun(w, x, *args, **kwargs)
 
 
-class MCMixedStateReal(MCMixedStateNK):
+class MCMixedStateRho(MCMixedStateNK):
     """A class representing a Monte Carlo mixed state of real parameters."""
 
     def __init__(
@@ -42,7 +42,7 @@ class MCMixedStateReal(MCMixedStateNK):
         variables=None,
         **kwargs,
     ):
-        """Initializes the MCMixedStateReal.
+        """Initializes the MCMixedStateRho.
 
         Args:
             sampler: The sampler.
@@ -96,7 +96,7 @@ class MCMixedStateReal(MCMixedStateNK):
             if kw in kwargs:
                 kwargs.pop(kw)
 
-        self._diagonal = MCStateReal(
+        self._diagonal = MCStatePsi(
             sampler_diag,
             apply_fun=diagonal_apply_fun,
             n_samples=n_samples_diag,
@@ -222,7 +222,7 @@ class MCMixedStateReal(MCMixedStateNK):
 
 
 @dispatch.abstract
-def purity_sample(vstate: MCMixedStateReal, *args, **kwargs):
+def purity_sample(vstate: MCMixedStateRho, *args, **kwargs):
     """Estimates the purity.
 
     Args:
@@ -236,7 +236,7 @@ def purity_sample(vstate: MCMixedStateReal, *args, **kwargs):
 
 
 @dispatch.abstract
-def entropy_sample(vstate: MCMixedStateReal, *args, **kwargs):
+def entropy_sample(vstate: MCMixedStateRho, *args, **kwargs):
     """Estimates the Renyi-2 entropy.
 
     Args:
@@ -251,7 +251,7 @@ def entropy_sample(vstate: MCMixedStateReal, *args, **kwargs):
 
 @dispatch.abstract
 def expect_and_forces_operator(
-    vstate: MCMixedStateReal,
+    vstate: MCMixedStateRho,
     operator: DiscreteOperator,
     *args,
     mutable: CollectionFilter,
@@ -274,7 +274,7 @@ def expect_and_forces_operator(
 
 @dispatch.abstract
 def expect_and_grad_operator(
-    vstate: MCMixedStateReal,
+    vstate: MCMixedStateRho,
     operator: DiscreteOperator,
     *args,
     mutable: CollectionFilter,
@@ -296,7 +296,7 @@ def expect_and_grad_operator(
 
 
 @dispatch.abstract
-def entropy_grad(vstate: MCMixedStateReal, *args, mutable: CollectionFilter, **kwargs):
+def entropy_grad(vstate: MCMixedStateRho, *args, mutable: CollectionFilter, **kwargs):
     """Estimates the gradients of the Renyi-2 entropy.
 
     Args:
@@ -312,7 +312,7 @@ def entropy_grad(vstate: MCMixedStateReal, *args, mutable: CollectionFilter, **k
 
 @dispatch.abstract
 def free_energy_and_grad(
-    vstate: MCMixedStateReal,
+    vstate: MCMixedStateRho,
     operator: DiscreteOperator,
     beta: Union[float, int],
     *args,
@@ -337,7 +337,7 @@ def free_energy_and_grad(
 
 @dispatch.abstract
 def finite_energy_and_grad(
-    vstate: MCMixedStateReal,
+    vstate: MCMixedStateRho,
     operator: DiscreteOperator,
     E: Union[float, int],
     lamda: Union[float, int],

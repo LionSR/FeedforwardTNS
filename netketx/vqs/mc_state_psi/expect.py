@@ -13,6 +13,7 @@ from netket.operator import (
     DiscreteOperator,
     Squared,
     ContinuousOperator,
+    DiscreteJaxOperator,
 )
 
 from netket.vqs.mc import (
@@ -23,11 +24,11 @@ from netket.vqs.mc import (
 
 from . import kernels
 
-from .state import MCStateReal
+from .state import MCStatePsi
 
 
 @dispatch
-def get_local_kernel_arguments(vstate: MCStateReal, Ô: Squared):  # noqa: F811
+def get_local_kernel_arguments(vstate: MCStatePsi, Ô: Squared):  # noqa: F811
     check_hilbert(vstate.hilbert, Ô.hilbert)
 
     σ = vstate.samples
@@ -36,12 +37,12 @@ def get_local_kernel_arguments(vstate: MCStateReal, Ô: Squared):  # noqa: F811
 
 
 @dispatch
-def get_local_kernel(vstate: MCStateReal, Ô: Squared):  # noqa: F811
+def get_local_kernel(vstate: MCStatePsi, Ô: Squared):  # noqa: F811
     return kernels.local_value_squared_kernel
 
 
 @dispatch
-def get_local_kernel_arguments(vstate: MCStateReal, Ô: DiscreteOperator):  # noqa: F811
+def get_local_kernel_arguments(vstate: MCStatePsi, Ô: DiscreteOperator):  # noqa: F811
     check_hilbert(vstate.hilbert, Ô.hilbert)
 
     σ = vstate.samples
@@ -50,12 +51,12 @@ def get_local_kernel_arguments(vstate: MCStateReal, Ô: DiscreteOperator):  # n
 
 
 @dispatch
-def get_local_kernel(vstate: MCStateReal, Ô: DiscreteOperator):  # noqa: F811
+def get_local_kernel(vstate: MCStatePsi, Ô: DiscreteOperator):  # noqa: F811
     return kernels.local_value_kernel
 
 
 @dispatch
-def get_local_kernel_arguments(vstate: MCStateReal, Ô: ContinuousOperator):  # noqa: F811
+def get_local_kernel_arguments(vstate: MCStatePsi, Ô: ContinuousOperator):  # noqa: F811
     check_hilbert(vstate.hilbert, Ô.hilbert)
 
     σ = vstate.samples
@@ -64,7 +65,20 @@ def get_local_kernel_arguments(vstate: MCStateReal, Ô: ContinuousOperator):  #
 
 
 @dispatch
-def get_local_kernel(vstate: MCStateReal, Ô: ContinuousOperator):  # noqa: F811
+def get_local_kernel_arguments(vstate: MCStatePsi, Ô: DiscreteJaxOperator):  # noqa: F811
+    check_hilbert(vstate.hilbert, Ô.hilbert)
+
+    σ = vstate.samples
+    return σ, Ô
+
+
+@dispatch
+def get_local_kernel(vstate: MCStatePsi, Ô: DiscreteJaxOperator):  # noqa: F811
+    return kernels.local_value_kernel_jax
+
+
+@dispatch
+def get_local_kernel(vstate: MCStatePsi, Ô: ContinuousOperator):  # noqa: F811
     # TODO: this should be moved other to dispatch in order to support MCMixedState
     return Ô._expect_kernel
 
@@ -75,7 +89,7 @@ def get_local_kernel(vstate: MCStateReal, Ô: ContinuousOperator):  # noqa: F81
 # but if somebody wants to override behaviour for an existing operator or define
 # a completely arbitrary novel type of operator, this makes it much easier.
 @dispatch
-def expect(vstate: MCStateReal, Ô: AbstractOperator) -> Stats:  # noqa: F811
+def expect(vstate: MCStatePsi, Ô: AbstractOperator) -> Stats:  # noqa: F811
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
     local_estimator_fun = get_local_kernel(vstate, Ô)

@@ -14,13 +14,13 @@ from netket.utils import mpi
 from netket.utils.types import PyTree, Array
 from netket.stats import Stats, statistics, mean
 
-from .state import MCMixedStateReal
+from .state import MCMixedStateRho
 from .state import entropy_grad
 
 
 @entropy_grad.dispatch
 def entropy_grad_nochunking(
-    vstate: MCMixedStateReal,
+    vstate: MCMixedStateRho,
     chunk_size: None,
     *,
     mutable: CollectionFilter = False,

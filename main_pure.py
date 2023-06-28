@@ -111,7 +111,7 @@ n_discard_per_chain = 10 if args.cpu else 2
 # n_discard_per_chain = args.n_samples // 10 if args.cpu else 2
 
 if args.real:
-    vs = nkx.vqs.MCStateReal(
+    vs = nkx.vqs.MCStatePsi(
         sampler=sa,
         model=ma,
         n_samples=args.n_samples,

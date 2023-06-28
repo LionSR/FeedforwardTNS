@@ -1,4 +1,4 @@
-from .state import MCMixedStateReal
+from .state import MCMixedStateRho
 
 
 from . import expect
