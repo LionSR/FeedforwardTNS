@@ -141,12 +141,15 @@ class VMC_Renyi(AbstractVariationalDriver):
         mode = self._mode
         if mode == "beta":
             self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(self._ham, self._multiplier)
+            self._energy_stats = self._loss_stats
         elif mode == "lamda":
             self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._Etarget, self._multiplier)
+            self._energy_stats = self._loss_stats
         elif mode == "entropy":
             self._loss_grad = self.state.entropy_grad()
         elif mode == "energy":
             self._loss_stats, self._loss_grad = self.state.expect_and_grad_operator(self._ham)
+            self._energy_stats = self._loss_stats
 
         if self._monitor_entropy and mode == "entropy":
             self._entropy_stats, _ = self.state.entropy_sample()
@@ -243,3 +246,6 @@ class VMC_Renyi(AbstractVariationalDriver):
         """
         if self._monitor_entropy or self._monitor_free_energy or self._monitor_finite_energy:
             log_dict["Entropy"] = self._entropy_stats
+
+        if self._mode in ["beta", "lamda"]:
+            log_dict["Energy"] = self._energy_stats

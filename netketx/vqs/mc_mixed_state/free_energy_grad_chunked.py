@@ -31,7 +31,7 @@ def free_energy_and_grad_chunked(
     # Get samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-    
+
     # Reshape samples if necessary
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)

@@ -108,6 +108,14 @@ def get_parser_mixed():
         help="Real-to-Real model (True) or Otherwise (False)",
     )
     group.add_argument(
+        "--logmode",
+        required=False,
+        type=lambda x: (str(x).lower() == "true"),
+        default=False,
+        dest="logmode",
+        help="Log model (True) or not (False)",
+    )
+    group.add_argument(
         "--filename",
         required=False,
         type=str,

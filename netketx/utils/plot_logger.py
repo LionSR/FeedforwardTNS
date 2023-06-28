@@ -59,21 +59,19 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
         fig.suptitle(title)
 
     for log, log_name in zip(logs, labels):
-        energy, energy_err = log.data["energy"].Mean.real, log.data["energy"].Sigma
+        energy, energy_err = log.data["Energy"].Mean.real, log.data["Energy"].Sigma
         if N:
             energy, energy_err = energy / N, energy_err / N
 
         plot_data = [
             (log.data["FreeEnergy"].iters, log.data["FreeEnergy"]["value"], None),
-            # (log.data["FreeEnergy(Beta)"].iters, log.data["FreeEnergy(Beta)"]["value"], None),
-            (log.data["energy"].iters, energy, energy_err),
+            (log.data["Energy"].iters, energy, energy_err),
             (log.data["Entropy"].iters, log.data["Entropy"].Mean.real, log.data["Entropy"].Sigma),
         ]
 
         for i, (x, y, yerr) in enumerate(plot_data):
             axs[i].errorbar(x, y, yerr=yerr, label=log_name)
 
-    # for i, label in enumerate(["FreeEnergy(Beta)", "Energy", "Entropy"]):
     for i, label in enumerate(["FreeEnergy", "Energy", "Entropy"]):
         ax = axs[i]
         ax.set_xlabel("Iterations")
@@ -83,7 +81,7 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
     if Egs:
         if N:
             Egs /= N
-        axs[1].axhline(y=Egs, xmin=0, xmax=log.data["energy"].iters[-1], linewidth=2, color="k", label="GS")
+        axs[1].axhline(y=Egs, xmin=0, xmax=log.data["Energy"].iters[-1], linewidth=2, color="k", label="GS")
     if ylim:
         ax.set_ylim(ylim)
 

@@ -121,6 +121,11 @@ class SnakeSBSPeriodic(nn.Module):
 
 
 class SBSDiag(nn.Module):
+    """
+    The SBSDiag class represents a String Bond State (SBS) model with diagonal tensors.
+    It uses multiple strings and diagonal MPDO tensors to compute the state.
+    """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1
@@ -154,12 +159,14 @@ class SBSDiag(nn.Module):
                 axis=-1,
             )
 
-        # log_mode=False not yet implemented
-        y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
-        y = y.astype(self.param_dtype_cplx)
-        log_y = jnp.log(y)
-        log_ψ = jnp.sum(log_y, axis=-1)
-        return log_ψ
+        out = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
+        if self.log_mode:
+            out = out.astype(self.param_dtype_cplx)
+            log_ψ = jnp.sum(jnp.log(out), axis=-1)
+            return log_ψ
+        else:
+            ψ = jnp.prod(out, axis=-1)
+            return ψ
 
 
 class SBSDiag_optimal(nn.Module):
@@ -196,8 +203,11 @@ class SBSDiag_optimal(nn.Module):
                 axis=-1,
             )
 
-        # log_mode=False not yet implemented
-        y = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
-        y = y.astype(self.param_dtype_cplx)
-        log_ψ = jnp.sum(jnp.log(y), axis=-1)
-        return log_ψ
+        out = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
+        if self.log_mode:
+            out = out.astype(self.param_dtype_cplx)
+            log_ψ = jnp.sum(jnp.log(out), axis=-1)
+            return log_ψ
+        else:
+            ψ = jnp.prod(out, axis=-1)
+            return ψ

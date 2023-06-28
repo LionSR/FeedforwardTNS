@@ -56,12 +56,16 @@ class SnakeSBDOOpen(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
 
-        # use vmap?
-        log_ρ = 0.0
-        for mpdo, ordering in zip(self.mpdo_list, self.orderings):
-            log_ρ += mpdo(x[:, ordering])
-
-        return log_ρ
+        if self.log_mode:
+            log_ρ = 0.0
+            for mpdo, ordering in zip(self.mpdo_list, self.orderings):
+                log_ρ += mpdo(x[:, ordering])
+            return log_ρ
+        else:
+            ρ = 1.0
+            for mpdo, ordering in zip(self.mpdo_list, self.orderings):
+                ρ *= mpdo(x[:, ordering])
+            return ρ
 
 
 class SnakeSBDOPeriodic(nn.Module):
@@ -111,9 +115,9 @@ class SnakeSBDOPeriodic(nn.Module):
                 log_ρ += mpdo(x[:, ordering])
             return log_ρ
         else:
-            ρ = 0.0
+            ρ = 1.0
             for mpdo, ordering in zip(self.mpdo_list, self.orderings):
-                ρ += mpdo(x[:, ordering])
+                ρ *= mpdo(x[:, ordering])
             return ρ
 
 

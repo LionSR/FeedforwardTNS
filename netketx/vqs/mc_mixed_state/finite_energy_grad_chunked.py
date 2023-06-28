@@ -36,7 +36,7 @@ def finite_energy_and_grad_chunked(
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
     if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp.shape[-1]))    
+        σσp = σσp.reshape((-1, σσp.shape[-1]))
 
     args = Ô.get_conn_padded(σ)
 
