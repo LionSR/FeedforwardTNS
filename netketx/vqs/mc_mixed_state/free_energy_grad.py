@@ -13,7 +13,6 @@ from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
-from .kernels import local_values_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
 
 from .state import free_energy_and_grad
@@ -32,14 +31,6 @@ def free_energy_and_grad_nochunking(
     # Extract samples from the state
     σσp = vstate.samples
     σ = vstate.diagonal.samples
-
-    # Reshape samples to 2D if they are not
-    # σσp_shape = σσp.shape
-    # if jnp.ndim(σσp) != 2:
-    #     σσp = σσp.reshape((-1, σσp_shape[-1]))
-    # n_chains = σ.shape[0]
-    # if σ.ndim >= 3:
-    #     σ = jax.lax.collapse(σ, 0, 2)
 
     args = Ô.get_conn_padded(σ)
 

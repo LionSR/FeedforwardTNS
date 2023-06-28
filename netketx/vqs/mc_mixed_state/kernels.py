@@ -7,6 +7,7 @@ import jax.numpy as jnp
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
 
+
 def batch_discrete_op_op_kernel(kernel):
     """
     Batch a kernel that only works with 1 sample so that it works with a
@@ -30,6 +31,7 @@ def batch_discrete_op_op_kernel(kernel):
 
     return vmapped_kernel
 
+
 @batch_discrete_op_op_kernel
 def local_value_and_grad_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, log_ρσ_σ: Array, args: PyTree):
     """
@@ -51,7 +53,9 @@ def local_value_and_grad_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, l
     O_loc = jnp.sum(O_locs)
     return O_loc, der_loc_vals
 
+
 # local_values
+
 
 def local_values_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
