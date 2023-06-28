@@ -13,7 +13,7 @@ from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
-from .kernels import local_value_and_grad_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost_batch
 
 from .state import finite_energy_and_grad
 
@@ -39,7 +39,7 @@ def finite_energy_and_grad_nochunking(
     Ō, grads, new_model_state = _finite_energy_and_grad_nochunking(
         Etarget,
         lamda,
-        local_value_and_grad_op_op_cost,
+        local_value_and_grad_op_op_cost_batch,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,

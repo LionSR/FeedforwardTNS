@@ -3,7 +3,10 @@ from typing import Callable, Tuple
 
 import jax
 from jax import numpy as jnp
+from jax import tree_map
+
 from flax.core.scope import CollectionFilter
+
 from netket.stats import Stats, statistics
 from netket.utils import mpi
 from netket.utils.types import PyTree
@@ -16,6 +19,7 @@ from .state import MCMixedState
 from .state import expect_and_forces_operator
 
 from .kernels import local_values_op_op_cost_chunked
+from .kernels import local_value_and_grad_op_op_cost
 
 
 # Dispatch function for the expect_and_forces_operator
@@ -39,7 +43,7 @@ def expect_and_forces_operator_chunked(
 
     # Calculate expectation value and gradient
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
-        local_values_op_op_cost_chunked,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -57,10 +61,10 @@ def expect_and_forces_operator_chunked(
     return Ō, Ō_grad
 
 
-# Function to calculate expectation value and gradient for chunked dataset
+# Define a function to compute the expectation value and its gradient in chunks
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
 def _forces_expect_hermitian_chunked(
-    local_values_kernel_chunked: Callable,
+    local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -79,57 +83,32 @@ def _forces_expect_hermitian_chunked(
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
 
-    σp, mel = local_value_args
+    n_samples_diag_per_rank = σ.shape[0]
+    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    n_samples_per_rank = σ.shape[0]
-    n_samples_diag = σ.shape[0] * mpi.n_nodes
+    # Compute the vjp of the diagonal of the density matrix
+    is_mutable = mutable is not False
+    log_ρσ_σ, vjp_fun_diag, *new_model_state = nkjax.vjp(
+        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
+        parameters,
+        conjugate=True,
+        has_aux=is_mutable,
+    )
+    new_model_state = new_model_state[0] if is_mutable else None
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
-    # Calculate local values for chunked dataset
-    O_locs = local_values_kernel_chunked(
-        model_apply_fun,
-        {"params": parameters, **model_state},
-        σ,
-        local_value_args,
+    # Compute local values and gradients of the operator in chunks
+    local_value_and_grad_vmap = nkjax.vmap_chunked(
+        partial(local_value_and_grad_kernel, logrho),
+        in_axes=(None, 0, 0, 0),
         chunk_size=chunk_size,
     )
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, log_ρσ_σ, local_value_args)
 
-    # Calculate expectation value
-    O_loc = jnp.sum(O_locs, axis=1)
+    # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
-    O_locs = O_locs.reshape(-1)
-
-    # Compute vjp of logrho
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))
-
-    if mutable is False:
-        # Compute vjp for chunked dataset
-        vjp_fun_chunked = nkjax.vjp_chunked(
-            logrho,
-            parameters,
-            σ_σp,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
-
-        vjp_fun_diag_chunked = nkjax.vjp_chunked(
-            logrho_diag,
-            parameters,
-            σ,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
-        new_model_state = None
-    else:
-        raise NotImplementedError
-
-    # Calculate gradient of expectation value
-    der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_per_rank) / n_samples_diag)[0]
+    # Normalize gradient values
+    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 

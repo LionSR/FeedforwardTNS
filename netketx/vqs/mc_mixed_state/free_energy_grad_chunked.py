@@ -13,7 +13,7 @@ from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
-from .kernels import local_values_op_op_cost_chunked
+from .kernels import local_value_and_grad_op_op_cost
 
 from .state import free_energy_and_grad
 
@@ -28,16 +28,15 @@ def free_energy_and_grad_chunked(
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
-    # Prepare the samples
-    σσp = vstate.samples
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
-
+    # Get samples
     σ = vstate.diagonal.samples
-    n_chains = σ.shape[0]
+    σσp = vstate.samples
+    
+    # Reshape samples if necessary
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
+    if jnp.ndim(σσp) != 2:
+        σσp = σσp.reshape((-1, σσp.shape[-1]))
 
     # Get the connection arguments
     args = Ô.get_conn_padded(σ)
@@ -45,7 +44,7 @@ def free_energy_and_grad_chunked(
     # Calculate the free energy and gradient
     Ō, grads, new_model_state = _free_energy_and_grad_chunked(
         beta,
-        local_values_op_op_cost_chunked,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,
@@ -68,7 +67,7 @@ def free_energy_and_grad_chunked(
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _free_energy_and_grad_chunked(
     beta: Union[float, int],
-    local_values_kernel_chunked: Callable,
+    local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     chunk_size: int,
@@ -83,13 +82,12 @@ def _free_energy_and_grad_chunked(
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
-    # Prepare the samples
+    # Get samples
     n_chains = σ.shape[0]
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
-    σσp_shape = σσp.shape
-    if jnp.ndim(σσp) != 2:
-        σσp = σσp.reshape((-1, σσp_shape[-1]))
+    if σσp.ndim >= 3:
+        σσp = jax.lax.collapse(σσp, 0, 2)
 
     # Calculate the number of samples
     n_samples_per_rank = σσp.shape[0]
@@ -97,50 +95,34 @@ def _free_energy_and_grad_chunked(
     n_samples = n_samples_per_rank * mpi.n_nodes
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # Get the local values
-    σp, mel = local_value_args
-
-    # Calculate the local values with the kernel
-    O_locs = local_values_kernel_chunked(
-        logrho,
+    # Compute the vjp of rho_diag
+    is_mutable = mutable is not False
+    log_ρσ_σ, vjp_fun_diag, *new_model_state = nkjax.vjp(
+        lambda w: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
-        σ,
-        local_value_args,
+        conjugate=True,
+        has_aux=is_mutable,
+    )
+    new_model_state = new_model_state[0] if is_mutable else None
+    # Compute average of vjp_fun_diag
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+
+    # Compute local values and gradients of the operator
+    local_value_and_grad_vmap = nkjax.vmap_chunked(
+        partial(local_value_and_grad_kernel, logrho),
+        in_axes=(None, 0, 0, 0),
         chunk_size=chunk_size,
     )
+    O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, log_ρσ_σ, local_value_args)
 
-    # Calculate the local energy and reshape the local values
-    O_loc = jnp.sum(O_locs, axis=1)
+    # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
-    O_locs = O_locs.reshape(-1)
-
-    # Prepare the samples for the vjp calculation
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))
+    # Normalize gradient values
+    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp
     if mutable is False:
         # Define the vjp functions for chunked data
-        vjp_fun_chunked = nkjax.vjp_chunked(
-            logrho,
-            parameters,
-            σ_σp,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
-
-        vjp_fun_diag_chunked = nkjax.vjp_chunked(
-            logrho_diag,
-            parameters,
-            σ,
-            conjugate=True,
-            chunk_size=chunk_size,
-            chunk_argnums=1,
-            nondiff_argnums=1,
-        )
-
         vjp_fun_chunked_σσp = nkjax.vjp_chunked(
             logrho,
             parameters,
@@ -155,8 +137,6 @@ def _free_energy_and_grad_chunked(
         raise NotImplementedError
 
     # Calculate the gradients
-    der_loc_vals = vjp_fun_chunked(O_locs / n_samples_diag)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank) / n_samples_diag)[0]
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
     # Combine the gradients

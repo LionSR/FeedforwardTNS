@@ -13,7 +13,7 @@ from netket import jax as nkjax
 from netket.stats import Stats, statistics, mean
 from netket.utils.types import PyTree
 
-from .kernels import local_value_and_grad_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost_batch
 
 from .state import free_energy_and_grad
 
@@ -37,7 +37,7 @@ def free_energy_and_grad_nochunking(
     # Compute the free energy, gradients and new model state
     Ō, grads, new_model_state = _free_energy_and_grad_nochunking(
         beta,
-        local_value_and_grad_op_op_cost,
+        local_value_and_grad_op_op_cost_batch,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -97,37 +97,9 @@ def _free_energy_and_grad_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
-    # σp, mel = local_value_args
-
-    # Define a function to compute local values using vmap
-    # local_values_vmap = jax.vmap(
-    #     partial(local_values_kernel, logrho),
-    #     in_axes=(None, 0, 0),
-    #     out_axes=0,
-    # )
-
-    # Compute the local values of the operator
-    # O_locs = local_values_vmap(parameters, σ, local_value_args)
-    # O_loc = jnp.sum(O_locs, axis=1)
-
     O_loc, der_loc_vals = local_value_and_grad_kernel(logrho, parameters, σ, log_ρσ_σ, local_value_args)
     Ō = statistics(O_loc.reshape((n_chains, -1)))
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
-
-    # Compute the vjp of logrho
-    # σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    # O_locs = O_locs.reshape(-1)
-    # σ_σp = σ_σp.reshape((-1, σ_σp.shape[-1]))
-
-    # Compute the vjp with support for mutable state
-    # _, vjp_fun, *new_model_state = nkjax.vjp(
-    #     lambda w: model_apply_fun({"params": w, **model_state}, σ_σp, mutable=mutable),
-    #     parameters,
-    #     conjugate=True,
-    #     has_aux=is_mutable,
-    # )
-    # new_model_state = new_model_state[0] if is_mutable else None
-    # der_loc_vals = vjp_fun(O_locs / n_samples_diag)[0]
 
     # Compute the first part of the entropy gradient
     _, vjp_fun, *new_model_state = nkjax.vjp(

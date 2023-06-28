@@ -18,7 +18,6 @@ from netket.operator import DiscreteOperator
 from .state import MCMixedStateReal
 from .state import expect_and_forces_operator
 
-from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
 
 

@@ -18,7 +18,7 @@ from netket.operator import (
 from netket.vqs import MCMixedState
 
 from .kernels import local_values_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost
+from .kernels import local_value_and_grad_op_op_cost_batch
 
 from .state import expect_and_forces_operator
 
@@ -38,7 +38,7 @@ def expect_and_forces_operator_nochunking(  # noqa: F811
 
     # Compute expectation values and gradients
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
-        local_value_and_grad_op_op_cost,
+        local_value_and_grad_op_op_cost_batch,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
