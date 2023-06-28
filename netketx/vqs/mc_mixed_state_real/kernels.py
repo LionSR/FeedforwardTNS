@@ -11,7 +11,7 @@ import netketx.jax as nkjax_real
 from netket.vqs.mc.kernels import batch_discrete_kernel
 
 
-def batch_discrete_σ_σp_kernel(kernel):
+def batch_discrete_op_op_kernel(kernel):
     """
     Batch a kernel that only works with 1 sample so that it works with a
     batch of samples.
@@ -96,7 +96,7 @@ def local_value_and_grad_op_op_cost(rho: Callable, pars: PyTree, σ: Array, ρσ
     return O_loc, der_loc_vals
 
 
-@batch_discrete_σ_σp_kernel
+@batch_discrete_op_op_kernel
 def local_value_and_grad_op_op_cost_batch(rho: Callable, pars: PyTree, σ: Array, ρσ_σ: Array, args: PyTree):
     """
     Compute the local gradient value for MCMixedState and generic operators.

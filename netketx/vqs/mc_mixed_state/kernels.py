@@ -7,6 +7,51 @@ import jax.numpy as jnp
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
 
+def batch_discrete_op_op_kernel(kernel):
+    """
+    Batch a kernel that only works with 1 sample so that it works with a
+    batch of samples.
+
+    Works only for discrete-kernels who take two args as inputs
+    """
+
+    def vmapped_kernel(logpsi, pars, σ, ρσ_σ, args):
+        """
+        local_value kernel for MCState and generic operators
+        """
+        σp, mels = args
+
+        if jnp.ndim(σp) != 3:
+            σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
+            mels = mels.reshape(σp.shape[:-1])
+
+        vkernel = jax.vmap(kernel, in_axes=(None, None, 0, 0, (0, 0)), out_axes=0)
+        return vkernel(logpsi, pars, σ, ρσ_σ, (σp, mels))
+
+    return vmapped_kernel
+
+@batch_discrete_op_op_kernel
+def local_value_and_grad_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, log_ρσ_σ: Array, args: PyTree):
+    """
+    Compute the local gradient value for MCMixedState and generic operators.
+    """
+    σp, mel = args
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
+
+    log_ρσ_σp, vjp_fun, *new_model_state = nkjax.vjp(
+        logrho,
+        pars,
+        σ_σp,
+        conjugate=True,
+        has_aux=False,
+    )
+    O_locs = mel * jnp.exp(log_ρσ_σp - log_ρσ_σ)
+
+    der_loc_vals = vjp_fun(O_locs)[0]
+    O_loc = jnp.sum(O_locs)
+    return O_loc, der_loc_vals
+
+# local_values
 
 def local_values_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """

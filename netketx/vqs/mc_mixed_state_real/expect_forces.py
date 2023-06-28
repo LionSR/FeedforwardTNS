@@ -94,13 +94,6 @@ def _forces_expect_hermitian_nochunking(
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
     # Compute local values and gradients of the operator
-    # local_value_and_grad_vmap = jax.vmap(
-    #     partial(local_value_and_grad_kernel, rho),
-    #     in_axes=(None, 0, 0, 0),
-    #     out_axes=0,
-    # )
-    # O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
-
     O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
 
     # Compute the statistics of the local values

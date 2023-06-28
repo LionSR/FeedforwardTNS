@@ -79,7 +79,7 @@ def _free_energy_and_grad_nochunking(
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
-    # Reshape samples if they are not 2-dimensional
+    # Reshape samples
     n_chains = σ.shape[0]
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
@@ -105,13 +105,6 @@ def _free_energy_and_grad_nochunking(
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
     # Compute local values and gradients of the operator
-    # local_value_and_grad_vmap = jax.vmap(
-    #     partial(local_value_and_grad_kernel, rho),
-    #     in_axes=(None, 0, 0, 0),
-    #     out_axes=0,
-    # )
-    # O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
-
     O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
 
     Ō = statistics(O_loc.reshape((n_chains, -1)))
