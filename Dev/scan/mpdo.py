@@ -18,7 +18,7 @@ from nested_checkpoint_scan import nested_checkpoint_scan
 
 
 class MPDOOpen(nn.Module):
-# class MPDOOpen(eqx.Module):
+    # class MPDOOpen(eqx.Module):
     r"""
     A Matrix Product Density Operator (MPDO) with open boundary conditions for a quantum mixed state of discrete
     degrees of freedom, wrapped as a Jax machine.
@@ -77,7 +77,7 @@ class MPDOOpen(nn.Module):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
-        
+
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
@@ -86,7 +86,7 @@ class MPDOOpen(nn.Module):
             return edge, None
 
         # edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
-        edge, _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), nested_lengths=[2,2,2,2,2,2,2])
+        edge, _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), nested_lengths=[2, 2, 2, 2, 2, 2, 2])
 
         ρ = jnp.einsum("ij,ij->", edge, right_edge)
         return ρ

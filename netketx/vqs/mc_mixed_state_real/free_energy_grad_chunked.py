@@ -20,7 +20,6 @@ from .state import free_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost2
 
 
 # Dispatch method for free_energy_and_grad function
@@ -40,14 +39,14 @@ def free_energy_and_grad_chunked(
     # Reshape samples if necessary
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
-    
+
     # Extract local arguments of σ
     args = Ô.get_conn_padded(σ)
 
     # Compute free energy, gradients, and new model state
     Ō, grads, new_model_state = _free_energy_and_grad_chunked(
         beta,
-        local_value_and_grad_op_op_cost2,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,

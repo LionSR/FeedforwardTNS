@@ -83,15 +83,16 @@ def _expect_chunking(
     σ: jnp.ndarray,
     args: PyTree,
 ) -> Stats:
-    
     n_chains = σ.shape[0]
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
 
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 
-    def log_pdf(w, σ):
-        return machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
+    # def log_pdf(w, σ):
+    # return machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
+
+    log_pdf = lambda w, σ: machine_pow * jnp.log(jnp.abs(rho(w, σ)))
 
     _, Ō_stats = nkjax.expect(
         log_pdf,

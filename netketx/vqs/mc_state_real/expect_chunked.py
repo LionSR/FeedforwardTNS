@@ -108,7 +108,7 @@ def _expect_chunking(
 
     # def log_pdf(w, σ):
     #     return machine_pow * model_apply_fun({"params": w, **model_state}, σ).real
-    
+
     log_pdf = lambda w, σ: machine_pow * jnp.log(jnp.abs(model_apply_fun({"params": w, **model_state}, σ)))
 
     _, Ō_stats = nkjax.expect(

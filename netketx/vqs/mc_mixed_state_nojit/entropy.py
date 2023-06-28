@@ -46,6 +46,7 @@ def entropy_sample(vstate):
 
 ### legacy implementations
 
+
 # might not work after netket#1502
 def entropy_sample_cross0(vstate):
     f = lambda x, y: gamma(vstate, x, y)
@@ -68,6 +69,7 @@ def entropy_sample_cross0(vstate):
 
     return entropy_stats, purity_stats
 
+
 # might not work after netket#1502
 def entropy_sample_cross(vstate, n_samples_diag=1024):
     f = lambda x, y: gamma(vstate, x, y)
@@ -89,6 +91,7 @@ def entropy_sample_cross(vstate, n_samples_diag=1024):
     )
 
     return entropy_stats, purity_stats
+
 
 # might not work after netket#1502
 def entropy_sample_cross1(vstate, n_samples_diag=1024):

@@ -20,7 +20,6 @@ from .state import expect_and_forces_operator
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost2
 
 
 # Register a new method for the expect_and_forces_operator function
@@ -35,16 +34,16 @@ def expect_and_forces_operator_chunked(
 ) -> Tuple[Stats, PyTree]:
     # Extract samples and diagonal samples from the state
     σ = vstate.diagonal.samples
-    
+
     # Reshape samples if they are not 2-dimensional
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
-    
+
     # Get the local arguments of σ
     args = Ô.get_conn_padded(σ)
 
     # Compute the expectation value and its gradient
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunked(
-        local_value_and_grad_op_op_cost2,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,

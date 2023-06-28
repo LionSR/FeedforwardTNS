@@ -20,7 +20,6 @@ from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost2
 
 
 # Dispatch method for finite_energy_and_grad function
@@ -37,11 +36,11 @@ def finite_energy_and_grad_chunked(
     # Extract samples and diagonal samples from the state
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-    
+
     # Reshape samples if they are not 2-dimensional
     σ = σ.reshape((-1, σ.shape[-1])) if jnp.ndim(σ) != 2 else σ
     σσp = σσp.reshape((-1, σσp.shape[-1])) if jnp.ndim(σσp) != 2 else σσp
-    
+
     # Get local arguments of σ from the operator
     args = Ô.get_conn_padded(σ)
 
@@ -49,7 +48,7 @@ def finite_energy_and_grad_chunked(
     Ō, grads, new_model_state = _finite_energy_and_grad_chunked(
         Etarget,
         lamda,
-        local_value_and_grad_op_op_cost2,
+        local_value_and_grad_op_op_cost,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         chunk_size,

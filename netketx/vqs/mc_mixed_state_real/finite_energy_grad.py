@@ -20,8 +20,7 @@ from .state import finite_energy_and_grad
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost2
-from .kernels import local_value_and_grad_op_op_cost2_batch
+from .kernels import local_value_and_grad_op_op_cost_batch
 
 
 # Dispatch function for calculating finite energy and gradient without chunking
@@ -38,7 +37,7 @@ def finite_energy_and_grad_nochunking(
     # Extract samples and diagonal samples from the mixed state
     σ = vstate.diagonal.samples
     σσp = vstate.samples
-    
+
     # Get local arguments of σ using the discrete operator
     args = Ô.get_conn_padded(σ)
 
@@ -46,7 +45,7 @@ def finite_energy_and_grad_nochunking(
     Ō, grads, new_model_state = _finite_energy_and_grad_nochunking(
         Etarget,
         lamda,
-        local_value_and_grad_op_op_cost2_batch,
+        local_value_and_grad_op_op_cost_batch,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -115,13 +114,7 @@ def _finite_energy_and_grad_nochunking(
     # )
     # O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
 
-    O_loc, der_loc_vals = local_value_and_grad_kernel(
-        rho, 
-        parameters, 
-        σ,
-        ρσ_σ, 
-        local_value_args
-    )
+    O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
 
     Ō = statistics(O_loc.reshape((n_chains, -1)))
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)

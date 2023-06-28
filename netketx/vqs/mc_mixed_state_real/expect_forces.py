@@ -20,8 +20,7 @@ from .state import expect_and_forces_operator
 
 from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost2
-from .kernels import local_value_and_grad_op_op_cost2_batch
+from .kernels import local_value_and_grad_op_op_cost_batch
 
 
 # Register a new method for the expect_and_forces_operator function
@@ -41,7 +40,7 @@ def expect_and_forces_operator_nochunking(
 
     # Compute the expectation value and its gradient without chunking
     Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
-        local_value_and_grad_op_op_cost2_batch,
+        local_value_and_grad_op_op_cost_batch,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -102,13 +101,7 @@ def _forces_expect_hermitian_nochunking(
     # )
     # O_loc, der_loc_vals = local_value_and_grad_vmap(parameters, σ, ρσ_σ, local_value_args)
 
-    O_loc, der_loc_vals = local_value_and_grad_kernel(
-        rho, 
-        parameters, 
-        σ,
-        ρσ_σ, 
-        local_value_args
-    )
+    O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
 
     # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
