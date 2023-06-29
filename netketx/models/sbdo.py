@@ -77,27 +77,27 @@ class Lines2DSBDO(nn.Module):
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
-        # print("x.shape: ", x.shape)
         x_shape = x.shape
-        x = x.reshape(x_shape[0], 2, self._L, self._L)
-        # print("x.shape: ", x.shape)
+        xr, xc = jnp.split(x, 2, axis=1)
+        xr = xr.reshape(x_shape[0], self._L, self._L)
+        xc = xc.reshape(x_shape[0], self._L, self._L)
 
         if self.log_mode:
             log_ρ = 0.0
             for mpdo, idx in zip(self.horizontal_mpdo_list, range(self._L)):
-                x_idx = jnp.hstack((x[:, 0, :, idx], x[:, 1, :, idx]))
+                x_idx = jnp.hstack((xr[:, :, idx], xc[:, :, idx]))
                 log_ρ += mpdo(x_idx)
             for mpdo, idx in zip(self.vertical_mpdo_list, range(self._L)):
-                x_idx = jnp.hstack((x[:, 0, idx, :], x[:, 1, idx, :]))
+                x_idx = jnp.hstack((xr[:, idx, :], xc[:, idx, :]))
                 log_ρ += mpdo(x_idx)
             return log_ρ
         else:
             ρ = 1.0
             for mpdo, idx in zip(self.horizontal_mpdo_list, range(self._L)):
-                x_idx = jnp.hstack((x[:, 0, :, idx], x[:, 1, :, idx]))
+                x_idx = jnp.hstack((xr[:, :, idx], xc[:, :, idx]))
                 ρ *= mpdo(x_idx)
             for mpdo, idx in zip(self.vertical_mpdo_list, range(self._L)):
-                x_idx = jnp.hstack((x[:, 0, idx, :], x[:, 1, idx, :]))
+                x_idx = jnp.hstack((xr[:, idx, :], xc[:, idx, :]))
                 ρ *= mpdo(x_idx)
             return ρ
     
