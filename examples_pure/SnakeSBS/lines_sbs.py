@@ -1,13 +1,17 @@
 from typing import Union, Any
+
 from flax import linen as nn
 
+import jax
 import jax.numpy as jnp
-
 from jax import vmap
 from jax.nn.initializers import normal, constant
+
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.jax import dtype_complex
+
+import math
 
 
 class Lines2DSBSOpen(nn.Module):
@@ -26,6 +30,8 @@ class Lines2DSBSOpen(nn.Module):
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wave-function."""
 
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
@@ -51,8 +57,8 @@ class Lines2DSBSOpen(nn.Module):
         qn_x = qn_x.reshape(x_shape[0], self._L, self._L)
 
         log_ψ = 0.0
-        log_ψ += jax.vmap(self.trace_LinesSBS_horizontal)(qn_x)
-        log_ψ += jax.vmap(self.trace_LinesSBS_vertical)(qn_x)  # Transpose qn_x for vertical direction
+        log_ψ += vmap(self.trace_LinesSBS_horizontal)(qn_x)
+        log_ψ += vmap(self.trace_LinesSBS_vertical)(qn_x)  # Transpose qn_x for vertical direction
         return log_ψ
 
     def trace_LinesSBS_horizontal(self, qn):
@@ -61,8 +67,8 @@ class Lines2DSBSOpen(nn.Module):
 
         qn_left_horizontal = qn[:, 0]
         qn_right_horizontal = qn[:, -1]
-        left_edge_horizontal = jax.vmap(select_edge)(self.left_tensors_horizontal, qn_left_horizontal)
-        right_edge_horizontal = jax.vmap(select_edge)(self.right_tensors_horizontal, qn_right_horizontal)
+        left_edge_horizontal = vmap(select_edge)(self.left_tensors_horizontal, qn_left_horizontal)
+        right_edge_horizontal = vmap(select_edge)(self.right_tensors_horizontal, qn_right_horizontal)
 
         def select_middle(edge, qn):
             return edge[:, :, qn]
@@ -71,7 +77,7 @@ class Lines2DSBSOpen(nn.Module):
             tensor, qn = pair
             # tensor shape: (L,D,D,d)
             # qn shape: (L)
-            selected_tensor = jax.vmap(select_middle)(self.tensor, qn)
+            selected_tensor = vmap(select_middle)(self.tensor, qn)
             # selected tenosor shape: (L,D,D)
             # edge shape: (L,D,D)
             edge = jnp.einsum("ijk,ikl->ijl", edge, selected_tensor)
@@ -89,14 +95,14 @@ class Lines2DSBSOpen(nn.Module):
 
         qn_left_vertical = qn[:, 0]
         qn_right_vertical = qn[:, -1]
-        left_edge_vertical = jax.vmap(select_edge)(self.left_tensors_vertical, qn_left_vertical)
-        right_edge_vertical = jax.vmap(select_edge)(self.right_tensors_vertical, qn_right_vertical)
+        left_edge_vertical = vmap(select_edge)(self.left_tensors_vertical, qn_left_vertical)
+        right_edge_vertical = vmap(select_edge)(self.right_tensors_vertical, qn_right_vertical)
 
         def scan_func(edge, pair):
             tensor, qn = pair
             # tensor shape: (L,D,D,d)
             # qn shape: (L)
-            selected_tensor = jax.vmap(select_middle)(self.tensor, qn)
+            selected_tensor = vmap(select_middle)(self.tensor, qn)
             # selected tenosor shape: (L,D,D)
             # edge shape: (L,D,D)
             edge = jnp.einsum("ijk,ikl->ijl", edge, selected_tensor)
