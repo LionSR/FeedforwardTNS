@@ -20,13 +20,14 @@ class MPSPeriodic(nn.Module):
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
-
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
-    diag: bool = False
-    """Whether or not to use diagonal matrices in the MPS tensors."""
+    local_size: int = 2
+    """Size of the local degrees of freedom"""
+    L: Optional[int] = None
+    """Number of sites in the MPS chain (which can be used to re-define the length)."""
     symperiod: Optional[bool] = None
     """
     Periodicity in the chain of MPS tensors.
@@ -45,6 +46,8 @@ class MPSPeriodic(nn.Module):
 
     def setup(self):
         L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        if self.L is not None:
+            L = self.L
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -103,11 +106,14 @@ class MPSOpen(nn.Module):
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
-
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
+    local_size: int = 2
+    """Size of the local degrees of freedom"""
+    L: Optional[int] = None
+    """Number of sites in the MPS chain (which can be used to re-define the length)."""
     unroll: int = 1
     """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -119,6 +125,8 @@ class MPSOpen(nn.Module):
 
     def setup(self):
         L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        if self.L is not None:
+            L = self.L
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -165,6 +173,7 @@ class MPSOpen(nn.Module):
         return psi
 
 
+# this can be a SBS?
 class MPSDiag(nn.Module):
     r"""
     A diagonal Matrix Product State (MPS) for a quantum state of discrete
@@ -174,7 +183,6 @@ class MPSDiag(nn.Module):
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
-
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -187,7 +195,7 @@ class MPSDiag(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        L, d, D = self.L, self.local_size, self.bond_dim
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -238,7 +246,7 @@ class MPSOpen_last(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        L, d, D = self.L, self.local_size, self.bond_dim
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 

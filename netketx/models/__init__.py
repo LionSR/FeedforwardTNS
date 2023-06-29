@@ -12,7 +12,8 @@ from .mpdo import (
 from .mpdo_suboptimal import MPDOPeriodic_suboptimal, MPDOOpen_suboptimal
 from .mpdo_netket import MPDOPeriodicNK, MPDODiagNK
 
-from .sbs import SnakeSBSOpen, SnakeSBSPeriodic
+# from .sbs import SnakeSBSOpen, SnakeSBSPeriodic
+from .sbs import SnakeSBS
 from .sbdo import SnakeSBDOOpen, SnakeSBDOPeriodic
 
 from .sbs import SBSDiag, SBSDiag_optimal

@@ -317,9 +317,9 @@ def get_model_pure(hi, args):
         ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mps, param_dtype=args.dtype, logmode=args.logmode)
         ma_name = f"{args.model}bd{args.bond_dim_mps}"
     elif args.model == "SnakeSBS":
-        model_class = nkx.models.SnakeSBSPeriodic if args.pbc else nkx.models.SnakeSBSOpen
+        model_class = nkx.models.SnakeSBS
         ma = model_class(
-            hilbert=hi, bond_dim=args.bond_dim_snakesbs, num_strings=args.num_strings_snakesbs, param_dtype=args.dtype, logmode=args.logmode
+            hilbert=hi, bond_dim=args.bond_dim_snakesbs, num_strings=args.num_strings_snakesbs, pbc=args.pbc, param_dtype=args.dtype, logmode=args.logmode
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
 

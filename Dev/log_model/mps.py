@@ -33,7 +33,7 @@ class MPSOpen(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        L, d, D = self.L, self.local_size, self.bond_dim
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -107,7 +107,7 @@ class MPSPeriodic(nn.Module):
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):
-        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        L, d, D = self.L, self.local_size, self.bond_dim
         self._L, self._d, self._D = L, d, D
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 

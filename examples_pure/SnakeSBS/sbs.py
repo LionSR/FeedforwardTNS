@@ -20,7 +20,6 @@ class SnakeSBSOpen(nn.Module):
     different snake ordering of sites, and computes the
     resulting state as a sum of the individual MPSOpen states.
     """
-
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
