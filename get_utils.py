@@ -371,12 +371,13 @@ def get_model_mixed(hi, args):
         ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, param_dtype=args.dtype, logmode=args.logmode)
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "SnakeSBDO":
-        model_class = nkx.models.SnakeSBDOPeriodic if args.pbc else nkx.models.SnakeSBDOOpen
+        model_class = nkx.models.SnakeSBDO
         ma = model_class(
             hilbert=hi,
             bond_dim=args.bond_dim_snakesbdo,
             kraus_dim=args.kraus_dim,
             num_strings=args.num_strings_snakesbdo,
+            pbc=args.pbc,
             param_dtype=args.dtype,
             logmode=args.logmode,
         )

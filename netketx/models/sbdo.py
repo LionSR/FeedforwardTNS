@@ -10,19 +10,108 @@ from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
+import math
+
 from .mpdo import MPDOOpen
 from .mpdo import MPDOPeriodic
+
 from .orderings import get_orderings_2d_mixed
 
-
-class SnakeSBDOOpen(nn.Module):
+class Lines2DSBDO(nn.Module):
     """
-    The SnakeSBDOOpen class represents a String Bond Density Operator (SBDO) model.
-    It combines multiple MPDOOpen instances, each corresponding to a
+    The LinesSBDOOpen class represents a String Bond Density Operator (SBDO) model.
+    It combines multiple MPDOOpen/MPDOPeriodic instances, each corresponding to a
+    horizontal and vertical string of sites, and computes the
+    resulting state as a sum of the individual MPDOOpen/MPDOPeriodic states.
+    """
+    hilbert: HomogeneousHilbert
+    """Hilbert space on which the state is defined."""
+    bond_dim: int
+    """Bond dimension of the MPDO tensors."""
+    kraus_dim: int = 2
+    """Purification dimension of the MPDO tensors."""
+    local_size: int = 2
+    """Size of the local degrees of freedom"""
+    pbc: bool = False
+    """Whether to use periodic boundary conditions."""
+    param_dtype: Any = jnp.float64
+    """The dtype of the parameters."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the density matrix."""
+
+    def setup(self):
+        N, d, D, Χ = self.hilbert.size, self.local_size, self.bond_dim, self.kraus_dim
+        L = math.isqrt(N)
+        self._N, self._d, self._D, self._L = N, d, D, L
+        model_class = MPDOPeriodic if self.pbc else MPDOOpen
+
+        self.horizontal_mpdo_list = [
+            model_class(
+                hilbert=self.hilbert,
+                L=L,
+                bond_dim=D,
+                kraus_dim=Χ,
+                local_size=d,
+                param_dtype=self.param_dtype,
+                kernel_init=self.kernel_init,
+                log_mode=self.log_mode,
+            )
+            for _ in range(L)
+        ]
+
+        self.vertical_mpdo_list = [
+            model_class(
+                hilbert=self.hilbert,
+                L=L,
+                bond_dim=D,
+                kraus_dim=Χ,
+                local_size=d,
+                param_dtype=self.param_dtype,
+                kernel_init=self.kernel_init,
+                log_mode=self.log_mode,
+            )
+            for _ in range(L)
+        ]
+
+    def __call__(self, x):
+        x = jnp.atleast_2d(x)
+        # print("x.shape: ", x.shape)
+        x_shape = x.shape
+        x = x.reshape(x_shape[0], 2, self._L, self._L)
+        # print("x.shape: ", x.shape)
+
+        if self.log_mode:
+            log_ρ = 0.0
+            for mpdo, idx in zip(self.horizontal_mpdo_list, range(self._L)):
+                x_idx = jnp.hstack((x[:, 0, :, idx], x[:, 1, :, idx]))
+                log_ρ += mpdo(x_idx)
+            for mpdo, idx in zip(self.vertical_mpdo_list, range(self._L)):
+                x_idx = jnp.hstack((x[:, 0, idx, :], x[:, 1, idx, :]))
+                log_ρ += mpdo(x_idx)
+            return log_ρ
+        else:
+            ρ = 1.0
+            for mpdo, idx in zip(self.horizontal_mpdo_list, range(self._L)):
+                x_idx = jnp.hstack((x[:, 0, :, idx], x[:, 1, :, idx]))
+                ρ *= mpdo(x_idx)
+            for mpdo, idx in zip(self.vertical_mpdo_list, range(self._L)):
+                x_idx = jnp.hstack((x[:, 0, idx, :], x[:, 1, idx, :]))
+                ρ *= mpdo(x_idx)
+            return ρ
+    
+
+
+
+
+class SnakeSBDO(nn.Module):
+    """
+    The SnakeSBDO class represents a String Bond Density Operator (SBDO) model.
+    It combines multiple MPDOOpen/MPDOPeriodic instances, each corresponding to a
     different snake ordering of sites, and computes the
-    resulting state as a sum of the individual MPDOOpen states.
+    resulting state as a sum of the individual MPDOOpen/MPDOPeriodic states.
     """
-
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -31,6 +120,8 @@ class SnakeSBDOOpen(nn.Module):
     """Purification dimension of the MPDO tensors."""
     num_strings: int = 2
     """The number of snake orderings (MPDOOpen instances) to use."""
+    pbc: bool = False
+    """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -40,9 +131,10 @@ class SnakeSBDOOpen(nn.Module):
 
     def setup(self):
         N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
+        model_class = MPDOPeriodic if self.pbc else MPDOOpen
 
         self.mpdo_list = [
-            MPDOOpen(
+            model_class(
                 hilbert=self.hilbert,
                 bond_dim=D,
                 kraus_dim=Χ,
@@ -67,58 +159,6 @@ class SnakeSBDOOpen(nn.Module):
                 ρ *= mpdo(x[:, ordering])
             return ρ
 
-
-class SnakeSBDOPeriodic(nn.Module):
-    """
-    The SnakeSBDOPeriodic class represents a String Bond Density Operator (SBDO) model
-    with periodic boundary conditions. It combines multiple MPDOPeriodic instances, each
-    corresponding to a different snake ordering of sites, and computes the
-    resulting state as a sum of the individual MPDOPeriodic states.
-    """
-
-    hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
-    bond_dim: int
-    """Bond dimension of the MPDO tensors."""
-    kraus_dim: int = 2
-    """Purification dimension of the MPDO tensors."""
-    num_strings: int = 2
-    """The number of snake orderings (MPDOPeriodic instances) to use."""
-    param_dtype: Any = jnp.float64
-    """The dtype of the parameters."""
-    kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the parameters."""
-    log_mode: bool = False
-    """whether to return the log of the density matrix."""
-
-    def setup(self):
-        N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
-
-        self.mpdo_list = [
-            MPDOPeriodic(
-                hilbert=self.hilbert,
-                bond_dim=D,
-                kraus_dim=Χ,
-                param_dtype=self.param_dtype,
-                log_mode=self.log_mode,
-            )
-            for _ in range(self.num_strings)
-        ]
-
-        self.orderings = get_orderings_2d_mixed(N)
-
-    def __call__(self, x):
-        x = jnp.atleast_2d(x)
-        if self.log_mode:
-            log_ρ = 0.0
-            for mpdo, ordering in zip(self.mpdo_list, self.orderings):
-                log_ρ += mpdo(x[:, ordering])
-            return log_ρ
-        else:
-            ρ = 1.0
-            for mpdo, ordering in zip(self.mpdo_list, self.orderings):
-                ρ *= mpdo(x[:, ordering])
-            return ρ
 
 
 class SBDODiag(nn.Module):
