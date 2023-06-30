@@ -271,14 +271,14 @@ def get_parser_mixed():
         dest="num_strings_sbdo",
         help="Number of strings in the SBDO",
     )
-    sp_sbdo_diag = subparsers.add_parser("SBDODiag", help="Diagonal String Bond Density Operator (SBDODiag) parameters")
+    sp_sbdo_diag = subparsers.add_parser("DiagSBDO", help="Diagonal String Bond Density Operator (DiagSBDO) parameters")
     sp_sbdo_diag.add_argument(
         "--bond_dim_sbdo_diag",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_sbdo_diag",
-        help="Bond dimension of SBDODiag",
+        help="Bond dimension of DiagSBDO",
     )
     sp_sbdo_diag.add_argument(
         "--num_strings_sbdo_diag",
@@ -286,7 +286,7 @@ def get_parser_mixed():
         type=int,
         default=3,
         dest="num_strings_sbdo_diag",
-        help="Number of strings in the SBDODiag",
+        help="Number of strings in the DiagSBDO",
     )
 
     ## Mode parameters
@@ -817,14 +817,14 @@ def get_parser_pure():
         help="Number of strings in the SBS",
     )
 
-    sp_sbs_diag = subparsers.add_parser("SBSDiag", help="Diagonal String-Bond States (SBSDiag) parameters")
+    sp_sbs_diag = subparsers.add_parser("DiagSBS", help="Diagonal String-Bond States (DiagSBS) parameters")
     sp_sbs_diag.add_argument(
         "--bond_dim_sbs_diag",
         required=False,
         type=int,
         default=3,
         dest="bond_dim_sbs_diag",
-        help="Bond dimension of the SBSDiag",
+        help="Bond dimension of the DiagSBS",
     )
     sp_sbs_diag.add_argument(
         "--num_strings_sbs_diag",
@@ -832,7 +832,7 @@ def get_parser_pure():
         type=int,
         default=3,
         dest="num_strings_sbs_diag",
-        help="Number of strings in the SBSDiag",
+        help="Number of strings in the DiagSBS",
     )
 
     sp_jastrow = subparsers.add_parser("Jastrow", help="Jastrow parameters")

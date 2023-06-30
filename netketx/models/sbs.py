@@ -195,9 +195,9 @@ class SnakeSBS(nn.Module):
             return ψ
 
 
-class SBSDiag(nn.Module):
+class DiagSBS(nn.Module):
     """
-    The SBSDiag class represents a String Bond State (SBS) model with diagonal tensors.
+    The DiagSBS class represents a String Bond State (SBS) model with diagonal tensors.
     It uses multiple strings and diagonal MPDO tensors to compute the state.
     """
 
@@ -244,7 +244,7 @@ class SBSDiag(nn.Module):
             return ψ
 
 
-class SBSDiag_optimal(nn.Module):
+class DiagSBS_optimal(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1

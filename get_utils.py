@@ -323,8 +323,8 @@ def get_model_pure(hi, args):
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
 
-    elif args.model == "SBSDiag":
-        ma = nkx.models.SBSDiag(
+    elif args.model == "DiagSBS":
+        ma = nkx.models.DiagSBS(
             hilbert=hi, num_strings=args.num_strings_sbs_diag, bond_dim=args.bond_dim_sbs_diag, param_dtype=args.dtype, logmode=args.logmode
         )
         ma_name = f"{args.model}s{args.num_strings_sbs_diag}bd{args.bond_dim_sbs_diag}"
@@ -382,8 +382,8 @@ def get_model_mixed(hi, args):
             logmode=args.logmode,
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbdo}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
-    elif args.model == "SBDODiag":
-        ma = nkx.models.SBDODiag(
+    elif args.model == "DiagSBDO":
+        ma = nkx.models.DiagSBDO(
             hilbert=hi,
             num_strings=args.num_strings_sbdo_diag,
             bond_dim=args.bond_dim_sbdo_diag,

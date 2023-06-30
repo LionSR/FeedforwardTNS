@@ -18,8 +18,8 @@ from .sbs import SnakeSBS, Lines2DSBS, Lifted2DSBS
 from .sbdo import SnakeSBDO, Lines2DSBDO
 
 
-from .sbs import SBSDiag, SBSDiag_optimal
-from .sbdo import SBDODiag
+from .sbs import DiagSBS, DiagSBS_optimal
+from .sbdo import DiagSBDO
 
 from .eps import EPS, EPS_shared
 from .epdo import EPDO, EPDO_shared

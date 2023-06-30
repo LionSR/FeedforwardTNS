@@ -222,7 +222,7 @@ class SnakeSBDO(nn.Module):
 
 
 
-class SBDODiag(nn.Module):
+class DiagSBDO(nn.Module):
     r"""
     A String Bond Density Operator (SBDO) model with diagonal tensors.
     """
