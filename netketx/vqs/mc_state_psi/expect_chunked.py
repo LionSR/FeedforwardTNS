@@ -13,6 +13,7 @@ from netket.utils.dispatch import dispatch
 from netket.operator import (
     AbstractOperator,
     DiscreteOperator,
+    DiscreteJaxOperator,
     ContinuousOperator,
     Squared,
 )
@@ -36,6 +37,11 @@ def get_local_kernel(vstate: MCStatePsi, Ô: Squared, chunk_size: int):  # noqa
 @dispatch
 def get_local_kernel(vstate: MCStatePsi, Ô: DiscreteOperator, chunk_size: int):  # noqa: F811
     return kernels.local_value_kernel_chunked
+
+
+@dispatch
+def get_local_kernel(vstate: MCStatePsi, Ô: DiscreteJaxOperator, chunk_size: int):  # noqa: F811  # noqa: F811
+    return kernels.local_value_kernel_jax_chunked
 
 
 def _local_continuous_kernel(kernel, logpsi, pars, σ, args, *, chunk_size=None):
