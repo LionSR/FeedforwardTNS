@@ -11,11 +11,11 @@ from netket.operator import DiscreteOperator
 from netket.utils.types import PyTree
 from netket.utils.dispatch import dispatch
 
-# should it be the netketx version?
-from netket.sampler import Sampler
-
 from netket.vqs import MCMixedState as MCMixedStateNK
 from netketx.vqs.mc_state_psi import MCStatePsi
+
+# should it be the netketx version?
+from netket.sampler import Sampler
 
 
 def apply_diagonal(bare_afun, w, x, *args, **kwargs):

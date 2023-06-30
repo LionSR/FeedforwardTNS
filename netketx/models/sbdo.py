@@ -58,14 +58,14 @@ class Lifted2DSBDO(nn.Module):
         x_shape = x.shape
         xr, xc = jnp.split(x, 2, axis=1)
 
-        xr = xr.reshape(x_shape[0], self._L, self._L)
-        xc = xc.reshape(x_shape[0], self._L, self._L)
+        xr = xr.reshape(x_shape[0], L, L)
+        xc = xc.reshape(x_shape[0], L, L)
 
         xr_transposed = xr.transpose((0, 2, 1))
         xc_transposed = xc.transpose((0, 2, 1))
 
-        x_horizontal = jnp.hstack((xr, xc), axis=2)
-        x_vertical = jnp.hstack((xr_transposed, xc_transposed), axis=2)
+        x_horizontal = jnp.concatenate((xr, xc), axis=2)
+        x_vertical = jnp.concatenate((xr_transposed, xc_transposed), axis=2)
 
         ρ_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")(x_horizontal)
         ρ_vertical = VmapSBDO_vertical(name="sbdo_vertical")(x_vertical)
