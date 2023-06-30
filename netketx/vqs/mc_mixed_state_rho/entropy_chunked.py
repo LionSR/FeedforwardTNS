@@ -44,7 +44,6 @@ def entropy_sample_chunked(
     return entropy_stats, purity_stats
 
 
-# fallback to the non-chunked version
 @purity_sample.dispatch
 def purity_sample_chunked(
     vstate: MCMixedStateRho,
@@ -97,7 +96,7 @@ def purity_value_kernel_chunked(
     σps: Array,
     chunk_size: int,
 ):
-    def Gamma_chunked(rho: Callable, rho_diag: Callable, pars: PyTree, σ: Array, σps: Array):
+    def gamma_chunked(rho: Callable, rho_diag: Callable, pars: PyTree, σ: Array, σps: Array):
         # Stack σ and σps along the last dimension
         σ_σps = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σps, σ)
         # Compute rho values
@@ -113,7 +112,7 @@ def purity_value_kernel_chunked(
     # ρσs_σs = rho_diag(pars, σs)
 
     purity_chunked = nkjax.vmap_chunked(
-        partial(Gamma_chunked, rho, rho_diag, pars),
+        partial(gamma_chunked, rho, rho_diag, pars),
         in_axes=(0, None),
         chunk_size=chunk_size,
     )(σs, σps)

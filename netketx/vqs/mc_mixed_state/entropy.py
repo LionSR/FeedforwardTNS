@@ -88,11 +88,12 @@ def purity_value_kernel(
 ):
     # Function to calculate gamma
     def gamma(logrho: Callable, pars: PyTree, x: Array, y: Array):
-        logσ_σp = logrho(pars, jnp.hstack((x, y)))
-        logσp_σ = jnp.conj(logσ_σp)
-        logσ_σ = logrho(pars, jnp.hstack((x, x)))
-        logσp_σp = logrho(pars, jnp.hstack((y, y)))
-        return jnp.exp(jnp.real(logσp_σ + logσ_σp - logσ_σ - logσp_σp))
+        log_ρσ_σp = logrho(pars, jnp.hstack((x, y)))
+        log_ρσp_σ = jnp.conj(log_ρσ_σp)
+        log_ρσ_σ = logrho(pars, jnp.hstack((x, x)))
+        log_ρσp_σp = logrho(pars, jnp.hstack((y, y)))
+        # return jnp.exp(jnp.real(log_ρσp_σ + log_ρσ_σp - log_ρσ_σ - log_ρσp_σp))
+        return jnp.real(jnp.exp(log_ρσp_σ + log_ρσ_σp - log_ρσ_σ - log_ρσp_σp))
 
     # Function to map gamma over σ and σp
     f = lambda x, y: gamma(logrho, pars, x, y)
