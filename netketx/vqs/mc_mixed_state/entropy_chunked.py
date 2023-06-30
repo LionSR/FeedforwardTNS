@@ -60,6 +60,7 @@ def purity_sample_chunked(
         vstate.diagonal.samples,
     )
 
+
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))
 def _purity_chunked(
     purity_value_kernel: Callable,

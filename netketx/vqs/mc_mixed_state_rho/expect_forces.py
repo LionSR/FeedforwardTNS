@@ -93,15 +93,15 @@ def _forces_expect_hermitian_nochunking(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
-    # Compute local values and gradients of the operator
+    # Compute local values and force of the operator
     O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
 
     # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
-    # Normalize gradient values
+    # Normalize force values
     der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
-    # Compute the final gradient of the operator
+    # Compute the final force of the operator
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
     return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

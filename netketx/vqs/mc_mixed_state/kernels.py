@@ -76,8 +76,6 @@ def local_value_and_grad_op_op_cost_batch(logrho: Callable, pars: PyTree, σ: Ar
 
 
 # local_values
-
-
 def local_values_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyTree):
     """
     local_value kernel for MCMixedState and generic operators

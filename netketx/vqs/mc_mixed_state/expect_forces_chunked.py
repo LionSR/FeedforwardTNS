@@ -83,6 +83,7 @@ def _forces_expect_hermitian_chunked(
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
 
+    # Compute the total number of samples
     n_samples_diag_per_rank = σ.shape[0]
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
@@ -97,7 +98,7 @@ def _forces_expect_hermitian_chunked(
     new_model_state = new_model_state[0] if is_mutable else None
     der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
-    # Compute local values and gradients of the operator in chunks
+    # Compute local values and forces of the operator in chunks
     local_value_and_grad_vmap = nkjax.vmap_chunked(
         partial(local_value_and_grad_kernel, logrho),
         in_axes=(None, 0, 0, 0),
@@ -107,9 +108,10 @@ def _forces_expect_hermitian_chunked(
 
     # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
-    # Normalize gradient values
+    # Normalize forces values
     der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
+    # Compute the final forces of the operator
     Ō_grad = jax.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
     return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state

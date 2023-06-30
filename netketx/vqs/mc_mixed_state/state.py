@@ -16,6 +16,7 @@ from netket.vqs import MCState
 
 from netket.sampler import Sampler
 
+
 def apply_diagonal(bare_afun, w, x, *args, **kwargs):
     x = jnp.hstack((x, x))
     return bare_afun(w, x, *args, **kwargs)
