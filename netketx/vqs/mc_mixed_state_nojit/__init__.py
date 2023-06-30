@@ -1,5 +1,5 @@
 from .entropy_grad import entropy_and_grad
-from .entropy import entropy_sample
+from .entropy import entropy
 from .expect_grad import expect_and_grad
 from .finite_energy_grad import finite_energy_and_grad
 from .free_energy_grad import free_energy_and_grad

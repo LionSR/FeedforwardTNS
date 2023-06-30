@@ -8,9 +8,9 @@ from netket.utils.dispatch import dispatch
 
 from netket.vqs import MCMixedState
 
-# from netketx.vqs.base import entropy_sample
-# from netketx.vqs.mc_mixed_state import entropy_sample
-from . import entropy_sample
+# from netketx.vqs.base import entropy
+# from netketx.vqs.mc_mixed_state import entropy
+from . import entropy
 from . import entropy_and_grad
 from . import expect_and_grad
 from . import free_energy_and_grad
@@ -18,15 +18,15 @@ from . import finite_energy_and_grad
 
 
 class MCMixedStateNoJIT(MCMixedState):
-    def entropy_sample(self) -> Tuple[Stats, Stats]:
+    def entropy(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.
             For a mixed state $\rho$, this is $<O> = \Tr[\rho \hat{O}/\Tr[\rho]$.
 
         Returns:
             An estimation of the Renyi-2 entropy and the purity.
         """
-        # return entropy_sample(self, self.chunk_size)
-        return entropy_sample(self)
+        # return entropy(self, self.chunk_size)
+        return entropy(self)
 
     # override to use chunks
     def expect_and_grad_operator(self, Ô: AbstractOperator) -> Tuple[Stats, PyTree]:

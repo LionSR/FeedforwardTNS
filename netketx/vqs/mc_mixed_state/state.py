@@ -107,7 +107,7 @@ class MCMixedState(MCMixedStateNK):
             **kwargs,
         )
 
-    def entropy_sample(self) -> Tuple[Stats, Stats]:
+    def entropy(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.
             For a mixed state $\rho$, this is defined as the negative logarithm of the purity
 
@@ -115,9 +115,9 @@ class MCMixedState(MCMixedStateNK):
             An estimation of the Renyi-2 entropy and the purity.
         """
 
-        return entropy_sample(self, self.chunk_size_entropy)
+        return entropy(self, self.chunk_size_entropy)
 
-    def purity_sample(self) -> Stats:
+    def purity(self) -> Stats:
         r"""An estimate of the purity
             For a mixed state $\rho$, this is defined as the trace of the density matrix squared
 
@@ -125,7 +125,7 @@ class MCMixedState(MCMixedStateNK):
             An estimation of the the purity.
         """
 
-        return purity_sample(self, self.chunk_size_entropy)
+        return purity(self, self.chunk_size_entropy)
 
     # override to use chunks
     def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
@@ -220,7 +220,7 @@ class MCMixedState(MCMixedStateNK):
 
 
 @dispatch.abstract
-def purity_sample(vstate: MCMixedState, *args, **kwargs):
+def purity(vstate: MCMixedState, *args, **kwargs):
     r"""An estimate of the purity
         For a mixed state $\rho$, this is defined as the trace of the density matrix squared
 
@@ -230,7 +230,7 @@ def purity_sample(vstate: MCMixedState, *args, **kwargs):
 
 
 @dispatch.abstract
-def entropy_sample(vstate: MCMixedState, *args, **kwargs):
+def entropy(vstate: MCMixedState, *args, **kwargs):
     r"""An estimate of the Renyi-2 entropy.
         For a mixed state $\rho$, this is defined as the negative logarithm of the purity
 

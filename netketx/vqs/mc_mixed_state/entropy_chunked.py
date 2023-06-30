@@ -13,11 +13,11 @@ import netket.jax as nkjax
 from netket.stats import Stats, statistics as mpi_statistics
 
 from .state import MCMixedState
-from .state import entropy_sample, purity_sample
+from .state import entropy, purity
 
 
-@entropy_sample.dispatch
-def entropy_sample_chunked(
+@entropy.dispatch
+def entropy_chunked(
     vstate: MCMixedState,
     chunk_size: int,
     *args,
@@ -44,8 +44,8 @@ def entropy_sample_chunked(
     return entropy_stats, purity_stats
 
 
-@purity_sample.dispatch
-def purity_sample_chunked(
+@purity.dispatch
+def purity_chunked(
     vstate: MCMixedState,
     chunk_size: int,
     *args,

@@ -152,13 +152,13 @@ class VMC_Renyi(AbstractVariationalDriver):
             self._energy_stats = self._loss_stats
 
         if self._monitor_entropy and mode == "entropy":
-            self._entropy_stats, _ = self.state.entropy_sample()
+            self._entropy_stats, _ = self.state.entropy()
             self._loss_stats = self._entropy_stats
         elif self._monitor_free_energy and mode == "beta":
-            self._entropy_stats, _ = self.state.entropy_sample()
+            self._entropy_stats, _ = self.state.entropy()
             self._loss_stats = (self._multiplier * self._loss_stats.mean - self._entropy_stats.mean).real
         elif self._monitor_finite_energy and mode == "lamda":
-            self._entropy_stats, _ = self.state.entropy_sample()
+            self._entropy_stats, _ = self.state.entropy()
             self._loss_stats = ((self._multiplier**2) / 2 * (self._loss_stats.mean - self._Etarget) ** 2 - self._entropy_stats.mean).real
 
         # if it's the identity it does self._dp = self._loss_grad

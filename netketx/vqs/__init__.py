@@ -9,7 +9,7 @@ from .mc_mixed_state import MCMixedState
 from .mc_mixed_state_nojit import (
     MCMixedStateNoJIT,
     entropy_and_grad,
-    entropy_sample,
+    entropy,
     expect_and_grad,
     finite_energy_and_grad,
     free_energy_and_grad,

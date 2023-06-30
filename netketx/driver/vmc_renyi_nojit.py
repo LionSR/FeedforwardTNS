@@ -21,7 +21,7 @@ from netket.optimizer import (
 from netket.driver.vmc_common import info
 from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 
-from netketx.vqs import entropy_sample
+from netketx.vqs import entropy
 
 import numpy as np
 
@@ -109,26 +109,26 @@ class VMC_Renyi_NoJIT(AbstractVariationalDriver):
             # by default this function returns the *energy*, not the *free energy* (F=beta*H-S)
             self._loss_stats, self._loss_grad = self._expect_and_grad(self.state, self._ham, self._invT)
             if self._monitor_entropy:
-                entropy_stats, _ = entropy_sample(self.state)
+                entropy_stats, _ = entropy(self.state)
                 self._loss_stats = entropy_stats
             elif self._monitor_free_energy:
-                entropy_stats, _ = entropy_sample(self.state)
+                entropy_stats, _ = entropy(self.state)
                 self._loss_stats = (self._invT * self._loss_stats.mean - entropy_stats.mean).real
         elif (self._E is not None) and (self._lamda is not None):
             # lambda mode
             # by default this function returns the *energy*, not the function value of the optimization objective
             self._loss_stats, self._loss_grad = self._expect_and_grad(self.state, self._ham, self._E, self._lamda)
             if self._monitor_entropy:
-                entropy_stats, _ = entropy_sample(self.state)
+                entropy_stats, _ = entropy(self.state)
                 self._loss_stats = entropy_stats
             elif self._monitor_finite_energy:
-                entropy_stats, _ = entropy_sample(self.state)
+                entropy_stats, _ = entropy(self.state)
                 self._loss_stats = ((self._lamda**2) / 2 * (self._loss_stats.mean - self._E) ** 2 - entropy_stats.mean).real
         elif self._entropy_mode:
             # log purity minimization/entropy maximization
             self._loss_grad = self._expect_and_grad(self.state)
             if self._monitor_entropy:
-                entropy_stats, _ = entropy_sample(self.state)
+                entropy_stats, _ = entropy(self.state)
                 self._loss_stats = entropy_stats
         else:
             # default: energy minimization

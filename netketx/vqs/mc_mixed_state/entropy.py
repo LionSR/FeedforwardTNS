@@ -11,12 +11,12 @@ from jax import vmap
 from netket.stats import Stats, statistics as mpi_statistics
 
 from .state import MCMixedState
-from .state import entropy_sample, purity_sample
+from .state import entropy, purity
 
 
-# Dispatching the entropy_sample function to calculate entropy without chunking
-@entropy_sample.dispatch
-def entropy_sample_nochunking(
+# Dispatching the entropy function to calculate entropy without chunking
+@entropy.dispatch
+def entropy_nochunking(
     vstate: MCMixedState,
     chunk_size: None,
 ) -> Tuple[Stats, Stats]:
@@ -39,9 +39,9 @@ def entropy_sample_nochunking(
     return entropy_stats, purity_stats
 
 
-# Dispatching the purity_sample function to calculate purity without chunking
-@purity_sample.dispatch
-def purity_sample_nochunking(
+# Dispatching the purity function to calculate purity without chunking
+@purity.dispatch
+def purity_nochunking(
     vstate: MCMixedState,
     chunk_size: None,
 ) -> Stats:

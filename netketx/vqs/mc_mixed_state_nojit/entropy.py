@@ -15,7 +15,7 @@ def gamma(vstate, x, y):
     return jnp.exp(jnp.real(logσp_σ + logσ_σp - logσ_σ - logσp_σp))
 
 
-def entropy_sample(vstate):
+def entropy(vstate):
     """
     Entropy of the variational state
     """
@@ -48,7 +48,7 @@ def entropy_sample(vstate):
 
 
 # might not work after netket#1502
-def entropy_sample_cross0(vstate):
+def entropy_cross0(vstate):
     f = lambda x, y: gamma(vstate, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
 
@@ -71,7 +71,7 @@ def entropy_sample_cross0(vstate):
 
 
 # might not work after netket#1502
-def entropy_sample_cross(vstate, n_samples_diag=1024):
+def entropy_cross(vstate, n_samples_diag=1024):
     f = lambda x, y: gamma(vstate, x, y)
     mp = vmap(vmap(f, (None, 0)), (0, None))
 
@@ -94,7 +94,7 @@ def entropy_sample_cross(vstate, n_samples_diag=1024):
 
 
 # might not work after netket#1502
-def entropy_sample_cross1(vstate, n_samples_diag=1024):
+def entropy_cross1(vstate, n_samples_diag=1024):
     f = lambda x, y: vstate.log_value(jnp.hstack((x, y)))
     mp = vmap(vmap(f, (None, 0)), (0, None))
 
@@ -126,7 +126,7 @@ def entropy_sample_cross1(vstate, n_samples_diag=1024):
 
 
 # might not work after netket#1502
-def entropy_sample_cross2(vstate, n_samples_diag=1024):
+def entropy_cross2(vstate, n_samples_diag=1024):
     σ = vstate.diagonal.sample(n_samples=n_samples_diag)
     n_chains = σ.shape[0]
     if σ.ndim >= 3:
@@ -166,7 +166,7 @@ def entropy_sample_cross2(vstate, n_samples_diag=1024):
 ##
 
 
-def entropy_sample0(vstate):
+def entropy0(vstate):
     σ = vstate.diagonal.samples
     vstate.diagonal.sample()
     σp = vstate.diagonal.samples
@@ -200,7 +200,7 @@ def entropy_sample0(vstate):
     return entropy_stats, purity_stats
 
 
-def entropy_sample1(vstate):
+def entropy1(vstate):
     σ = vstate.diagonal.samples
     vstate.diagonal.sample(n_samples=vstate.n_samples_diag)
     σp = vstate.diagonal.samples
@@ -234,7 +234,7 @@ def entropy_sample1(vstate):
     return entropy_stats, purity_stats
 
 
-def entropy_sample2(vstate):
+def entropy2(vstate):
     σ0 = vstate.diagonal.samples
     σ0_shape = σ0.shape
     if jnp.ndim(σ0) != 2:

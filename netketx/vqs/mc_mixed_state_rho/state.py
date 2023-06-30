@@ -108,21 +108,21 @@ class MCMixedStateRho(MCMixedStateNK):
             **kwargs,
         )
 
-    def entropy_sample(self) -> Tuple[Stats, Stats]:
+    def entropy(self) -> Tuple[Stats, Stats]:
         """Estimates the Renyi-2 entropy.
 
         Returns:
             An estimation of the Renyi-2 entropy and the purity.
         """
-        return entropy_sample(self, self.chunk_size_entropy)
+        return entropy(self, self.chunk_size_entropy)
 
-    def purity_sample(self) -> Stats:
+    def purity(self) -> Stats:
         """Estimates the purity.
 
         Returns:
             An estimation of the the purity.
         """
-        return purity_sample(self, self.chunk_size_entropy)
+        return purity(self, self.chunk_size_entropy)
 
     def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
         """Estimates the quantum expectation value and its gradient for a given operator O.
@@ -222,7 +222,7 @@ class MCMixedStateRho(MCMixedStateNK):
 
 
 @dispatch.abstract
-def purity_sample(vstate: MCMixedStateRho, *args, **kwargs):
+def purity(vstate: MCMixedStateRho, *args, **kwargs):
     """Estimates the purity.
 
     Args:
@@ -236,7 +236,7 @@ def purity_sample(vstate: MCMixedStateRho, *args, **kwargs):
 
 
 @dispatch.abstract
-def entropy_sample(vstate: MCMixedStateRho, *args, **kwargs):
+def entropy(vstate: MCMixedStateRho, *args, **kwargs):
     """Estimates the Renyi-2 entropy.
 
     Args:

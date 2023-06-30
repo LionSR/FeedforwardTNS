@@ -204,8 +204,8 @@ for i in range(2):
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
     if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
-        with report_time("vs.entropy_sample()"):
-            entropy, purity = vs.entropy_sample()
+        with report_time("vs.entropy()"):
+            entropy, purity = vs.entropy()
     with report_time("vs.expect_and_grad_operator(ham)"):
         _, grad_ham = vs.expect_and_grad_operator(ham)
     with report_time("vs.entropy_grad()"):
@@ -273,7 +273,7 @@ print("\n### Final expectation values")
 energy = vs.expect(ham)
 print(f"energy={energy}")
 if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
-    entropy, purity = vs.entropy_sample()
+    entropy, purity = vs.entropy()
     print(f"entropy={entropy}, purity={purity}")
 
     if args.beta_mode and args.monitor_free_energy:
