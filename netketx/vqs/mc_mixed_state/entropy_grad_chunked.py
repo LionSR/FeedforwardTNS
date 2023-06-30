@@ -31,7 +31,6 @@ def entropy_grad_chunked(
     σσp_shape = σσp.shape
     if jnp.ndim(σσp) != 2:
         σσp = σσp.reshape((-1, σσp_shape[-1]))
-    n_chains = σ.shape[0]
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
 

@@ -11,6 +11,9 @@ from netket.vqs import MCMixedState as MCMixedStateNK
 
 
 class MCMixedState(MCMixedStateNK):
+    chunk_size_grad: Optional[int] = None,
+    chunk_size_entropy: Optional[int] = None,
+
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.
             For a mixed state $\rho$, this is defined as the negative logarithm of the purity
@@ -19,7 +22,7 @@ class MCMixedState(MCMixedStateNK):
             An estimation of the Renyi-2 entropy and the purity.
         """
 
-        return entropy_sample(self, self.chunk_size)
+        return entropy_sample(self, self.chunk_size_entropy)
 
     def purity_sample(self) -> Stats:
         r"""An estimate of the purity
@@ -29,7 +32,7 @@ class MCMixedState(MCMixedStateNK):
             An estimation of the the purity.
         """
 
-        return purity_sample(self, self.chunk_size)
+        return purity_sample(self, self.chunk_size_entropy)
 
     # override to use chunks
     def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
@@ -45,7 +48,7 @@ class MCMixedState(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return expect_and_grad_operator(self, Ô, self.chunk_size, mutable=mutable)
+        return expect_and_grad_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
 
     # override to use chunks
     def expect_and_forces_operator(
@@ -65,7 +68,7 @@ class MCMixedState(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return expect_and_forces_operator(self, Ô, self.chunk_size, mutable=mutable)
+        return expect_and_forces_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
 
     # override to use chunks
     def entropy_grad(self, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
@@ -98,7 +101,7 @@ class MCMixedState(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return free_energy_and_grad(self, Ô, beta, self.chunk_size, mutable=mutable)
+        return free_energy_and_grad(self, Ô, beta, self.chunk_size_grad, mutable=mutable)
 
     # override to use chunks
     def finite_energy_and_grad(
@@ -120,7 +123,7 @@ class MCMixedState(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size, mutable=mutable)
+        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable)
 
 
 @dispatch.abstract
