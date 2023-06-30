@@ -14,7 +14,7 @@ from .mpdo_netket import MPDOPeriodicNK, MPDODiagNK
 
 # from .sbs import SnakeSBSOpen, SnakeSBSPeriodic
 # from .sbdo import SnakeSBDOOpen, SnakeSBDOPeriodic
-from .sbs import SnakeSBS, Lines2DSBS
+from .sbs import SnakeSBS, Lines2DSBS, Lifted2DSBS
 from .sbdo import SnakeSBDO, Lines2DSBDO
 
 

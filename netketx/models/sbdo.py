@@ -1,4 +1,5 @@
 from typing import Any, Optional
+from functools import partial
 
 from flax import linen as nn
 import jax
@@ -12,10 +13,70 @@ from netket.jax import dtype_complex
 
 import math
 
-from .mpdo import MPDOOpen
-from .mpdo import MPDOPeriodic
+from .mpdo import MPDOOpen, MPDOPeriodic
 
 from .orderings import get_orderings_2d_mixed
+
+
+class Lifted2DSBDO(nn.Module):
+    hilbert: HomogeneousHilbert
+    """Hilbert space on which the state is defined."""
+    bond_dim: int
+    """Bond dimension of the MPS tensors."""
+    kraus_dim: int = 2
+    """Purification dimension of the MPDO tensors."""
+    local_size: int = 2
+    """Size of the local degrees of freedom"""
+    pbc: bool = False
+    """Whether to use periodic boundary conditions."""
+    param_dtype: Any = jnp.float64
+    """The dtype of the parameters."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
+        
+    @nn.compact
+    def __call__(self, x):
+        N, d, D, Χ = self.hilbert.size, self.local_size, self.bond_dim, self.kraus_dim
+        L = math.isqrt(N)
+        model_class = partial(
+            MPDOPeriodic if self.pbc else MPDOOpen,
+            hilbert=self.hilbert, 
+            L=L, 
+            bond_dim=D,
+            kraus_dim=Χ,
+            local_size=d, 
+            param_dtype=self.param_dtype, 
+            kernel_init=self.kernel_init, 
+            log_mode=self.log_mode
+        )
+        VmapSBDO_horizontal = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+        VmapSBDO_vertical = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+
+        x = jnp.atleast_2d(x)
+        x_shape = x.shape
+        xr, xc = jnp.split(x, 2, axis=1)
+        
+        xr = xr.reshape(x_shape[0], self._L, self._L)
+        xc = xc.reshape(x_shape[0], self._L, self._L)
+
+        xr_transposed = xr.transpose((0, 2, 1))
+        xc_transposed = xc.transpose((0, 2, 1))
+
+        x_horizontal = jnp.hstack((xr, xc), axis=2)
+        x_vertical = jnp.hstack((xr_transposed, xc_transposed), axis=2)
+
+        ρ_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")(x_horizontal)
+        ρ_vertical = VmapSBDO_vertical(name="sbdo_vertical")(x_vertical)
+        if self.log_mode:
+            log_ρ = jnp.sum(ρ_horizontal, axis=0) + jnp.sum(ρ_vertical, axis=0)
+            return log_ρ
+        else:
+            ρ = jnp.prod(ρ_horizontal, axis=0) * jnp.prod(ρ_vertical, axis=0)
+            return ρ
+
+
 
 class Lines2DSBDO(nn.Module):
     """

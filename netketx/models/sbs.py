@@ -1,4 +1,6 @@
 from typing import Union, Any
+from functools import partial
+
 from flax import linen as nn
 
 import jax.numpy as jnp
@@ -13,6 +15,54 @@ from .mps import MPSPeriodic, MPSOpen
 from .orderings import get_orderings_2d_pure
 
 import math
+
+class Lifted2DSBS(nn.Module):
+    hilbert: HomogeneousHilbert
+    """Hilbert space on which the state is defined."""
+    bond_dim: int
+    """Bond dimension of the MPS tensors."""
+    local_size: int = 2
+    """Size of the local degrees of freedom"""
+    pbc: bool = False
+    """Whether to use periodic boundary conditions."""
+    param_dtype: Any = jnp.float64
+    """The dtype of the parameters."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
+        
+    @nn.compact
+    def __call__(self, x):
+        N, d, D = self.hilbert.size, self.local_size, self.bond_dim
+        L = math.isqrt(N)
+        model_class = partial(
+            MPSPeriodic if self.pbc else MPSOpen,
+            hilbert=self.hilbert, 
+            L=L, 
+            bond_dim=D, 
+            local_size=d, 
+            param_dtype=self.param_dtype, 
+            kernel_init=self.kernel_init, 
+            log_mode=self.log_mode
+        )
+        VmapSBS_horizontal = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+        VmapSBS_vertical = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+
+        x = jnp.atleast_2d(x)
+        x_shape = x.shape
+        x = x.reshape(x_shape[0], L, L)
+        x_transposed = x.transpose((0, 2, 1))
+
+        ψ_horizontal = VmapSBS_horizontal(name="sbs_horizontal")(x)
+        ψ_vertical = VmapSBS_vertical(name="sbs_vertical")(x_transposed)
+        if self.log_mode:
+            log_ψ = jnp.sum(ψ_horizontal, axis=0) + jnp.sum(ψ_vertical, axis=0)
+            return log_ψ
+        else:
+            ψ = jnp.prod(ψ_horizontal, axis=0) * jnp.prod(ψ_vertical, axis=0)
+            return ψ
+
 
 class Lines2DSBS(nn.Module):
     """
