@@ -81,7 +81,7 @@ class MPSDiagLayer(nn.Module):
         return jnp.log(ψ)
 
 
-class SBSDiagLayer(nn.Module):
+class DiagSBSLayer(nn.Module):
     features: int = 2
     """The number of strings"""
     bond_dim: int = 3
@@ -98,20 +98,20 @@ class SBSDiagLayer(nn.Module):
         d = x_shape[-1]
         D = self.bond_dim
 
-        SBSDiag_tensors_shape = (self.features, L, d, D)
+        DiagSBS_tensors_shape = (self.features, L, d, D)
 
-        SBSDiag_tensors = self.param("tensors", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
+        DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
 
-        # iden_tensors = jnp.ones(SBSDiag_tensors_shape, dtype=self.param_dtype)
-        # SBSDiag_tensors = (
-        #     self.param("tensors", self.kernel_init, SBSDiag_tensors_shape, self.param_dtype)
+        # iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype)
+        # DiagSBS_tensors = (
+        #     self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
         #     + iden_tensors
         # )
 
         def contract_tensor_diagonal(vec, tensor):
             return vec @ tensor
 
-        out = vmap(vmap(vmap(contract_tensor_diagonal), (0, None)), (None, 0))(x, SBSDiag_tensors)
+        out = vmap(vmap(vmap(contract_tensor_diagonal), (0, None)), (None, 0))(x, DiagSBS_tensors)
         ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
         log_ψ = jnp.sum(jnp.log(ψ), axis=0)
         return log_ψ

@@ -13,6 +13,7 @@ from netketx.models.mps import MPSPeriodic, MPSOpen
 
 import math
 
+
 class Lines2DSBS(nn.Module):
     """
     The LinesSBSOpen class represents a String Bond State (SBS) model.
@@ -20,6 +21,7 @@ class Lines2DSBS(nn.Module):
     horizontal and vertical string of sites, and computes the
     resulting state as a sum of the individual MPSOpen/MPSPeriodic states.
     """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -40,7 +42,7 @@ class Lines2DSBS(nn.Module):
         L = math.isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
         model_class = MPSPeriodic if self.pbc else MPSOpen
-        
+
         self.horizontal_mps_list = [
             model_class(
                 hilbert=self.hilbert,
@@ -66,7 +68,6 @@ class Lines2DSBS(nn.Module):
             for _ in range(L)
         ]
 
-
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         x_shape = x.shape
@@ -86,6 +87,3 @@ class Lines2DSBS(nn.Module):
             for mps, idx in zip(self.vertical_mps_list, range(self._L)):
                 ψ *= mps(x[:, idx, :])
             return ψ
-
-
-

@@ -35,21 +35,21 @@ class Lifted2DSBDO(nn.Module):
     """Initializer for the parameters."""
     log_mode: bool = False
     """Whether to compute the log of the wavefunction."""
-        
+
     @nn.compact
     def __call__(self, x):
         N, d, D, Χ = self.hilbert.size, self.local_size, self.bond_dim, self.kraus_dim
         L = math.isqrt(N)
         model_class = partial(
             MPDOPeriodic if self.pbc else MPDOOpen,
-            hilbert=self.hilbert, 
-            L=L, 
+            hilbert=self.hilbert,
+            L=L,
             bond_dim=D,
             kraus_dim=Χ,
-            local_size=d, 
-            param_dtype=self.param_dtype, 
-            kernel_init=self.kernel_init, 
-            log_mode=self.log_mode
+            local_size=d,
+            param_dtype=self.param_dtype,
+            kernel_init=self.kernel_init,
+            log_mode=self.log_mode,
         )
         VmapSBDO_horizontal = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
         VmapSBDO_vertical = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
@@ -57,7 +57,7 @@ class Lifted2DSBDO(nn.Module):
         x = jnp.atleast_2d(x)
         x_shape = x.shape
         xr, xc = jnp.split(x, 2, axis=1)
-        
+
         xr = xr.reshape(x_shape[0], self._L, self._L)
         xc = xc.reshape(x_shape[0], self._L, self._L)
 
@@ -77,7 +77,6 @@ class Lifted2DSBDO(nn.Module):
             return ρ
 
 
-
 class Lines2DSBDO(nn.Module):
     """
     The LinesSBDOOpen class represents a String Bond Density Operator (SBDO) model.
@@ -85,6 +84,7 @@ class Lines2DSBDO(nn.Module):
     horizontal and vertical string of sites, and computes the
     resulting state as a sum of the individual MPDOOpen/MPDOPeriodic states.
     """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -161,9 +161,6 @@ class Lines2DSBDO(nn.Module):
                 x_idx = jnp.hstack((xr[:, idx, :], xc[:, idx, :]))
                 ρ *= mpdo(x_idx)
             return ρ
-    
-
-
 
 
 class SnakeSBDO(nn.Module):
@@ -173,6 +170,7 @@ class SnakeSBDO(nn.Module):
     different snake ordering of sites, and computes the
     resulting state as a sum of the individual MPDOOpen/MPDOPeriodic states.
     """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -219,7 +217,6 @@ class SnakeSBDO(nn.Module):
             for mpdo, ordering in zip(self.mpdo_list, self.orderings):
                 ρ *= mpdo(x[:, ordering])
             return ρ
-
 
 
 class DiagSBDO(nn.Module):

@@ -11,8 +11,8 @@ from netket.vqs import MCMixedState as MCMixedStateNK
 
 
 class MCMixedState(MCMixedStateNK):
-    chunk_size_grad: Optional[int] = None,
-    chunk_size_entropy: Optional[int] = None,
+    chunk_size_grad: Optional[int] = (None,)
+    chunk_size_entropy: Optional[int] = (None,)
 
     def entropy_sample(self) -> Tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.

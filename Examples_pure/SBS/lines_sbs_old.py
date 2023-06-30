@@ -38,7 +38,7 @@ class Lines2DSBSOpen(nn.Module):
         L = math.isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
-        
+
         iden_boundary_tensor = jnp.ones((L, d, D), dtype=self.param_dtype)
         self.left_tensors_horizontal = self.param("left_tensors_horizontal", self.kernel_init, (L, D, d), self.param_dtype) + iden_boundary_tensor
         self.right_tensors_horizontal = self.param("right_tensors_horizontal", self.kernel_init, (L, D, d), self.param_dtype) + iden_boundary_tensor

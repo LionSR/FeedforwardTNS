@@ -58,7 +58,7 @@ class MPDOPeriodic(nn.Module):
         if self.L is not None:
             L = self.L
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
-        
+
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # determine shape of unit cell

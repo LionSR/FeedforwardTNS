@@ -9,7 +9,7 @@ from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 
 
-class SBSDiag(nn.Module):
+class DiagSBS(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 1

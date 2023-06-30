@@ -16,6 +16,7 @@ from .orderings import get_orderings_2d_pure
 
 import math
 
+
 class Lifted2DSBS(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
@@ -31,20 +32,20 @@ class Lifted2DSBS(nn.Module):
     """Initializer for the parameters."""
     log_mode: bool = False
     """Whether to compute the log of the wavefunction."""
-        
+
     @nn.compact
     def __call__(self, x):
         N, d, D = self.hilbert.size, self.local_size, self.bond_dim
         L = math.isqrt(N)
         model_class = partial(
             MPSPeriodic if self.pbc else MPSOpen,
-            hilbert=self.hilbert, 
-            L=L, 
-            bond_dim=D, 
-            local_size=d, 
-            param_dtype=self.param_dtype, 
-            kernel_init=self.kernel_init, 
-            log_mode=self.log_mode
+            hilbert=self.hilbert,
+            L=L,
+            bond_dim=D,
+            local_size=d,
+            param_dtype=self.param_dtype,
+            kernel_init=self.kernel_init,
+            log_mode=self.log_mode,
         )
         VmapSBS_horizontal = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
         VmapSBS_vertical = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
@@ -71,6 +72,7 @@ class Lines2DSBS(nn.Module):
     horizontal and vertical string of sites, and computes the
     resulting state as a sum of the individual MPSOpen/MPSPeriodic states.
     """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -91,7 +93,7 @@ class Lines2DSBS(nn.Module):
         L = math.isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
         model_class = MPSPeriodic if self.pbc else MPSOpen
-        
+
         self.horizontal_mps_list = [
             model_class(
                 hilbert=self.hilbert,
@@ -116,7 +118,6 @@ class Lines2DSBS(nn.Module):
             )
             for _ in range(L)
         ]
-
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
