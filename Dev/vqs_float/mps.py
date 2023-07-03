@@ -25,6 +25,10 @@ class MPSOpen(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
+    local_size: int = 2
+    """Size of the local degrees of freedom"""
+    L: Optional[int] = None
+    """Number of sites in the MPS chain (which can be used to re-define the length)."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -33,7 +37,9 @@ class MPSOpen(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D = self.L, self.local_size, self.bond_dim
+        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        if self.L is not None:
+            L = self.L
         self._L, self._d, self._D = L, d, D
 
         iden_boundary_tensor = jnp.ones((d, D), dtype=self.param_dtype)
@@ -64,11 +70,14 @@ class MPSOpen(nn.Module):
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn = pair
-            edge = edge @ tensor[qn, :]
+            # edge = edge @ tensor[qn, :]
+            # edge = jnp.dot(edge, tensor[qn, :], precision='float32')
+            edge = jnp.dot(edge, tensor[qn, :], precision=jax.lax.Precision('float32'))
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]), unroll=1)
-        psi = self.right_tensors[qn[-1], :] @ edge
+        # psi = self.right_tensors[qn[-1], :] @ edge
+        psi = jnp.dot(self.right_tensors[qn[-1], :], edge, precision=jax.lax.Precision('float32'))
         return psi
 
 

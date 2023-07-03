@@ -170,13 +170,15 @@ class MPDOOpen(nn.Module):
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
-            triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
-            edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
+            # triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
+            # edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
+            triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge, precision='float32')
+            edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]), precision='float32')
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
 
-        ρ = jnp.einsum("ij,ij->", edge, right_edge)
+        ρ = jnp.einsum("ij,ij->", edge, right_edge, precision='float32')
         return ρ
 
 
