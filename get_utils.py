@@ -1,13 +1,15 @@
 import netket as nk
 import netketx as nkx
 import math
-import numpy as np
+import jax.numpy as jnp
+from netket.operator.spin import sigmax, sigmay, sigmaz
 
 
 def get_ham(args):
     N = args.N
     problem = args.problem
     hi = nk.hilbert.Spin(s=1 / 2, N=N)
+    hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.tot_sz)
 
     if problem == "niIsing1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
@@ -15,57 +17,46 @@ def get_ham(args):
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
     elif problem == "Ising1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
-        hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Ising2D":
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
-        hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Heis1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
-        hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
-        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.total_sz}J{args.J}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.tot_sz}J{args.J}N{args.N}"
     elif problem == "Heis2D":
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
-        hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
-        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.total_sz}J{args.J}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.tot_sz}J{args.J}N{args.N}"
     elif problem == "J1J21D":
         lattice = nk.graph.Square(N, max_neighbor_order=2)
-        hi = nk.hilbert.Spin(s=1 / 2, total_sz=args.total_sz, N=lattice.n_nodes)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{args.J1}J2{args.J2}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.tot_sz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "J1J22D":
         L = math.isqrt(N)
         lattice = nk.graph.Square(L, max_neighbor_order=2)
-        hi = nk.hilbert.Spin(s=1 / 2, total_sz=args.total_sz, N=lattice.n_nodes)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J1{args.J1}J2{args.J2}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.tot_sz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "XY1D":
         lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
-        hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{args.J}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.tot_sz}J{args.J}N{args.N}"
     elif problem == "XY2D":
         L = math.isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
-        hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.total_sz)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=args.J)  # more interesting for -1.0
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{args.J}N{args.N}"
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.tot_sz}J{args.J}N{args.N}"
     elif problem == "CSL2D":
         L = math.isqrt(N)
-        ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, args.total_sz)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.total_sz}J{1.0}Jc{1.0}N{args.N}"
+        ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, J=args.J, Jc=args.Jc, total_sz=args.tot_sz)
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.tot_sz}J{args.J}Jc{args.Jc}N{args.N}"
 
     return ham, hi, lattice, ham_name
-
-
-from netket.operator.spin import sigmax, sigmay, sigmaz
 
 
 def get_obs(problem, ham, hi, lattice, obs_fast=False):
@@ -96,13 +87,7 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False):
     }
     if problem in ["XY1D", "XY2D"]:
         obs = obs_common.copy()
-        obs.update(
-            {
-                "mx_squared": mx_squared,
-                "my_squared": my_squared,
-                "mz_squared": mz_squared,
-            }
-        )
+        obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
     elif problem in ["Heis1D", "Heis2D", "CSL2D", "J1J22D", "J1J21D"]:
         obs = obs_common
     elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
@@ -118,97 +103,77 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False):
     return obs
 
 
-import jax.numpy as jnp
-
-
 def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
     sa_diag = None
     N = lattice.n_nodes
     sa_dtype = jnp.int8
     # sa_dtype = jnp.float32
 
-    if args.real and args.dtype in [jnp.float32, jnp.float64]:
-        from netketx.sampler import MetropolisSamplerReal as MetropolisSampler
-        from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
-    else:
+    if args.log_mode:
         from netket.sampler import MetropolisSampler
         from netket.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
+    else:
+        from netketx.sampler import MetropolisSamplerPsi as MetropolisSampler
+        from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
+
+    common_args = {"hilbert": hi_hi, "n_chains_per_rank": args.n_chains_per_rank, "dtype": sa_dtype, "machine_pow": 2}
+    common_args_diag = {"hilbert": hi, "n_chains_per_rank": args.n_chains_per_rank_diag, "dtype": sa_dtype, "machine_pow": 1}
 
     if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler for mixed sampler")
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
-        sa = MetropolisSampler(
-            hi_hi, nkx.sampler.rules.CustomExchangeRule(graph=sa_graph, d_max=2), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype
-        )
-        sa_diag = MetropolisExchange(hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank_diag, d_max=2, machine_pow=1, dtype=sa_dtype)
+        sa = MetropolisSampler(rule=nkx.sampler.rules.CustomExchangeRule(graph=sa_graph, d_max=2), **common_args)
+        sa_diag = MetropolisExchange(graph=lattice, d_max=2, **common_args_diag)
         sa_name = "CustomEx"
         sa_diag_name = "DiagEx"
     elif args.custom_sampler:
         print("Using customized local sampler for mixed sampler")
-        sa = MetropolisSampler(hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        sa = MetropolisSampler(rule=nkx.sampler.rules.CustomLocalRule(), **common_args)
         sa_name = "CustomLocal"
-        if args.twolocal_diagsampler:
+        if args.twolocal_sampler_diag:
             print("Using customized two local diag sampler for mixed sampler")
-            sa_diag = MetropolisSampler(
-                hi, nkx.sampler.rules.TwoLocalRule(), n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype
-            )
+            sa_diag = MetropolisSampler(rule=nkx.sampler.rules.TwoLocalRule(), **common_args_diag)
             sa_diag_name = "DiagTwoLocal"
         else:
-            sa_diag = MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
+            sa_diag = MetropolisLocal(**common_args_diag)
             sa_diag_name = "DiagLocal"
     elif args.ham_sampler:
         print("Using Hamiltonian sampler for mixed sampler")
         ham_left = nk.operator.LocalOperator(hi_hi, ham.operators, ham.acting_on)
         ham_right = nk.operator.LocalOperator(hi_hi, ham.operators, [tuple(k + hi.size for k in c) for c in ham.acting_on])
         hamham = ham_left - ham_right.H
-        sa = MetropolisHamiltonian(
-            hi_hi,
-            hamiltonian=hamham,
-            n_chains_per_rank=args.n_chains_per_rank,
-            machine_pow=2,
-            dtype=sa_dtype,
-        )
-        sa_diag = MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
+        sa = MetropolisHamiltonian(hamiltonian=hamham, **common_args)
+        sa_diag = MetropolisHamiltonian(hamiltonian=ham, **common_args_diag)
         sa_name = "Ham"
         sa_diag_name = "DiagHam"
     elif args.exact_sampler:
         print("Using exact sampler for mixed sampler")
-        sa = ExactSampler(hi_hi, n_chains_per_rank=args.n_chains_per_rank, machine_pow=2, dtype=sa_dtype)
-        sa_diag = ExactSampler(hi, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
+        sa = ExactSampler(**common_args)
+        sa_diag = ExactSampler(**common_args_diag)
         sa_name = "Exact"
         sa_diag_name = "DiagExact"
     else:
         # default: MetropolisLocal
         print("Using Local sampler for mixed sampler")
-        sa = MetropolisLocal(hi_hi, n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
-        sa_diag = MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
+        sa = MetropolisLocal(**common_args)
+        sa_diag = MetropolisLocal(**common_args_diag)
         sa_name = "Local"
         sa_diag_name = "DiagLocal"
 
     if args.ham_diagsampler:
         print("Using Hamiltonian diagsampler for mixed sampler")
-        sa_diag = MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank_diag, machine_pow=1, dtype=sa_dtype)
+        sa_diag = MetropolisHamiltonian(hamiltonian=ham, **common_args_diag)
         sa_diag_name = "DiagHam"
 
-    if args.local_exchange_sampler:
+    if args.localpexchange_sampler:
         print("Using customized local/exchange sampler for mixed sampler")
-        # sa = MetropolisSampler(hi_hi, nkx.sampler.rules.CustomLocalRule(), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
-        # sa_name = "CustomLocal"
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
-        sa = MetropolisSampler(
-            hi_hi, nkx.sampler.rules.LocalExchangeRule(graph=sa_graph, d_max=2), n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype
-        )
+        sa = MetropolisSampler(rule=nkx.sampler.rules.LocalExchangeRule(graph=sa_graph, d_max=2), **common_args)
         sa_name = "LocalEx"
-        sa_diag = MetropolisSampler(
-            hi,
-            nkx.sampler.rules.LocalExchangeRule(graph=lattice, d_max=2),
-            n_chains_per_rank=args.n_chains_per_rank_diag,
-            machine_pow=1,
-            dtype=sa_dtype,
-        )
+        sa_diag = MetropolisSampler(rule=nkx.sampler.rules.LocalExchangeRule(graph=lattice, d_max=2), **common_args_diag)
         sa_diag_name = "DiagLocalEx"
 
-    sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ns{args.n_samples}nsd{args.n_samples_diag}"
+    sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ncd{args.n_chains_diag}ns{args.n_samples}nsd{args.n_samples_diag}"
     return sa, sa_diag, sampler_name
 
 
@@ -216,30 +181,31 @@ def get_sampler_pure(hi, lattice, args, ham=None):
     sa_dtype = jnp.int8
     # sa_dtype = jnp.float32
 
-    if args.real and args.dtype in [jnp.float32, jnp.float64]:
-        from netketx.sampler import MetropolisSamplerReal as MetropolisSampler
-        from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
-    else:
+    if args.log_mode:
         from netket.sampler import MetropolisSampler
         from netket.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
+    else:
+        from netketx.sampler import MetropolisSamplerPsi as MetropolisSampler
+        from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
 
     N = lattice.n_nodes
+    common_args = {"hilbert": hi, "n_chains_per_rank": args.n_chains_per_rank, "dtype": sa_dtype}
     if args.exchange_sampler and N % 2 == 0:
         print("Using Exchange sampler")
-        sa = MetropolisExchange(hi, graph=lattice, n_chains_per_rank=args.n_chains_per_rank, d_max=2, dtype=sa_dtype)
+        sa = MetropolisExchange(graph=lattice, d_max=2, **common_args)
         sa_name = "Ex"
     elif args.ham_sampler:
         print("Using Hamiltonian sampler")
-        sa = MetropolisHamiltonian(hi, ham, n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        sa = MetropolisHamiltonian(hamiltonian=ham, **common_args)
         sa_name = "Ham"
     elif args.exact_sampler:
         print("Using exact sampler")
-        sa = ExactSampler(hi, n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        sa = ExactSampler(**common_args)
         sa_name = "Exact"
     else:
         # default: MetropolisLocal
         print("Using Local sampler")
-        sa = MetropolisLocal(hi, n_chains_per_rank=args.n_chains_per_rank, dtype=sa_dtype)
+        sa = MetropolisLocal(**common_args)
         sa_name = "Local"
 
     sampler_name = f"{sa_name}nc{args.n_chains}ns{args.n_samples}"
@@ -263,7 +229,7 @@ def get_optimizer(args):
     else:
         lr_schedule = args.lr
 
-    if args.preconditioner:
+    if args.use_sr:
         print("Using SGD with Stochastic Reconfiguration preconditioner")
         op = optax.sgd(lr_schedule)
         # if noisy:
@@ -301,7 +267,7 @@ def get_model_pure(hi, args):
             input_dilation=dilation_size,
             kernel_dilation=dilation_size,
             param_dtype=args.dtype,
-            logmode=args.logmode,
+            log_mode=args.log_mode,
         )
         ma_name = f"EPSw{args.width}d{args.dilation}s{args.strides}"
     elif args.model == "RBM":
@@ -314,8 +280,17 @@ def get_model_pure(hi, args):
         ma_name = f"{args.model}a{args.alpha_rbm}vb{args.use_visible_bias}hb{args.use_hidden_bias}"
     elif args.model == "MPS":
         model_class = nkx.models.MPSPeriodic if args.pbc else nkx.models.MPSOpen
-        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mps, param_dtype=args.dtype, logmode=args.logmode)
+        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mps, param_dtype=args.dtype, log_mode=args.log_mode)
         ma_name = f"{args.model}bd{args.bond_dim_mps}"
+    elif args.model == "LiftedSBS":
+        model_class = nkx.models.Lifted2DSBS
+        ma = model_class(
+            hilbert=hi,
+            bond_dim=args.bond_dim_liftedsbs,
+            pbc=args.pbc,
+            param_dtype=args.dtype,
+            log_mode=args.log_mode,
+        )
     elif args.model == "SnakeSBS":
         model_class = nkx.models.SnakeSBS
         ma = model_class(
@@ -324,15 +299,15 @@ def get_model_pure(hi, args):
             num_strings=args.num_strings_snakesbs,
             pbc=args.pbc,
             param_dtype=args.dtype,
-            logmode=args.logmode,
+            log_mode=args.log_mode,
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
 
     elif args.model == "DiagSBS":
         ma = nkx.models.DiagSBS(
-            hilbert=hi, num_strings=args.num_strings_sbs_diag, bond_dim=args.bond_dim_sbs_diag, param_dtype=args.dtype, logmode=args.logmode
+            hilbert=hi, num_strings=args.num_strings_diagsbs, bond_dim=args.bond_dim_diagsbs, param_dtype=args.dtype, log_mode=args.log_mode
         )
-        ma_name = f"{args.model}s{args.num_strings_sbs_diag}bd{args.bond_dim_sbs_diag}"
+        ma_name = f"{args.model}s{args.num_strings_diagsbs}bd{args.bond_dim_diagsbs}"
     elif args.model == "Jastrow":
         ma = nkx.models.Jastrow(param_dtype=args.dtype)
         ma_name = f"{args.model}"
@@ -355,7 +330,7 @@ def get_model_mixed(hi, args):
             kernel_dilation=dilation_size,
             kraus_dim=args.kraus_dim,
             param_dtype=args.dtype,
-            logmode=args.logmode,
+            log_mode=args.log_mode,
         )
         ma_name = f"{args.model}w{args.width}s{args.strides}d{args.dilation}kd{args.kraus_dim}"
     elif args.model == "NDM":
@@ -369,11 +344,11 @@ def get_model_mixed(hi, args):
         ma_name = f"{args.model}a{args.alpha_ndm}b{args.beta_ndm}vb{args.use_visible_bias}hb{args.use_hidden_bias}ab{args.use_ancilla_bias}"
     elif args.model == "MPDO":
         model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen
-        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, param_dtype=args.dtype, logmode=args.logmode)
+        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, param_dtype=args.dtype, log_mode=args.log_mode)
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "MPDO":
         model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen
-        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, param_dtype=args.dtype, logmode=args.logmode)
+        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, param_dtype=args.dtype, log_mode=args.log_mode)
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
     elif args.model == "SnakeSBDO":
         model_class = nkx.models.SnakeSBDO
@@ -384,7 +359,7 @@ def get_model_mixed(hi, args):
             num_strings=args.num_strings_snakesbdo,
             pbc=args.pbc,
             param_dtype=args.dtype,
-            logmode=args.logmode,
+            log_mode=args.log_mode,
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbdo}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
     elif args.model == "DiagSBDO":
@@ -394,7 +369,7 @@ def get_model_mixed(hi, args):
             bond_dim=args.bond_dim_sbdo_diag,
             kraus_dim=args.kraus_dim,
             param_dtype=args.dtype,
-            logmode=args.logmode,
+            log_mode=args.log_mode,
         )
         ma_name = f"{args.model}ns{args.num_strings_sbdo_diag}bd{args.bond_dim_sbdo_diag}kd{args.kraus_dim}"
 

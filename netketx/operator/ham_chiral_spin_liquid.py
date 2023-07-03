@@ -16,7 +16,7 @@ def Si_dot_Sj_cross_Sk(hi, i, j, k):
     )
 
 
-def chiral_spin_liquid(L=10, total_sz=0.0):
+def chiral_spin_liquid(L=10, J=1.0, Jc=1.0, total_sz=0.0):
     """
     The Hamiltonian of the chiral spin liquid model on a square lattice
     """
@@ -70,5 +70,5 @@ def chiral_spin_liquid(L=10, total_sz=0.0):
     ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
     ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
 
-    ham = 1 / 4 * ham_heis + 1 / 8 * ham_tri
+    ham = J / 4 * ham_heis + Jc / 8 * ham_tri
     return ham, hi, lattice

@@ -218,6 +218,7 @@ class VMC_Renyi(AbstractVariationalDriver):
             f"{name}: {info(obj, depth=depth + 1)}"
             for name, obj in [
                 ("Hamiltonian    ", self._ham),
+                ("Mode           ", self._mode),
                 ("Optimizer      ", self._optimizer),
                 ("Preconditioner ", self.preconditioner),
                 ("State          ", self.state),
@@ -225,10 +226,10 @@ class VMC_Renyi(AbstractVariationalDriver):
         ]
 
         if self._beta_mode:
-            lines.append(f"multiplier     : {info(self._multiplier, depth=depth + 1)}")
+            lines.append(f"multiplier(Beta)  : {info(self._multiplier, depth=depth + 1)}")
         elif self._lamda_mode:
-            lines.append(f"multiplier     : {info(self._multiplier, depth=depth + 1)}")
-            lines.append(f"Etarget        : {info(self._Etarget, depth=depth + 1)}")
+            lines.append(f"multiplier(Lambda): {info(self._multiplier, depth=depth + 1)}")
+            lines.append(f"Etarget           : {info(self._Etarget, depth=depth + 1)}")
 
         return "\n{}".format(" " * 3 * (depth + 1)).join([str(self)] + lines)
 

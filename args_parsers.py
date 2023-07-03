@@ -8,10 +8,9 @@ def get_parser_mixed():
     ### Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
-    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="System size (number of sites)")
+    group.add_argument("--n", type=int, default=10, dest="N", help="Number of sites in the system")
     group.add_argument(
         "--problem",
-        required=False,
         type=str,
         default="niIsing1D",
         dest="problem",
@@ -27,71 +26,23 @@ def get_parser_mixed():
             "XY2D",
             "CSL2D",
         ],
-        help="Hamiltonian problem type",
+        help="Type of Hamiltonian problem",
     )
-    group.add_argument("--h", required=False, type=float, default=1.0, dest="h", help="Transverse field strength (h) in the Ising model")
-    group.add_argument("--J", required=False, type=float, default=1.0, dest="J", help="Coupling strength (J) in the Ising model")
-    group.add_argument("--J1", required=False, type=float, default=1.0, dest="J1", help="First coupling strength (J1) in the J1-J2 model")
-    group.add_argument("--J2", required=False, type=float, default=0.0, dest="J2", help="Second coupling strength (J2) in the J1-J2 model")
-    group.add_argument(
-        "--hx", required=False, type=float, default=-1.05, dest="hx", help="Longitudinal field strength (hx) in the non-integrable Ising model"
-    )
-    group.add_argument(
-        "--hz", required=False, type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model"
-    )
+    group.add_argument("--h", type=float, default=1.0, dest="h", help="Transverse field strength (h) in the Ising model")
+    group.add_argument("--J", type=float, default=1.0, dest="J", help="Coupling strength (J) in the Ising model")
+    group.add_argument("--J1", type=float, default=1.0, dest="J1", help="First coupling strength (J1) in the J1-J2 model")
+    group.add_argument("--J2", type=float, default=0.0, dest="J2", help="Second coupling strength (J2) in the J1-J2 model")
+    group.add_argument("--Jc", type=float, default=1.0, dest="Jc", help="Second coupling strength (Jc) in the CSL model")
+    group.add_argument("--hx", type=float, default=-1.05, dest="hx", help="Longitudinal field strength (hx) in the non-integrable Ising model")
+    group.add_argument("--hz", type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model")
 
-    group.add_argument(
-        "--signrule",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="sign_rule",
-        help="Enable sign rule (True) or disable (False)",
-    )
-    group.add_argument(
-        "--totalsz",
-        required=False,
-        type=lambda x: float(x),
-        default=None,
-        dest="total_sz",
-        help="Constrain total Sz to 0 (0) or no constraint (None)",
-    )
-    group.add_argument(
-        "--pbc",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="pbc",
-        help="Use periodic boundary conditions (True) or open boundary conditions (False)",
-    )
-
-    group.add_argument(
-        "--obs_fast",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="obs_fast",
-        help="Use fast observable (True) or slow observable (False)",
-    )
-
-    ### Variational state parameters
+    group.add_argument("--signrule", action=argparse.BooleanOptionalAction, dest="sign_rule", help="Enable or disable sign rule")
+    group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="tot_sz", help="Constrain total Sz to 0 or no constraint")
+    group.add_argument("--pbc", default=False, action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic or open boundary conditions")
+    group.add_argument("--obs_fast", default=False, action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast or slow observable")
     group = parser.add_argument_group("variational state generic parameters")
-    group.add_argument(
-        "--kraus_dim",
-        required=False,
-        type=int,
-        default=2,
-        dest="kraus_dim",
-        help="Kraus Dimension",
-    )
-    group.add_argument(
-        "--sym",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="sym",
-        help="Use symmetric variational state (True) or not (False)",
-    )
+    group.add_argument("--kraus_dim", type=int, default=2, dest="kraus_dim", help="Kraus Dimension")
+    group.add_argument("--sym", action=argparse.BooleanOptionalAction, dest="sym", help="Use symmetric variational state or not")
     group.add_argument(
         "--dtype",
         type=str,
@@ -99,498 +50,181 @@ def get_parser_mixed():
         choices=["float32", "float64", "complex64", "complex128"],
         help="Data type of variational state parameters",
     )
-    group.add_argument(
-        "--real",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="real",
-        help="Real-to-Real model (True) or Otherwise (False)",
-    )
-    group.add_argument(
-        "--logmode",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="logmode",
-        help="Log model (True) or not (False)",
-    )
-    group.add_argument(
-        "--filename",
-        required=False,
-        type=str,
-        default=None,
-        dest="filename_loadfrom",
-        help="Load variational state parameters from a file",
-    )
+    group.add_argument("--log_mode", action=argparse.BooleanOptionalAction, dest="log_mode", help="Use Log model or not")
+    group.add_argument("--filename", type=str, default=None, dest="filename_loadfrom", help="Load variational state parameters from a file")
     parser.add_argument(
         "--start_from_identity",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        action=argparse.BooleanOptionalAction,
         dest="start_from_identity",
-        help="start from identity matrix",
+        help="Start from identity density matrix or not",
     )
 
     ### Variational state model parameters
-    subparsers = parser.add_subparsers(help="Choose a variational state model", dest="model", required=True)
+    subparsers = parser.add_subparsers(help="Select a variational state model", dest="model", required=True)
 
-    sp_epdo = subparsers.add_parser("EPDO", help="Entangled Plaquette Density Operator (EPDO) parameters")
-    sp_epdo.add_argument(
-        "--width",
-        required=False,
-        type=int,
-        default=3,
-        dest="width",
-        help="Width of the EPDO",
+    sp_epdo = subparsers.add_parser("EPDO", help="Parameters for Entangled Plaquette Density Operator (EPDO)")
+    sp_epdo.add_argument("--width", type=int, default=3, dest="width", help="Width of the EPDO lattice")
+    sp_epdo.add_argument("--strides", type=int, default=1, dest="strides", help="Stride length of the EPDO lattice")
+    sp_epdo.add_argument("--dilation", type=int, default=1, dest="dilation", help="Dilation factor of the EPDO lattice")
+
+    sp_ndm = subparsers.add_parser("NDM", help="Parameters for Neural Density Matrix (NDM)")
+    sp_ndm.add_argument("--alpha_ndm", type=float, default=1.0, dest="alpha_ndm", help="Alpha parameter for NDM")
+    sp_ndm.add_argument("--beta_ndm", type=float, default=1.0, dest="beta_ndm", help="Beta parameter for NDM")
+    sp_ndm.add_argument("--vb", default=True, action=argparse.BooleanOptionalAction, dest="use_visible_bias", help="Enable visible bias in NDM")
+    sp_ndm.add_argument("--hb", action=argparse.BooleanOptionalAction, dest="use_hidden_bias", help="Enable hidden bias in NDM")
+    sp_ndm.add_argument("--ab", action=argparse.BooleanOptionalAction, dest="use_ancilla_bias", help="Enable ancilla bias in NDM")
+    sp_ndm.add_argument(
+        "--alpha_ndm_load_from", type=float, default=1.0, dest="alpha_ndm_load_from", help="Load alpha parameter for NDM from previous run"
     )
-    sp_epdo.add_argument(
-        "--strides",
-        required=False,
-        type=int,
-        default=1,
-        dest="strides",
-        help="Strides of the EPDO",
-    )
-    sp_epdo.add_argument(
-        "--dilation",
-        required=False,
-        type=int,
-        default=1,
-        dest="dilation",
-        help="Dilation of the EPDO",
+    sp_ndm.add_argument(
+        "--beta_ndm_load_from", type=float, default=1.0, dest="beta_ndm_load_from", help="Load beta parameter for NDM from previous run"
     )
 
-    sp_ndm = subparsers.add_parser("NDM", help="Neural Density Matrix (NDM) parameters")
-    sp_ndm.add_argument(
-        "--alpha_ndm",
-        required=False,
-        type=float,
-        default=1.0,
-        dest="alpha_ndm",
-        help="Alpha parameter of the NDM",
-    )
-    sp_ndm.add_argument(
-        "--beta_ndm",
-        required=False,
-        type=float,
-        default=1.0,
-        dest="beta_ndm",
-        help="Beta parameter of the NDM",
-    )
-    sp_ndm.add_argument(
-        "--vb",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="use_visible_bias",
-        help="Use visible bias in NDM (True) or not (False)",
-    )
-    sp_ndm.add_argument(
-        "--hb",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="use_hidden_bias",
-        help="Use hidden bias in NDM (True) or not (False)",
-    )
-    sp_ndm.add_argument(
-        "--ab",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="use_ancilla_bias",
-        help="Use ancilla bias in NDM (True) or not (False)",
-    )
-    sp_ndm.add_argument(
-        "--alpha_ndm_load_from",
-        required=False,
-        type=float,
-        default=1.0,
-        dest="alpha_ndm_load_from",
-        help="Alpha parameter of the NDM to be loaded from a previous run",
-    )
-    sp_ndm.add_argument(
-        "--beta_ndm_load_from",
-        required=False,
-        type=float,
-        default=1.0,
-        dest="beta_ndm_load_from",
-        help="Beta parameter of the NDM  to be loaded from a previous run",
-    )
-
-    sp_mpdo = subparsers.add_parser("MPDO", help="Matrix Product Density Operator (MPDO) parameters")
+    sp_mpdo = subparsers.add_parser("MPDO", help="Parameters for Matrix Product Density Operator (MPDO)")
+    sp_mpdo.add_argument("--bond_dim_mpdo", type=int, default=4, dest="bond_dim_mpdo", help="Bond dimension for MPDO")
     sp_mpdo.add_argument(
-        "--bond_dim_mpdo",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_mpdo",
-        help="Bond dimension of the MPDO",
-    )
-    sp_mpdo.add_argument(
-        "--bond_dim_mpdo_load_from",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_mpdo_load_from",
-        help="Bond dimension of the MPDO to load from a previous run",
+        "--bond_dim_mpdo_load_from", type=int, default=2, dest="bond_dim_mpdo_load_from", help="Load bond dimension for MPDO from previous run"
     )
 
-    sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="Snake-shaped String Bond Density Operator (SnakeSBDO) parameters")
-    sp_snakesbdo.add_argument(
-        "--bond_dim_snakesbdo",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_snakesbdo",
-        help="Bond dimension of SnakeSBDO",
-    )
-    sp_snakesbdo.add_argument(
-        "--num_strings_snakesbdo",
-        required=False,
-        type=int,
-        default=4,
-        dest="num_strings_snakesbdo",
-        help="Number of strings in the SnakeSBDO",
-    )
-    sp_sbdo = subparsers.add_parser("SBDO", help="String Bond Density Operator (SBDO) parameters")
-    sp_sbdo.add_argument(
-        "--bond_dim_sbdo",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_sbdo",
-        help="Bond dimension of SBDO",
-    )
-    sp_sbdo.add_argument(
-        "--num_strings_sbdo",
-        required=False,
-        type=int,
-        default=3,
-        dest="num_strings_sbdo",
-        help="Number of strings in the SBDO",
-    )
-    sp_sbdo_diag = subparsers.add_parser("DiagSBDO", help="Diagonal String Bond Density Operator (DiagSBDO) parameters")
-    sp_sbdo_diag.add_argument(
-        "--bond_dim_sbdo_diag",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_sbdo_diag",
-        help="Bond dimension of DiagSBDO",
-    )
-    sp_sbdo_diag.add_argument(
-        "--num_strings_sbdo_diag",
-        required=False,
-        type=int,
-        default=3,
-        dest="num_strings_sbdo_diag",
-        help="Number of strings in the DiagSBDO",
-    )
+    sp_sbdo = subparsers.add_parser("LiftedSBDO", help="Parameters for Lines String Bond Density Operator (SBDO) implemented with lifted transformations")
+    sp_sbdo.add_argument("--bond_dim_liftedsbdo", type=int, default=4, dest="bond_dim_liftedsbdo", help="Bond dimension for LinesSBDO")
+    sp_sbdo.add_argument("--bond_dim_liftedsbdo_load_from", type=int, default=0, dest="bond_dim_liftedsbdo_load_from", help="Load bond dimension for LinesSBDO from previous run")
+
+    sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="Parameters for Snake String Bond Density Operator (SnakeSBDO)")
+    sp_snakesbdo.add_argument("--bond_dim_snakesbdo", type=int, default=4, dest="bond_dim_snakesbdo", help="Bond dimension for SnakeSBDO")
+    sp_snakesbdo.add_argument("--bond_dim_snakesbdo_load_from", type=int, default=0, dest="bond_dim_snakesbdo_load_from", help="Load bond dimension for SnakeSBDO from previous run")
+    sp_snakesbdo.add_argument("--num_strings_snakesbdo", type=int, default=2, dest="num_strings_snakesbdo", help="Number of strings in SnakeSBDO")
+
+    sp_diagsbdo = subparsers.add_parser("DiagSBDO", help="Parameters for Diagonal String Bond Density Operator (DiagSBDO)")
+    sp_diagsbdo.add_argument("--bond_dim_diagsbdo", type=int, default=4, dest="bond_dim_diagsbdo", help="Bond dimension for DiagSBDO")
+    sp_diagsbdo.add_argument("--bond_dim_diagsbdo_load_from", type=int, default=0, dest="bond_dim_diagsbdo_load_from", help="Load bond dimension for DiagSBDO from previous run")
+    sp_diagsbdo.add_argument("--num_strings_diagsbdo", type=int, default=2, dest="num_strings_diagsbdo", help="Number of strings in DiagSBDO")
 
     ## Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
-    group_mode.add_argument("--energy_mode", action="store_true", dest="energy_mode", help="Enable energy mode")
-    group_mode.add_argument("--entropy_mode", action="store_true", dest="entropy_mode", help="Enable entropy mode")
-    group_mode.add_argument("--beta_mode", action="store_true", dest="beta_mode", help="Enable beta mode")
-    group_mode.add_argument("--lamda_mode", action="store_true", dest="lamda_mode", help="Enable lamda mode")
+    group_mode.add_argument("--energy_mode", action="store_true", dest="energy_mode", help="Activate energy mode")
+    group_mode.add_argument("--entropy_mode", action="store_true", dest="entropy_mode", help="Activate entropy mode")
+    group_mode.add_argument("--beta_mode", action="store_true", dest="beta_mode", help="Activate beta mode")
+    group_mode.add_argument("--lamda_mode", action="store_true", dest="lamda_mode", help="Activate lamda mode")
 
     group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
 
     ### entropy mode
     group.add_argument(
-        "--monitor_entropy",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="monitor_entropy",
-        help="Monitor entropy only (True) or not (False, default)",
+        "--monitor_entropy", action=argparse.BooleanOptionalAction, dest="monitor_entropy", help="Monitor entropy only"
     )
 
     ### beta mode
+    group.add_argument("--ten_beta", type=float, default=-1, dest="tenbeta", help="10 times beta (inverse temperature)")
+    group.add_argument("--hundred_beta", type=float, default=-1, dest="hundredbeta", help="100 times beta (1/temperature)")
+    group.add_argument("--ten_beta_previous", type=float, default=0, dest="tenbeta_previous", help="10 times beta (1/temperature)")
+    group.add_argument("--hundred_beta_previous", type=float, default=0, dest="hundredbeta_previous", help="100 times beta (1/temperature)")
+    group.add_argument("--beta_step", type=float, default=0, dest="tenbeta_max", help="10 times beta (1/temperature)")
+    group.add_argument("--ten_beta_min", type=float, default=0, dest="tenbeta_min", help="10 times beta (1/temperature)")
+    group.add_argument("--ten_beta_max", type=float, default=-1, dest="tenbeta_max", help="10 times beta (1/temperature)")
+    group.add_argument("--hundred_beta_min", type=float, default=0, dest="hundredbeta_min", help="100 times beta (1/temperature)")
+    group.add_argument("--hundred_beta_max", type=float, default=-1, dest="hundredbeta_max", help="100 times beta (1/temperature)")
     group.add_argument(
-        "--ten_beta",
-        required=False,
-        type=float,
-        default=-1,
-        dest="tenbeta",
-        help="10 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--hundred_beta",
-        required=False,
-        type=float,
-        default=-1,
-        dest="hundredbeta",
-        help="100 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--ten_beta_previous",
-        required=False,
-        type=float,
-        default=0,
-        dest="tenbeta_previous",
-        help="10 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--hundred_beta_previous",
-        required=False,
-        type=float,
-        default=0,
-        dest="hundredbeta_previous",
-        help="100 times beta (1/temperature)",
-    )
-
-    group.add_argument(
-        "--beta_step",
-        required=False,
-        type=float,
-        default=0,
-        dest="tenbeta_max",
-        help="10 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--ten_beta_min",
-        required=False,
-        type=float,
-        default=0,
-        dest="tenbeta_min",
-        help="10 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--ten_beta_max",
-        required=False,
-        type=float,
-        default=-1,
-        dest="tenbeta_max",
-        help="10 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--hundred_beta_min",
-        required=False,
-        type=float,
-        default=0,
-        dest="hundredbeta_min",
-        help="100 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--hundred_beta_max",
-        required=False,
-        type=float,
-        default=-1,
-        dest="hundredbeta_max",
-        help="100 times beta (1/temperature)",
-    )
-    group.add_argument(
-        "--monitor_freeenergy",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="monitor_free_energy",
-        help="Monitor free energy (True) or not (False, default)",
+        "--monitor_freeenergy", action=argparse.BooleanOptionalAction, dest="monitor_free_energy", help="Monitor free energy"
     )
 
     ### lamda mode
-    group.add_argument(
-        "--lamda",
-        required=False,
-        type=float,
-        default=1001,
-        dest="lamda",
-        help="Lagrange multiplier value",
-    )
-    group.add_argument(
-        "--energy_density",
-        required=False,
-        type=float,
-        default=5,
-        dest="energy",
-        help="Negative targeted energy density",
-    )
-    group.add_argument(
-        "--ten_energy_density",
-        required=False,
-        type=float,
-        default=5,
-        dest="ten_energy_density",
-        help="Negative 10 times targeted energy density",
-    )
+    group.add_argument("--lamda", type=float, default=1001, dest="lamda", help="Lagrange multiplier value")
+    group.add_argument("--energy_density", type=float, default=5, dest="energy", help="Negative targeted energy density")
+    group.add_argument("--ten_energy_density", type=float, default=5, dest="ten_energy_density", help="Negative 10 times targeted energy density")
     group.add_argument(
         "--monitor_finite_energy",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
         default=False,
+        action=argparse.BooleanOptionalAction,
         dest="monitor_finite_energy",
-        help="Monitor finite energy (True) or not (False, default)",
+        help="Monitor finite energy",
     )
 
     ### Sampler parameters
-    group = parser.add_argument_group("sampler parameters")
+    group = parser.add_argument_group("Sampler parameters")
+    group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples to be used in the sampler")
+    group.add_argument("--nsamples_diag", type=int, default=2048, dest="n_samples_diag", help="Number of diagonal samples to be used in the sampler")
+    group.add_argument("--nchains", type=int, default=32, dest="n_chains", help="Number of Markov chains per rank")
+    group.add_argument("--nchains_diag", type=int, default=0, dest="n_chains_diag", help="Number of Markov chains per rank")
     group.add_argument(
-        "--nsamples",
-        required=False,
-        type=int,
-        default=4096,
-        dest="n_samples",
-        help="Number of samples to be used in the sampler",
+        "--custom_sampler", action=argparse.BooleanOptionalAction, default=True, dest="custom_sampler", help="Use custom MetropolisLocal sampler"
     )
     group.add_argument(
-        "--nsamplesdiag",
-        required=False,
-        type=int,
-        default=2048,
-        dest="n_samples_diag",
-        help="Number of diagonal samples to be used in the sampler",
+        "--exchange_sampler", action=argparse.BooleanOptionalAction, default=False, dest="exchange_sampler", help="Use MetropolisExchange sampler"
     )
     group.add_argument(
-        "--nchains",
-        required=False,
-        type=int,
-        default=32,
-        dest="n_chains",
-        help="Number of Markov chains per rank",
-    )
-    group.add_argument(
-        "--nchains_diag",
-        required=False,
-        type=int,
-        default=0,
-        dest="n_chains_diag",
-        help="Number of Markov chains per rank",
-    )
-
-    group.add_argument(
-        "--custom_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="custom_sampler",
-        help="Use customized MetropolisLocal sampler (default: True)",
-    )
-    group.add_argument(
-        "--exchange_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
+        "--localpexchange_sampler",
+        action=argparse.BooleanOptionalAction,
         default=False,
-        dest="exchange_sampler",
-        help="Use MetropolisExchange sampler (default: False)",
-    )
-    group.add_argument(
-        "--local_exchange_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="local_exchange_sampler",
-        help="Use customized/combined MetropolisLocal + MetropolisExchange sampler",
+        dest="localpexchange_sampler",
+        help="Use combined MetropolisLocal + MetropolisExchange sampler",
     )
     group.add_argument(
         "--ham_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
+        action=argparse.BooleanOptionalAction,
         default=False,
         dest="ham_sampler",
         help="Use MetropolisHamiltonian sampler (default: False)",
     )
     group.add_argument(
-        "--ham_diagsampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
+        "--ham_sampler_diag",
+        action=argparse.BooleanOptionalAction,
         default=False,
         dest="ham_diagsampler",
         help="Use MetropolisHamiltonian diagonal sampler (default: False)",
     )
+    group.add_argument("--exact_sampler", action=argparse.BooleanOptionalAction, default=False, dest="exact_sampler", help="Use Exact sampler")
     group.add_argument(
-        "--exact_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="exact_sampler",
-        help="Use Exact sampler (default: False)",
-    )
-    group.add_argument(
-        "--twolocal_diagsampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="twolocal_diagsampler",
-        help="Using two local diagnoal sampler",
+        "--twolocal_sampler_diag",
+        action=argparse.BooleanOptionalAction,
+        dest="twolocal_sampler_diag",
+        help="Use two local diagonal sampler",
     )
 
     ## VQS parameters
     group = parser.add_argument_group("variational quantum state parameters")
     group.add_argument(
-        "--chunk_size",
-        required=False,
-        type=int,
-        default=None,
-        dest="chunk_size",
-        help="Size of the chunks for parallel processing",
+        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
+    )
+    group.add_argument("--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation-value computation (default: None)")
+    group.add_argument(
+        "--chunk_size_grad", type=int, default=None, dest="chunk_size_grad", help="Chunk size for gradient computation (default: None)"
     )
     group.add_argument(
-        "--chunk_size_diag", required=False, type=int, default=None, dest="chunk_size_diag", help="Chunk size for splitting the diagonal computation"
-    )
-    group.add_argument(
-        "--cpu",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="cpu",
-        help="Use CPU (true) or GPU (false) for computation",
+        "--chunk_size_entropy", type=int, default=None, dest="chunk_size_entropy", help="Chunk size for entropy computation (default: None)"
     )
 
     ## Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
-    group.add_argument(
-        "--lr",
-        required=False,
-        type=float,
-        default=0.03,
-        dest="lr",
-        help="Learning rate for the optimizer",
-    )
-    group.add_argument("--niters", required=False, type=int, default=5, dest="niters", help="Number of optimization iterations")
-    group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization")
+    group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
+    group.add_argument("--niters", type=int, default=5, dest="niters", help="Number of optimization iterations (default: 5)")
+    group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
     group.add_argument(
         "--decrease_lr",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
+        action=argparse.BooleanOptionalAction,
         dest="decrease_lr",
-        help="whether to decrease the learning rate",
+        help="Decrease the learning rate during optimization (default: True)",
     )
-
     group.add_argument(
-        "--preconditioner",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="preconditioner",
-        help="Use stochastic reconfiguration preconditioner (True) or not (False)",
+        "--use_sr",
+        action=argparse.BooleanOptionalAction,
+        dest="use_sr",
+        help="Use stochastic reconfiguration preconditioner (default: True)",
     )
     group.add_argument(
         "--sgd",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        action=argparse.BooleanOptionalAction,
         dest="sgd",
-        help="Use stochastic gradient descent optimizer (True) or not (False)",
+        help="Use stochastic gradient descent optimizer (default: False)",
     )
     group.add_argument(
-        "--diagshift",
-        required=False,
-        type=float,
-        default=0.01,
-        dest="diag_shift",
-        help="Diagonal shift value in the stochastic reconfiguration",
+        "--diag_shift", type=float, default=0.01, dest="diag_shift", help="Diagonal shift value for stochastic reconfiguration (default: 0.01)"
     )
     group.add_argument(
         "--use_scheduler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        action=argparse.BooleanOptionalAction,
         dest="use_scheduler",
-        help="Use learning rate scheduler (True) or not (False)",
+        help="Use learning rate scheduler during optimization (default: False)",
     )
 
     return parser
@@ -601,380 +235,147 @@ def get_parser_pure():
     ### Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
-    group.add_argument("--n", required=False, type=int, default=10, dest="N", help="System size (default: 10)")
+    group.add_argument("--n", type=int, default=10, dest="N", help="Number of system sites (default: 10)")
     group.add_argument(
         "--problem",
-        required=False,
         type=str,
         default="niIsing1D",
         dest="problem",
-        choices=[
-            "niIsing1D",
-            "Ising1D",
-            "Ising2D",
-            "Heis1D",
-            "Heis2D",
-            "J1J21D",
-            "J1J22D",
-            "XY1D",
-            "XY2D",
-            "CSL2D",
-        ],
-        help="Problem Hamiltonian (default: niIsing1D)",
+        choices=["niIsing1D", "Ising1D", "Ising2D", "Heis1D", "Heis2D", "J1J21D", "J1J22D", "XY1D", "XY2D", "CSL2D"],
+        help="Hamiltonian problem type (default: niIsing1D)",
     )
-    group.add_argument("--h", required=False, type=float, default=1.0, dest="h", help="Transverse field strength (h) in the Ising model")
-    group.add_argument("--J", required=False, type=float, default=1.0, dest="J", help="Coupling strength (J) in the Ising model")
-    group.add_argument("--J1", required=False, type=float, default=1.0, dest="J1", help="First coupling strength (J1) in the J1-J2 model")
-    group.add_argument("--J2", required=False, type=float, default=0.0, dest="J2", help="Second coupling strength (J2) in the J1-J2 model")
-    group.add_argument(
-        "--hx", required=False, type=float, default=-1.05, dest="hx", help="Longitudinal field strength (hx) in the non-integrable Ising model"
-    )
-    group.add_argument(
-        "--hz", required=False, type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model"
-    )
+    group.add_argument("--h", type=float, default=1.0, dest="h", help="Transverse field strength (h) in the Ising model")
+    group.add_argument("--J", type=float, default=1.0, dest="J", help="Coupling strength (J) in the Ising model")
+    group.add_argument("--J1", type=float, default=1.0, dest="J1", help="First coupling strength (J1) in the J1-J2 model")
+    group.add_argument("--J2", type=float, default=0.0, dest="J2", help="Second coupling strength (J2) in the J1-J2 model")
+    group.add_argument("--hx", type=float, default=-1.05, dest="hx", help="Longitudinal field strength (hx) in the non-integrable Ising model")
+    group.add_argument("--hz", type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model")
 
     group.add_argument(
-        "--signrule",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="sign_rule",
-        help="Enable sign rule (True) or disable (False)",
+        "--signrule", action=argparse.BooleanOptionalAction, dest="sign_rule", help="Enable sign rule (default: False)"
+    )
+    group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="tot_sz", help="Total Sz constraint (default: None)")
+    group.add_argument(
+        "--pbc", action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic boundary conditions (default: False)"
     )
     group.add_argument(
-        "--totalsz",
-        required=False,
-        type=lambda x: float(x),
-        default=None,
-        dest="total_sz",
-        help="Constrain total Sz to 0 (0) or no constraint (None)",
-    )
-    group.add_argument(
-        "--pbc",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="pbc",
-        help="Use periodic boundary conditions (True) or open boundary conditions (False)",
-    )
-
-    group.add_argument(
-        "--obs_fast",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="obs_fast",
-        help="Use fast observable (True) or slow observable (False)",
+        "--obs_fast", action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast observable (default: False)"
     )
 
     ### Variational state parameters
     group = parser.add_argument_group("variational state generic parameters")
     group.add_argument(
-        "--sym",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="sym",
-        help="Symmetric variational state (True) or not (False, default)",
+        "--sym", action=argparse.BooleanOptionalAction, dest="sym", help="Use symmetric variational state (default: False)"
     )
     group.add_argument(
         "--dtype",
         type=str,
         default="float64",
         choices=["float32", "float64", "complex64", "complex128"],
-        help="Parameter data type (default: float64)",
+        help="Variational state parameter data type (default: float64)",
     )
-    group.add_argument(
-        "--real",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="real",
-        help="Real-to-Real model (True) or Otherwise (False)",
-    )
-    group.add_argument(
-        "--filename",
-        required=False,
-        type=str,
-        default=None,
-        dest="filename_loadfrom",
-        help="Load variational state from file (default: None)",
-    )
+    group.add_argument("--filename", type=str, default=None, dest="filename_loadfrom", help="Load variational state from file (default: None)")
 
     ### Variational state model parameters
-    subparsers = parser.add_subparsers(help="Variational state model parameters", dest="model", required=True)
-    sp_eps = subparsers.add_parser("EPS", help="Entangled Plaquette States (EPS) parameters")
-    sp_eps.add_argument(
-        "--width",
-        required=False,
-        type=int,
-        default=3,
-        dest="width",
-        help="Width of the EPS lattice",
-    )
-    sp_eps.add_argument(
-        "--strides",
-        required=False,
-        type=int,
-        default=1,
-        dest="strides",
-        help="Strides of the EPS lattice",
-    )
-    sp_eps.add_argument(
-        "--dilation",
-        required=False,
-        type=int,
-        default=1,
-        dest="dilation",
-        help="Dilation of the EPS lattice",
-    )
+    subparsers = parser.add_subparsers(help="Specify the variational state model", dest="model", required=True)
 
-    sp_rbm = subparsers.add_parser("RBM", help="Restricted Boltzmann Machine (RBM) parameters")
-    sp_rbm.add_argument(
-        "--alpha_rbm",
-        required=False,
-        type=float,
-        default=1.0,
-        dest="alpha_rbm",
-        help="Alpha parameter of the RBM",
-    )
-    sp_rbm.add_argument(
-        "--vb",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="use_visible_bias",
-        help="Use visible bias (true) or not (false)",
-    )
-    sp_rbm.add_argument(
-        "--hb",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="use_hidden_bias",
-        help="Use hidden bias (true) or not (false)",
-    )
-    sp_rbm.add_argument(
-        "--alpha_rbm_load_from",
-        required=False,
-        type=float,
-        default=1.0,
-        dest="alpha_rbm_load_from",
-        help="Alpha parameter of the RBM to be loaded from file",
-    )
+    sp_eps = subparsers.add_parser("EPS", help="Entangled Plaquette States (EPS)")
+    sp_eps.add_argument("--width", type=int, default=3, dest="width", help="EPS lattice width")
+    sp_eps.add_argument("--strides", type=int, default=1, dest="strides", help="EPS lattice strides")
+    sp_eps.add_argument("--dilation", type=int, default=1, dest="dilation", help="EPS lattice dilation")
 
-    sp_mps = subparsers.add_parser("MPS", help="Matrix Product States (MPS) parameters")
-    sp_mps.add_argument(
-        "--bond_dim_mps",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_mps",
-        help="Bond dimension of the MPS",
-    )
-    sp_mps.add_argument(
-        "--bond_dim_mps_load_from",
-        required=False,
-        type=int,
-        default=0,
-        dest="bond_dim_mps_load_from",
-        help="Bond dimension of the MPS to be loaded from file",
-    )
+    sp_rbm = subparsers.add_parser("RBM", help="Restricted Boltzmann Machine (RBM)")
+    sp_rbm.add_argument("--alpha_rbm", type=float, default=1.0, dest="alpha_rbm", help="RBM alpha parameter")
+    sp_rbm.add_argument("--vb", default=True, action=argparse.BooleanOptionalAction, dest="use_visible_bias", help="Enable visible bias in RBM")
+    sp_rbm.add_argument("--hb", action=argparse.BooleanOptionalAction, dest="use_hidden_bias", help="Enable hidden bias in RBM")
+    sp_rbm.add_argument("--alpha_rbm_load_from", type=float, default=0.0, dest="alpha_rbm_load_from", help="Load RBM alpha parameter from previous run")
 
-    sp_snakesbs = subparsers.add_parser("SnakeSBS", help="Snake String-Bond States (SnakeSBS) parameters")
-    sp_snakesbs.add_argument(
-        "--bond_dim_snakesbs",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_snakesbs",
-        help="Bond dimension of the SnakeSBS",
-    )
-    sp_snakesbs.add_argument(
-        "--num_strings_snakesbs",
-        required=False,
-        type=int,
-        default=4,
-        dest="num_strings_snakesbs",
-        help="Number of strings in the SnakeSBS",
-    )
+    sp_mps = subparsers.add_parser("MPS", help="Matrix Product States (MPS)")
+    sp_mps.add_argument("--bond_dim_mps", type=int, default=4, dest="bond_dim_mps", help="MPS bond dimension")
+    sp_mps.add_argument("--bond_dim_mps_load_from", type=int, default=0, dest="bond_dim_mps_load_from", help="Load MPS bond dimension from previous run")
 
-    sp_sbs = subparsers.add_parser("SBS", help="String-Bond States (SBS) parameters")
-    sp_sbs.add_argument(
-        "--bond_dim_sbs",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_sbs",
-        help="Bond dimension of the SBS",
-    )
-    sp_sbs.add_argument(
-        "--num_strings_sbs",
-        required=False,
-        type=int,
-        default=3,
-        dest="num_strings_sbs",
-        help="Number of strings in the SBS",
-    )
+    sp_liftedsbs = subparsers.add_parser("LiftedSBS", help="Lines String-Bond States (SBS) implemented with lifted transformations")
+    sp_liftedsbs.add_argument("--bond_dim_liftedsbs", type=int, default=4, dest="bond_dim_liftedsbs", help="LiftedSBS bond dimension")
+    sp_liftedsbs.add_argument("--bond_dim_liftedsbs_load_from", type=int, default=0, dest="bond_dim_liftedsbs_load_from", help="Load LiftedSBS bond dimension from previous run")
 
-    sp_sbs_diag = subparsers.add_parser("DiagSBS", help="Diagonal String-Bond States (DiagSBS) parameters")
-    sp_sbs_diag.add_argument(
-        "--bond_dim_sbs_diag",
-        required=False,
-        type=int,
-        default=3,
-        dest="bond_dim_sbs_diag",
-        help="Bond dimension of the DiagSBS",
-    )
-    sp_sbs_diag.add_argument(
-        "--num_strings_sbs_diag",
-        required=False,
-        type=int,
-        default=3,
-        dest="num_strings_sbs_diag",
-        help="Number of strings in the DiagSBS",
-    )
+    sp_snakesbs = subparsers.add_parser("SnakeSBS", help="Snake String-Bond States (SnakeSBS)")
+    sp_snakesbs.add_argument("--bond_dim_snakesbs", type=int, default=4, dest="bond_dim_snakesbs", help="SnakeSBS bond dimension")
+    sp_snakesbs.add_argument("--bond_dim_snakesbs_load_from", type=int, default=0, dest="bond_dim_snakesbs_load_from", help="Load SnakeSBS bond dimension from previous run")
+    sp_snakesbs.add_argument("--num_strings_snakesbs", type=int, default=4, dest="num_strings_snakesbs", help="Number of strings in SnakeSBS")
 
-    sp_jastrow = subparsers.add_parser("Jastrow", help="Jastrow parameters")
+    sp_diagsbs = subparsers.add_parser("DiagSBS", help="Diagonal String-Bond States (DiagSBS)")
+    sp_diagsbs.add_argument("--bond_dim_diagsbs", type=int, default=4, dest="bond_dim_diagsbs", help="DiagSBS bond dimension")
+    sp_diagsbs.add_argument("--bond_dim_diagsbs_load_from", type=int, default=0, dest="bond_dim_diagsbs_load_from", help="Load DiagSBS bond dimension from previous run")
+    sp_diagsbs.add_argument("--num_strings_diagsbs", type=int, default=2, dest="num_strings_diagsbs", help="Number of strings in DiagSBS")
 
     ### Sampler parameters
     group = parser.add_argument_group("sampler parameters")
+    group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples for the sampler")
+    group.add_argument("--nchains", type=int, default=8, dest="n_chains", help="Number of Markov chains per rank")
     group.add_argument(
-        "--nsamples",
-        required=False,
-        type=int,
-        default=4096,
-        dest="n_samples",
-        help="Number of samples to be generated",
+        "--custom_sampler", default=True, action=argparse.BooleanOptionalAction, dest="custom_sampler", help="Use custom MetropolisLocal sampler"
     )
     group.add_argument(
-        "--nchains",
-        required=False,
-        type=int,
-        default=8,
-        dest="n_chains",
-        help="Number of Markov chains per rank",
-    )
-    group.add_argument(
-        "--custom_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="custom_sampler",
-        help="Use customized MetropolisLocal sampler",
-    )
-    group.add_argument(
-        "--exchange_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="exchange_sampler",
-        help="Use MetropolisExchange sampler",
+        "--exchange_sampler", action=argparse.BooleanOptionalAction, dest="exchange_sampler", help="Use MetropolisExchange sampler"
     )
     group.add_argument(
         "--local_exchange_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        action=argparse.BooleanOptionalAction,
         dest="local_exchange_sampler",
-        help="Use customized/combined MetropolisLocal + MetropolisExchange sampler",
+        help="Use combined customized MetropolisLocal + MetropolisExchange sampler",
     )
     group.add_argument(
-        "--ham_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="ham_sampler",
-        help="Use MetropolisHamiltonian sampler",
+        "--ham_sampler", action=argparse.BooleanOptionalAction, dest="ham_sampler", help="Use MetropolisHamiltonian sampler"
     )
-    group.add_argument(
-        "--exact_sampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
-        dest="exact_sampler",
-        help="Use Exact sampler",
-    )
+    group.add_argument("--exact_sampler", action=argparse.BooleanOptionalAction, dest="exact_sampler", help="Use Exact sampler")
     group.add_argument(
         "--twolocal_diagsampler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        action=argparse.BooleanOptionalAction,
         dest="twolocal_diagsampler",
         help="Use two local diagonal sampler",
     )
 
     ## VQS parameters
-    group = parser.add_argument_group("variational quantum state parameters")
+    group = parser.add_argument_group("Variational Quantum State parameters")
     group.add_argument(
-        "--chunk_size",
-        required=False,
-        type=int,
-        default=None,
-        dest="chunk_size",
-        help="Size of the chunks for parallel processing",
+        "--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation value and gradient computation (default: None)"
     )
     group.add_argument(
-        "--cpu",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="cpu",
-        help="Use CPU (true) or GPU (false) for computation",
+        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
     )
 
     ## Optimizer parameters
-    group = parser.add_argument_group("optimizer parameters")
-    group.add_argument(
-        "--lr",
-        required=False,
-        type=float,
-        default=0.03,
-        dest="lr",
-        help="Learning rate for the optimizer",
-    )
-    group.add_argument("--niters", required=False, type=int, default=5, dest="niters", help="Number of optimization iterations")
-    group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization")
+    group = parser.add_argument_group("Optimizer parameters")
+    group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
+    group.add_argument("--niters", type=int, default=5, dest="niters", help="Number of optimization iterations (default: 5)")
+    group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
     group.add_argument(
         "--decrease_lr",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        action=argparse.BooleanOptionalAction,
         dest="decrease_lr",
-        help="whether to decrease the learning rate",
+        help="Decrease the learning rate during optimization (default: True)",
     )
-
     group.add_argument(
-        "--preconditioner",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=True,
-        dest="preconditioner",
-        help="Use stochastic reconfiguration preconditioner",
+        "--use_sr",
+        action=argparse.BooleanOptionalAction,
+        dest="use_sr",
+        help="Use stochastic reconfiguration preconditioner (default: True)",
     )
     group.add_argument(
         "--sgd",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
         default=False,
+        action=argparse.BooleanOptionalAction,
         dest="sgd",
-        help="Use stochastic gradient descent optimizer",
+        help="Use stochastic gradient descent optimizer (default: False)",
     )
     group.add_argument(
-        "--diagshift",
-        required=False,
-        type=float,
-        default=0.01,
-        dest="diag_shift",
-        help="Diagonal shift in the stochastic reconfiguration",
+        "--diag_shift", type=float, default=0.01, dest="diag_shift", help="Diagonal shift value for stochastic reconfiguration (default: 0.01)"
     )
     group.add_argument(
         "--use_scheduler",
-        required=False,
-        type=lambda x: (str(x).lower() == "true"),
-        default=False,
+        action=argparse.BooleanOptionalAction,
         dest="use_scheduler",
-        help="Use scheduler for adjusting the learning rate",
+        help="Use learning rate scheduler during optimization (default: False)",
     )
 
     return parser

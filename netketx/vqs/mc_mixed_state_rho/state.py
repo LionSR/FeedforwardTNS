@@ -220,6 +220,24 @@ class MCMixedStateRho(MCMixedStateNK):
 
         return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable)
 
+    def __repr__(self):
+        return (
+            "MCMixedStateRho("
+            + f"\n  hilbert = {self.hilbert},"
+            + f"\n  sampler = {self.sampler},"
+            + f"\n  n_samples = {self.n_samples},"
+            + f"\n  n_discard_per_chain = {self.n_discard_per_chain},"
+            + f"\n  sampler_state = {self.sampler_state},"
+            + f"\n  sampler_diag = {self.sampler_diag},"
+            + f"\n  n_samples_diag = {self.n_samples_diag},"
+            + f"\n  n_discard_per_chain_diag = {self.n_discard_per_chain_diag},"
+            + f"\n  sampler_state_diag = {self.diagonal.sampler_state},"
+            + f"\n  n_parameters = {self.n_parameters})",
+            +f"\n  chunk_size = {self.chunk_size})",
+            +f"\n  chunk_size_grad = {self.chunk_size_grad})",
+            +f"\n  chunk_size_entropy = {self.chunk_size_entropy})",
+        )
+
 
 @dispatch.abstract
 def purity(vstate: MCMixedStateRho, *args, **kwargs):

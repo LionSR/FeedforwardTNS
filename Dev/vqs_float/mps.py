@@ -72,12 +72,12 @@ class MPSOpen(nn.Module):
             tensor, qn = pair
             # edge = edge @ tensor[qn, :]
             # edge = jnp.dot(edge, tensor[qn, :], precision='float32')
-            edge = jnp.dot(edge, tensor[qn, :], precision=jax.lax.Precision('float32'))
+            edge = jnp.dot(edge, tensor[qn, :], precision=jax.lax.Precision("float32"))
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]), unroll=1)
         # psi = self.right_tensors[qn[-1], :] @ edge
-        psi = jnp.dot(self.right_tensors[qn[-1], :], edge, precision=jax.lax.Precision('float32'))
+        psi = jnp.dot(self.right_tensors[qn[-1], :], edge, precision=jax.lax.Precision("float32"))
         return psi
 
 

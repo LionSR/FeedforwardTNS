@@ -1,7 +1,7 @@
 from .exact import ExactSampler
 
 from .metropolis import (
-    MetropolisSamplerReal,
+    MetropolisSamplerPsi,
     # MetropolisSampler,
     MetropolisLocal,
     MetropolisExchange,
@@ -15,8 +15,8 @@ from .metropolis import (
 
 
 # Shorthand
-Metropolis = MetropolisSamplerReal
-MetropolisSampler = MetropolisSamplerReal
+Metropolis = MetropolisSamplerPsi
+MetropolisSampler = MetropolisSamplerPsi
 # MetropolisNumpy = MetropolisSamplerNumpy
 
 # Replacements for efficiency

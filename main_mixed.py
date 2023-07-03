@@ -1,11 +1,11 @@
-## Parser
+## Initializing Parser
 from args_parsers import get_parser_mixed
 
 parser = get_parser_mixed()
 args = parser.parse_args()
-print("## Arguments:\n", args, "\n\n")
+print("Parsed Arguments:\n", args, "\n\n")
 
-import os
+import os, time
 
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
@@ -15,17 +15,15 @@ else:
 
     rank = MPI.COMM_WORLD.Get_rank()
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
-    print("Using GPU")
+    print(f"GPU in use (rank {rank})")
+
+import numpy as np
 
 import jax
-
-key = jax.random.PRNGKey(0)
 
 import netket as nk
 import netketx as nkx
 
-import time
-import numpy as np
 from jax import numpy as jnp
 import flax
 
@@ -39,33 +37,32 @@ from get_utils import (
 )
 from netketx.utils import report_time
 
+print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
-print(f"mpi.n_nodes={nk.utils.mpi.n_nodes}, mpi.rank={nk.utils.mpi.rank}\n\n")
-# print(f"{rank} -> {jax.devices()}")
-
-
-## Parser
+## Initializing Parser
 args.n_chains_per_rank = args.n_chains
-if args.n_chains_diag == 0:
-    args.n_chains_per_rank_diag = args.n_chains_per_rank
-else:
-    args.n_chains_per_rank_diag = args.n_chains_diag
+args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag
+args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
+
+# n_discard_per_chain = 50 if args.cpu else 5
+# n_discard_per_chain_diag = 50 if args.cpu else 5
+args.n_discard_per_chain = args.n_samples // args.n_chains
+args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag
 
 dtype_mapping = {
     "complex64": jnp.complex64,
     "complex128": jnp.complex128,
     "float64": jnp.float64,
     "float32": jnp.float32,
+    "float": jnp.float64,
+    "complex": jnp.complex128,
 }
 args.dtype = dtype_mapping.get(args.dtype, args.dtype)
 
-
-N = args.N
-
-## Mode
+## Setting Mode
 args, task_name, task_name_previous = get_mixed_task_name(args)
 
-## Problem
+## Setting Problem
 N = args.N
 problem = args.problem
 
@@ -82,72 +79,50 @@ if N <= 20:
     print(f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}")
 print(f"Hilbert space: {hi}")
 
-
-## Observables
+## Setting Observables
 print("\n\n### Observables:")
 obs = get_obs(problem, ham, hi, lattice, args.obs_fast)
 print(obs.keys())
 
-## Sampler
+## Setting Sampler
 print("\n\n## Samplers:")
 sa, sa_diag, sampler_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
 print("Sampler name: ", sampler_name)
 print(f"Offdiagonal sampler: {sa}")
 print(f"Diagonal sampler: {sa_diag}")
 
-## Optimizer
+## Setting Optimizer
 print("\n\n## Optimizers:")
 op, preconditioner, op_name = get_optimizer(args)
-print(f"op_name: {op_name}")
+print(f"Optimizer name: {op_name}")
 print(f"Optimizer: {op}")
 print(f"Preconditioner: {preconditioner}")
 
-
-## Model
+## Setting Model
 print("\n\n## Models:")
 ma, ma_name = get_model_mixed(hi, args)
-print(f"ma_name: {ma_name}")
+print(f"Model name: {ma_name}")
 print(f"Model: {ma}")
 
-
-## Variational state model
+## Setting Variational state model
 print("\n\n## Variational State:")
 
-# make n_discard_per_chain and n_discard_per_chain_diag dependent on the number of samples/chains are not good ideas.
-# Maybe it should be a fixed number, such as 10.
-# This makes sampling a lot faster when sampling is the bottleneck.
+MCMixedState = nkx.vqs.MCMixedState if args.log_mode else nkx.vqs.MCMixedStateRho
 
-n_discard_per_chain = 50 if args.cpu else 5
-n_discard_per_chain_diag = 50 if args.cpu else 5
-
-# n_discard_per_chain = args.n_samples // 10 if args.cpu else 4
-# n_discard_per_chain_diag = args.n_samples_diag // 10 if args.cpu else 2
-
-if args.real:
-    print("Using real vqs")
-    vs = nkx.vqs.MCMixedStateRho(
-        sampler=sa,
-        model=ma,
-        sampler_diag=sa_diag,
-        n_samples=args.n_samples,
-        n_samples_diag=args.n_samples_diag,
-        n_discard_per_chain=n_discard_per_chain,
-        n_discard_per_chain_diag=n_discard_per_chain_diag,
-        chunk_size=args.chunk_size,
-    )
-else:
-    vs = nkx.vqs.MCMixedState(
-        sampler=sa,
-        model=ma,
-        sampler_diag=sa_diag,
-        n_samples=args.n_samples,
-        n_samples_diag=args.n_samples_diag,
-        n_discard_per_chain=n_discard_per_chain,
-        n_discard_per_chain_diag=n_discard_per_chain_diag,
-        chunk_size=args.chunk_size,
-    )
-print("Offdiagonal vqs:\n", vs)
-print("Diagonal vqs:\n", vs.diagonal)
+vs = MCMixedState(
+    sampler=sa,
+    model=ma,
+    sampler_diag=sa_diag,
+    n_samples=args.n_samples,
+    n_samples_diag=args.n_samples_diag,
+    n_discard_per_chain=args.n_discard_per_chain,
+    n_discard_per_chain_diag=args.n_discard_per_chain_diag,
+    chunk_size=args.chunk_size,
+    chunk_size_grad=args.chunk_size_grad,
+    chunk_size_entropy=args.chunk_size_entropy,
+)
+print("Offdiagonal Variational State:\n", vs)
+print("Diagonal Variational State:\n", vs.diagonal)
 
 if args.start_from_identity:
     print("Starting from identity variational state")
@@ -164,7 +139,6 @@ if task_name_previous != task_name:
     total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename_previous, vs)
     print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_previous}")
 
-
 # try to load from previous runs with the same beta
 if args.continue_niters > 0:
     total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
@@ -178,7 +152,7 @@ if args.continue_niters > 0:
         print(f"Decrease learning rate to {args.lr}, diag_shift decreased to {args.diag_shift}")
 
     op, preconditioner, op_name = get_optimizer(args)
-    print(f"New op_name: {op_name}")
+    print(f"New Optimizer name: {op_name}")
     print(f"New Optimizer: {op}")
     print(f"New Preconditioner: {preconditioner}")
 
@@ -188,10 +162,9 @@ nkx.utils.ensure_dir(fullfilename)
 if args.filename_loadfrom is not None:
     with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
-        print(f"Loading from file: {args.filename_loadfrom}")
+        print(f"Loaded from file: {args.filename_loadfrom}")
 
 print("\n\n## Before the optimization")
-
 
 print("\n### Time it")
 for i in range(2):
@@ -220,22 +193,23 @@ for i in range(2):
     print("\n")
 
 print("\n### Initial expectation values")
-print(f"energy={energy}")
+print(f"Energy={energy}")
 if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
-    print(f"entropy={entropy}, purity={purity}")
+    print(f"Entropy={entropy}, Purity={purity}")
     if args.beta_mode:
         free_energy = args.multiplier * energy.mean - entropy.mean
-        print(f"FreeEnergy(Beta): {free_energy}")
+        print(f"Free Energy (Beta): {free_energy}")
     elif args.lamda_mode:
         free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
-        print(f"FreeEnergy(Lamda): {free_energy}")
+        print(f"Free Energy (Lamda): {free_energy}")
 
 
-## Driver
+## Setting Driver
 print("\n\n## VMC Driver:")
 
 gs = nkx.VMC_Renyi(
     hamiltonian=ham,
+    sampler=sa,
     optimizer=op,
     multiplier=args.multiplier,
     energy_mode=args.energy_mode,
@@ -248,7 +222,7 @@ gs = nkx.VMC_Renyi(
     variational_state=vs,
     preconditioner=preconditioner,
 )
-print(f"gs: {gs}")
+print(f"VMC Driver: {gs}")
 
 print("\n\n## Optimization started\n")
 
@@ -264,21 +238,10 @@ gs.run(
     callback=nkx.callbacks.MonitorAcceptanceRatioMixed,
 )
 end = time.time()
-
 print("The optimization took", end - start, "seconds")
 
 print("\n## After the optimization")
 
 print("\n### Final expectation values")
 energy = vs.expect(ham)
-print(f"energy={energy}")
-if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
-    entropy, purity = vs.entropy()
-    print(f"entropy={entropy}, purity={purity}")
-
-    if args.beta_mode and args.monitor_free_energy:
-        free_energy = args.multiplier * energy.mean - entropy.mean
-        print(f"FreeEnergy(Beta): {free_energy}")
-    elif args.lamda_mode and args.monitor_finite_energy:
-        free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
-        print(f"FreeEnergy(Lamda): {free_energy}")
+print(f"Energy={energy}")

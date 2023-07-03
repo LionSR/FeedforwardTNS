@@ -25,7 +25,7 @@ from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_lo
 
 
 @struct.dataclass
-class MetropolisSamplerReal(MetropolisSampler):
+class MetropolisSamplerPsi(MetropolisSampler):
     def _sample_next(sampler, machine, parameters, state):
         """
         Implementation of `sample_next` for subclasses of `MetropolisSampler`.
@@ -145,7 +145,7 @@ class MetropolisSamplerReal(MetropolisSampler):
         return samples, state
 
 
-def MetropolisLocal(hilbert, **kwargs) -> MetropolisSamplerReal:
+def MetropolisLocal(hilbert, **kwargs) -> MetropolisSamplerPsi:
     r"""
     Sampler acting on one local degree of freedom.
 
@@ -183,10 +183,10 @@ def MetropolisLocal(hilbert, **kwargs) -> MetropolisSamplerReal:
 
     from netket.sampler.rules import LocalRule
 
-    return MetropolisSamplerReal(hilbert, LocalRule(), **kwargs)
+    return MetropolisSamplerPsi(hilbert, LocalRule(), **kwargs)
 
 
-def MetropolisExchange(hilbert, *, clusters=None, graph=None, d_max=1, **kwargs) -> MetropolisSamplerReal:
+def MetropolisExchange(hilbert, *, clusters=None, graph=None, d_max=1, **kwargs) -> MetropolisSamplerPsi:
     r"""
     This sampler acts locally only on two local degree of freedom :math:`s_i` and :math:`s_j`,
     and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s^\prime_j \dots s_N`,
@@ -239,10 +239,10 @@ def MetropolisExchange(hilbert, *, clusters=None, graph=None, d_max=1, **kwargs)
     from netket.sampler.rules import ExchangeRule
 
     rule = ExchangeRule(clusters=clusters, graph=graph, d_max=d_max)
-    return MetropolisSamplerReal(hilbert, rule, **kwargs)
+    return MetropolisSamplerPsi(hilbert, rule, **kwargs)
 
 
-def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerReal:
+def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerPsi:
     r"""
     Sampling based on the off-diagonal elements of a Hamiltonian (or a generic Operator).
     In this case, the transition matrix is taken to be:
@@ -292,10 +292,10 @@ def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerRe
     from netket.sampler.rules import HamiltonianRule
 
     rule = HamiltonianRule(hamiltonian)
-    return MetropolisSamplerReal(hilbert, rule, **kwargs)
+    return MetropolisSamplerPsi(hilbert, rule, **kwargs)
 
 
-def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerReal:
+def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerPsi:
     """This sampler acts on all particle positions simultaneously
     and proposes a new state according to a Gaussian distribution
     with width `sigma`.
@@ -317,10 +317,10 @@ def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerReal:
     from netket.sampler.rules import GaussianRule
 
     rule = GaussianRule(sigma)
-    return MetropolisSamplerReal(hilbert, rule, **kwargs)
+    return MetropolisSamplerPsi(hilbert, rule, **kwargs)
 
 
-def MetropolisAdjustedLangevin(hilbert, dt=0.001, chunk_size=None, **kwargs) -> MetropolisSamplerReal:
+def MetropolisAdjustedLangevin(hilbert, dt=0.001, chunk_size=None, **kwargs) -> MetropolisSamplerPsi:
     r"""This sampler acts on all particle positions simultaneously
     and takes a Langevin step [1]:
 
@@ -350,4 +350,4 @@ def MetropolisAdjustedLangevin(hilbert, dt=0.001, chunk_size=None, **kwargs) -> 
     from netket.sampler.rules import LangevinRule
 
     rule = LangevinRule(dt=dt, chunk_size=chunk_size)
-    return MetropolisSamplerReal(hilbert, rule, **kwargs)
+    return MetropolisSamplerPsi(hilbert, rule, **kwargs)
