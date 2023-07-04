@@ -17,10 +17,6 @@ else:
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print(f"GPU in use (rank {rank})")
 
-import numpy as np
-
-import jax
-
 import netket as nk
 import netketx as nkx
 
@@ -35,7 +31,7 @@ from get_utils import (
     get_model_mixed,
     get_mixed_task_name,
 )
-from netketx.utils import report_time
+from netketx.utils import report_time, ensure_dir, load_latest_variational_state
 
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
@@ -133,15 +129,15 @@ if args.start_from_identity:
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
 
-# try to load from previous with a slightly different betas
+# try to load from a previous run with a slightly different betas
 if task_name_previous != task_name:
     filename_previous = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
-    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename_previous, vs)
+    total_continued_niters, vs = load_latest_variational_state("Data", filename_previous, vs)
     print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_previous}")
 
-# try to load from previous runs with the same beta
+# try to load from a previous run with the same beta
 if args.continue_niters > 0:
-    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
+    total_continued_niters, vs = load_latest_variational_state("Data", filename, vs)
     filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
 
@@ -157,9 +153,10 @@ if args.continue_niters > 0:
     print(f"New Preconditioner: {preconditioner}")
 
 fullfilename = f"Data/{filename}"
-nkx.utils.ensure_dir(fullfilename)
+ensure_dir(fullfilename)
 
-if args.filename_loadfrom is not None:
+# try to load from a given previous run
+if args.filename_loadfrom:
     with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
         print(f"Loaded from file: {args.filename_loadfrom}")

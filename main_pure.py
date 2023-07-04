@@ -17,10 +17,6 @@ else:
     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print(f"GPU in use (rank {rank})")
 
-import numpy as np
-
-import jax
-
 import netket as nk
 import netketx as nkx
 
@@ -116,9 +112,9 @@ print("Variational State:\n", vs)
 filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
 print(f"\n\n## The filename is {filename}")
 
-# try to load from previous runs
+# try to load from a previous run
 if args.continue_niters > 0:
-    total_continued_niters, vs = nkx.utils.load_latest_variational_state("Data", filename, vs)
+    total_continued_niters, vs = load_latest_variational_state("Data", filename, vs)
     filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
 
@@ -133,9 +129,10 @@ if args.continue_niters > 0:
     print(f"New Preconditioner: {preconditioner}")
 
 fullfilename = f"Data/{filename}"
-nkx.utils.ensure_dir(fullfilename)
+ensure_dir(fullfilename)
 
-if args.filename_loadfrom is not None:
+# try to load from a givem previous run
+if args.filename_loadfrom:
     with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
         print(f"Loaded from file: {args.filename_loadfrom}")

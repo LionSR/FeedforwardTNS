@@ -105,7 +105,8 @@ def purity_value_kernel_chunked(
         ρσ_σ = rho_diag(pars, σ)
         ρσps_σps = rho_diag(pars, σps)
 
-        value = jnp.mean((ρσps_σ / ρσ_σ) * (ρσ_σps / ρσps_σps))
+        value = jnp.mean(jnp.real((ρσps_σ / ρσ_σ) * (ρσ_σps / ρσps_σps)))
+        # value = jnp.mean((ρσps_σ / ρσ_σ) * (ρσ_σps / ρσps_σps))
         # value = jnp.mean(jnp.abs(ρσ_σps)**2 / ρσ_σ / ρσps_σps)
         return value
 
