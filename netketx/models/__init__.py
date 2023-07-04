@@ -31,7 +31,8 @@ from .deep_eps import EPSFirstLayer, EPSSharedFirstLayer
 from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
 from .deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
-from .ndm import NDMSym, NDMComplex
+from .rbm import RBM, RBMModPhase, RBMSymm
+from .ndm import NDM, NDMSym, NDMComplex
 
 from .orderings import get_orderings_2d_pure, get_orderings_2d_mixed
 

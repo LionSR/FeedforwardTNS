@@ -44,14 +44,16 @@ class MPDOPeriodic(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    unroll: int = 1
-    """the number of scan iterations to unroll within a single iteration of a loop."""
-    kernel_init: NNInitFunc = normal(stddev=0.01)
-    """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+
+    unroll: int = 1
+    """the number of scan iterations to unroll within a single iteration of a loop."""
     log_mode: bool = False
     """whether to return the log of the density matrix."""
+
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """the initializer for the MPS weights."""
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim

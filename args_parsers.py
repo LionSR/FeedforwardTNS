@@ -86,18 +86,38 @@ def get_parser_mixed():
         "--bond_dim_mpdo_load_from", type=int, default=2, dest="bond_dim_mpdo_load_from", help="Load bond dimension for MPDO from previous run"
     )
 
-    sp_sbdo = subparsers.add_parser("LiftedSBDO", help="Parameters for Lines String Bond Density Operator (SBDO) implemented with lifted transformations")
+    sp_sbdo = subparsers.add_parser(
+        "LiftedSBDO", help="Parameters for Lines String Bond Density Operator (SBDO) implemented with lifted transformations"
+    )
     sp_sbdo.add_argument("--bond_dim_liftedsbdo", type=int, default=4, dest="bond_dim_liftedsbdo", help="Bond dimension for LinesSBDO")
-    sp_sbdo.add_argument("--bond_dim_liftedsbdo_load_from", type=int, default=0, dest="bond_dim_liftedsbdo_load_from", help="Load bond dimension for LinesSBDO from previous run")
+    sp_sbdo.add_argument(
+        "--bond_dim_liftedsbdo_load_from",
+        type=int,
+        default=0,
+        dest="bond_dim_liftedsbdo_load_from",
+        help="Load bond dimension for LinesSBDO from previous run",
+    )
 
     sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="Parameters for Snake String Bond Density Operator (SnakeSBDO)")
     sp_snakesbdo.add_argument("--bond_dim_snakesbdo", type=int, default=4, dest="bond_dim_snakesbdo", help="Bond dimension for SnakeSBDO")
-    sp_snakesbdo.add_argument("--bond_dim_snakesbdo_load_from", type=int, default=0, dest="bond_dim_snakesbdo_load_from", help="Load bond dimension for SnakeSBDO from previous run")
+    sp_snakesbdo.add_argument(
+        "--bond_dim_snakesbdo_load_from",
+        type=int,
+        default=0,
+        dest="bond_dim_snakesbdo_load_from",
+        help="Load bond dimension for SnakeSBDO from previous run",
+    )
     sp_snakesbdo.add_argument("--num_strings_snakesbdo", type=int, default=2, dest="num_strings_snakesbdo", help="Number of strings in SnakeSBDO")
 
     sp_diagsbdo = subparsers.add_parser("DiagSBDO", help="Parameters for Diagonal String Bond Density Operator (DiagSBDO)")
     sp_diagsbdo.add_argument("--bond_dim_diagsbdo", type=int, default=4, dest="bond_dim_diagsbdo", help="Bond dimension for DiagSBDO")
-    sp_diagsbdo.add_argument("--bond_dim_diagsbdo_load_from", type=int, default=0, dest="bond_dim_diagsbdo_load_from", help="Load bond dimension for DiagSBDO from previous run")
+    sp_diagsbdo.add_argument(
+        "--bond_dim_diagsbdo_load_from",
+        type=int,
+        default=0,
+        dest="bond_dim_diagsbdo_load_from",
+        help="Load bond dimension for DiagSBDO from previous run",
+    )
     sp_diagsbdo.add_argument("--num_strings_diagsbdo", type=int, default=2, dest="num_strings_diagsbdo", help="Number of strings in DiagSBDO")
 
     ## Mode parameters
@@ -110,9 +130,7 @@ def get_parser_mixed():
     group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
 
     ### entropy mode
-    group.add_argument(
-        "--monitor_entropy", action=argparse.BooleanOptionalAction, dest="monitor_entropy", help="Monitor entropy only"
-    )
+    group.add_argument("--monitor_entropy", action=argparse.BooleanOptionalAction, dest="monitor_entropy", help="Monitor entropy only")
 
     ### beta mode
     group.add_argument("--ten_beta", type=float, default=-1, dest="tenbeta", help="10 times beta (inverse temperature)")
@@ -124,9 +142,7 @@ def get_parser_mixed():
     group.add_argument("--ten_beta_max", type=float, default=-1, dest="tenbeta_max", help="10 times beta (1/temperature)")
     group.add_argument("--hundred_beta_min", type=float, default=0, dest="hundredbeta_min", help="100 times beta (1/temperature)")
     group.add_argument("--hundred_beta_max", type=float, default=-1, dest="hundredbeta_max", help="100 times beta (1/temperature)")
-    group.add_argument(
-        "--monitor_freeenergy", action=argparse.BooleanOptionalAction, dest="monitor_free_energy", help="Monitor free energy"
-    )
+    group.add_argument("--monitor_freeenergy", action=argparse.BooleanOptionalAction, dest="monitor_free_energy", help="Monitor free energy")
 
     ### lamda mode
     group.add_argument("--lamda", type=float, default=1001, dest="lamda", help="Lagrange multiplier value")
@@ -251,22 +267,14 @@ def get_parser_pure():
     group.add_argument("--hx", type=float, default=-1.05, dest="hx", help="Longitudinal field strength (hx) in the non-integrable Ising model")
     group.add_argument("--hz", type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model")
 
-    group.add_argument(
-        "--signrule", action=argparse.BooleanOptionalAction, dest="sign_rule", help="Enable sign rule (default: False)"
-    )
+    group.add_argument("--signrule", action=argparse.BooleanOptionalAction, dest="sign_rule", help="Enable sign rule (default: False)")
     group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="tot_sz", help="Total Sz constraint (default: None)")
-    group.add_argument(
-        "--pbc", action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic boundary conditions (default: False)"
-    )
-    group.add_argument(
-        "--obs_fast", action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast observable (default: False)"
-    )
+    group.add_argument("--pbc", action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic boundary conditions (default: False)")
+    group.add_argument("--obs_fast", action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast observable (default: False)")
 
     ### Variational state parameters
     group = parser.add_argument_group("variational state generic parameters")
-    group.add_argument(
-        "--sym", action=argparse.BooleanOptionalAction, dest="sym", help="Use symmetric variational state (default: False)"
-    )
+    group.add_argument("--sym", action=argparse.BooleanOptionalAction, dest="sym", help="Use symmetric variational state (default: False)")
     group.add_argument(
         "--dtype",
         type=str,
@@ -288,24 +296,42 @@ def get_parser_pure():
     sp_rbm.add_argument("--alpha_rbm", type=float, default=1.0, dest="alpha_rbm", help="RBM alpha parameter")
     sp_rbm.add_argument("--vb", default=True, action=argparse.BooleanOptionalAction, dest="use_visible_bias", help="Enable visible bias in RBM")
     sp_rbm.add_argument("--hb", action=argparse.BooleanOptionalAction, dest="use_hidden_bias", help="Enable hidden bias in RBM")
-    sp_rbm.add_argument("--alpha_rbm_load_from", type=float, default=0.0, dest="alpha_rbm_load_from", help="Load RBM alpha parameter from previous run")
+    sp_rbm.add_argument(
+        "--alpha_rbm_load_from", type=float, default=0.0, dest="alpha_rbm_load_from", help="Load RBM alpha parameter from previous run"
+    )
 
     sp_mps = subparsers.add_parser("MPS", help="Matrix Product States (MPS)")
     sp_mps.add_argument("--bond_dim_mps", type=int, default=4, dest="bond_dim_mps", help="MPS bond dimension")
-    sp_mps.add_argument("--bond_dim_mps_load_from", type=int, default=0, dest="bond_dim_mps_load_from", help="Load MPS bond dimension from previous run")
+    sp_mps.add_argument(
+        "--bond_dim_mps_load_from", type=int, default=0, dest="bond_dim_mps_load_from", help="Load MPS bond dimension from previous run"
+    )
 
     sp_liftedsbs = subparsers.add_parser("LiftedSBS", help="Lines String-Bond States (SBS) implemented with lifted transformations")
     sp_liftedsbs.add_argument("--bond_dim_liftedsbs", type=int, default=4, dest="bond_dim_liftedsbs", help="LiftedSBS bond dimension")
-    sp_liftedsbs.add_argument("--bond_dim_liftedsbs_load_from", type=int, default=0, dest="bond_dim_liftedsbs_load_from", help="Load LiftedSBS bond dimension from previous run")
+    sp_liftedsbs.add_argument(
+        "--bond_dim_liftedsbs_load_from",
+        type=int,
+        default=0,
+        dest="bond_dim_liftedsbs_load_from",
+        help="Load LiftedSBS bond dimension from previous run",
+    )
 
     sp_snakesbs = subparsers.add_parser("SnakeSBS", help="Snake String-Bond States (SnakeSBS)")
     sp_snakesbs.add_argument("--bond_dim_snakesbs", type=int, default=4, dest="bond_dim_snakesbs", help="SnakeSBS bond dimension")
-    sp_snakesbs.add_argument("--bond_dim_snakesbs_load_from", type=int, default=0, dest="bond_dim_snakesbs_load_from", help="Load SnakeSBS bond dimension from previous run")
+    sp_snakesbs.add_argument(
+        "--bond_dim_snakesbs_load_from",
+        type=int,
+        default=0,
+        dest="bond_dim_snakesbs_load_from",
+        help="Load SnakeSBS bond dimension from previous run",
+    )
     sp_snakesbs.add_argument("--num_strings_snakesbs", type=int, default=4, dest="num_strings_snakesbs", help="Number of strings in SnakeSBS")
 
     sp_diagsbs = subparsers.add_parser("DiagSBS", help="Diagonal String-Bond States (DiagSBS)")
     sp_diagsbs.add_argument("--bond_dim_diagsbs", type=int, default=4, dest="bond_dim_diagsbs", help="DiagSBS bond dimension")
-    sp_diagsbs.add_argument("--bond_dim_diagsbs_load_from", type=int, default=0, dest="bond_dim_diagsbs_load_from", help="Load DiagSBS bond dimension from previous run")
+    sp_diagsbs.add_argument(
+        "--bond_dim_diagsbs_load_from", type=int, default=0, dest="bond_dim_diagsbs_load_from", help="Load DiagSBS bond dimension from previous run"
+    )
     sp_diagsbs.add_argument("--num_strings_diagsbs", type=int, default=2, dest="num_strings_diagsbs", help="Number of strings in DiagSBS")
 
     ### Sampler parameters
@@ -315,18 +341,14 @@ def get_parser_pure():
     group.add_argument(
         "--custom_sampler", default=True, action=argparse.BooleanOptionalAction, dest="custom_sampler", help="Use custom MetropolisLocal sampler"
     )
-    group.add_argument(
-        "--exchange_sampler", action=argparse.BooleanOptionalAction, dest="exchange_sampler", help="Use MetropolisExchange sampler"
-    )
+    group.add_argument("--exchange_sampler", action=argparse.BooleanOptionalAction, dest="exchange_sampler", help="Use MetropolisExchange sampler")
     group.add_argument(
         "--local_exchange_sampler",
         action=argparse.BooleanOptionalAction,
         dest="local_exchange_sampler",
         help="Use combined customized MetropolisLocal + MetropolisExchange sampler",
     )
-    group.add_argument(
-        "--ham_sampler", action=argparse.BooleanOptionalAction, dest="ham_sampler", help="Use MetropolisHamiltonian sampler"
-    )
+    group.add_argument("--ham_sampler", action=argparse.BooleanOptionalAction, dest="ham_sampler", help="Use MetropolisHamiltonian sampler")
     group.add_argument("--exact_sampler", action=argparse.BooleanOptionalAction, dest="exact_sampler", help="Use Exact sampler")
     group.add_argument(
         "--twolocal_diagsampler",

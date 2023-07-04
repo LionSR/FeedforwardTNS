@@ -19,6 +19,8 @@ class Jastrow(nn.Module):
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, x):
@@ -38,8 +40,10 @@ class Jastrow(nn.Module):
 
         # The Jastrow matrix is a N_sites x N_sites complex-valued matrix
         W = self.param("kernel", self.kernel_init, (nv, nv), self.param_dtype)
-
-        return x.T @ W @ x + jnp.dot(x, v_bias)
+        if self.log_mode:
+            return x.T @ W @ x + jnp.dot(x, v_bias)
+        else:
+            return jnp.exp(x.T @ W @ x + jnp.dot(x, v_bias))
 
 
 class Jastrow_nobias(nn.Module):
@@ -49,11 +53,12 @@ class Jastrow_nobias(nn.Module):
     The W matrix is stored as a non-symmetric matrix, and symmetrized
     during computation by doing :code:`W = W + W.T` in the computation.
     """
-
     param_dtype: DType = jnp.complex128
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, x_in: Array):
@@ -66,4 +71,7 @@ class Jastrow_nobias(nn.Module):
         y = jnp.einsum("...i,ij,...j", x_in, kernel, x_in)
         y_bias = jnp.einsum("...i,i", x_in, bias)
 
-        return y + y_bias
+        if self.log_mode:
+            return y + y_bias
+        else:
+            return jnp.exp(y + y_bias)
