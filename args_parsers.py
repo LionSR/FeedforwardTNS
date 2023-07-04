@@ -74,16 +74,16 @@ def get_parser_mixed():
     sp_ndm.add_argument("--hb", action=argparse.BooleanOptionalAction, dest="use_hidden_bias", help="Enable hidden bias in NDM")
     sp_ndm.add_argument("--ab", action=argparse.BooleanOptionalAction, dest="use_ancilla_bias", help="Enable ancilla bias in NDM")
     sp_ndm.add_argument(
-        "--alpha_ndm_load_from", type=float, default=1.0, dest="alpha_ndm_load_from", help="Load alpha parameter for NDM from previous run"
+        "--alpha_ndm_load_from", type=float, default=None, dest="alpha_ndm_load_from", help="Load alpha parameter for NDM from previous run"
     )
     sp_ndm.add_argument(
-        "--beta_ndm_load_from", type=float, default=1.0, dest="beta_ndm_load_from", help="Load beta parameter for NDM from previous run"
+        "--beta_ndm_load_from", type=float, default=None, dest="beta_ndm_load_from", help="Load beta parameter for NDM from previous run"
     )
 
     sp_mpdo = subparsers.add_parser("MPDO", help="Parameters for Matrix Product Density Operator (MPDO)")
     sp_mpdo.add_argument("--bond_dim_mpdo", type=int, default=4, dest="bond_dim_mpdo", help="Bond dimension for MPDO")
     sp_mpdo.add_argument(
-        "--bond_dim_mpdo_load_from", type=int, default=2, dest="bond_dim_mpdo_load_from", help="Load bond dimension for MPDO from previous run"
+        "--bond_dim_mpdo_load_from", type=int, default=None, dest="bond_dim_mpdo_load_from", help="Load bond dimension for MPDO from previous run"
     )
 
     sp_sbdo = subparsers.add_parser(
@@ -93,7 +93,7 @@ def get_parser_mixed():
     sp_sbdo.add_argument(
         "--bond_dim_liftedsbdo_load_from",
         type=int,
-        default=0,
+        default=None,
         dest="bond_dim_liftedsbdo_load_from",
         help="Load bond dimension for LinesSBDO from previous run",
     )
@@ -103,7 +103,7 @@ def get_parser_mixed():
     sp_snakesbdo.add_argument(
         "--bond_dim_snakesbdo_load_from",
         type=int,
-        default=0,
+        default=None,
         dest="bond_dim_snakesbdo_load_from",
         help="Load bond dimension for SnakeSBDO from previous run",
     )
@@ -114,7 +114,7 @@ def get_parser_mixed():
     sp_diagsbdo.add_argument(
         "--bond_dim_diagsbdo_load_from",
         type=int,
-        default=0,
+        default=None,
         dest="bond_dim_diagsbdo_load_from",
         help="Load bond dimension for DiagSBDO from previous run",
     )
@@ -297,13 +297,13 @@ def get_parser_pure():
     sp_rbm.add_argument("--vb", default=True, action=argparse.BooleanOptionalAction, dest="use_visible_bias", help="Enable visible bias in RBM")
     sp_rbm.add_argument("--hb", action=argparse.BooleanOptionalAction, dest="use_hidden_bias", help="Enable hidden bias in RBM")
     sp_rbm.add_argument(
-        "--alpha_rbm_load_from", type=float, default=0.0, dest="alpha_rbm_load_from", help="Load RBM alpha parameter from previous run"
+        "--alpha_rbm_load_from", type=float, default=None, dest="alpha_rbm_load_from", help="Load RBM alpha parameter from previous run"
     )
 
     sp_mps = subparsers.add_parser("MPS", help="Matrix Product States (MPS)")
     sp_mps.add_argument("--bond_dim_mps", type=int, default=4, dest="bond_dim_mps", help="MPS bond dimension")
     sp_mps.add_argument(
-        "--bond_dim_mps_load_from", type=int, default=0, dest="bond_dim_mps_load_from", help="Load MPS bond dimension from previous run"
+        "--bond_dim_mps_load_from", type=int, default=None, dest="bond_dim_mps_load_from", help="Load MPS bond dimension from previous run"
     )
 
     sp_liftedsbs = subparsers.add_parser("LiftedSBS", help="Lines String-Bond States (SBS) implemented with lifted transformations")
@@ -311,7 +311,7 @@ def get_parser_pure():
     sp_liftedsbs.add_argument(
         "--bond_dim_liftedsbs_load_from",
         type=int,
-        default=0,
+        default=None,
         dest="bond_dim_liftedsbs_load_from",
         help="Load LiftedSBS bond dimension from previous run",
     )
@@ -321,7 +321,7 @@ def get_parser_pure():
     sp_snakesbs.add_argument(
         "--bond_dim_snakesbs_load_from",
         type=int,
-        default=0,
+        default=None,
         dest="bond_dim_snakesbs_load_from",
         help="Load SnakeSBS bond dimension from previous run",
     )
@@ -330,7 +330,7 @@ def get_parser_pure():
     sp_diagsbs = subparsers.add_parser("DiagSBS", help="Diagonal String-Bond States (DiagSBS)")
     sp_diagsbs.add_argument("--bond_dim_diagsbs", type=int, default=4, dest="bond_dim_diagsbs", help="DiagSBS bond dimension")
     sp_diagsbs.add_argument(
-        "--bond_dim_diagsbs_load_from", type=int, default=0, dest="bond_dim_diagsbs_load_from", help="Load DiagSBS bond dimension from previous run"
+        "--bond_dim_diagsbs_load_from", type=int, default=None, dest="bond_dim_diagsbs_load_from", help="Load DiagSBS bond dimension from previous run"
     )
     sp_diagsbs.add_argument("--num_strings_diagsbs", type=int, default=2, dest="num_strings_diagsbs", help="Number of strings in DiagSBS")
 

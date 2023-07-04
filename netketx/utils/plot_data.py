@@ -123,11 +123,19 @@ def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=Non
     sub_titles = {(0, 0): r"$\langle H \rangle/N$", (0, 1): r"$\langle O \rangle/N$", (1, 0): r"$\beta F(\rho)/N$", (1, 1): r"$S(\rho)/N$"}
     x_labels = [r"$\beta_R$"] * 4
 
-    data_specs = [
-        (0, 0, data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
-        (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
-        (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
-    ]
+    try:
+        data_specs = [
+            (0, 0, data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
+            (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
+            (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
+        ]
+    except:
+        data_specs = [
+            (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
+            (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
+            (0, 1, data_vqs["mz_tot"]["Mean"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
+        ]
+
 
     if has_free_energy:
         data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
@@ -267,7 +275,7 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, 
 
     for data, data_name in zip(data_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
-        energy = data["Energy"]
+        energy = data["energy"]
 
         if isinstance(energy["Mean"], dict):
             if "real" not in energy["Mean"]:
@@ -320,7 +328,7 @@ def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=
 
     for data, data_name in zip(data_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
-        energy = data["Energy"]
+        energy = data["energy"]
 
         if isinstance(energy["Mean"], dict):
             if "real" not in energy["Mean"]:

@@ -107,13 +107,23 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
     has_free_energy = "FreeEnergy" in data
     has_entropy = "Entropy" in data
 
-    data_specs = [
-        (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"]["real"] / N),
-        (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
-        (1, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"]["real"] / N),
-        (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
-        (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
-    ]
+    try:
+        data_specs = [
+            (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"]["real"] / N),
+            (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
+            (1, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"]["real"] / N),
+            (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
+            (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
+        ]
+    except:
+        data_specs = [
+            (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"] / N),
+            (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
+            (1, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"] / N),
+            (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
+            (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
+        ]
+
 
     format_specs = [
         (1, 0, "blue", r"$\langle H \rangle/N$", None),
