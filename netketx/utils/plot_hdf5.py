@@ -319,14 +319,14 @@ def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, 
         for row, col, y, y_color, obs_name in exact_specs:
             if y is not None:
                 ax = axs[row, col]
-                if data_ref["energy"][0] < data_ref["energy"][1]:
-                    x_data = np.concatenate((data_ref["energy"], [0]))
-                    y_data = np.concatenate((y, [0]))
-                else:
-                    x_data = np.concatenate(([0], data_ref["energy"]))
-                    y_data = np.concatenate(([0], y))
+                x_data = data_ref["energy"]
+                y_data = y
+                if x_data[1] > x_data[2]:
+                    x_data = x_data[::-1]
+                    y_data = y_data[::-1]
+                x_data = np.append(x_data, 0)
+                y_data = np.append(y_data, 0)
                 ax.plot(x_data / N_exact, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
-                # ax.plot(data_ref["energy"] / N_exact, y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     for row, col, y, yerr, y_color, obs_name in data_specs:
         ax = axs[row, col]
@@ -375,15 +375,15 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_args, label_ref, label_vqs_ar
         for row, col, y, y_color, obs_name in exact_specs:
             if y is not None:
                 ax = axs[row, col]
-                if data_ref["energy"][0] < data_ref["energy"][1]:
-                    x_data = np.concatenate((data_ref["energy"], [0]))
-                    y_data = np.concatenate((y, [0]))
-                else:
-                    x_data = np.concatenate(([0], data_ref["energy"]))
-                    y_data = np.concatenate(([0], y))
+                x_data = data_ref["energy"]
+                y_data = y
+                if x_data[1] > x_data[2]:
+                    x_data = x_data[::-1]
+                    y_data = y_data[::-1]
+                x_data = np.append(x_data, 0)
+                y_data = np.append(y_data, 0)
 
                 ax.plot(x_data / N_exact, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
-                # ax.plot(data_ref["energy"] / N_exact, y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     num_curves = len(data_vqs_args)
 
