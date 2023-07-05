@@ -12,6 +12,8 @@ plt.rcParams.update(
     }
 )
 
+from .file_ops import ensure_dir
+
 
 def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename_saveto=None):
     """
@@ -44,6 +46,7 @@ def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, fi
     fig.tight_layout()
 
     if filename_saveto:
+        ensure_dir(f"Figs/{filename_saveto}.pdf")
         fig.savefig(f"Figs/{filename_saveto}.pdf")
 
 
@@ -87,4 +90,5 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
 
     fig.tight_layout()
     if filename_saveto:
+        ensure_dir(f"Figs/{filename_saveto}.pdf")
         fig.savefig(f"Figs/{filename_saveto}.pdf")

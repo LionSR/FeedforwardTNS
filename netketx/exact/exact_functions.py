@@ -34,13 +34,13 @@ def central_diff_grad(func, x, eps, *args, dtype=None):
     return grad
 
 
-def expect_exact(x, unravel, vstate, Ô_dense):
+def expect_exact(x, unravel, vstate, H_dense):
     """
     Exact expectation value of the operator Ô
     """
     vstate.parameters = unravel(x)
     rho = vstate.to_matrix(normalize=True)
-    expval = jnp.real(jnp.trace(jnp.dot(Ô_dense, rho)))
+    expval = jnp.real(jnp.trace(jnp.dot(H_dense, rho)))
     return expval
 
 
@@ -82,6 +82,14 @@ def finite_energy_exact(x, unravel, vstate, H_dense, E, lamda):
 
 ## Exact calculations
 
+def expect_exact_vstate(vstate, H_dense):
+    """
+    Compute the exact expectation value of the operator Ô
+    """
+    rho = vstate.to_matrix(normalize=True)
+    expval = jnp.real(jnp.trace(jnp.dot(H_dense, rho)))
+    return expval
+
 
 def entropy_exact_vstate(vstate):
     """
@@ -93,25 +101,25 @@ def entropy_exact_vstate(vstate):
     return entropy, purity
 
 
-def free_energy_exact_vstate(vstate, Ô_dense, invT):
+def free_energy_exact_vstate(vstate, H_dense, invT):
     """
     Compute the exact free energy of the variational state
     """
     rho = vstate.to_matrix(normalize=True)
     purity = np.real(jnp.trace(jnp.dot(rho, rho)))
     entropy = -np.log(purity)
-    expval = jnp.trace(jnp.dot(Ô_dense, rho))
+    expval = jnp.trace(jnp.dot(H_dense, rho))
     free_energy = np.real(invT * expval - entropy)
     return free_energy
 
 
-def finite_energy_exact_vstate(vstate, Ô_dense, E, lamda):
+def finite_energy_exact_vstate(vstate, H_dense, E, lamda):
     """
     Compute the exact finite energy of the variational state
     """
     rho = vstate.to_matrix(normalize=True)
     purity = np.real(jnp.trace(jnp.dot(rho, rho)))
     entropy = -np.log(purity)
-    expval = jnp.trace(jnp.dot(Ô_dense, rho))
+    expval = jnp.trace(jnp.dot(H_dense, rho))
     finite_energy = np.real((lamda**2) / 2 * (expval - E) ** 2 - entropy)
     return finite_energy

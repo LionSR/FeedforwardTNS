@@ -1,6 +1,7 @@
 from .exact_functions import (
     central_diff_grad,
     expect_exact,
+    expect_exact_vstate,
     entropy_exact,
     free_energy_exact,
     finite_energy_exact,
