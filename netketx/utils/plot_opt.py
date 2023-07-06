@@ -124,7 +124,6 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
             (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
         ]
 
-
     format_specs = [
         (1, 0, "blue", r"$\langle H \rangle/N$", None),
         (1, 1, "red", r"Observables", "$m_x/N$"),

@@ -186,7 +186,6 @@ def get_sampler_pure(hi, lattice, args, ham=None):
     N = lattice.n_nodes
     common_args = {"hilbert": hi, "n_chains_per_rank": args.n_chains_per_rank, "dtype": sa_dtype}
     if args.exchange_sampler and N % 2 == 0:
-        
         sa = MetropolisExchange(graph=lattice, d_max=2, **common_args)
         sa_name = "Ex"
     elif args.ham_sampler:
@@ -207,8 +206,6 @@ def get_sampler_pure(hi, lattice, args, ham=None):
 
     sampler_name = f"{sa_name}nc{args.n_chains}ns{args.n_samples}"
     return sa, sampler_name
-
-
 
 
 def get_optimizer(args):
@@ -311,7 +308,7 @@ def get_model_pure(hi, args):
                 **common_args,
             )
             ma_name_load_from = f"{args.model}bd{args.bond_dim_liftedsbs_load_from}"
-        
+
     elif args.model == "SnakeSBS":
         model_class = nkx.models.SnakeSBS
         ma = model_class(
@@ -396,8 +393,8 @@ def get_model_mixed(hi, args):
         ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, **common_args)
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
         if args.bond_dim_mpdo_load_from:
-           ma_load_from = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo_load_from, kraus_dim=args.kraus_dim, **common_args) 
-           ma_name_load_from = f"{args.model}bd{args.bond_dim_mpdo_load_from}kd{args.kraus_dim}"
+            ma_load_from = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo_load_from, kraus_dim=args.kraus_dim, **common_args)
+            ma_name_load_from = f"{args.model}bd{args.bond_dim_mpdo_load_from}kd{args.kraus_dim}"
     elif args.model == "LiftedSBDO":
         model_class = nkx.models.Lifted2DSBDO
         ma = model_class(

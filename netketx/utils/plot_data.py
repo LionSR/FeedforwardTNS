@@ -136,7 +136,6 @@ def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=Non
             (0, 1, data_vqs["mz_tot"]["Mean"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
         ]
 
-
     if has_free_energy:
         data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
 

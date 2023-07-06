@@ -82,6 +82,7 @@ def finite_energy_exact(x, unravel, vstate, H_dense, E, lamda):
 
 ## Exact calculations
 
+
 def expect_exact_vstate(vstate, H_dense):
     """
     Compute the exact expectation value of the operator Ô

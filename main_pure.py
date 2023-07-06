@@ -152,9 +152,9 @@ if ma_load_from:
 
     total_continued_niters, vs_load_from = load_latest_variational_state("Data", filename_load_from, vs_load_from)
     print(f"Continued for {total_continued_niters} iterations.\n The filename is {filename_load_from}")
-    ### here we adapt the parameters 
+    ### here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_pure(args, vs_load_from.parameters, vs.parameters)
-    vs.parameters = vs_params_enlarged 
+    vs.parameters = vs_params_enlarged
 
 print("\n\n## Before the optimization")
 

@@ -101,14 +101,38 @@ def get_parser_mixed():
     sp_snakesbdo = subparsers.add_parser("SnakeSBDO", help="Parameters for Snake String Bond Density Operator (SnakeSBDO)")
     sp_snakesbdo.add_argument("--bond_dim_snakesbdo", type=int, default=4, dest="bond_dim_snakesbdo", help="Bond dimension for SnakeSBDO")
     sp_snakesbdo.add_argument("--num_strings_snakesbdo", type=int, default=2, dest="num_strings_snakesbdo", help="Number of strings in SnakeSBDO")
-    sp_snakesbdo.add_argument("--bond_dim_snakesbdo_load_from", type=int, default=None, dest="bond_dim_snakesbdo_load_from", help="Load bond dimension for SnakeSBDO from previous run")
-    sp_snakesbdo.add_argument("--num_snakes_snakesbdo_load_from", type=int, default=None, dest="num_snakes_snakesbdo_load_from", help="Load number of snakes for SnakeSBDO from previous run")
+    sp_snakesbdo.add_argument(
+        "--bond_dim_snakesbdo_load_from",
+        type=int,
+        default=None,
+        dest="bond_dim_snakesbdo_load_from",
+        help="Load bond dimension for SnakeSBDO from previous run",
+    )
+    sp_snakesbdo.add_argument(
+        "--num_snakes_snakesbdo_load_from",
+        type=int,
+        default=None,
+        dest="num_snakes_snakesbdo_load_from",
+        help="Load number of snakes for SnakeSBDO from previous run",
+    )
 
     sp_diagsbdo = subparsers.add_parser("DiagSBDO", help="Parameters for Diagonal String Bond Density Operator (DiagSBDO)")
     sp_diagsbdo.add_argument("--bond_dim_diagsbdo", type=int, default=4, dest="bond_dim_diagsbdo", help="Bond dimension for DiagSBDO")
     sp_diagsbdo.add_argument("--num_strings_diagsbdo", type=int, default=2, dest="num_strings_diagsbdo", help="Number of strings in DiagSBDO")
-    sp_diagsbdo.add_argument("--bond_dim_diagsbdo_load_from", type=int, default=None, dest="bond_dim_diagsbdo_load_from", help="Load bond dimension for DiagSBDO from previous run")
-    sp_diagsbdo.add_argument("--num_strings_diagsbdo_load_from", type=int, default=None, dest="num_strings_diagsbdo_load_from", help="Load number of strings for DiagSBDO from previous run")
+    sp_diagsbdo.add_argument(
+        "--bond_dim_diagsbdo_load_from",
+        type=int,
+        default=None,
+        dest="bond_dim_diagsbdo_load_from",
+        help="Load bond dimension for DiagSBDO from previous run",
+    )
+    sp_diagsbdo.add_argument(
+        "--num_strings_diagsbdo_load_from",
+        type=int,
+        default=None,
+        dest="num_strings_diagsbdo_load_from",
+        help="Load number of strings for DiagSBDO from previous run",
+    )
 
     ## Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
@@ -322,9 +346,19 @@ def get_parser_pure():
     sp_diagsbs.add_argument("--bond_dim_diagsbs", type=int, default=4, dest="bond_dim_diagsbs", help="DiagSBS bond dimension")
     sp_diagsbs.add_argument("--num_strings_diagsbs", type=int, default=2, dest="num_strings_diagsbs", help="Number of strings in DiagSBS")
     sp_diagsbs.add_argument(
-        "--bond_dim_diagsbs_load_from", type=int, default=None, dest="bond_dim_diagsbs_load_from", help="Load DiagSBS bond dimension from previous run"
+        "--bond_dim_diagsbs_load_from",
+        type=int,
+        default=None,
+        dest="bond_dim_diagsbs_load_from",
+        help="Load DiagSBS bond dimension from previous run",
     )
-    sp_diagsbs.add_argument("--num_strings_diagsbs_load_from", type=int, default=None, dest="num_strings_diagsbs_load_from", help="Load DiagSBS number of strings from previous run")
+    sp_diagsbs.add_argument(
+        "--num_strings_diagsbs_load_from",
+        type=int,
+        default=None,
+        dest="num_strings_diagsbs_load_from",
+        help="Load DiagSBS number of strings from previous run",
+    )
 
     ### Sampler parameters
     group = parser.add_argument_group("sampler parameters")
