@@ -89,7 +89,7 @@ print(f"Diagonal sampler: {sa_diag}")
 
 ## Setting Optimizer
 print("\n\n## Optimizers:")
-op, preconditioner, op_name = get_optimizer(args)
+op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
 print(f"Optimizer name: {op_name}")
 print(f"Optimizer: {op}")
 print(f"Preconditioner: {preconditioner}")
@@ -176,7 +176,7 @@ if ma_load_from:
         chunk_size_entropy=args.chunk_size_entropy,
     )
     print("Offdiagonal Variational State to be loaded from:\n", vs_load_from)
-    filename_load_from = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name}"
+    filename_load_from = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name_load_from}"
     print(f"Loading from {filename_load_from}")
 
     total_continued_niters, vs_load_from = load_latest_variational_state("Data", filename_load_from, vs_load_from)

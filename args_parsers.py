@@ -228,6 +228,9 @@ def get_parser_mixed():
     group = parser.add_argument_group("optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
     group.add_argument("--niters", type=int, default=5, dest="niters", help="Number of optimization iterations (default: 5)")
+    group.add_argument(
+        "--niters_load_from", type=int, default=None, dest="niters_load_from", help="Number of optimization iterations to load from (default: 5)"
+    )
     group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
     group.add_argument(
         "--decrease_lr",
@@ -396,6 +399,9 @@ def get_parser_pure():
     group = parser.add_argument_group("Optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
     group.add_argument("--niters", type=int, default=5, dest="niters", help="Number of optimization iterations (default: 5)")
+    group.add_argument(
+        "--niters_load_from", type=int, default=None, dest="niters_load_from", help="number of iterations to be loaded from previous run"
+    )
     group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
     group.add_argument(
         "--decrease_lr",

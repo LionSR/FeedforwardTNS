@@ -242,9 +242,13 @@ def get_optimizer(args):
         preconditioner = None
         op_name = f"SGDlr{args.lr}"
 
+    op_name_load_from = None
+    if args.niters_load_from:
+        op_name_load_from = op_name + f"niters{args.niters_load_from}"
+
     op_name += f"niters{args.niters}"
 
-    return op, preconditioner, op_name
+    return op, preconditioner, op_name, op_name_load_from
 
 
 def get_model_pure(hi, args):

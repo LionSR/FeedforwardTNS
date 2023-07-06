@@ -237,5 +237,55 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
             new_pars["left_tensors"] = left_tensors - iden_boundary_tensor_new
             new_pars["right_tensors"] = right_tensors - iden_boundary_tensor_new
             new_pars["middle_tensors"] = middle_tensors - iden_tensors_new
+    elif args.model == "LiftedSBDO":
+        d = 2
+        N = args.N
+        L = math.isqrt(N)
+        Χ = args.kraus_dim
+        D_old = args.bond_dim_liftedsbdo_load_from
+        D_new = args.bond_dim_liftedsbdo
+
+        param_dtype = args.dtype
+        if args.pbc:
+            iden_tensors_old = jnp.repeat(jnp.eye(D_old, dtype=param_dtype)[jnp.newaxis, :, :], N * d * Χ, axis=0)
+            iden_tensors_old = iden_tensors_old.reshape(L, L, d, D_old, D_old, Χ)
+            iden_tensors_new = jnp.repeat(jnp.eye(D_new, dtype=param_dtype)[jnp.newaxis, :, :], N * d * Χ, axis=0)
+            iden_tensors_new = iden_tensors_new.reshape(L, L, d, D_new, D_new, Χ)
+
+            tensors_horizontal = np.zeros((L, L, d, D_new, D_new, Χ))
+            tensors_vertical = np.zeros((L, L, d, D_new, D_new, Χ))
+
+            tensors_horizontal[:, :, :, :D_old, :D_old, :] = old_pars["sbdo_horizontal"]["tensors"] + iden_tensors_old
+            tensors_vertical[:, :, :, :D_old, :D_old, :] = old_pars["sbdo_vertical"]["tensors"] + iden_tensors_old
+            new_pars["sbdo_horizontal"]["tensors"] = tensors_horizontal - iden_tensors_new
+            new_pars["sbdo_vertical"]["tensors"] = tensors_vertical - iden_tensors_new
+        else:
+            iden_boundary_tensor_old = jnp.ones((L, d, D_old, Χ), dtype=param_dtype)
+            iden_boundary_tensor_new = jnp.ones((L, d, D_new, Χ), dtype=param_dtype)
+            iden_tensors_old = jnp.repeat(jnp.eye(D_old, dtype=param_dtype)[jnp.newaxis, :, :], L * (L - 2) * d * Χ, axis=0)
+            iden_tensors_old = iden_tensors_old.reshape(L, L - 2, d, D_old, D_old, Χ)
+            iden_tensors_new = jnp.repeat(jnp.eye(D_new, dtype=param_dtype)[jnp.newaxis, :, :], L * (L - 2) * d * Χ, axis=0)
+            iden_tensors_new = iden_tensors_new.reshape(L, L - 2, d, D_new, D_new, Χ)
+
+            left_tensors_horizontal = np.zeros((L, d, D_new, Χ))
+            right_tensors_horizontal = np.zeros((L, d, D_new, Χ))
+            middle_tensors_horizontal = np.zeros((L, L - 2, d, D_new, D_new, Χ))
+            left_tensors_vertical = np.zeros((L, d, D_new, Χ))
+            right_tensors_vertical = np.zeros((L, d, D_new, Χ))
+            middle_tensors_vertical = np.zeros((L, L - 2, d, D_new, D_new, Χ))
+
+            left_tensors_horizontal[:, :, :D_old, :] = old_pars["sbdo_horizontal"]["left_tensors"] + iden_boundary_tensor_old
+            right_tensors_horizontal[:, :, :D_old, :] = old_pars["sbdo_horizontal"]["right_tensors"] + iden_boundary_tensor_old
+            middle_tensors_horizontal[:, :, :, :D_old, :D_old, :] = old_pars["sbdo_horizontal"]["middle_tensors"] + iden_tensors_old
+            left_tensors_vertical[:, :, :D_old, :] = old_pars["sbdo_vertical"]["left_tensors"] + iden_boundary_tensor_old
+            right_tensors_vertical[:, :, :D_old, :] = old_pars["sbdo_vertical"]["right_tensors"] + iden_boundary_tensor_old
+            middle_tensors_vertical[:, :, :, :D_old, :D_old, :] = old_pars["sbdo_vertical"]["middle_tensors"] + iden_tensors_old
+
+            new_pars["sbdo_horizontal"]["left_tensors"] = left_tensors_horizontal - iden_boundary_tensor_new
+            new_pars["sbdo_horizontal"]["right_tensors"] = right_tensors_horizontal - iden_boundary_tensor_new
+            new_pars["sbdo_horizontal"]["middle_tensors"] = middle_tensors_horizontal - iden_tensors_new
+            new_pars["sbdo_vertical"]["left_tensors"] = left_tensors_vertical - iden_boundary_tensor_new
+            new_pars["sbdo_vertical"]["right_tensors"] = right_tensors_vertical - iden_boundary_tensor_new
+            new_pars["sbdo_vertical"]["middle_tensors"] = middle_tensors_vertical - iden_tensors_new
 
     return new_pars
