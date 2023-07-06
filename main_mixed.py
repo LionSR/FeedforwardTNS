@@ -96,7 +96,7 @@ print(f"Preconditioner: {preconditioner}")
 
 ## Setting Model
 print("\n\n## Models:")
-ma, ma_name = get_model_mixed(hi, args)
+ma, ma_name, ma_load_from, ma_name_load_from = get_model_mixed(hi, args)
 print(f"Model name: {ma_name}")
 print(f"Model: {ma}")
 
@@ -120,14 +120,14 @@ vs = MCMixedState(
 print("Offdiagonal Variational State:\n", vs)
 print("Diagonal Variational State:\n", vs.diagonal)
 
+# filename
+filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
+print(f"\n\n## The filename is {filename}")
+
 if args.start_from_identity:
     print("Starting from identity variational state")
     params_iden = nkx.utils.identity_initializer(args, vs.parameters)
     vs.parameters = params_iden
-
-# filename
-filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
-print(f"\n\n## The filename is {filename}")
 
 # try to load from a previous run with a slightly different betas
 if task_name_previous != task_name:
@@ -160,6 +160,31 @@ if args.filename_loadfrom:
     with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
         print(f"Loaded from file: {args.filename_loadfrom}")
+
+# try to load from a smaller model
+if ma_load_from:
+    vs_load_from = MCMixedState(
+        sampler=sa,
+        model=ma_load_from,
+        sampler_diag=sa_diag,
+        n_samples=args.n_samples,
+        n_samples_diag=args.n_samples_diag,
+        n_discard_per_chain=args.n_discard_per_chain,
+        n_discard_per_chain_diag=args.n_discard_per_chain_diag,
+        chunk_size=args.chunk_size,
+        chunk_size_grad=args.chunk_size_grad,
+        chunk_size_entropy=args.chunk_size_entropy,
+    )
+    print("Offdiagonal Variational State to be loaded from:\n", vs_load_from)
+    filename_load_from = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name}"
+    print(f"Loading from {filename_load_from}")
+
+    total_continued_niters, vs_load_from = load_latest_variational_state("Data", filename_load_from, vs_load_from)
+    print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_load_from}")
+    ### here we adapt the parameters 
+    vs_params_enlarged = nkx.utils.load_from_smaller_model_mixed(args, vs_load_from.parameters, vs.parameters)
+    vs.parameters = vs_params_enlarged 
+    ###
 
 print("\n\n## Before the optimization")
 
@@ -242,3 +267,12 @@ print("\n## After the optimization")
 print("\n### Final expectation values")
 energy = vs.expect(ham)
 print(f"Energy={energy}")
+if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+    entropy, purity = vs.entropy()
+    print(f"Entropy={entropy}, Purity={purity}")
+    if args.beta_mode:
+        free_energy = args.multiplier * energy.mean - entropy.mean
+        print(f"Free Energy (Beta): {free_energy}")
+    elif args.lamda_mode:
+        free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+        print(f"Free Energy (Lamda): {free_energy}")

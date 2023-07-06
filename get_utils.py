@@ -251,6 +251,8 @@ def get_optimizer(args):
 
 
 def get_model_pure(hi, args):
+    ma_load_from = None
+    ma_name_load_from = None
     common_args = {"param_dtype": args.dtype, "log_mode": args.log_mode}
     if args.model == "EPS":
         kernel_size = (args.width,) if "2D" not in args.problem else (args.width, args.width)
@@ -276,10 +278,22 @@ def get_model_pure(hi, args):
             **common_args,
         )
         ma_name = f"{args.model}a{args.alpha_rbm}vb{args.use_visible_bias}hb{args.use_hidden_bias}"
+        if args.alpha_rbm_load_from:
+            ma_load_from = nkx.models.RBM(
+                alpha=args.alpha_rbm_load_from,
+                use_visible_bias=args.use_visible_bias,
+                use_hidden_bias=args.use_hidden_bias,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}a{args.alpha_rbm_load_from}vb{args.use_visible_bias}hb{args.use_hidden_bias}"
     elif args.model == "MPS":
         model_class = nkx.models.MPSPeriodic if args.pbc else nkx.models.MPSOpen
         ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mps, **common_args)
         ma_name = f"{args.model}bd{args.bond_dim_mps}"
+        if args.bond_dim_mps_load_from:
+            ma_load_from = model_class(hilbert=hi, bond_dim=args.bond_dim_mps_load_from, **common_args)
+            ma_name_load_from = f"{args.model}bd{args.bond_dim_mps_load_from}"
+
     elif args.model == "LiftedSBS":
         model_class = nkx.models.Lifted2DSBS
         ma = model_class(
@@ -289,6 +303,15 @@ def get_model_pure(hi, args):
             **common_args,
         )
         ma_name = f"{args.model}bd{args.bond_dim_liftedsbs}"
+        if args.bond_dim_liftedsbs_load_from:
+            ma_load_from = model_class(
+                hilbert=hi,
+                bond_dim=args.bond_dim_liftedsbs_load_from,
+                pbc=args.pbc,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}bd{args.bond_dim_liftedsbs_load_from}"
+        
     elif args.model == "SnakeSBS":
         model_class = nkx.models.SnakeSBS
         ma = model_class(
@@ -299,18 +322,38 @@ def get_model_pure(hi, args):
             **common_args,
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
-
+        if args.bond_dim_snakesbs_load_from:
+            ma_load_from = model_class(
+                hilbert=hi,
+                bond_dim=args.bond_dim_snakesbs_load_from,
+                num_strings=args.num_strings_snakesbs,
+                pbc=args.pbc,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs_load_from}"
     elif args.model == "DiagSBS":
         ma = nkx.models.DiagSBS(hilbert=hi, num_strings=args.num_strings_diagsbs, bond_dim=args.bond_dim_diagsbs, **common_args)
         ma_name = f"{args.model}s{args.num_strings_diagsbs}bd{args.bond_dim_diagsbs}"
+        if args.bond_dim_diagsbs_load_from:
+            ma_load_from = nkx.models.DiagSBS(
+                hilbert=hi, num_strings=args.num_strings_diagsbs, bond_dim=args.bond_dim_diagsbs_load_from, **common_args
+            )
+            ma_name_load_from = f"{args.model}s{args.num_strings_diagsbs}bd{args.bond_dim_diagsbs_load_from}"
+        elif args.num_strings_diagsbs_load_from:
+            ma_load_from = nkx.models.DiagSBS(
+                hilbert=hi, num_strings=args.num_strings_diagsbs_load_from, bond_dim=args.bond_dim_diagsbs, **common_args
+            )
+            ma_name_load_from = f"{args.model}s{args.num_strings_diagsbs_load_from}bd{args.bond_dim_diagsbs}"
     elif args.model == "Jastrow":
         ma = nkx.models.Jastrow(**common_args)
         ma_name = f"{args.model}"
 
-    return ma, ma_name
+    return ma, ma_name, ma_load_from, ma_name_load_from
 
 
 def get_model_mixed(hi, args):
+    ma_load_from = None
+    ma_name_load_from = None
     common_args = {"param_dtype": args.dtype, "log_mode": args.log_mode}
     if args.model == "EPDO":
         kernel_size = (args.width,) if "2D" not in args.problem else (args.width, args.width)
@@ -338,10 +381,23 @@ def get_model_mixed(hi, args):
             **common_args,
         )
         ma_name = f"{args.model}a{args.alpha_ndm}b{args.beta_ndm}vb{args.use_visible_bias}hb{args.use_hidden_bias}ab{args.use_ancilla_bias}"
+        if args.alpha_ndm_load_from and args.beta_ndm_load_from:
+            ma_load_from = nkx.models.NDM(
+                alpha=args.alpha_ndm_load_from,
+                beta=args.beta_ndm_load_from,
+                use_visible_bias=args.use_visible_bias,
+                use_hidden_bias=args.use_hidden_bias,
+                use_ancilla_bias=args.use_ancilla_bias,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}a{args.alpha_ndm_load_from}b{args.beta_ndm_load_from}vb{args.use_visible_bias}hb{args.use_hidden_bias}ab{args.use_ancilla_bias}"
     elif args.model == "MPDO":
         model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen
         ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, **common_args)
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
+        if args.bond_dim_mpdo_load_from:
+           ma_load_from = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo_load_from, kraus_dim=args.kraus_dim, **common_args) 
+           ma_name_load_from = f"{args.model}bd{args.bond_dim_mpdo_load_from}kd{args.kraus_dim}"
     elif args.model == "LiftedSBDO":
         model_class = nkx.models.Lifted2DSBDO
         ma = model_class(
@@ -352,6 +408,15 @@ def get_model_mixed(hi, args):
             **common_args,
         )
         ma_name = f"{args.model}bd{args.bond_dim_liftedsbdo}kd{args.kraus_dim}"
+        if args.bond_dim_liftedsbdo_load_from:
+            ma_load_from = model_class(
+                hilbert=hi,
+                bond_dim=args.bond_dim_liftedsbdo_load_from,
+                kraus_dim=args.kraus_dim,
+                pbc=args.pbc,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}bd{args.bond_dim_liftedsbdo_load_from}kd{args.kraus_dim}"
     elif args.model == "SnakeSBDO":
         model_class = nkx.models.SnakeSBDO
         ma = model_class(
@@ -363,6 +428,16 @@ def get_model_mixed(hi, args):
             **common_args,
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbdo}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
+        if args.bond_dim_snakesbdo_load_from:
+            ma_load_from = model_class(
+                hilbert=hi,
+                bond_dim=args.bond_dim_snakesbdo_load_from,
+                kraus_dim=args.kraus_dim,
+                num_strings=args.num_strings_snakesbdo,
+                pbc=args.pbc,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}s{args.num_strings}bd{args.bond_dim_snakesbdo_load_from}kd{args.kraus_dim}"
     elif args.model == "DiagSBDO":
         ma = nkx.models.DiagSBDO(
             hilbert=hi,
@@ -372,8 +447,26 @@ def get_model_mixed(hi, args):
             **common_args,
         )
         ma_name = f"{args.model}ns{args.num_strings_sbdo_diag}bd{args.bond_dim_sbdo_diag}kd{args.kraus_dim}"
+        if args.bond_dim_sbdo_diag_load_from:
+            ma_load_from = nkx.models.DiagSBDO(
+                hilbert=hi,
+                num_strings=args.num_strings_sbdo_diag,
+                bond_dim=args.bond_dim_sbdo_diag_load_from,
+                kraus_dim=args.kraus_dim,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}ns{args.num_strings_sbdo_diag}bd{args.bond_dim_sbdo_diag_load_from}kd{args.kraus_dim}"
+        elif args.num_strings_sbdo_diag_load_from:
+            ma_load_from = nkx.models.DiagSBDO(
+                hilbert=hi,
+                num_strings=args.num_strings_sbdo_diag_load_from,
+                bond_dim=args.bond_dim_sbdo_diag,
+                kraus_dim=args.kraus_dim,
+                **common_args,
+            )
+            ma_name_load_from = f"{args.model}ns{args.num_strings_sbdo_diag_load_from}bd{args.bond_dim_sbdo_diag}kd{args.kraus_dim}"
 
-    return ma, ma_name
+    return ma, ma_name, ma_load_from, ma_name_load_from
 
 
 def get_mixed_task_name(args):

@@ -36,7 +36,7 @@ from netketx.utils import report_time, ensure_dir, load_latest_variational_state
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
 ## Initializing Parser
-args.n_chains_per_rank = args.n_samples // nk.utils.mpi.n_nodes if args.cpu else args.n_chains // nk.utils.mpi.n_nodes
+args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes if args.cpu else args.n_chains // nk.utils.mpi.n_nodes
 
 # args.n_discard_per_chain = 10 if args.cpu else 2
 args.n_discard_per_chain = args.n_samples // args.n_chains
@@ -90,14 +90,14 @@ print(f"Preconditioner: {preconditioner}")
 
 ## Setting Model
 print("\n\n## Models:")
-ma, ma_name = get_model_pure(hi, args)
+ma, ma_name, ma_load_from, ma_name_load_from = get_model_pure(hi, args)
 print(f"Model name: {ma_name}")
 print(f"Model: {ma}")
 
 ## Setting Variational state model
 print("\n\n## Variational State:")
 
-MCState = nkx.vqs.MCState if args.log_mode else nk.vqs.MCStatePsi
+MCState = nkx.vqs.MCState if args.log_mode else nkx.vqs.MCStatePsi
 
 vs = MCState(
     sampler=sa,
@@ -131,11 +131,30 @@ if args.continue_niters > 0:
 fullfilename = f"Data/{filename}"
 ensure_dir(fullfilename)
 
-# try to load from a givem previous run
+# try to load from a give previous run
 if args.filename_loadfrom:
     with open(f"{args.filename_loadfrom}.mpack", "rb") as file:
         vs.variables = flax.serialization.from_bytes(vs.variables, file.read())
         print(f"Loaded from file: {args.filename_loadfrom}")
+
+# try to load from a smaller model
+if ma_load_from:
+    vs_load_from = MCState(
+        sampler=sa,
+        model=ma_load_from,
+        n_samples=args.n_samples,
+        n_discard_per_chain=args.n_discard_per_chain,
+        chunk_size=args.chunk_size,
+    )
+    print("Variational State to be loaded from:\n", vs_load_from)
+    filename_load_from = f"Ham{ham_name}_Mode{task_name}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name}"
+    print(f"Loading from {filename_load_from}")
+
+    total_continued_niters, vs_load_from = load_latest_variational_state("Data", filename_load_from, vs_load_from)
+    print(f"Continued for {total_continued_niters} iterations.\n The filename is {filename_load_from}")
+    ### here we adapt the parameters 
+    vs_params_enlarged = nkx.utils.load_from_smaller_model_pure(args, vs_load_from.parameters, vs.parameters)
+    vs.parameters = vs_params_enlarged 
 
 print("\n\n## Before the optimization")
 

@@ -10,7 +10,8 @@ from .load_exact import load_ED_data, load_itensors_data, load_QMC_data
 
 from .save_data import save_data_to_hdf5
 
-from .iden_init import identity_initializer
+from .param_init import identity_initializer
+from .param_init import load_from_smaller_model_pure, load_from_smaller_model_mixed
 
 from .plot_logger import plot_logger_energy, plot_logger_renyi
 
