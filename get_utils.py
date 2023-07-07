@@ -245,6 +245,8 @@ def get_optimizer(args):
     op_name_load_from = None
     if args.niters_load_from:
         op_name_load_from = op_name + f"niters{args.niters_load_from}"
+    else:
+        op_name_load_from = op_name + f"niters{args.niters}"
 
     op_name += f"niters{args.niters}"
 
