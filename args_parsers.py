@@ -40,8 +40,11 @@ def get_parser_mixed():
     group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="tot_sz", help="Constrain total Sz to 0 or no constraint")
     group.add_argument("--pbc", default=False, action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic or open boundary conditions")
     group.add_argument("--obs_fast", default=False, action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast or slow observable")
+
+    ### Variational state generic parameters
     group = parser.add_argument_group("variational state generic parameters")
     group.add_argument("--kraus_dim", type=int, default=2, dest="kraus_dim", help="Kraus Dimension")
+
     group.add_argument("--sym", action=argparse.BooleanOptionalAction, dest="sym", help="Use symmetric variational state or not")
     group.add_argument(
         "--dtype",
@@ -50,13 +53,27 @@ def get_parser_mixed():
         choices=["float32", "float64", "complex64", "complex128"],
         help="Data type of variational state parameters",
     )
+
     group.add_argument("--log_mode", action=argparse.BooleanOptionalAction, dest="log_mode", help="Use Log model or not")
+    group.add_argument("--evaluate_mode", action=argparse.BooleanOptionalAction, dest="evaluate_mode", help="Activate evaluate mode or not")
+
     group.add_argument("--filename", type=str, default=None, dest="filename_loadfrom", help="Load variational state parameters from a file")
     parser.add_argument(
         "--start_from_identity",
         action=argparse.BooleanOptionalAction,
         dest="start_from_identity",
         help="Start from identity density matrix or not",
+    )
+
+    group.add_argument(
+        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
+    )
+    group.add_argument("--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation-value computation (default: None)")
+    group.add_argument(
+        "--chunk_size_grad", type=int, default=None, dest="chunk_size_grad", help="Chunk size for gradient computation (default: None)"
+    )
+    group.add_argument(
+        "--chunk_size_entropy", type=int, default=None, dest="chunk_size_entropy", help="Chunk size for entropy computation (default: None)"
     )
 
     ### Variational state model parameters
@@ -140,6 +157,7 @@ def get_parser_mixed():
     group_mode.add_argument("--entropy_mode", action="store_true", dest="entropy_mode", help="Activate entropy mode")
     group_mode.add_argument("--beta_mode", action="store_true", dest="beta_mode", help="Activate beta mode")
     group_mode.add_argument("--lamda_mode", action="store_true", dest="lamda_mode", help="Activate lamda mode")
+    # group_mode.add_argument("--evaluate_mode", action="store_true", dest="evaluate_mode", help="Activate evaluate mode")
 
     group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
 
@@ -171,7 +189,7 @@ def get_parser_mixed():
     )
 
     ### Sampler parameters
-    group = parser.add_argument_group("Sampler parameters")
+    group = parser.add_argument_group("sampler parameters")
     group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples to be used in the sampler")
     group.add_argument("--nsamples_diag", type=int, default=2048, dest="n_samples_diag", help="Number of diagonal samples to be used in the sampler")
     group.add_argument("--nchains", type=int, default=32, dest="n_chains", help="Number of Markov chains per rank")
@@ -209,19 +227,6 @@ def get_parser_mixed():
         action=argparse.BooleanOptionalAction,
         dest="twolocal_sampler_diag",
         help="Use two local diagonal sampler",
-    )
-
-    ## VQS parameters
-    group = parser.add_argument_group("variational quantum state parameters")
-    group.add_argument(
-        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
-    )
-    group.add_argument("--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation-value computation (default: None)")
-    group.add_argument(
-        "--chunk_size_grad", type=int, default=None, dest="chunk_size_grad", help="Chunk size for gradient computation (default: None)"
-    )
-    group.add_argument(
-        "--chunk_size_entropy", type=int, default=None, dest="chunk_size_entropy", help="Chunk size for entropy computation (default: None)"
     )
 
     ## Optimizer parameters
@@ -300,7 +305,15 @@ def get_parser_pure():
         help="Variational state parameter data type (default: float64)",
     )
     group.add_argument("--log_mode", action=argparse.BooleanOptionalAction, dest="log_mode", help="Use Log model or not")
+    group.add_argument("--evaluate_mode", action=argparse.BooleanOptionalAction, dest="evaluate_mode", help="Activate evaluate mode or not")
     group.add_argument("--filename", type=str, default=None, dest="filename_loadfrom", help="Load variational state from file (default: None)")
+
+    group.add_argument(
+        "--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation value and gradient computation (default: None)"
+    )
+    group.add_argument(
+        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
+    )
 
     ### Variational state model parameters
     subparsers = parser.add_subparsers(help="Specify the variational state model", dest="model", required=True)
@@ -386,17 +399,10 @@ def get_parser_pure():
         help="Use two local diagonal sampler",
     )
 
-    ## VQS parameters
-    group = parser.add_argument_group("Variational Quantum State parameters")
-    group.add_argument(
-        "--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation value and gradient computation (default: None)"
-    )
-    group.add_argument(
-        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
-    )
+
 
     ## Optimizer parameters
-    group = parser.add_argument_group("Optimizer parameters")
+    group = parser.add_argument_group("optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
     group.add_argument("--niters", type=int, default=5, dest="niters", help="Number of optimization iterations (default: 5)")
     group.add_argument(
