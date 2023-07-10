@@ -1,12 +1,13 @@
 [build-system]
-requires = ["hatchling>=1.8.0", "hatch-vcs"]
+requires = ["hatchling>=1.8.0", "hatch-vcs", "h5py", "mat4py"]
 build-backend = "hatchling.build"
 
 [project]
 name = "NetKetX"
 readme = "README.md"
-version = "0.3.0"
-requires-python = ">=3.8"
+version = "0.3.1"
+requires-python = ">=3.9"
+dependencies = ["h5py", "mat4py", "plum-dispatch==1.7.4"]
 
 [tool.hatch.build]
 include = ["netketx"]
@@ -14,7 +15,7 @@ include = ["netketx"]
 
 [tool.black]
 line-length = 150
-target-version = ['py38', 'py39', 'py310', 'py311']
+target-version = ['py39', 'py310', 'py311']
 include = '\.(pyi?|ipynb)$'
 exclude = '''
 /(

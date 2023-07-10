@@ -40,8 +40,8 @@ args.n_chains_per_rank = args.n_chains
 args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag
 args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
 
-# n_discard_per_chain = 50 if args.cpu else 5
-# n_discard_per_chain_diag = 50 if args.cpu else 5
+# args.n_discard_per_chain = 50 if args.cpu else 5
+# args.n_discard_per_chain_diag = 50 if args.cpu else 5
 args.n_discard_per_chain = args.n_samples // args.n_chains
 args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag
 
