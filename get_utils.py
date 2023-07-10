@@ -150,7 +150,7 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_diag_name = "DiagExact"
     elif args.localpexchange_sampler:
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
-        sa = MetropolisSampler(rule=nkx.sampler.rules.LocalExchangeRule(graph=sa_graph, d_max=2), **common_args)
+        sa = MetropolisSampler(rule=nkx.sampler.rules.CustomLocalExchangeRule(graph=sa_graph, d_max=2), **common_args)
         sa_name = "LocalEx"
         sa_diag = MetropolisSampler(rule=nkx.sampler.rules.LocalExchangeRule(graph=lattice, d_max=2), **common_args_diag)
         sa_diag_name = "DiagLocalEx"
