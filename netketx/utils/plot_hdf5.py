@@ -66,8 +66,8 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
 
     fig.tight_layout()
     if filename_saveto:
-        ensure_dir(f"Results/{filename_saveto}.pdf")
-        fig.savefig(f"Results/{filename_saveto}.pdf")
+        ensure_dir(f"ResultsSingle/{filename_saveto}.pdf")
+        fig.savefig(f"ResultsSingle/{filename_saveto}.pdf")
 
 
 def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename_saveto=None):
@@ -195,8 +195,8 @@ def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Eg
 
     fig.tight_layout()
     if filename_saveto:
-        ensure_dir(f"Results/{filename_saveto}.pdf")
-        fig.savefig(f"Results/{filename_saveto}.pdf")
+        ensure_dir(f"ResultsSingle/{filename_saveto}.pdf")
+        fig.savefig(f"ResultsSingle/{filename_saveto}.pdf")
 
 
 def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename_saveto=None):
@@ -347,8 +347,8 @@ def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, 
 
     fig.tight_layout()
     if filename_saveto:
-        ensure_dir(f"Results/{filename_saveto}.pdf")
-        fig.savefig(f"Results/{filename_saveto}.pdf")
+        ensure_dir(f"ResultsSingle/{filename_saveto}.pdf")
+        fig.savefig(f"ResultsSingle/{filename_saveto}.pdf")
 
 
 def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename_saveto=None):
