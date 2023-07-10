@@ -35,6 +35,7 @@ class MCMixedStateRho(MCMixedStateNK):
         n_samples_diag: Optional[int] = None,
         n_samples_per_rank_diag: Optional[int] = None,
         n_discard_per_chain_diag: Optional[int] = None,
+        chunk_size: Optional[int] = None,
         chunk_size_grad: Optional[int] = None,
         chunk_size_entropy: Optional[int] = None,
         seed=None,
