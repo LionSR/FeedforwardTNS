@@ -147,7 +147,7 @@ if args.continue_niters > 0:
         args.diag_shift = args.diag_shift * 0.3
         print(f"Decrease learning rate to {args.lr}, diag_shift decreased to {args.diag_shift}")
 
-    op, preconditioner, op_name = get_optimizer(args)
+    op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
     print(f"New Optimizer name: {op_name}")
     print(f"New Optimizer: {op}")
     print(f"New Preconditioner: {preconditioner}")
