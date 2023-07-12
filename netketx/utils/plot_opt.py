@@ -192,8 +192,8 @@ def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name
             data = dict_tree_lists_to_dict_tree_arrays(data)
             title_str = f"{ham_name}, {task_name}\n {ma_name}"
             print(multiplier)
-            file_name_without_ext = os.path.splitext(os.path.basename(full_filename))[0]
-            plot_optimization_mixed(data, N, title_str, file_name_without_ext)
+            filename_without_ext = os.path.splitext(os.path.basename(full_filename))[0]
+            plot_optimization_mixed(data, N, title_str, filename_without_ext)
             # nkx.utils.plot_optimization_mixed(data, N, title_str, filename)
         except Exception as e:
             print(f"Error processing {multiplier}: {e}")

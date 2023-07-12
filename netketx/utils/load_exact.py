@@ -4,18 +4,18 @@ import h5py
 import os
 
 
-def load_data_from_matlab(file_name):
-    data = mat4py.loadmat(file_name)
+def load_data_from_matlab(filename):
+    data = mat4py.loadmat(filename)
     data_exact = data["data"]
     return data_exact
 
 
-def load_data_from_hdf5(file_name):
-    if not os.path.exists(file_name):
+def load_data_from_hdf5(filename):
+    if not os.path.exists(filename):
         return None
 
     data_exact = {}
-    with h5py.File(file_name, "r") as f:
+    with h5py.File(filename, "r") as f:
         for key in f.keys():
             value = f[key][()]
             if isinstance(value, np.ndarray):
@@ -59,15 +59,15 @@ def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Da
         raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'Ising2D', 'Heis1D', 'Heis2D', or 'niIsing1D'.")
 
     dir_name = f"{problem}{params_str}"
-    file_name_ED_renyi = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_renyi"
-    file_name_ED_gibbs = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_gibbs"
+    filename_ED_renyi = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_renyi"
+    filename_ED_gibbs = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_gibbs"
 
-    full_file_name_ED_renyi = f"{dir_exact}/{dir_name}/{file_name_ED_renyi}.hdf5"
-    data_ED_renyi = load_data_from_hdf5(full_file_name_ED_renyi)
+    full_filename_ED_renyi = f"{dir_exact}/{dir_name}/{filename_ED_renyi}.hdf5"
+    data_ED_renyi = load_data_from_hdf5(full_filename_ED_renyi)
     label_ED_renyi = f"ED(N={N_exact},Renyi)"
 
-    full_file_name_ED_gibbs = f"{dir_exact}/{dir_name}/{file_name_ED_gibbs}.hdf5"
-    data_ED_gibbs = load_data_from_hdf5(full_file_name_ED_gibbs)
+    full_filename_ED_gibbs = f"{dir_exact}/{dir_name}/{filename_ED_gibbs}.hdf5"
+    data_ED_gibbs = load_data_from_hdf5(full_filename_ED_gibbs)
     label_ED_gibbs = f"ED(N={N_exact},Gibbs)"
 
     return data_ED_renyi, data_ED_gibbs, label_ED_renyi, label_ED_gibbs
@@ -88,10 +88,10 @@ def load_QMC_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/QMC/
         raise ValueError("Invalid 'problem' argument. Must be 'Ising2D', 'XY2D' or 'Heis2D'.")
 
     dir_name = f"{problem}{params_str}"
-    file_name_QMC = f"{problem}N{N}{params_str}pbc{str(pbc).lower()}_gibbs"
+    filename_QMC = f"{problem}N{N}{params_str}pbc{str(pbc).lower()}_gibbs"
 
-    full_file_name_QMC = f"{dir_exact}/{dir_name}/{file_name_QMC}.h5"
-    data_QMC = load_data_from_hdf5(full_file_name_QMC)
+    full_filename_QMC = f"{dir_exact}/{dir_name}/{filename_QMC}.h5"
+    data_QMC = load_data_from_hdf5(full_filename_QMC)
     label_QMC = f"QMC(N={N})"
 
     return data_QMC, label_QMC
@@ -112,10 +112,10 @@ def load_itensors_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks
         raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'niIsing1D', or 'Heis1D'.")
 
     dir_name = f"{problem}{params_str}"
-    file_name_itensors = f"{problem}N{N}{params_str}pbc{str(pbc).lower()}_gibbs_ITensors"
+    filename_itensors = f"{problem}N{N}{params_str}pbc{str(pbc).lower()}_gibbs_ITensors"
 
-    full_file_name_itensors = f"{dir_exact}/{dir_name}/{file_name_itensors}.hdf5"
-    data_itensors = load_data_from_hdf5(full_file_name_itensors)
+    full_filename_itensors = f"{dir_exact}/{dir_name}/{filename_itensors}.hdf5"
+    data_itensors = load_data_from_hdf5(full_filename_itensors)
     label_itensors = f"ITensors(N={N})"
 
     return data_itensors, label_itensors
