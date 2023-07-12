@@ -37,7 +37,7 @@ class Lifted2DSBS(nn.Module):
     def __call__(self, x):
         N, d, D = self.hilbert.size, self.local_size, self.bond_dim
         L = math.isqrt(N)
-        model_class = partial(
+        ma_class = partial(
             MPSPeriodic if self.pbc else MPSOpen,
             hilbert=self.hilbert,
             L=L,
@@ -47,8 +47,8 @@ class Lifted2DSBS(nn.Module):
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
         )
-        VmapSBS_horizontal = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
-        VmapSBS_vertical = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+        VmapSBS_horizontal = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+        VmapSBS_vertical = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
 
         x = jnp.atleast_2d(x)
         x_shape = x.shape
@@ -92,10 +92,10 @@ class Lines2DSBS(nn.Module):
         N, d, D = self.hilbert.size, self.local_size, self.bond_dim
         L = math.isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
-        model_class = MPSPeriodic if self.pbc else MPSOpen
+        ma_class = MPSPeriodic if self.pbc else MPSOpen
 
         self.horizontal_mps_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 L=L,
                 bond_dim=D,
@@ -107,7 +107,7 @@ class Lines2DSBS(nn.Module):
             for _ in range(L)
         ]
         self.vertical_mps_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 L=L,
                 bond_dim=D,
@@ -166,10 +166,10 @@ class SnakeSBS(nn.Module):
     def setup(self):
         N = self.hilbert.size
         D = self.bond_dim
-        model_class = MPSPeriodic if self.pbc else MPSOpen
+        ma_class = MPSPeriodic if self.pbc else MPSOpen
 
         self.mps_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 bond_dim=D,
                 param_dtype=self.param_dtype,

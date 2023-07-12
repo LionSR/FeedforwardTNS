@@ -289,16 +289,16 @@ def get_model_pure(hi, args):
             )
             ma_name_load_from = f"{args.model}a{args.alpha_rbm_load_from}vb{args.use_visible_bias}hb{args.use_hidden_bias}"
     elif args.model == "MPS":
-        model_class = nkx.models.MPSPeriodic if args.pbc else nkx.models.MPSOpen
-        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mps, **common_args)
+        ma_class = nkx.models.MPSPeriodic if args.pbc else nkx.models.MPSOpen
+        ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_mps, **common_args)
         ma_name = f"{args.model}bd{args.bond_dim_mps}"
         if args.bond_dim_mps_load_from:
-            ma_load_from = model_class(hilbert=hi, bond_dim=args.bond_dim_mps_load_from, **common_args)
+            ma_load_from = ma_class(hilbert=hi, bond_dim=args.bond_dim_mps_load_from, **common_args)
             ma_name_load_from = f"{args.model}bd{args.bond_dim_mps_load_from}"
 
     elif args.model == "LiftedSBS":
-        model_class = nkx.models.Lifted2DSBS
-        ma = model_class(
+        ma_class = nkx.models.Lifted2DSBS
+        ma = ma_class(
             hilbert=hi,
             bond_dim=args.bond_dim_liftedsbs,
             pbc=args.pbc,
@@ -306,7 +306,7 @@ def get_model_pure(hi, args):
         )
         ma_name = f"{args.model}bd{args.bond_dim_liftedsbs}"
         if args.bond_dim_liftedsbs_load_from:
-            ma_load_from = model_class(
+            ma_load_from = ma_class(
                 hilbert=hi,
                 bond_dim=args.bond_dim_liftedsbs_load_from,
                 pbc=args.pbc,
@@ -315,8 +315,8 @@ def get_model_pure(hi, args):
             ma_name_load_from = f"{args.model}bd{args.bond_dim_liftedsbs_load_from}"
 
     elif args.model == "SnakeSBS":
-        model_class = nkx.models.SnakeSBS
-        ma = model_class(
+        ma_class = nkx.models.SnakeSBS
+        ma = ma_class(
             hilbert=hi,
             bond_dim=args.bond_dim_snakesbs,
             num_strings=args.num_strings_snakesbs,
@@ -325,7 +325,7 @@ def get_model_pure(hi, args):
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbs}bd{args.bond_dim_snakesbs}"
         if args.bond_dim_snakesbs_load_from:
-            ma_load_from = model_class(
+            ma_load_from = ma_class(
                 hilbert=hi,
                 bond_dim=args.bond_dim_snakesbs_load_from,
                 num_strings=args.num_strings_snakesbs,
@@ -394,15 +394,15 @@ def get_model_mixed(hi, args):
             )
             ma_name_load_from = f"{args.model}a{args.alpha_ndm_load_from}b{args.beta_ndm_load_from}vb{args.use_visible_bias}hb{args.use_hidden_bias}ab{args.use_ancilla_bias}"
     elif args.model == "MPDO":
-        model_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen
-        ma = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, **common_args)
+        ma_class = nkx.models.MPDOPeriodic if args.pbc else nkx.models.MPDOOpen
+        ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_mpdo, kraus_dim=args.kraus_dim, **common_args)
         ma_name = f"{args.model}bd{args.bond_dim_mpdo}kd{args.kraus_dim}"
         if args.bond_dim_mpdo_load_from:
-            ma_load_from = model_class(hilbert=hi, bond_dim=args.bond_dim_mpdo_load_from, kraus_dim=args.kraus_dim, **common_args)
+            ma_load_from = ma_class(hilbert=hi, bond_dim=args.bond_dim_mpdo_load_from, kraus_dim=args.kraus_dim, **common_args)
             ma_name_load_from = f"{args.model}bd{args.bond_dim_mpdo_load_from}kd{args.kraus_dim}"
     elif args.model == "LiftedSBDO":
-        model_class = nkx.models.Lifted2DSBDO
-        ma = model_class(
+        ma_class = nkx.models.Lifted2DSBDO
+        ma = ma_class(
             hilbert=hi,
             bond_dim=args.bond_dim_liftedsbdo,
             kraus_dim=args.kraus_dim,
@@ -411,7 +411,7 @@ def get_model_mixed(hi, args):
         )
         ma_name = f"{args.model}bd{args.bond_dim_liftedsbdo}kd{args.kraus_dim}"
         if args.bond_dim_liftedsbdo_load_from:
-            ma_load_from = model_class(
+            ma_load_from = ma_class(
                 hilbert=hi,
                 bond_dim=args.bond_dim_liftedsbdo_load_from,
                 kraus_dim=args.kraus_dim,
@@ -420,8 +420,8 @@ def get_model_mixed(hi, args):
             )
             ma_name_load_from = f"{args.model}bd{args.bond_dim_liftedsbdo_load_from}kd{args.kraus_dim}"
     elif args.model == "SnakeSBDO":
-        model_class = nkx.models.SnakeSBDO
-        ma = model_class(
+        ma_class = nkx.models.SnakeSBDO
+        ma = ma_class(
             hilbert=hi,
             bond_dim=args.bond_dim_snakesbdo,
             kraus_dim=args.kraus_dim,
@@ -431,7 +431,7 @@ def get_model_mixed(hi, args):
         )
         ma_name = f"{args.model}s{args.num_strings_snakesbdo}bd{args.bond_dim_snakesbdo}kd{args.kraus_dim}"
         if args.bond_dim_snakesbdo_load_from:
-            ma_load_from = model_class(
+            ma_load_from = ma_class(
                 hilbert=hi,
                 bond_dim=args.bond_dim_snakesbdo_load_from,
                 kraus_dim=args.kraus_dim,

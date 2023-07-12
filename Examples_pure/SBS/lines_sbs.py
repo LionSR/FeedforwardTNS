@@ -41,10 +41,10 @@ class Lines2DSBS(nn.Module):
         N, d, D = self.hilbert.size, self.local_size, self.bond_dim
         L = math.isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
-        model_class = MPSPeriodic if self.pbc else MPSOpen
+        ma_class = MPSPeriodic if self.pbc else MPSOpen
 
         self.horizontal_mps_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 L=L,
                 bond_dim=D,
@@ -56,7 +56,7 @@ class Lines2DSBS(nn.Module):
             for _ in range(L)
         ]
         self.vertical_mps_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 L=L,
                 bond_dim=D,

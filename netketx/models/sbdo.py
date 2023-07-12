@@ -40,7 +40,7 @@ class Lifted2DSBDO(nn.Module):
     def __call__(self, x):
         N, d, D, Χ = self.hilbert.size, self.local_size, self.bond_dim, self.kraus_dim
         L = math.isqrt(N)
-        model_class = partial(
+        ma_class = partial(
             MPDOPeriodic if self.pbc else MPDOOpen,
             hilbert=self.hilbert,
             L=L,
@@ -51,8 +51,8 @@ class Lifted2DSBDO(nn.Module):
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
         )
-        VmapSBDO_horizontal = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
-        VmapSBDO_vertical = nn.vmap(model_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+        VmapSBDO_horizontal = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
+        VmapSBDO_vertical = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
 
         x = jnp.atleast_2d(x)
         x_shape = x.shape
@@ -106,10 +106,10 @@ class Lines2DSBDO(nn.Module):
         N, d, D, Χ = self.hilbert.size, self.local_size, self.bond_dim, self.kraus_dim
         L = math.isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
-        model_class = MPDOPeriodic if self.pbc else MPDOOpen
+        ma_class = MPDOPeriodic if self.pbc else MPDOOpen
 
         self.horizontal_mpdo_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 L=L,
                 bond_dim=D,
@@ -123,7 +123,7 @@ class Lines2DSBDO(nn.Module):
         ]
 
         self.vertical_mpdo_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 L=L,
                 bond_dim=D,
@@ -190,10 +190,10 @@ class SnakeSBDO(nn.Module):
 
     def setup(self):
         N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
-        model_class = MPDOPeriodic if self.pbc else MPDOOpen
+        ma_class = MPDOPeriodic if self.pbc else MPDOOpen
 
         self.mpdo_list = [
-            model_class(
+            ma_class(
                 hilbert=self.hilbert,
                 bond_dim=D,
                 kraus_dim=Χ,

@@ -29,13 +29,13 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
 
     if isinstance(data["Energy"]["Mean"], dict):
         data_specs = [
-            (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]["real"]) / N),
+            (0, 0, data["Energy"]["iters"], data["Energy"]["Mean"]["real"] / N),
             (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"]["real"] / N),
-            # (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"]["real"] / N),
+            # (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"]["real"]) / N),
             (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"]["real"] / N),
             (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
             # (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"]["real"] / N),
-            (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]["real"]) / N),
+            (1, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"]["real"] / N),
             (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"]["real"] / N),
             # (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"]["real"] / N),
             (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"]["real"] / N),
@@ -44,13 +44,13 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
         ]
     else:
         data_specs = [
-            (0, 0, data["Energy"]["iters"], np.array(data["Energy"]["Mean"]) / N),
+            (0, 0, data["Energy"]["iters"], data["Energy"]["Mean"] / N),
             (0, 1, data["corrxx"]["iters"], data["corrxx"]["Mean"] / N),
             # (0, 1, data["corryy"]["iters"], data["corryy"]["Mean"] / N),
             (0, 1, data["corrzz"]["iters"], data["corrzz"]["Mean"] / N),
             (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
             # (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"] / N),
-            (1, 1, data["mz_tot"]["iters"], np.array(data["mz_tot"]["Mean"]) / N),
+            (1, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"] / N),
             (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"] / N),
             # (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"] / N),
             (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"] / N),
