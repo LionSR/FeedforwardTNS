@@ -274,7 +274,7 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, 
 
     for data, data_name in zip(data_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
-        energy = data["energy"]
+        energy = data["Energy"]
 
         if isinstance(energy["Mean"], dict):
             if "real" not in energy["Mean"]:
@@ -327,7 +327,7 @@ def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=
 
     for data, data_name in zip(data_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
-        energy = data["energy"]
+        energy = data["Energy"]
 
         if isinstance(energy["Mean"], dict):
             if "real" not in energy["Mean"]:

@@ -219,6 +219,17 @@ def get_exact_groundstate(problem, pbc, J, h, N):
                 (16, -36.55520452568305),
             ]
         )
+    elif problem == "Ising2D" and np.abs(J) == 1.0 and np.abs(h) == 2.0:
+        data_obc = dict(
+            [
+                (16, -35.907257620408835),
+            ]
+        )
+        data_pbc = dict(
+            [
+                (16, -30.517474873065762),
+            ]
+        )
     elif problem == "Ising2D" and np.abs(J) == 1.0 and np.abs(h) == 2.5:
         data_obc = dict(
             [

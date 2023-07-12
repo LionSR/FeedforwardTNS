@@ -33,7 +33,7 @@ def save_data_vqs_to_hdf5(filename, data_vqs):
         data.pop(key, None)
 
     # Save the modified data_vqs dictionary into an HDF5 file
-    dirName = "Data_hdf5"
+    dirName = "Data"
     full_filename = f"{dirName}/{filename}.h5"
     ensure_dir(full_filename)
     with h5py.File(full_filename, "w") as f:

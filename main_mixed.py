@@ -36,7 +36,7 @@ from netketx.utils import report_time, ensure_dir, load_latest_variational_state
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
 ## Initializing Parser
-args.n_chains_per_rank = args.n_chains
+args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag
 args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
 

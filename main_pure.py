@@ -36,7 +36,7 @@ from netketx.utils import report_time, ensure_dir, load_latest_variational_state
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
 ## Initializing Parser
-args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes if args.cpu else args.n_chains // nk.utils.mpi.n_nodes
+args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 
 # args.n_discard_per_chain = 10 if args.cpu else 2
 args.n_discard_per_chain = args.n_samples // args.n_chains
@@ -167,6 +167,7 @@ for i in range(2):
         energy = vs.expect(ham)
     with report_time("vs.expect_and_grad(ham)"):
         _, F = vs.expect_and_grad(ham)
+    print("\n")
 
 print("\n### Initial expectation values")
 print(f"Energy={energy}")
