@@ -381,7 +381,7 @@ def get_parser_pure():
     group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples for the sampler")
     group.add_argument("--nchains", type=int, default=8, dest="n_chains", help="Number of Markov chains per rank")
     group.add_argument(
-        "--custom_sampler", default=True, action=argparse.BooleanOptionalAction, dest="custom_sampler", help="Use custom MetropolisLocal sampler"
+        "--local_sampler", default=True, action=argparse.BooleanOptionalAction, dest="local_sampler", help="Use MetropolisLocal sampler"
     )
     group.add_argument("--exchange_sampler", action=argparse.BooleanOptionalAction, dest="exchange_sampler", help="Use MetropolisExchange sampler")
     group.add_argument(
@@ -390,6 +390,7 @@ def get_parser_pure():
         dest="local_exchange_sampler",
         help="Use combined customized MetropolisLocal + MetropolisExchange sampler",
     )
+    # note local_exchange_sampler is not used
     group.add_argument("--ham_sampler", action=argparse.BooleanOptionalAction, dest="ham_sampler", help="Use MetropolisHamiltonian sampler")
     group.add_argument("--exact_sampler", action=argparse.BooleanOptionalAction, dest="exact_sampler", help="Use Exact sampler")
     group.add_argument(

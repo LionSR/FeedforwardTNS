@@ -188,16 +188,13 @@ def get_sampler_pure(hi, lattice, args, ham=None):
         sa = MetropolisExchange(graph=lattice, d_max=2, **common_args)
         sa_name = "Ex"
     elif args.ham_sampler:
-        print("Using Hamiltonian sampler")
         sa = MetropolisHamiltonian(hamiltonian=ham, **common_args)
         sa_name = "Ham"
     elif args.exact_sampler:
-        print("Using exact sampler")
         sa = ExactSampler(**common_args)
         sa_name = "Exact"
     else:
         # default: MetropolisLocal
-        print("Using Local sampler")
         sa = MetropolisLocal(**common_args)
         sa_name = "Local"
 

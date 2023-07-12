@@ -140,3 +140,4 @@ sync_remote_data.sh
 sync_bash_scripts.sh
 sync_scripts_to_remote.sh
 sync_data_from_remote.sh
+upload_scripts_to_remote.sh
