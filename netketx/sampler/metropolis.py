@@ -70,7 +70,6 @@ class MetropolisSamplerPsi(MetropolisSampler):
         s = {
             "key": rng,
             "σ": state.σ,
-            # "log_prob": sampler.machine_pow * machine.apply(parameters, state.σ).real,
             "log_prob": sampler.machine_pow * jnp.log(jnp.abs(machine.apply(parameters, state.σ))),
             # for logging
             "accepted": state.n_accepted_proc,

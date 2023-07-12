@@ -231,10 +231,10 @@ class MCMixedState(MCMixedStateNK):
             + f"\n  n_samples_diag = {self.n_samples_diag},"
             + f"\n  n_discard_per_chain_diag = {self.n_discard_per_chain_diag},"
             + f"\n  sampler_state_diag = {self.diagonal.sampler_state},"
-            + f"\n  n_parameters = {self.n_parameters})",
-            +f"\n  chunk_size = {self.chunk_size})",
-            +f"\n  chunk_size_grad = {self.chunk_size_grad})",
-            +f"\n  chunk_size_entropy = {self.chunk_size_entropy})",
+            + f"\n  n_parameters = {self.n_parameters}),"
+            + f"\n  chunk_size = {self.chunk_size}),"
+            + f"\n  chunk_size_grad = {self.chunk_size_grad}),"
+            + f"\n  chunk_size_entropy = {self.chunk_size_entropy})"
         )
 
 
