@@ -165,7 +165,6 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         sa_diag = MetropolisHamiltonian(hamiltonian=ham, **common_args_diag)
         sa_diag_name = "DiagHam"
 
-
     print(f"Using {sa_name}+{sa_diag_name} sampler for mixed sampler")
 
     sampler_name = f"{sa_name}{sa_diag_name}nc{args.n_chains}ncd{args.n_chains_diag}ns{args.n_samples}nsd{args.n_samples_diag}"

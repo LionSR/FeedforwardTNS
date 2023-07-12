@@ -399,8 +399,6 @@ def get_parser_pure():
         help="Use two local diagonal sampler",
     )
 
-
-
     ## Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
