@@ -5,7 +5,7 @@ import h5py
 from .file_ops import ensure_dir
 
 
-def save_data_vqs_to_hdf5(filename, data_vqs):
+def save_data_vqs_to_hdf5(data_vqs, filename, directory_name="Data"):
     data = deepcopy(data_vqs)
 
     # Identify keys with 'Mean' and 'Sigma'
@@ -33,20 +33,20 @@ def save_data_vqs_to_hdf5(filename, data_vqs):
         data.pop(key, None)
 
     # Save the modified data_vqs dictionary into an HDF5 file
-    dirName = "Data"
-    full_filename = f"{dirName}/{filename}.h5"
+    full_filename = f"{directory_name}/{filename}.h5"
     ensure_dir(full_filename)
     with h5py.File(full_filename, "w") as f:
         for key, value in data.items():
             f.create_dataset(key, data=value)
 
 
-def write_to_hdf5(data, dirName, filename):
+def write_data_to_hdf5(data, attributes, filename, directory_name="Data"):
+    data = deepcopy(data)
     # Determine the full filename
-    full_filename = os.path.join(dirName, filename + ".h5")
+    full_filename = os.path.join(directory_name, filename + ".h5")
 
     # Open the file in write mode
-    with h5py.File(full_filename, 'w') as hf:
+    with h5py.File(full_filename, "w") as hf:
         # Iterate over the items in the dictionary
         for key, sub_dict in data.items():
             # Create a group for each key
@@ -60,21 +60,51 @@ def write_to_hdf5(data, dirName, filename):
             else:
                 hf.create_dataset(key, data=sub_dict)
 
-def read_from_hdf5(dirName, filename):
+        # Write attributes to the file
+        for key, value in attributes.items():
+            if "load_from" in key and value is None:
+                value = 0
+            elif value is None:
+                value = False
+            if key == "dtype":
+                value = str(value)
+            hf.attrs[key] = value
+
+
+def read_data_from_hdf5(filename, directory_name="Data"):
     # Determine the full filename
-    
-    full_filename = os.path.join(dirName, filename + ".h5")
+    full_filename = os.path.join(directory_name, filename + ".h5")
 
     # Define a function to handle both groups and datasets
-    def handle_item(item):
+    def handle_hdf5_item(item):
         if isinstance(item, h5py.Group):
-            return {sub_key: handle_item(sub_item) for sub_key, sub_item in item.items()}
-        else:  # item is a dataset
+            return {sub_key: handle_hdf5_item(sub_item) for sub_key, sub_item in item.items()}
+        elif isinstance(item, h5py.Dataset):
             return item[()]
+        else:
+            raise ValueError(f"Unexpected item type: {type(item)}")
 
     # Open the HDF5 file
     with h5py.File(full_filename, "r") as hf:
         # Recover the structure of the HDF5 file
         data = {key: handle_item(item) for key, item in hf.items()}
 
-    return data
+        # Also handle the attributes
+        attrs = {}
+        for key, value in hf.attrs.items():
+            if key == "dtype":
+                if "float64" in value:
+                    value = np.float64
+                elif "float32" in value:
+                    value = np.float32
+                elif "complex128" in value:
+                    value = np.complex128
+                elif "complex64" in value:
+                    value = np.complex64
+            elif "load_from" in key and value == 0:
+                value = None
+            elif value is False:
+                value = None
+            attrs[key] = value
+
+    return data, attributes

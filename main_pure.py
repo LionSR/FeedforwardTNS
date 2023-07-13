@@ -156,52 +156,86 @@ if ma_load_from:
     vs_params_enlarged = nkx.utils.load_from_smaller_model_pure(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
 
-print("\n\n## Before the optimization")
 
-print("\n### Time it")
-for i in range(2):
-    with report_time("vs.sample()"):
-        vs.sample()
-        vs.samples.block_until_ready()
-    with report_time("vs.expect(ham)"):
-        energy = vs.expect(ham)
-    with report_time("vs.expect_and_grad(ham)"):
-        _, F = vs.expect_and_grad(ham)
-    print("\n")
+if args.evaluate_mode:
+    print("\n\n## Evaluation mode:")
+    total_continued_niters, vs = load_latest_variational_state("Data", filename, vs)
+    if args.continue_niters > 0:
+        filename = f"{filename}_Continued{total_continued_niters}"
+    print(f"Continued for {total_continued_niters} iterations. \n")
+    print(f"The filename is {filename}")
 
-print("\n### Initial expectation values")
-print(f"Energy={energy}")
+    vs.n_samples = args.n_samples_eval
+    vs.chunk_size = args.chunk_size
+    print(f"n_samples_eval={args.n_samples_eval}")
+    print(f"chunk_size={args.chunk_size}")
 
-## Setting Driver
-print("\n\n## VMC Driver:")
+    print("\n### Time it")
+    for i in range(2):
+        with report_time("vs.sample()"):
+            vs.sample()
+            vs.samples.block_until_ready()
+        with report_time("vs.expect(ham)"):
+            energy = vs.expect(ham)
+        print("\n")
 
-gs = nk.VMC(
-    hamiltonian=ham,
-    sampler=sa,
-    optimizer=op,
-    variational_state=vs,
-    preconditioner=preconditioner,
-)
-print(f"VMC Driver: {gs}")
+    obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
+    obs_vals.update({"energy": vs.expect(ham)})
+    for ob in obs_vals:
+        print(f"{ob}:", obs_vals[ob])
 
-print("\n\n## Optimization started\n")
+    args_dict = vars(args)
+    args_dict.update(
+        {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sampler_name": sampler_name, "op_name": op_name, "filename": filename}
+    )
+    nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
+else:
+    print("\n\n## Before the optimization")
 
-niters = args.niters
-if args.continue_niters > 0:
-    niters = args.continue_niters
+    print("\n### Time it")
+    for i in range(2):
+        with report_time("vs.sample()"):
+            vs.sample()
+            vs.samples.block_until_ready()
+        with report_time("vs.expect(ham)"):
+            energy = vs.expect(ham)
+        with report_time("vs.expect_and_grad(ham)"):
+            _, F = vs.expect_and_grad(ham)
+        print("\n")
 
-start = time.time()
-gs.run(
-    niters,
-    out=fullfilename,
-    obs=obs,
-    callback=nkx.callbacks.MonitorAcceptanceRatioPure,
-)
-end = time.time()
-print("The optimization took", end - start, "seconds")
+    print("\n### Initial expectation values")
+    print(f"Energy={energy}")
 
-print("\n## After the optimization")
+    ## Setting Driver
+    print("\n\n## VMC Driver:")
 
-print("\n### Final expectation values")
-energy = vs.expect(ham)
-print(f"Energy={energy}")
+    gs = nk.VMC(
+        hamiltonian=ham,
+        sampler=sa,
+        optimizer=op,
+        variational_state=vs,
+        preconditioner=preconditioner,
+    )
+    print(f"VMC Driver: {gs}")
+
+    print("\n\n## Optimization started\n")
+
+    niters = args.niters
+    if args.continue_niters > 0:
+        niters = args.continue_niters
+
+    start = time.time()
+    gs.run(
+        niters,
+        out=fullfilename,
+        obs=obs,
+        callback=nkx.callbacks.MonitorAcceptanceRatioPure,
+    )
+    end = time.time()
+    print("The optimization took", end - start, "seconds")
+
+    print("\n## After the optimization")
+
+    print("\n### Final expectation values")
+    energy = vs.expect(ham)
+    print(f"Energy={energy}")

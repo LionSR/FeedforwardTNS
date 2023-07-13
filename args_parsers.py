@@ -192,6 +192,10 @@ def get_parser_mixed():
     group = parser.add_argument_group("sampler parameters")
     group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples to be used in the sampler")
     group.add_argument("--nsamples_diag", type=int, default=2048, dest="n_samples_diag", help="Number of diagonal samples to be used in the sampler")
+    group.add_argument("--nsamples_eval", type=int, default=4096, dest="n_samples_eval", help="Number of samples to be used in the evaluate mode")
+    group.add_argument(
+        "--nsamples_diag_eval", type=int, default=2048, dest="n_samples_diag_eval", help="Number of diagonal samples to be used in the evaluate mode"
+    )
     group.add_argument("--nchains", type=int, default=32, dest="n_chains", help="Number of Markov chains per rank")
     group.add_argument("--nchains_diag", type=int, default=0, dest="n_chains_diag", help="Number of Markov chains per rank")
     group.add_argument(
@@ -379,6 +383,7 @@ def get_parser_pure():
     ### Sampler parameters
     group = parser.add_argument_group("sampler parameters")
     group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples for the sampler")
+    group.add_argument("--nsamples_eval", type=int, default=4096, dest="n_samples_eval", help="Number of samples for the sampler")
     group.add_argument("--nchains", type=int, default=8, dest="n_chains", help="Number of Markov chains per rank")
     group.add_argument(
         "--local_sampler", default=True, action=argparse.BooleanOptionalAction, dest="local_sampler", help="Use MetropolisLocal sampler"
