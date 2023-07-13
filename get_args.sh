@@ -100,6 +100,7 @@ function set_sampler_mixed_args() {
     SAMPLER_COMMON_ARGS="--nchains=${NCHAINS} --nchains_diag=${NCHAINS_DIAG} --nsamples=${NSAMPLES} --nsamples_diag=${NSAMPLES_DIAG}"
     SAMPLER="${SA_NAME}nc${NCHAINS}ncd${NCHAINS_DIAG}ns${NSAMPLES}nsd${NSAMPLES_DIAG}"
     SAMPLER_ARGS="${SA_ARGS} ${SAMPLER_COMMON_ARGS}"
+    echo "$SAMPLER_ARGS"
 }
 
 function set_optimizer_args() {
@@ -156,7 +157,7 @@ function set_variation_state_pure_args() {
     NSAMPLES_EVAL=${NSAMPLES_EVAL:-8192}
     NCHUNKS_EVAL=${NCHUNKS_EVAL:-NCHUNKS}
 
-    VQS_ARGS="${GENERAL_ARGS} ${FILENAME_ARG} ${CHUNK_SIZE_ARG} ${EVAL_ARGS}"
+    VQS_ARGS="${GENERAL_ARGS} ${FILENAME_ARG} ${CHUNK_SIZE_ARG}"
     echo "$VQS_ARGS"
 }
 
@@ -175,12 +176,13 @@ function set_variation_state_mixed_args() {
     fi
 
     # Add chunk_size argument
+    NCHUNKS=${NCHUNKS:-0}
     CHUNK_SIZE_ARG=""
     if [ "$NCHUNKS" -gt 0 ]; then
         CHUNK_SIZE_ARG="--chunk_size_grad=${NCHUNKS}"
     fi
 
-    VQS_ARGS="${GENERAL_ARGS} ${FILENAME_ARG} ${CHUNK_SIZE_ARG} ${EVAL_ARGS}"
+    VQS_ARGS="${GENERAL_ARGS} ${FILENAME_ARG} ${CHUNK_SIZE_ARG}"
     echo "$VQS_ARGS"
 }
 
@@ -206,10 +208,10 @@ function set_mode_mixed_args() {
     MODE="TenBETA${TEN_BETA}"
     MODE_ARGS="--beta_mode --ten_beta=${TEN_BETA} --ten_beta_previous=${TEN_BETA_PREVIOUS}"
 
-    HUNDRED_BETA_PREVIOUS=${HUNDRED_BETA_PREVIOUS:-0}
-    HUNDRED_BETA=$TASK_ID
-    MODE="HundredBETA${HUNDRED_BETA}"
-    MODE_ARGS="--beta_mode --hundred_beta=${HUNDRED_BETA} --hundred_beta_previous=${HUNDRED_BETA_PREVIOUS}"
+    # HUNDRED_BETA_PREVIOUS=${HUNDRED_BETA_PREVIOUS:-0}
+    # HUNDRED_BETA=$TASK_ID
+    # MODE="HundredBETA${HUNDRED_BETA}"
+    # MODE_ARGS="--beta_mode --hundred_beta=${HUNDRED_BETA} --hundred_beta_previous=${HUNDRED_BETA_PREVIOUS}"
 
     # Add evaluate argument
     EVAL_MODE=${EVAL_MODE:-False}
