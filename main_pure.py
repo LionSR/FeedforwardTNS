@@ -168,7 +168,7 @@ if args.evaluate_mode:
     vs.n_samples = args.n_samples_eval
     vs.chunk_size = args.chunk_size_eval
     print(f"n_samples_eval={args.n_samples_eval}")
-    print(f"chunk_size={args.chunk_size}")
+    print(f"chunk_size={vs.chunk_size}")
 
     print("\n### Time it")
     for i in range(2):
@@ -178,7 +178,8 @@ if args.evaluate_mode:
         with report_time("vs.expect(ham)"):
             energy = vs.expect(ham)
         print("\n")
-
+    
+    print("Measured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
     obs_vals.update({"energy": vs.expect(ham)})
     for ob in obs_vals:
@@ -189,6 +190,7 @@ if args.evaluate_mode:
         {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sampler_name": sampler_name, "op_name": op_name, "filename": filename}
     )
     nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
+    print("Finished writing to hdf5 file")
 else:
     print("\n\n## Before the optimization")
 
