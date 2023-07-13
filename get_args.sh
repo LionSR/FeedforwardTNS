@@ -13,11 +13,11 @@ function set_problem_args() {
             PROBLEM_ARGS="--problem=niIsing1D --J=${J} ${BC_ARGS}"
             ;;
         "Ising1D")
-            PROBLEM="Ising1D${BC}J${J}h1.0"
+            PROBLEM="Ising1D${BC}J${J}h${h}"
             PROBLEM_ARGS="--problem=Ising1D --J=${J} --h=${h} ${BC_ARGS}"
             ;;
         "Ising2D")
-            PROBLEM="Ising1D${BC}J${J}h2.0"
+            PROBLEM="Ising1D${BC}J${J}h${h}"
             PROBLEM_ARGS="--problem=Ising2D --J=${J} --h=${h} ${BC_ARGS}"
             ;;
         "Heis1D")
@@ -33,6 +33,7 @@ function set_problem_args() {
             PROBLEM_ARGS="--problem=XY2D --J=${J} ${BC_ARGS} --totalsz=0"
             ;;
     esac
+    PROBLEM_ARGS="--n=${N} ${PROBLEM_ARGS}"
     echo "$PROBLEM_ARGS"
 }
 
@@ -65,16 +66,53 @@ function set_sampler_pure_args() {
     echo "$SAMPLER_ARGS"
 }
 
+
+function set_sampler_mixed_args() {
+    SAMPLER=${SAMPLER:-"LOCAL"}
+    NCHAINS=${NCHAINS:-2048}
+    NCHAINS_DIAG=${NCHAINS_DIAG:-1024}
+    case "$SAMPLER" in
+        "CustomLOCAL")
+            SA_NAME="CustomLocal"
+            SA_ARGS="--custom_sampler"
+            ;;
+        "CustomLOCALpEXCHANGE")
+            SA_NAME="CustomLocalpEx"
+            SA_ARGS="--no-custom_sampler --localpexchange_sampler"
+            ;;
+        "LOCAL")
+            SA_NAME="CustomLocal"
+            SA_ARGS="--custom_sampler"
+            ;;
+        "EXCHANGE")
+            SA_NAME="Ex"
+            SA_ARGS="--no-custom_sampler --exchange_sampler"
+            ;;
+        "HAM")
+            SA_NAME="Ham"
+            SA_ARGS="--no-custom_sampler --ham_sampler"
+            ;;
+        "EXACT")
+            SA_NAME="Exact"
+            SA_ARGS="--no-custom_sampler --exact_sampler"
+            ;;
+    esac
+    SAMPLER_COMMON_ARGS="--nchains=${NCHAINS} --nchains_diag=${NCHAINS_DIAG} --nsamples=${NSAMPLES} --nsamples_diag=${NSAMPLES_DIAG}"
+    SAMPLER="${SA_NAME}nc${NCHAINS}ncd${NCHAINS_DIAG}ns${NSAMPLES}nsd${NSAMPLES_DIAG}"
+    SAMPLER_ARGS="${SA_ARGS} ${SAMPLER_COMMON_ARGS}"
+}
+
 function set_optimizer_args() {
     LR=${LR:-0.01}
     NITERS=${NITERS:-2000}
     NITERSLOAD=${NITERSLOAD:-0}
     CONTINUE_NITERS=${CONTINUE_NITERS:-0}
     PRECONDITIONER=${PRECONDITIONER:-False}
-    OUTFILE_POSTFIX=""
+
+    OUTFILE_SUFFIX=""
     CONTINUE_ARGS=""
     if [ "$CONTINUE_NITERS" -gt 0 ]; then
-        OUTFILE_POSTFIX="_continue${CONTINUE_NITERS}"
+        OUTFILE_SUFFIX="_continue${CONTINUE_NITERS}"
         CONTINUE_ARGS="--continue_niters=${CONTINUE_NITERS}"
     fi
 
@@ -95,7 +133,7 @@ function set_optimizer_args() {
 }
 
 
-function set_variation_state_args() {
+function set_variation_state_pure_args() {
     # Add general arguments
     GENERAL_ARGS="--dtype=float64 --cpu"
 
@@ -113,17 +151,79 @@ function set_variation_state_args() {
         CHUNK_SIZE_ARG="--chunk_size=${NCHUNKS}"
     fi
 
-
-    # Add evaluate argument
+    # Add evaluate mode argument
     EVAL_MODE=${EVAL_MODE:-False}
     NSAMPLES_EVAL=${NSAMPLES_EVAL:-8192}
-    EVAL_ARGS=""
-    if [ "$EVAL_MODE" = "True" ]; then
-        EVAL_ARGS="--evaluate_mode --chunk_size_eval=${NCHUNKS_EVAL} --nsamples_eval=${NSAMPLES_EVAL}"
+    NCHUNKS_EVAL=${NCHUNKS_EVAL:-NCHUNKS}
+
+    VQS_ARGS="${GENERAL_ARGS} ${FILENAME_ARG} ${CHUNK_SIZE_ARG} ${EVAL_ARGS}"
+    echo "$VQS_ARGS"
+}
+
+
+function set_variation_state_mixed_args() {
+    # Add general arguments
+    GENERAL_ARGS="--dtype=float64 --no-cpu"
+    if [ "$MONITOR_FREEENERGY" = "True" ]; then
+        GENERAL_ARGS="${GENERAL_ARGS} --monitor_freeenergy"
+    fi
+
+    # Add filename argument
+    FILENAME_ARG=""
+    if [ ! -z "$FILENAME" ]; then
+    FILENAME_ARG="--filename='${FILENAME}'"
+    fi
+
+    # Add chunk_size argument
+    CHUNK_SIZE_ARG=""
+    if [ "$NCHUNKS" -gt 0 ]; then
+        CHUNK_SIZE_ARG="--chunk_size_grad=${NCHUNKS}"
     fi
 
     VQS_ARGS="${GENERAL_ARGS} ${FILENAME_ARG} ${CHUNK_SIZE_ARG} ${EVAL_ARGS}"
     echo "$VQS_ARGS"
+}
+
+function set_mode_pure_args() {
+    # Add mode argument
+    MODE="GS"
+
+    # Add evaluate argument
+    EVAL_ARGS=""
+    if [ "$EVAL_MODE" = "True" ]; then
+        MODE="${MODE}EVAL"
+        EVAL_ARGS="--evaluate_mode --chunk_size_eval=${NCHUNKS_EVAL} --nsamples_eval=${NSAMPLES_EVAL}"
+    fi
+    MODE_ARGS="${MODE_ARGS} ${EVAL_ARGS}"
+
+    echo "$MODE_ARGS"
+}
+
+function set_mode_mixed_args() {
+    # Add mode argument
+    TEN_BETA_PREVIOUS=${TEN_BETA_PREVIOUS:-0}
+    TEN_BETA=$TASK_ID
+    MODE="TenBETA${TEN_BETA}"
+    MODE_ARGS="--beta_mode --ten_beta=${TEN_BETA} --ten_beta_previous=${TEN_BETA_PREVIOUS}"
+
+    HUNDRED_BETA_PREVIOUS=${HUNDRED_BETA_PREVIOUS:-0}
+    HUNDRED_BETA=$TASK_ID
+    MODE="HundredBETA${HUNDRED_BETA}"
+    MODE_ARGS="--beta_mode --hundred_beta=${HUNDRED_BETA} --hundred_beta_previous=${HUNDRED_BETA_PREVIOUS}"
+
+    # Add evaluate argument
+    EVAL_MODE=${EVAL_MODE:-False}
+    NSAMPLES_DIAG_EVAL=${NSAMPLES_DIAG_EVAL:-8192}
+    NCHUNKS_EVAL=${NCHUNKS_EVAL:-NCHUNKS}
+    NCHUNKS_ENTROPY_EVAL=${NCHUNKS_ENTROPY_EVAL:-NCHUNKS_EVAL}
+    EVAL_ARGS=""
+    if [ "$EVAL_MODE" = "True" ]; then
+        MODE="${MODE}EVAL"
+        EVAL_ARGS="--evaluate_mode --chunk_size_eval=${NCHUNKS_EVAL} --chunk_size_entropy_eval=${NCHUNKS_ENTROPY_EVAL} --nsamples_diag_eval=${NSAMPLES_DIAG_EVAL}"
+    fi
+    MODE_ARGS="${MODE_ARGS} ${EVAL_ARGS}"
+
+    echo "$MODE_ARGS"
 }
 
 
@@ -132,6 +232,7 @@ function set_model_pure_args() {
     
     # Add load from smaller model argument
     DLOAD=${DLOAD:-0}
+
     case "$MODEL" in
         "RBM")
             MODEL_SUFFIX="a${ALPHA}"
@@ -152,4 +253,33 @@ function set_model_pure_args() {
     esac
     echo "$MODEL_ARGS"
 }
+
+function set_model_mixed_args() {
+    MODEL=${MODEL:-"MPDO"}
+
+    # Add load from smaller model argument
+    DLOAD=${DLOAD:-0}
+    case "$MODEL" in
+        "NDM")
+            MODEL_SUFFIX="a${ALPHA}b${BETA}"
+            MODEL_ARGS="NDM --alpha_ndm=${ALPHA} --beta_ndm=${BETA}--vb --hb --ab"
+            ;;
+        "MPDO")
+            MODEL_SUFFIX="bd${D}kd2"
+            MODEL_ARGS="--kraus_dim=2 MPDO --bond_dim_mpdo=${D} --bond_dim_mpdo_load_from=${DLOAD}"
+            ;;
+        "LiftedSBDO")
+            MODEL_SUFFIX="bd${D}kd2"
+            MODEL_ARGS="--kraus_dim=2 LiftedSBDO --bond_dim_liftedsbdo=${D} --bond_dim_liftedsbdo_load_from=${DLOAD}"
+            ;;
+        "SnakeSBDO")
+            MODEL_SUFFIX="s${NUM_STRS}bd${D}kd2"
+            MODEL_ARGS="--kraus_dim=2 SnakeSBDO --bond_dim_snakesbdo=${D} --num_strings_snakesbdo=${NUM_STRS} --bond_dim_snakesbdo_load_from=${DLOAD}"
+            ;;
+    esac
+    echo "$MODEL_ARGS"
+}
+
+
+
 

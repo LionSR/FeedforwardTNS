@@ -96,16 +96,14 @@ print(f"Model: {ma}")
 
 ## Setting Variational state model
 print("\n\n## Variational State:")
-
 MCState = nkx.vqs.MCState if args.log_mode else nkx.vqs.MCStatePsi
-
-vs = MCState(
-    sampler=sa,
-    model=ma,
-    n_samples=args.n_samples,
-    n_discard_per_chain=args.n_discard_per_chain,
-    chunk_size=args.chunk_size,
-)
+vs_params = {
+    "sampler": sa,
+    "n_samples": args.n_samples,
+    "n_discard_per_chain": args.n_discard_per_chain,
+    "chunk_size": args.chunk_size,
+}
+vs = MCState(model=ma, **vs_params)
 print("Variational State:\n", vs)
 
 # filename
@@ -114,7 +112,7 @@ print(f"\n\n## The filename is {filename}")
 
 # try to load from a previous run
 if args.continue_niters > 0:
-    total_continued_niters, vs = load_latest_variational_state("Data", filename, vs)
+    total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
 
@@ -139,18 +137,12 @@ if args.filename_loadfrom:
 
 # try to load from a smaller model
 if ma_load_from:
-    vs_load_from = MCState(
-        sampler=sa,
-        model=ma_load_from,
-        n_samples=args.n_samples,
-        n_discard_per_chain=args.n_discard_per_chain,
-        chunk_size=args.chunk_size,
-    )
+    vs_load_from = MCState(model=ma_load_from, **vs_params)
     print("Variational State to be loaded from:\n", vs_load_from)
     filename_load_from = f"Ham{ham_name}_Mode{task_name}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name_load_from}"
     print(f"Loading from {filename_load_from}")
 
-    total_continued_niters, vs_load_from = load_latest_variational_state("Data", filename_load_from, vs_load_from)
+    total_continued_niters, vs_load_from = load_latest_variational_state(vs_load_from, filename_load_from, "Data")
     print(f"Continued for {total_continued_niters} iterations.\n The filename is {filename_load_from}")
     ### here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_pure(args, vs_load_from.parameters, vs.parameters)
@@ -159,7 +151,7 @@ if ma_load_from:
 
 if args.evaluate_mode:
     print("\n\n## Evaluation mode:")
-    total_continued_niters, vs = load_latest_variational_state("Data", filename, vs)
+    total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     if args.continue_niters > 0:
         filename = f"{filename}_Continued{total_continued_niters}"
     print(f"Continued for {total_continued_niters} iterations. \n")
@@ -181,7 +173,7 @@ if args.evaluate_mode:
     
     print("Measured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
-    obs_vals.update({"energy": vs.expect(ham)})
+    obs_vals.update({"energy": energy})
     for ob in obs_vals:
         print(f"{ob}:", obs_vals[ob])
 

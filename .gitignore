@@ -1,6 +1,9 @@
 Run*/
 Run/
 
+Test_pure_1D/
+Test_mixed_1D/
+
 Data/*.mpack
 Data/*.log
 Data/*.h5

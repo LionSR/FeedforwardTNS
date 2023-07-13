@@ -102,21 +102,14 @@ print(f"Model: {ma}")
 
 ## Setting Variational state model
 print("\n\n## Variational State:")
-
 MCMixedState = nkx.vqs.MCMixedState if args.log_mode else nkx.vqs.MCMixedStateRho
-
-vs = MCMixedState(
-    sampler=sa,
-    model=ma,
-    sampler_diag=sa_diag,
-    n_samples=args.n_samples,
-    n_samples_diag=args.n_samples_diag,
-    n_discard_per_chain=args.n_discard_per_chain,
-    n_discard_per_chain_diag=args.n_discard_per_chain_diag,
-    chunk_size=args.chunk_size,
-    chunk_size_grad=args.chunk_size_grad,
-    chunk_size_entropy=args.chunk_size_entropy,
-)
+vs_params = {
+    "sampler": sa, "sampler_diag": sa_diag, 
+    "n_samples": args.n_samples, "n_samples_diag": args.n_samples_diag,
+    "n_discard_per_chain": args.n_discard_per_chain, "n_discard_per_chain_diag": args.n_discard_per_chain_diag,
+    "chunk_size": args.chunk_size, "chunk_size_grad": args.chunk_size_grad, "chunk_size_entropy": args.chunk_size_entropy,
+}
+vs = MCMixedState(model=ma, **vs_params)
 print("Offdiagonal Variational State:\n", vs)
 print("Diagonal Variational State:\n", vs.diagonal)
 
@@ -132,12 +125,12 @@ if args.start_from_identity:
 # try to load from a previous run with a slightly different betas
 if task_name_previous != task_name:
     filename_previous = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
-    total_continued_niters, vs = load_latest_variational_state("Data", filename_previous, vs)
+    total_continued_niters, vs = load_latest_variational_state(vs, filename_previous, "Data")
     print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_previous}")
 
 # try to load from a previous run with the same beta
 if args.continue_niters > 0:
-    total_continued_niters, vs = load_latest_variational_state("Data", filename, vs)
+    total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
 
@@ -163,116 +156,144 @@ if args.filename_loadfrom:
 
 # try to load from a smaller model
 if ma_load_from:
-    vs_load_from = MCMixedState(
-        sampler=sa,
-        model=ma_load_from,
-        sampler_diag=sa_diag,
-        n_samples=args.n_samples,
-        n_samples_diag=args.n_samples_diag,
-        n_discard_per_chain=args.n_discard_per_chain,
-        n_discard_per_chain_diag=args.n_discard_per_chain_diag,
-        chunk_size=args.chunk_size,
-        chunk_size_grad=args.chunk_size_grad,
-        chunk_size_entropy=args.chunk_size_entropy,
-    )
+    vs_load_from = MCMixedState(model=ma_load_from, **vs_params)
     print("Offdiagonal Variational State to be loaded from:\n", vs_load_from)
     filename_load_from = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name_load_from}"
     print(f"Loading from {filename_load_from}")
 
-    total_continued_niters, vs_load_from = load_latest_variational_state("Data", filename_load_from, vs_load_from)
+    total_continued_niters, vs_load_from = load_latest_variational_state(vs_load_from, filename_load_from, "Data")
     print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_load_from}")
     ### here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_mixed(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
-    ###
+    
 
-print("\n\n## Before the optimization")
+if args.evaluate_mode:
+    print("\n\n## Evaluation mode:")
+    total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
+    if args.continue_niters > 0:
+        filename = f"{filename}_Continued{total_continued_niters}"
+    print(f"Continued for {total_continued_niters} iterations. \n")
+    print(f"The filename is {filename}")
 
-print("\n### Time it")
-for i in range(2):
-    with report_time("vs.sample()"):
-        vs.sample()
-        vs.samples.block_until_ready()
-    with report_time("vs.sample_diag()"):
-        vs.diagonal.sample()
-        vs.diagonal.samples.block_until_ready()
-    with report_time("vs.expect(ham)"):
-        energy = vs.expect(ham)
-    if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+    vs.n_samples_diag = args.n_samples_diag_eval
+    vs.chunk_size = args.chunk_size_eval
+    vs.chunk_size_entropy = args.chunk_size_entropy_eval
+    print(f"n_samples_diag: {vs.n_samples_diag}\nchunk_size: {vs.chunk_size}\nchunk_size_entropy: {vs.chunk_size_entropy}")
+
+    print("\n### Time it")
+    for i in range(2):
+        with report_time("vs.sample_diag()"):
+            vs.diagonal.sample()
+            vs.diagonal.samples.block_until_ready()
+        with report_time("vs.expect(ham)"):
+            energy = vs.expect(ham)
         with report_time("vs.entropy()"):
             entropy, purity = vs.entropy()
-    with report_time("vs.expect_and_grad_operator(ham)"):
-        _, grad_ham = vs.expect_and_grad_operator(ham)
-    with report_time("vs.entropy_grad()"):
-        grad_entropy = vs.entropy_grad()
+        print("\n")
 
-    if args.beta_mode:
-        with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
-            _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
-    elif args.lamda_mode:
-        with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
-            _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
-    print("\n")
+    print("Measured quantities")
+    obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
+    
+    obs_vals.update({"energy": energy})
+    obs_vals.update({"entropy": entropy, "purity": purity})
+    for ob in obs_vals:
+        print(f"{ob}:", obs_vals[ob])
 
-print("\n### Initial expectation values")
-print(f"Energy={energy}")
-if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
-    print(f"Entropy={entropy}, Purity={purity}")
-    if args.beta_mode:
-        free_energy = args.multiplier * energy.mean - entropy.mean
-        print(f"Free Energy (Beta): {free_energy}")
-    elif args.lamda_mode:
-        free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
-        print(f"Free Energy (Lamda): {free_energy}")
+    args_dict = vars(args)
+    args_dict.update(
+        {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sampler_name": sampler_name, "op_name": op_name, "filename": filename}
+    )
+    nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
+    print("Finished writing to hdf5 file")
+else:
+    print("\n\n## Before the optimization")
+
+    print("\n### Time it")
+    for i in range(2):
+        with report_time("vs.sample()"):
+            vs.sample()
+            vs.samples.block_until_ready()
+        with report_time("vs.sample_diag()"):
+            vs.diagonal.sample()
+            vs.diagonal.samples.block_until_ready()
+        with report_time("vs.expect(ham)"):
+            energy = vs.expect(ham)
+        if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+            with report_time("vs.entropy()"):
+                entropy, purity = vs.entropy()
+        with report_time("vs.expect_and_grad_operator(ham)"):
+            _, grad_ham = vs.expect_and_grad_operator(ham)
+        with report_time("vs.entropy_grad()"):
+            grad_entropy = vs.entropy_grad()
+
+        if args.beta_mode:
+            with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
+                _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
+        elif args.lamda_mode:
+            with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
+                _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
+        print("\n")
+
+    print("\n### Initial expectation values")
+    print(f"Energy={energy}")
+    if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+        print(f"Entropy={entropy}, Purity={purity}")
+        if args.beta_mode:
+            free_energy = args.multiplier * energy.mean - entropy.mean
+            print(f"Free Energy (Beta): {free_energy}")
+        elif args.lamda_mode:
+            free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+            print(f"Free Energy (Lamda): {free_energy}")
 
 
-## Setting Driver
-print("\n\n## VMC Driver:")
+    ## Setting Driver
+    print("\n\n## VMC Driver:")
 
-gs = nkx.VMC_Renyi(
-    hamiltonian=ham,
-    sampler=sa,
-    optimizer=op,
-    multiplier=args.multiplier,
-    energy_mode=args.energy_mode,
-    entropy_mode=args.entropy_mode,
-    beta_mode=args.beta_mode,
-    lamda_mode=args.lamda_mode,
-    monitor_entropy=args.monitor_entropy,
-    monitor_free_energy=args.monitor_free_energy,
-    monitor_finite_energy=args.monitor_finite_energy,
-    variational_state=vs,
-    preconditioner=preconditioner,
-)
-print(f"VMC Driver: {gs}")
+    gs = nkx.VMC_Renyi(
+        hamiltonian=ham,
+        sampler=sa,
+        optimizer=op,
+        multiplier=args.multiplier,
+        energy_mode=args.energy_mode,
+        entropy_mode=args.entropy_mode,
+        beta_mode=args.beta_mode,
+        lamda_mode=args.lamda_mode,
+        monitor_entropy=args.monitor_entropy,
+        monitor_free_energy=args.monitor_free_energy,
+        monitor_finite_energy=args.monitor_finite_energy,
+        variational_state=vs,
+        preconditioner=preconditioner,
+    )
+    print(f"VMC Driver: {gs}")
 
-print("\n\n## Optimization started\n")
+    print("\n\n## Optimization started\n")
 
-niters = args.niters
-if args.continue_niters > 0:
-    niters = args.continue_niters
+    niters = args.niters
+    if args.continue_niters > 0:
+        niters = args.continue_niters
 
-start = time.time()
-gs.run(
-    niters,
-    out=fullfilename,
-    obs=obs,
-    callback=nkx.callbacks.MonitorAcceptanceRatioMixed,
-)
-end = time.time()
-print("The optimization took", end - start, "seconds")
+    start = time.time()
+    gs.run(
+        niters,
+        out=fullfilename,
+        obs=obs,
+        callback=nkx.callbacks.MonitorAcceptanceRatioMixed,
+    )
+    end = time.time()
+    print("The optimization took", end - start, "seconds")
 
-print("\n## After the optimization")
+    print("\n## After the optimization")
 
-print("\n### Final expectation values")
-energy = vs.expect(ham)
-print(f"Energy={energy}")
-if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
-    entropy, purity = vs.entropy()
-    print(f"Entropy={entropy}, Purity={purity}")
-    if args.beta_mode:
-        free_energy = args.multiplier * energy.mean - entropy.mean
-        print(f"Free Energy (Beta): {free_energy}")
-    elif args.lamda_mode:
-        free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
-        print(f"Free Energy (Lamda): {free_energy}")
+    print("\n### Final expectation values")
+    energy = vs.expect(ham)
+    print(f"Energy={energy}")
+    if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+        entropy, purity = vs.entropy()
+        print(f"Entropy={entropy}, Purity={purity}")
+        if args.beta_mode:
+            free_energy = args.multiplier * energy.mean - entropy.mean
+            print(f"Free Energy (Beta): {free_energy}")
+        elif args.lamda_mode:
+            free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+            print(f"Free Energy (Lamda): {free_energy}")

@@ -76,6 +76,9 @@ def get_parser_mixed():
     group.add_argument(
         "--chunk_size_entropy", type=int, default=None, dest="chunk_size_entropy", help="Chunk size for entropy computation (default: None)"
     )
+    group.add_argument(
+        "--chunk_size_entropy_eval", type=int, default=None, dest="chunk_size_entropy_eval", help="Chunk size for entropy computation in the evaluation mode (default: None)"
+    )
 
     ### Variational state model parameters
     subparsers = parser.add_subparsers(help="Select a variational state model", dest="model", required=True)
