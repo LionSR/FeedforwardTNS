@@ -195,8 +195,8 @@ if args.evaluate_mode:
     print("Measured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
     
-    obs_vals.update({"energy": energy})
-    obs_vals.update({"entropy": entropy, "purity": purity})
+    obs_vals.update({"Energy": energy})
+    obs_vals.update({"Entropy": entropy, "Purity": purity})
     for ob in obs_vals:
         print(f"{ob}:", obs_vals[ob])
 

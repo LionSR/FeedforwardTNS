@@ -1,6 +1,7 @@
 import os
 from copy import deepcopy
 import h5py
+import numpy as np
 
 from .file_ops import ensure_dir
 
@@ -87,10 +88,10 @@ def read_data_from_hdf5(filename, directory_name="Data"):
     # Open the HDF5 file
     with h5py.File(full_filename, "r") as hf:
         # Recover the structure of the HDF5 file
-        data = {key: handle_item(item) for key, item in hf.items()}
+        data = {key: handle_hdf5_item(item) for key, item in hf.items()}
 
         # Also handle the attributes
-        attrs = {}
+        attributes = {}
         for key, value in hf.attrs.items():
             if key == "dtype":
                 if "float64" in value:
@@ -105,6 +106,6 @@ def read_data_from_hdf5(filename, directory_name="Data"):
                 value = None
             elif value is False:
                 value = None
-            attrs[key] = value
+            attributes[key] = value
 
     return data, attributes
