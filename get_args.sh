@@ -282,6 +282,14 @@ function set_model_mixed_args() {
     echo "$MODEL_ARGS"
 }
 
+function set_output_filename_args() {
+    ID=${JOB_ID:-$JID}
+    MACHINE=${MACHINE:-"cpu"}
+    OUTFILE="Log/${ID}_Ham${PROBLEM}N${N}_Mode${MODE}_Model${MODEL}${MODEL_SUFFIX}_Sampler${SAMPLER}_Optimizer${OP}${OUTFILE_SUFFIX}_${SLURM_NTASKS}${MACHINE}"
+    SLURM_JOB_OUTPUT="${OUTFILE}.out"
+    SLURM_JOB_ERROR="${OUTFILE}.err"
 
+    echo "$OUTFILE"
+}
 
 
