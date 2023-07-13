@@ -166,7 +166,7 @@ if args.evaluate_mode:
     print(f"The filename is {filename}")
 
     vs.n_samples = args.n_samples_eval
-    vs.chunk_size = args.chunk_size
+    vs.chunk_size = args.chunk_size_eval
     print(f"n_samples_eval={args.n_samples_eval}")
     print(f"chunk_size={args.chunk_size}")
 
