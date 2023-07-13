@@ -1,8 +1,8 @@
 Run*/
 Run/
 
-Test_pure_1D/
-Test_mixed_1D/
+Test_pure/
+Test_mixed/
 
 Data/*.mpack
 Data/*.log
