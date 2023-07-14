@@ -5,7 +5,7 @@ parser = get_parser_mixed()
 args = parser.parse_args()
 print("Parsed Arguments:\n", args, "\n\n")
 
-import os, time
+import os, time, gc
 
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
