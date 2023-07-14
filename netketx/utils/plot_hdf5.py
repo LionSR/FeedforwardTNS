@@ -100,10 +100,11 @@ def plot_energy_vs_beta_all(
     beta_max = np.max(data_vqs_list[0]["beta"])
 
     for i, data_vqs in enumerate(data_vqs_list):
+        if data_vqs is None or len(data_vqs["beta"]) == 0:
+            continue
+
         N = data_vqs["N"]
         vqs_name = label_vqs_list[i]
-        if len(data_vqs["beta"]) == 0:
-            continue
 
         y, yerr, y_color, obs_name = (data_vqs["Energy"] / N, data_vqs["Energy_err"] / N, cm.Blues, "Energy")
         if num_curves > 1:
@@ -197,8 +198,8 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exa
 
     fig.tight_layout()
     if filename:
-        ensure_dir(f"ResultsSingle/{filename}.pdf")
-        fig.savefig(f"ResultsSingle/{filename}.pdf")
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
 def plot_obs_vs_beta_all(
@@ -249,10 +250,11 @@ def plot_obs_vs_beta_all(
     num_curves = len(data_vqs_list)
 
     for i, data_vqs in enumerate(data_vqs_list):
+        if data_vqs is None or len(data_vqs["beta"]) == 0:
+            continue
+
         N = data_vqs["N"]
         vqs_name = label_vqs_list[i]
-        if len(data_vqs["beta"]) == 0:
-            continue
 
         keys_vqs = ["mx_tot", "mx_tot_err", "mz_tot", "mz_tot_err", "corrxx", "corrxx_err", "corrzz", "corrzz_err"]
         data_vqs_values = {key: get_value_or_none(data_vqs, key, N) for key in keys_vqs}
@@ -349,8 +351,8 @@ def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_e
 
     fig.tight_layout()
     if filename:
-        ensure_dir(f"ResultsSingle/{filename}.pdf")
-        fig.savefig(f"ResultsSingle/{filename}.pdf")
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
 def plot_obs_vs_energy_all(
@@ -396,10 +398,10 @@ def plot_obs_vs_energy_all(
     num_curves = len(data_vqs_list)
 
     for i, data_vqs in enumerate(data_vqs_list):
+        if data_vqs is None or len(data_vqs["beta"]) == 0:
+            continue
         N = data_vqs["N"]
         vqs_name = label_vqs_list[i]
-        if len(data_vqs["beta"]) == 0:
-            continue
 
         keys_vqs = ["mx_tot", "mx_tot_err", "mz_tot", "mz_tot_err", "corrxx", "corrxx_err", "corrzz", "corrzz_err"]
         data_vqs_values = {key: get_value_or_none(data_vqs, key, N) for key in keys_vqs}
@@ -450,11 +452,17 @@ def create_methods_comparison_plots(ham_name, ma_name_vqs, op_name_vqs, data_vqs
 
     title_str_base_energy = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Energy"
     title_str_base_obs = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Observables"
-    filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
-    filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
-    filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
 
-    if len(data_vqs["beta"]) > 0:
+    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_vqs}_Optimizer{op_name_vqs}"
+    filename_base_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
+    filename_base_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
+    filename_base_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
+
+    # filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
+    # filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
+    # filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
+
+    if data_vqs is not None and len(data_vqs["beta"]) > 0:
         # Energy vs beta
         plot_energy_vs_beta(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_energy, filename=filename_base_energy)
 
@@ -483,9 +491,15 @@ def create_methods_comparison_plots_all(ham_name, ma_name_short_vqs, data_vqs_li
 
     title_str_base_energy = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Energy"
     title_str_base_obs = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Observables"
-    filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_short_vqs}"
-    filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_short_vqs}"
-    filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_short_vqs}"
+
+    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_short_vqs}"
+    filename_base_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
+    filename_base_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
+    filename_base_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
+
+    # filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_short_vqs}"
+    # filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_short_vqs}"
+    # filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_short_vqs}"
 
     num_curves = 0
     for idx in range(len(data_vqs_list)):

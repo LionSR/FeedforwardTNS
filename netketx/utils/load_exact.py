@@ -41,17 +41,17 @@ def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Da
         J, h = params
         params_str = f"J{J}h{h}"
     elif problem == "Heis1D":
-        J, h = params
+        J = params[0]
         problem = "Heisenberg1D"
-        params_str = f"J{J}h{h}"
+        params_str = f"J{J}h{0.0}"
     elif problem == "Heis2D":
-        J, h = params
+        J = params[0]
         problem = "Heisenberg2D"
-        params_str = f"J{J}h{h}"
+        params_str = f"J{J}h{0.0}"
     elif problem == "XY2D":
-        J, h = params
+        J = params[0]
         problem = "XY2D"
-        params_str = f"J{J}h{h}"
+        params_str = f"J{J}h{0.0}"
     elif problem == "niIsing1D":
         J, hx, hz = params
         params_str = f"J{J}hx{hx}hz{hz}"
@@ -81,9 +81,9 @@ def load_QMC_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/QMC/
         J, h = params
         params_str = f"J{J}h{h}"
     elif problem == "Heis2D":
-        J, h = params
+        J = params[0]
         problem = "Heisenberg2D"
-        params_str = f"J{J}h{h}"
+        params_str = f"J{J}h{0.0}"
     else:
         raise ValueError("Invalid 'problem' argument. Must be 'Ising2D', 'XY2D' or 'Heis2D'.")
 
@@ -121,11 +121,13 @@ def load_itensors_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks
     return data_itensors, label_itensors
 
 
-def get_exact_groundstate(problem, pbc, params, N):
-    if problem in ["Ising1D", "Ising2D", "Heis1D", "Heis2D", "XY2D"]:
+def get_exact_groundstate(problem, N, params, pbc):
+    if problem in ["Ising1D", "Ising2D"]:
         J, h = params
     elif problem in ["niIsing1D"]:
         J, hx, hz = params
+    elif problem in ["Heis1D", "Heis2D", "XY2D"]:
+        J = params[0]
     elif problem in ["J1J2"]:
         J1, J2 = params
     if problem == "Ising1D" and np.abs(J) == 1.0 and np.abs(J) == 1.0:

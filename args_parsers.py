@@ -37,7 +37,7 @@ def get_parser_mixed():
     group.add_argument("--hz", type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model")
 
     group.add_argument("--signrule", action=argparse.BooleanOptionalAction, dest="sign_rule", help="Enable or disable sign rule")
-    group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="tot_sz", help="Constrain total Sz to 0 or no constraint")
+    group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="totsz", help="Constrain total Sz to 0 or no constraint")
     group.add_argument("--pbc", default=False, action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic or open boundary conditions")
     group.add_argument("--obs_fast", default=False, action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast or slow observable")
 
@@ -308,7 +308,7 @@ def get_parser_pure():
     group.add_argument("--hz", type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model")
 
     group.add_argument("--signrule", action=argparse.BooleanOptionalAction, dest="sign_rule", help="Enable sign rule (default: False)")
-    group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="tot_sz", help="Total Sz constraint (default: None)")
+    group.add_argument("--totalsz", type=lambda x: float(x), default=None, dest="totsz", help="Total Sz constraint (default: None)")
     group.add_argument("--pbc", action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic boundary conditions (default: False)")
     group.add_argument("--obs_fast", action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast observable (default: False)")
 

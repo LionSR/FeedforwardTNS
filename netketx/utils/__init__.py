@@ -1,4 +1,4 @@
-from .misc import get_filename
+from .misc import get_filename, get_ham_name
 from .misc import get_dtype, get_dtype_reverse
 
 

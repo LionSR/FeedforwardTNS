@@ -91,13 +91,13 @@ def get_data_vqs_for_all_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa
             task_name = f"BETA{multiplier:.1f}"
 
         filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
-        full_filename = find_matching_file(dir_name, filename, ".log")
-        if full_filename is not None:
-            print(full_filename)
+        full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
+        if full_filename_matched is not None:
+            print(filename_matched)
         else:
             print(filename)
         try:
-            data = json.load(open(full_filename))
+            data = json.load(open(full_filename_matched))
             data = dict_tree_lists_to_dict_tree_arrays(data)
             data_mean = dict_tree_arrays_to_dict_tree_means(data, k=50)
             append_dict_tree_values(data_vqs, data_mean)

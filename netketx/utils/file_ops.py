@@ -32,4 +32,7 @@ def find_matching_file(directory, base_filename, extension):
         elif best_match is None and f"{base_filename}{extension}" == filename:
             best_match = filepath
 
-    return best_match
+    best_match_name = None
+    if best_match is not None:
+        best_match_name = os.path.splitext(os.path.basename(best_match))[0]
+    return best_match, best_match_name
