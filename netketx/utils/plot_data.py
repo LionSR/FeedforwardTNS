@@ -139,8 +139,10 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
         ]
 
     if has_free_energy:
-        # data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
-        data_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
+        try:
+            data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
+        except:
+            data_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
 
     if has_entropy:
         data_specs.append((1, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges))

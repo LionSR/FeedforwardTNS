@@ -11,7 +11,7 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
     data = deepcopy(data_vqs)
 
     # Identify keys with 'Mean' and 'Sigma'
-    keys_with_mean_sigma = [key for key in data_vqs if isinstance(data_vqs[key], dict) and "Mean" in data_vqs[key] and "Sigma" in data_vqs[key]]
+    keys_with_mean_sigma = [key for key in data_vqs if isinstance(data_vqs[key], dict) and "Mean" in data_vqs[key].keys() and "Sigma" in data_vqs[key].keys()]
 
     # Extract the "real" part of the mean and the "Sigma" part for the identified entries
     for key in keys_with_mean_sigma:
@@ -23,7 +23,7 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
         data[f"{key}_err"] = data_vqs[key]["Sigma"]
 
     # Identify keys with 'value'
-    keys_with_value = [key for key in data_vqs if isinstance(data_vqs[key], dict) and "value" in data_vqs[key]]
+    keys_with_value = [key for key in data_vqs if isinstance(data_vqs[key], dict) and "value" in data_vqs[key].keys()]
 
     # Replace the keys with 'value' entries with their values
     for key in keys_with_value:
@@ -34,7 +34,7 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
     for key in keys_to_remove:
         data.pop(key, None)
 
-    # Save the modified data_vqs dictionary into an HDF5 file
+    # Save the modified data dictionary into an HDF5 file
     full_filename = f"{dir_name}/{filename}.h5"
     ensure_dir(full_filename)
     with h5py.File(full_filename, "w") as f:

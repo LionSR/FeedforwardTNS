@@ -71,7 +71,7 @@ def plot_energy_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_energy_vs_beta_all(
+def plot_energy_vs_beta_for_all_models(
     data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_BetaModel"
 ):
     N_exact = int(data_ref["N"])
@@ -202,7 +202,7 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exa
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_obs_vs_beta_all(
+def plot_obs_vs_beta_for_all_models(
     data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_BetaModel"
 ):
     N_exact = int(data_ref["N"])
@@ -355,7 +355,7 @@ def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_e
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_obs_vs_energy_all(
+def plot_obs_vs_energy_for_all_models(
     data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_BetaModel"
 ):
     N_exact = int(data_ref["N"])
@@ -434,7 +434,11 @@ def plot_obs_vs_energy_all(
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def create_methods_comparison_plots(ham_name, ma_name_vqs, op_name_vqs, data_vqs, label_vqs, data_ref, label_ref, Egs_exact=None):
+def create_methods_comparison_plots(ham_name, ma_name_vqs, sa_name_vqs, op_name_vqs, data_vqs, label_vqs, data_ref, label_ref, Egs_exact=None):
+    if data_vqs is None or len(data_vqs["beta"]) == 0:
+        print("No data to plot")
+        return None
+
     if "ED" and "Renyi" in label_ref:
         method_title = "ED(Renyi)"
         method_filename = "EDRenyi"
@@ -450,30 +454,27 @@ def create_methods_comparison_plots(ham_name, ma_name_vqs, op_name_vqs, data_vqs
     else:
         raise ValueError("Invalid method argument. Must be one of ['ED(Renyi)', 'ED(Gibbs)', 'ED(ITensors)', 'ED(QMC)'].")
 
-    title_str_base_energy = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Energy"
-    title_str_base_obs = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Observables"
+    title_str_energy = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Energy"
+    title_str_obs = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Observables"
 
-    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_vqs}_Optimizer{op_name_vqs}"
-    filename_base_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
-    filename_base_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
-    filename_base_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
+    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_vqs}_Sampler{sa_name_vqs}_Optimizer{op_name_vqs}"
+    filename_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
+    filename_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
+    filename_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
 
-    # filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
-    # filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
-    # filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_vqs}_Optimizer{op_name_vqs}"
+    common_args = {
+        'data_ref': data_ref,
+        'data_vqs': data_vqs,
+        'label_ref': label_ref,
+        'label_vqs': label_vqs,
+        'Egs_exact': Egs_exact
+    }
+    
+    plot_energy_vs_beta(**common_args, title_str=title_str_energy, filename=filename_energy)
+    plot_obs_vs_beta(**common_args, title_str=title_str_obs, filename=filename_obs)
+    plot_obs_vs_energy(**common_args, title_str=title_str_obs, filename=filename_energy_obs)
 
-    if data_vqs is not None and len(data_vqs["beta"]) > 0:
-        # Energy vs beta
-        plot_energy_vs_beta(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_energy, filename=filename_base_energy)
-
-        # Observables vs beta
-        plot_obs_vs_beta(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename=filename_base_obs)
-
-        # Observables vs energy
-        plot_obs_vs_energy(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename=filename_base_energy_obs)
-
-
-def create_methods_comparison_plots_all(ham_name, ma_name_short_vqs, data_vqs_list, label_vqs_list, data_ref, label_ref, Egs_exact=None):
+def create_methods_comparison_plots_for_all_models(ham_name, ma_name_short_vqs, data_vqs_list, label_vqs_list, data_ref, label_ref, Egs_exact=None):
     if "ED" and "Renyi" in label_ref:
         method_title = "ED(Renyi)"
         method_filename = "EDRenyi"
@@ -489,17 +490,13 @@ def create_methods_comparison_plots_all(ham_name, ma_name_short_vqs, data_vqs_li
     else:
         raise ValueError("Invalid method argument. Must be one of ['ED(Renyi)', 'ED(Gibbs)', 'ED(ITensors)', 'ED(QMC)'].")
 
-    title_str_base_energy = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Energy"
-    title_str_base_obs = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Observables"
+    title_str_energy = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Energy"
+    title_str_obs = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Observables"
 
     filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_short_vqs}"
-    filename_base_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
-    filename_base_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
-    filename_base_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
-
-    # filename_base_energy = f"Ham{ham_name}_BETAenergy_{method_filename}vs{ma_name_short_vqs}"
-    # filename_base_obs = f"Ham{ham_name}_BETAobs_{method_filename}vs{ma_name_short_vqs}"
-    # filename_base_energy_obs = f"Ham{ham_name}_ENERGYobs_{method_filename}vs{ma_name_short_vqs}"
+    filename_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
+    filename_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
+    filename_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
 
     num_curves = 0
     for idx in range(len(data_vqs_list)):
@@ -507,19 +504,15 @@ def create_methods_comparison_plots_all(ham_name, ma_name_short_vqs, data_vqs_li
             break
         if len(data_vqs_list[idx]["beta"]) > 0:
             num_curves += 1
+    if num_curves == 0:
+        print("No data to plot")
+        return None
     if num_curves == 1:
         print("Only one vqs is given. Cannot create comparison plots.")
         return None
 
-    # Energy vs beta
-    plot_energy_vs_beta_all(
-        data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_energy, filename=filename_base_energy
-    )
+    common_args = {'data_ref': data_ref, 'data_vqs_list': data_vqs_list, 'label_ref': label_ref, 'label_vqs_list': label_vqs_list, 'Egs_exact': Egs_exact}
 
-    # Observables vs beta
-    plot_obs_vs_beta_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_obs, filename=filename_base_obs)
-
-    # Observables vs energy
-    plot_obs_vs_energy_all(
-        data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_obs, filename=filename_base_energy_obs
-    )
+    plot_energy_vs_beta_for_all_models(**common_args, title_str=title_str_energy, filename=filename_energy)
+    plot_obs_vs_beta_for_all_models(**common_args, title_str=title_str_obs, filename=filename_obs)
+    plot_obs_vs_energy_for_all_models(**common_args,  title_str=title_str_obs, filename=filename_energy_obs)

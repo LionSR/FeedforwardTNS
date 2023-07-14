@@ -34,10 +34,9 @@ from .plot_opt import plot_optimization_for_all_beta
 from .plot_data import plot_data_vs_energy, plot_data_vs_energy_error
 
 
-from .plot_hdf5 import plot_energy_vs_beta, plot_energy_vs_beta_all
-from .plot_hdf5 import plot_obs_vs_energy, plot_obs_vs_beta
-from .plot_hdf5 import plot_obs_vs_energy_all, plot_obs_vs_beta_all
-from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_all
+from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_energy, plot_obs_vs_beta
+from .plot_hdf5 import plot_energy_vs_beta_for_all_models, plot_obs_vs_energy_for_all_models, plot_obs_vs_beta_for_all_models
+from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_for_all_models
 
 from netket.utils import _hide_submodules
 
