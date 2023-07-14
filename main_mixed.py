@@ -20,6 +20,7 @@ else:
 import netket as nk
 import netketx as nkx
 
+import numpy as np
 from jax import numpy as jnp
 import flax
 
@@ -96,10 +97,15 @@ print(f"Model: {ma}")
 print("\n\n## Variational State:")
 MCMixedState = nkx.vqs.MCMixedState if args.log_mode else nkx.vqs.MCMixedStateRho
 vs_params = {
-    "sampler": sa, "sampler_diag": sa_diag, 
-    "n_samples": args.n_samples, "n_samples_diag": args.n_samples_diag,
-    "n_discard_per_chain": args.n_discard_per_chain, "n_discard_per_chain_diag": args.n_discard_per_chain_diag,
-    "chunk_size": args.chunk_size, "chunk_size_grad": args.chunk_size_grad, "chunk_size_entropy": args.chunk_size_entropy,
+    "sampler": sa,
+    "sampler_diag": sa_diag,
+    "n_samples": args.n_samples,
+    "n_samples_diag": args.n_samples_diag,
+    "n_discard_per_chain": args.n_discard_per_chain,
+    "n_discard_per_chain_diag": args.n_discard_per_chain_diag,
+    "chunk_size": args.chunk_size,
+    "chunk_size_grad": args.chunk_size_grad,
+    "chunk_size_entropy": args.chunk_size_entropy,
 }
 vs = MCMixedState(model=ma, **vs_params)
 print("Offdiagonal Variational State:\n", vs)
@@ -158,7 +164,7 @@ if ma_load_from:
     ### here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_mixed(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
-    
+
 
 if args.evaluate_mode:
     print("\n\n## Evaluation mode:")
@@ -186,9 +192,36 @@ if args.evaluate_mode:
 
     print("Measured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
-    
+
     obs_vals.update({"Energy": energy})
     obs_vals.update({"Entropy": entropy, "Purity": purity})
+    if args.beta_mode:
+        free_energy_mean = args.multiplier * energy.mean - entropy.mean
+        free_energy_error_of_mean = np.sqrt((args.multiplier * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2)
+        free_energy_stats = nk.stats.Stats(
+            free_energy_mean,
+            free_energy_error_of_mean,
+            energy.variance,
+            energy.tau_corr,
+            energy.R_hat,
+        )
+        print(f"FreeEnergy (Beta): {free_energy_stats}")
+        obs_vals.update({"FreeEnergy": free_energy_stats})
+    elif args.lamda_mode:
+        free_energy_mean = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
+        free_energy_error_of_mean = np.sqrt(
+            (args.multiplier**2 * (args.E - energy.error_of_mean) * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2
+        )
+        free_energy_stats = nk.stats.Stats(
+            free_energy_mean,
+            free_energy_error_of_mean,
+            energy.variance,
+            energy.tau_corr,
+            energy.R_hat,
+        )
+        print(f"FreeEnergy (Lamda): {free_energy}")
+        obs_vals.update({"FreeEnergy": free_energy_stats})
+
     for ob in obs_vals:
         print(f"{ob}:", obs_vals[ob])
 
@@ -235,9 +268,8 @@ else:
             free_energy = args.multiplier * energy.mean - entropy.mean
             print(f"Free Energy (Beta): {free_energy}")
         elif args.lamda_mode:
-            free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
+            free_energy = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
             print(f"Free Energy (Lamda): {free_energy}")
-
 
     ## Setting Driver
     print("\n\n## VMC Driver:")

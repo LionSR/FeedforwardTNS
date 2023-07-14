@@ -69,7 +69,13 @@ def get_parser_mixed():
         "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
     )
     group.add_argument("--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation-value computation (default: None)")
-    group.add_argument("--chunk_size_eval", type=int, default=None, dest="chunk_size_eval", help="Chunk size for expectation-value computation in the evaluation mode (default: None)")
+    group.add_argument(
+        "--chunk_size_eval",
+        type=int,
+        default=None,
+        dest="chunk_size_eval",
+        help="Chunk size for expectation-value computation in the evaluation mode (default: None)",
+    )
     group.add_argument(
         "--chunk_size_grad", type=int, default=None, dest="chunk_size_grad", help="Chunk size for gradient computation (default: None)"
     )
@@ -77,7 +83,11 @@ def get_parser_mixed():
         "--chunk_size_entropy", type=int, default=None, dest="chunk_size_entropy", help="Chunk size for entropy computation (default: None)"
     )
     group.add_argument(
-        "--chunk_size_entropy_eval", type=int, default=None, dest="chunk_size_entropy_eval", help="Chunk size for entropy computation in the evaluation mode (default: None)"
+        "--chunk_size_entropy_eval",
+        type=int,
+        default=None,
+        dest="chunk_size_entropy_eval",
+        help="Chunk size for entropy computation in the evaluation mode (default: None)",
     )
 
     ### Variational state model parameters
@@ -316,11 +326,13 @@ def get_parser_pure():
     group.add_argument("--evaluate_mode", action=argparse.BooleanOptionalAction, dest="evaluate_mode", help="Activate evaluate mode or not")
     group.add_argument("--filename", type=str, default=None, dest="filename_loadfrom", help="Load variational state from file (default: None)")
 
+    group.add_argument("--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation value (default: None)")
     group.add_argument(
-        "--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation value (default: None)"
-    )
-    group.add_argument(
-        "--chunk_size_eval", type=int, default=None, dest="chunk_size_eval", help="Chunk size for expectation value in the evaluation mode (default: None)"
+        "--chunk_size_eval",
+        type=int,
+        default=None,
+        dest="chunk_size_eval",
+        help="Chunk size for expectation value in the evaluation mode (default: None)",
     )
     group.add_argument(
         "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"

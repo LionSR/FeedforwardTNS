@@ -203,15 +203,19 @@ function set_mode_pure_args() {
 
 function set_mode_mixed_args() {
     # Add mode argument
-    TEN_BETA_PREVIOUS=${TEN_BETA_PREVIOUS:-0}
-    TEN_BETA=$TASK_ID
-    MODE="TenBETA${TEN_BETA}"
-    MODE_ARGS="--beta_mode --ten_beta=${TEN_BETA} --ten_beta_previous=${TEN_BETA_PREVIOUS}"
+    BETA_MODE=${BETA_MODE:-"TEN"}  # Add this line to set default BETA_MODE
 
-    # HUNDRED_BETA_PREVIOUS=${HUNDRED_BETA_PREVIOUS:-0}
-    # HUNDRED_BETA=$TASK_ID
-    # MODE="HundredBETA${HUNDRED_BETA}"
-    # MODE_ARGS="--beta_mode --hundred_beta=${HUNDRED_BETA} --hundred_beta_previous=${HUNDRED_BETA_PREVIOUS}"
+    if [ "$BETA_MODE" = "TEN" ]; then
+        TEN_BETA_PREVIOUS=${TEN_BETA_PREVIOUS:-0}
+        TEN_BETA=$TASK_ID
+        MODE="TenBETA${TEN_BETA}"
+        MODE_ARGS="--beta_mode --ten_beta=${TEN_BETA} --ten_beta_previous=${TEN_BETA_PREVIOUS}"
+    else
+        HUNDRED_BETA_PREVIOUS=${HUNDRED_BETA_PREVIOUS:-0}
+        HUNDRED_BETA=$TASK_ID
+        MODE="HundredBETA${HUNDRED_BETA}"
+        MODE_ARGS="--beta_mode --hundred_beta=${HUNDRED_BETA} --hundred_beta_previous=${HUNDRED_BETA_PREVIOUS}"
+    fi
 
     # Add evaluate argument
     EVAL_MODE=${EVAL_MODE:-False}

@@ -15,6 +15,7 @@ def get_dtype(dtype):
     }
     return dtype_mapping.get(dtype)
 
+
 def get_dtype_reverse(dtype):
     dtype_mapping_reverse = {
         jnp.complex64: "complex64",

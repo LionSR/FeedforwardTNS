@@ -162,7 +162,7 @@ if args.evaluate_mode:
         with report_time("vs.expect(ham)"):
             energy = vs.expect(ham)
         print("\n")
-    
+
     print("Measured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
     obs_vals.update({"Energy": energy})
