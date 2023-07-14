@@ -19,6 +19,7 @@ plt.rcParams.update(
         "lines.markersize": 4,
     }
 )
+markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
 from copy import deepcopy
 
@@ -70,7 +71,7 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
             main_dict_tree[key] = deepcopy(value)
 
 
-def get_data_vqs_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dirName="Data"):
+def get_data_vqs_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dir_name="Data"):
     data_vqs = {"name": ma_name_short, "N": N, "beta": []}
 
     multiplier = invT_list[0]
@@ -89,7 +90,7 @@ def get_data_vqs_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, o
             task_name = f"BETA{multiplier:.1f}"
 
         filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sa_name}_Optimizer{op_name}"
-        full_filename = find_matching_file(dirName, filename, ".log")
+        full_filename = find_matching_file(dir_name, filename, ".log")
         if full_filename is not None:
             print(full_filename)
         else:
@@ -106,7 +107,7 @@ def get_data_vqs_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, o
     return data_vqs
 
 
-def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=None):
+def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=None):
     N = int(data_vqs["N"])
     N_exact = int(data_ref["N"])
     vqs_name = data_vqs["name"]
@@ -172,11 +173,12 @@ def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=Non
         axs[0, 0].axhline(y=Egs_exact / N, xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
 
     if has_free_energy:
-        # min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
-        # max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
-
-        min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
-        max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
+        try:
+            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
+            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+        except:
+            min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
+            max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
         axs[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
@@ -186,19 +188,18 @@ def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=Non
         axs[1, 1].set_ylim([0, np.log(2) + 0.1])
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
-        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"ResultFigs/{filename}.pdf")
+        fig.savefig(f"ResultFigs/{filename}.pdf")
 
 
-def plot_beta_all(data_vqs_args, label_vqs_list, data_ref, Egs_exact, title_str=None, filename_saveto=None):
+def plot_beta_all(data_vqs_args, label_vqs_list, data_ref, Egs_exact, title_str=None, filename=None):
     N_exact = data_ref["N"]
     fig, axs = plt.subplots(2, 2, figsize=(10, 7.5))
     fig.suptitle(f"{title_str}")
     sub_titles = [r"$\langle H \rangle/N$", r"$\langle O \rangle/N$", r"$\beta F(\rho)/N$", r"$S(\rho)/N$"]
     x_labels = [r"$\beta_R$", None, r"$\beta_R$", None]
 
-    markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
     color_maps = [cm.Blues, cm.Reds, cm.Oranges, cm.Greens]
 
     for idx, ax in enumerate(axs.flatten()):
@@ -258,12 +259,12 @@ def plot_beta_all(data_vqs_args, label_vqs_list, data_ref, Egs_exact, title_str=
         ax.legend()
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
-        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"ResultFigs/{filename}.pdf")
+        fig.savefig(f"ResultFigs/{filename}.pdf")
 
 
-def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, filename_saveto=None, ylim=None, E_ref=None, label_ref=None):
+def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, E_ref=None, label_ref=None):
     """
     Plot the energy or energy density of data.
     """
@@ -311,12 +312,12 @@ def plot_data_energy(data_list, label_list, N=None, title=None, Egs_exact=None, 
     ax.legend(frameon=False)
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
-        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"ResultFigs/{filename}.pdf")
+        fig.savefig(f"ResultFigs/{filename}.pdf")
 
 
-def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=None, filename_saveto=None, ylim=None):
+def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None):
     """
     Plot the energy or energy density of data.
     """
@@ -360,6 +361,6 @@ def plot_data_energy_error(data_list, label_list, N=None, title=None, Egs_exact=
     ax.legend(frameon=False)
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultFigs/{filename_saveto}.pdf")
-        fig.savefig(f"ResultFigs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"ResultFigs/{filename}.pdf")
+        fig.savefig(f"ResultFigs/{filename}.pdf")

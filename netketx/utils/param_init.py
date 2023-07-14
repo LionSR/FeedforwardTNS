@@ -4,32 +4,6 @@ import numpy as np
 import math
 
 
-def get_dtype(dtype):
-    dtype_mapping = {
-        "complex64": jnp.complex64,
-        "complex128": jnp.complex128,
-        "float64": jnp.float64,
-        "float32": jnp.float32,
-        "float": jnp.float64,
-        "complex": jnp.complex128,
-    }
-    return dtype_mapping.get(dtype)
-
-
-def get_dtype_reverse(dtype):
-    dtype_mapping_reverse = {
-        jnp.complex64: "complex64",
-        jnp.complex128: "complex128",
-        jnp.float64: "float64",
-        jnp.float32: "float32",
-        np.complex64: "complex64",
-        np.complex128: "complex128",
-        np.float64: "float64",
-        np.float32: "float32",
-    }
-    return dtype_mapping_reverse.get(dtype)
-
-
 def create_iden_tensors_pure(D_old, D_new, shape, param_dtype):
     iden_tensors_old = jnp.repeat(jnp.eye(D_old, dtype=param_dtype)[jnp.newaxis, :, :], np.prod(shape), axis=0)
     iden_tensors_old = iden_tensors_old.reshape(*shape, D_old, D_old)

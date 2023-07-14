@@ -7,7 +7,7 @@ from .file_ops import ensure_dir
 from .param_init import get_dtype_reverse
 
 
-def save_data_vqs_to_hdf5(data_vqs, filename, directory_name="Data"):
+def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
     data = deepcopy(data_vqs)
 
     # Identify keys with 'Mean' and 'Sigma'
@@ -35,17 +35,17 @@ def save_data_vqs_to_hdf5(data_vqs, filename, directory_name="Data"):
         data.pop(key, None)
 
     # Save the modified data_vqs dictionary into an HDF5 file
-    full_filename = f"{directory_name}/{filename}.h5"
+    full_filename = f"{dir_name}/{filename}.h5"
     ensure_dir(full_filename)
     with h5py.File(full_filename, "w") as f:
         for key, value in data.items():
             f.create_dataset(key, data=value)
 
 
-def write_data_to_hdf5(data, attributes, filename, directory_name="Data"):
+def write_data_to_hdf5(data, attributes, filename, dir_name="Data"):
     data = deepcopy(data)
     # Determine the full filename
-    full_filename = os.path.join(directory_name, filename + ".h5")
+    full_filename = os.path.join(dir_name, filename + ".h5")
 
     # Open the file in write mode
     with h5py.File(full_filename, "w") as hf:
@@ -73,9 +73,9 @@ def write_data_to_hdf5(data, attributes, filename, directory_name="Data"):
             hf.attrs[key] = value
 
 
-def read_data_from_hdf5(filename, directory_name="Data"):
+def read_data_from_hdf5(filename, dir_name="Data"):
     # Determine the full filename
-    full_filename = os.path.join(directory_name, filename + ".h5")
+    full_filename = os.path.join(dir_name, filename + ".h5")
 
     # Define a function to handle both groups and datasets
     def handle_hdf5_item(item):

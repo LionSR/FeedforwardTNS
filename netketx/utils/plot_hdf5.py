@@ -14,13 +14,14 @@ plt.rcParams.update(
         "lines.markersize": 4,
     }
 )
+markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
 
 def get_value_or_none(data, key, divisor):
     return data.get(key, None) / divisor if key in data else None
 
 
-def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
+def plot_energy_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"):
     if data_vqs is None:
         print("No data to plot")
         return None
@@ -65,12 +66,14 @@ def plot_energy_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None,
     ax.legend(loc="best")
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultsSingle/{filename_saveto}.pdf")
-        fig.savefig(f"ResultsSingle/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename_saveto=None):
+def plot_energy_vs_beta_all(
+    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_BetaModel"
+):
     N_exact = int(data_ref["N"])
 
     fig, ax = plt.subplots(figsize=(5, 4.25))
@@ -81,7 +84,6 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_l
     else:
         x_label = r"$\beta_R$"
 
-    markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
     exact_spec = (data_ref["energy"] / N_exact, cm.Blues, "Energy")
 
     if data_ref:
@@ -121,12 +123,12 @@ def plot_energy_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_l
     ax.legend(loc="best")
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
-        fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
+def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"):
     if data_vqs is None:
         print("No data to plot")
         return None
@@ -194,12 +196,14 @@ def plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Eg
     ax.legend(loc="best")
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultsSingle/{filename_saveto}.pdf")
-        fig.savefig(f"ResultsSingle/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"ResultsSingle/{filename}.pdf")
+        fig.savefig(f"ResultsSingle/{filename}.pdf")
 
 
-def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename_saveto=None):
+def plot_obs_vs_beta_all(
+    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_BetaModel"
+):
     N_exact = int(data_ref["N"])
 
     fig, axs = plt.subplots(2, 2, figsize=(10, 7.5), squeeze=False)
@@ -215,8 +219,6 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list
         x_labels = [r"$\beta=\beta_R$"] * 4
     else:
         x_labels = [r"$\beta_R$"] * 4
-
-    markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
     if data_ref:
         keys_ref = ["mx", "mz", "corrxx", "corrzz"]
@@ -280,12 +282,12 @@ def plot_obs_vs_beta_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list
             ax.legend(loc="best")
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
-        fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename_saveto=None):
+def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"):
     if data_vqs is None:
         print("No data to plot")
         return None
@@ -346,12 +348,14 @@ def plot_obs_vs_energy_hdf5(data_ref, data_vqs, label_ref=None, label_vqs=None, 
         ax.legend(loc="best")
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultsSingle/{filename_saveto}.pdf")
-        fig.savefig(f"ResultsSingle/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"ResultsSingle/{filename}.pdf")
+        fig.savefig(f"ResultsSingle/{filename}.pdf")
 
 
-def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename_saveto=None):
+def plot_obs_vs_energy_all(
+    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_BetaModel"
+):
     N_exact = int(data_ref["N"])
 
     fig, axs = plt.subplots(2, 2, figsize=(10, 7.5), squeeze=False)
@@ -364,8 +368,6 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_li
         (1, 1): r"$\langle C_{zz} \rangle/N$",
     }
     x_labels = [r"$E / N$"] * 5
-
-    markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
     if data_ref:
         keys_ref = ["mx", "mz", "corrxx", "corrzz"]
@@ -425,9 +427,9 @@ def plot_obs_vs_energy_hdf5_all(data_ref, data_vqs_list, label_ref, label_vqs_li
             ax.legend(loc="best")
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"ResultsAll/{filename_saveto}.pdf")
-        fig.savefig(f"ResultsAll/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
 def create_methods_comparison_plots(ham_name, ma_name_vqs, op_name_vqs, data_vqs, label_vqs, data_ref, label_ref, Egs_exact=None):
@@ -454,17 +456,13 @@ def create_methods_comparison_plots(ham_name, ma_name_vqs, op_name_vqs, data_vqs
 
     if len(data_vqs["beta"]) > 0:
         # Energy vs beta
-        plot_energy_vs_beta_hdf5(
-            data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_energy, filename_saveto=filename_base_energy
-        )
+        plot_energy_vs_beta(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_energy, filename=filename_base_energy)
 
         # Observables vs beta
-        plot_obs_vs_beta_hdf5(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename_saveto=filename_base_obs)
+        plot_obs_vs_beta(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename=filename_base_obs)
 
         # Observables vs energy
-        plot_obs_vs_energy_hdf5(
-            data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename_saveto=filename_base_energy_obs
-        )
+        plot_obs_vs_energy(data_ref, data_vqs, label_ref, label_vqs, Egs_exact, title_str=title_str_base_obs, filename=filename_base_energy_obs)
 
 
 def create_methods_comparison_plots_all(ham_name, ma_name_short_vqs, data_vqs_list, label_vqs_list, data_ref, label_ref, Egs_exact=None):
@@ -500,16 +498,14 @@ def create_methods_comparison_plots_all(ham_name, ma_name_short_vqs, data_vqs_li
         return None
 
     # Energy vs beta
-    plot_energy_vs_beta_hdf5_all(
-        data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_energy, filename_saveto=filename_base_energy
+    plot_energy_vs_beta_all(
+        data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_energy, filename=filename_base_energy
     )
 
     # Observables vs beta
-    plot_obs_vs_beta_hdf5_all(
-        data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_obs, filename_saveto=filename_base_obs
-    )
+    plot_obs_vs_beta_all(data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_obs, filename=filename_base_obs)
 
     # Observables vs energy
-    plot_obs_vs_energy_hdf5_all(
-        data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_obs, filename_saveto=filename_base_energy_obs
+    plot_obs_vs_energy_all(
+        data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact, title_str=title_str_base_obs, filename=filename_base_energy_obs
     )

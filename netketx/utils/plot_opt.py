@@ -1,5 +1,6 @@
 import numpy as np
 
+from .misc import get_filename
 from .file_ops import ensure_dir, find_matching_file
 from .plot_data import dict_tree_lists_to_dict_tree_arrays, dict_tree_arrays_to_dict_tree_means
 
@@ -22,7 +23,7 @@ plt.rcParams.update(
 )
 
 
-def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename_saveto=None):
+def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename=None, dir_name="Data"):
     fig, axs = plt.subplots(3, 2, figsize=(10, 11))
     fig.suptitle(title_str)
     alpha = 0.7
@@ -96,12 +97,12 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
 
     fig.tight_layout()
 
-    if filename_saveto:
-        ensure_dir(f"Figs/{filename_saveto}.pdf")
-        fig.savefig(f"Figs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
+def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data"):
     alpha = 0.7
 
     has_free_energy = "FreeEnergy" in data
@@ -162,12 +163,12 @@ def plot_optimization_mixed(data, N, title_str="", filename_saveto=None):
     ax.set_xlabel("Iterations")
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"Figs/{filename_saveto}.pdf")
-        fig.savefig(f"Figs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name, dirName="Data"):
+def plot_all_beta_optimization(N, invT_list, ham_name, ma_name, sa_name, op_name, dir_name="Data"):
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False
@@ -184,8 +185,8 @@ def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name
             task_name = f"BETA{multiplier:.1f}"
 
         filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sa_name}_Optimizer{op_name}"
-        full_filename = find_matching_file(dirName, filename, ".log")
-        # full_filename = os.path.join(dirName, filename + ".log")
+        full_filename = find_matching_file(dir_name, filename, ".log")
+        # full_filename = os.path.join(dir_name, filename + ".log")
         print(full_filename)
         try:
             data = json.load(open(full_filename))
@@ -194,6 +195,5 @@ def plot_optimization_invT_all(N, invT_list, ham_name, ma_name, sa_name, op_name
             print(multiplier)
             filename_without_ext = os.path.splitext(os.path.basename(full_filename))[0]
             plot_optimization_mixed(data, N, title_str, filename_without_ext)
-            # nkx.utils.plot_optimization_mixed(data, N, title_str, filename)
         except Exception as e:
             print(f"Error processing {multiplier}: {e}")

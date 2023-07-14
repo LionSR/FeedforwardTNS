@@ -15,7 +15,7 @@ plt.rcParams.update(
 from .file_ops import ensure_dir
 
 
-def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename_saveto=None):
+def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Data"):
     """
     Plot the energy or energy density of a logger.
     """
@@ -45,12 +45,12 @@ def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, fi
     ax.legend(frameon=False)
     fig.tight_layout()
 
-    if filename_saveto:
-        ensure_dir(f"Figs/{filename_saveto}.pdf")
-        fig.savefig(f"Figs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, filename_saveto=None):
+def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Data"):
     """
     Plot the free energy, energy, and entropy (or their density) of a logger.
     """
@@ -89,6 +89,6 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
         ax.set_ylim(ylim)
 
     fig.tight_layout()
-    if filename_saveto:
-        ensure_dir(f"Figs/{filename_saveto}.pdf")
-        fig.savefig(f"Figs/{filename_saveto}.pdf")
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")

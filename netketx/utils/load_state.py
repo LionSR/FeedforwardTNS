@@ -4,8 +4,8 @@ import flax
 from .file_ops import find_matching_file
 
 
-def load_latest_variational_state(variational_state, base_filename, directory_name="Data"):
-    filepath = find_matching_file(directory_name, base_filename, ".mpack")
+def load_latest_variational_state(variational_state, base_filename, dir_name="Data"):
+    filepath = find_matching_file(dir_name, base_filename, ".mpack")
 
     if filepath is not None:
         print(f"File found: {filepath}, continuing from there")

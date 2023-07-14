@@ -1,3 +1,7 @@
+from .misc import get_filename
+from .misc import get_dtype, get_dtype_reverse
+
+
 from .timer import report_time
 
 from .eigenvalues import ground_state_energy
@@ -11,7 +15,6 @@ from .load_exact import load_ED_data, load_itensors_data, load_QMC_data
 from .hdf5_data import save_data_vqs_to_hdf5
 from .hdf5_data import write_data_to_hdf5, read_data_from_hdf5
 
-from .param_init import get_dtype, get_dtype_reverse
 from .param_init import identity_initializer
 from .param_init import load_from_smaller_model_pure, load_from_smaller_model_mixed
 
@@ -26,12 +29,12 @@ from .plot_data import append_dict_tree_values
 from .plot_data import plot_beta, plot_beta_all, get_data_vqs_beta
 
 from .plot_opt import plot_optimization_mixed, plot_optimization_pure
-from .plot_opt import plot_optimization_invT_all
+from .plot_opt import plot_all_beta_optimization
 
 from .plot_data import plot_data_energy, plot_data_energy_error
 
 
-from .plot_hdf5 import plot_energy_vs_beta_hdf5, plot_energy_vs_beta_hdf5_all
+from .plot_hdf5 import plot_energy_vs_beta, plot_energy_vs_beta_all
 from .plot_hdf5 import plot_obs_vs_energy_hdf5, plot_obs_vs_beta_hdf5
 from .plot_hdf5 import plot_obs_vs_energy_hdf5_all, plot_obs_vs_beta_hdf5_all
 from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_all

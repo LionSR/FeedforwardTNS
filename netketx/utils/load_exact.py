@@ -121,7 +121,13 @@ def load_itensors_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks
     return data_itensors, label_itensors
 
 
-def get_exact_groundstate(problem, pbc, J, h, N):
+def get_exact_groundstate(problem, pbc, params, N):
+    if problem in ["Ising1D", "Ising2D", "Heis1D", "Heis2D", "XY2D"]:
+        J, h = params
+    elif problem in ["niIsing1D"]:
+        J, hx, hz = params
+    elif problem in ["J1J2"]:
+        J1, J2 = params
     if problem == "Ising1D" and np.abs(J) == 1.0 and np.abs(J) == 1.0:
         data_obc = dict(
             [
