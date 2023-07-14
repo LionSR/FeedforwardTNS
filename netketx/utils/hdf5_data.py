@@ -4,7 +4,7 @@ import h5py
 import numpy as np
 
 from .file_ops import ensure_dir
-from .param_init import get_dtype_reverse
+from .misc import get_dtype_reverse
 
 
 def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
