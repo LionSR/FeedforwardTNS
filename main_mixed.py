@@ -45,15 +45,7 @@ args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
 args.n_discard_per_chain = args.n_samples // args.n_chains
 args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag
 
-dtype_mapping = {
-    "complex64": jnp.complex64,
-    "complex128": jnp.complex128,
-    "float64": jnp.float64,
-    "float32": jnp.float32,
-    "float": jnp.float64,
-    "complex": jnp.complex128,
-}
-args.dtype = dtype_mapping.get(args.dtype, args.dtype)
+args.dtype = nkx.utils.get_dtype(args.dtype)
 
 ## Setting Mode
 args, task_name, task_name_previous = get_mixed_task_name(args)
@@ -171,7 +163,7 @@ if ma_load_from:
 if args.evaluate_mode:
     print("\n\n## Evaluation mode:")
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
-    if args.continue_niters > 0:
+    if total_continued_niters > 0:
         filename = f"{filename}_Continued{total_continued_niters}"
     print(f"Continued for {total_continued_niters} iterations. \n")
     print(f"The filename is {filename}")

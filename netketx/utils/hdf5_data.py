@@ -4,6 +4,7 @@ import h5py
 import numpy as np
 
 from .file_ops import ensure_dir
+from .param_init import get_dtype_reverse
 
 
 def save_data_vqs_to_hdf5(data_vqs, filename, directory_name="Data"):
@@ -68,7 +69,7 @@ def write_data_to_hdf5(data, attributes, filename, directory_name="Data"):
             elif value is None:
                 value = False
             if key == "dtype":
-                value = str(value)
+                value = get_dtype_reverse(value)
             hf.attrs[key] = value
 
 
