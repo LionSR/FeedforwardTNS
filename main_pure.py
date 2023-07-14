@@ -159,9 +159,20 @@ if args.evaluate_mode:
         with report_time("vs.sample()"):
             vs.sample()
             vs.samples.block_until_ready()
-        with report_time("vs.expect(ham)"):
+
+    # auto chunking:
+    while True:
+        try:
             energy = vs.expect(ham)
-        print("\n")
+            break
+        except RuntimeError as e:
+            gc.collect()
+            vs.chunk_size = vs.chunk_size // 2
+            print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+
+    with report_time("vs.expect(ham)"):
+        energy = vs.expect(ham)
+    print("\n")
 
     print("Measured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}

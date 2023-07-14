@@ -137,7 +137,8 @@ def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=Non
         ]
 
     if has_free_energy:
-        data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
+        # data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
+        data_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"], cm.Greys))
 
     if has_entropy:
         data_specs.append((1, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges))
@@ -171,8 +172,11 @@ def plot_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename_saveto=Non
         axs[0, 0].axhline(y=Egs_exact / N, xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
 
     if has_free_energy:
-        min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
-        max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+        # min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
+        # max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+
+        min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
+        max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
         axs[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
