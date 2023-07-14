@@ -31,7 +31,7 @@ from get_utils import (
     get_sampler_pure,
     get_model_pure,
 )
-from netketx.utils import report_time, ensure_dir, load_latest_variational_state
+from netketx.utils import report_time, ensure_dir, load_latest_variational_state, get_filename
 
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
@@ -69,8 +69,8 @@ print(obs.keys())
 
 ## Setting Sampler
 print("\n\n## Samplers:")
-sa, sampler_name = get_sampler_pure(hi, lattice, args, ham=ham)
-print("Sampler name: ", sampler_name)
+sa, sa_name = get_sampler_pure(hi, lattice, args, ham=ham)
+print("Sampler name: ", sa_name)
 print(f"Sampler: {sa}")
 
 ## Setting Optimizer
@@ -99,7 +99,7 @@ vs = MCState(model=ma, **vs_params)
 print("Variational State:\n", vs)
 
 # filename
-filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
+filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
 print(f"\n\n## The filename is {filename}")
 
 # try to load from a previous run
@@ -131,7 +131,7 @@ if args.filename_loadfrom:
 if ma_load_from:
     vs_load_from = MCState(model=ma_load_from, **vs_params)
     print("Variational State to be loaded from:\n", vs_load_from)
-    filename_load_from = f"Ham{ham_name}_Mode{task_name}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name_load_from}"
+    filename_load_from = get_filename(ham_name, task_name, ma_name_load_from, sa_name, op_name_load_from)
     print(f"Loading from {filename_load_from}")
 
     total_continued_niters, vs_load_from = load_latest_variational_state(vs_load_from, filename_load_from, "Data")
@@ -160,7 +160,7 @@ if args.evaluate_mode:
             vs.sample()
             vs.samples.block_until_ready()
 
-    # auto chunking:
+    print("\n### Auto-chunking")
     while True:
         try:
             energy = vs.expect(ham)
@@ -181,9 +181,7 @@ if args.evaluate_mode:
         print(f"{ob}:", obs_vals[ob])
 
     args_dict = vars(args)
-    args_dict.update(
-        {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sampler_name": sampler_name, "op_name": op_name, "filename": filename}
-    )
+    args_dict.update({"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename})
     nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
     print("Finished writing to hdf5 file")
 else:

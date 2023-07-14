@@ -14,38 +14,25 @@ __all__ = [
     # "exact",
     # "graph",
     "callbacks",
-    # "hilbert",
     # "operator",
     # "optimizer",
     "sampler",
-    # "stats",
     "utils",
     "vqs",
-    # "nn",
 ]
 
 from . import jax
 
-# from . import stats
-
-# from . import graph
-# from . import hilbert
-
-# from . import nn
-
 from . import (
     exact,
     callbacks,
-    # logging,
     operator,
     models,
     sampler,
     vqs,
-    # optimizer,
     utils,
 )
 
 
 # Main applications
 from .driver import VMC_Renyi
-from .driver import VMC_Renyi_NoJIT

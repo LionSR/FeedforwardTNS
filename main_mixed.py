@@ -32,7 +32,7 @@ from get_utils import (
     get_model_mixed,
     get_mixed_task_name,
 )
-from netketx.utils import report_time, ensure_dir, load_latest_variational_state
+from netketx.utils import report_time, ensure_dir, load_latest_variational_state, get_filename
 
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
@@ -75,8 +75,8 @@ print(obs.keys())
 
 ## Setting Sampler
 print("\n\n## Samplers:")
-sa, sa_diag, sampler_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
-print("Sampler name: ", sampler_name)
+sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+print("Sampler name: ", sa_name)
 print(f"Offdiagonal sampler: {sa}")
 print(f"Diagonal sampler: {sa_diag}")
 
@@ -112,7 +112,7 @@ print("Offdiagonal Variational State:\n", vs)
 print("Diagonal Variational State:\n", vs.diagonal)
 
 # filename
-filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
+filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
 print(f"\n\n## The filename is {filename}")
 
 if args.start_from_identity:
@@ -122,7 +122,7 @@ if args.start_from_identity:
 
 # try to load from a previous run with a slightly different betas
 if task_name_previous != task_name:
-    filename_previous = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name}_Sampler{sampler_name}_Optimizer{op_name}"
+    filename_previous = get_filename(ham_name, task_name_previous, ma_name, sa_name, op_name)
     total_continued_niters, vs = load_latest_variational_state(vs, filename_previous, "Data")
     print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_previous}")
 
@@ -156,7 +156,7 @@ if args.filename_loadfrom:
 if ma_load_from:
     vs_load_from = MCMixedState(model=ma_load_from, **vs_params)
     print("Offdiagonal Variational State to be loaded from:\n", vs_load_from)
-    filename_load_from = f"Ham{ham_name}_Mode{task_name_previous}_Model{ma_name_load_from}_Sampler{sampler_name}_Optimizer{op_name_load_from}"
+    filename_load_from = get_filename(ham_name, task_name_previous, ma_name_load_from, sa_name, op_name_load_from)
     print(f"Loading from {filename_load_from}")
 
     total_continued_niters, vs_load_from = load_latest_variational_state(vs_load_from, filename_load_from, "Data")
@@ -184,7 +184,7 @@ if args.evaluate_mode:
             vs.diagonal.sample()
             vs.diagonal.samples.block_until_ready()
 
-    # auto chunking:
+    print("\n### Auto-chunking")
     while True:
         try:
             energy = vs.expect(ham)
@@ -246,9 +246,7 @@ if args.evaluate_mode:
         print(f"{ob}:", obs_vals[ob])
 
     args_dict = vars(args)
-    args_dict.update(
-        {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sampler_name": sampler_name, "op_name": op_name, "filename": filename}
-    )
+    args_dict.update({"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename})
     nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
     print("Finished writing to hdf5 file")
 else:
@@ -286,10 +284,10 @@ else:
         print(f"Entropy={entropy}, Purity={purity}")
         if args.beta_mode:
             free_energy = args.multiplier * energy.mean - entropy.mean
-            print(f"Free Energy (Beta): {free_energy}")
+            print(f"FreeEnergy (Beta): {free_energy}")
         elif args.lamda_mode:
             free_energy = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
-            print(f"Free Energy (Lamda): {free_energy}")
+            print(f"FreeEnergy (Lamda): {free_energy}")
 
     ## Setting Driver
     print("\n\n## VMC Driver:")
@@ -337,7 +335,7 @@ else:
         print(f"Entropy={entropy}, Purity={purity}")
         if args.beta_mode:
             free_energy = args.multiplier * energy.mean - entropy.mean
-            print(f"Free Energy (Beta): {free_energy}")
+            print(f"FreeEnergy (Beta): {free_energy}")
         elif args.lamda_mode:
             free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
-            print(f"Free Energy (Lamda): {free_energy}")
+            print(f"FreeEnergy (Lamda): {free_energy}")

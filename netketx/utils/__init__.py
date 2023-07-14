@@ -26,17 +26,17 @@ from .plot_data import (
     dict_tree_arrays_to_dict_tree_means,
 )
 from .plot_data import append_dict_tree_values
-from .plot_data import plot_beta, plot_beta_all, get_data_vqs_beta
+from .plot_data import plot_data_vs_beta, plot_data_vs_beta_all, get_data_vqs_for_all_beta
 
 from .plot_opt import plot_optimization_mixed, plot_optimization_pure
-from .plot_opt import plot_all_beta_optimization
+from .plot_opt import plot_optimization_for_all_beta
 
-from .plot_data import plot_data_energy, plot_data_energy_error
+from .plot_data import plot_data_vs_energy, plot_data_vs_energy_error
 
 
 from .plot_hdf5 import plot_energy_vs_beta, plot_energy_vs_beta_all
-from .plot_hdf5 import plot_obs_vs_energy_hdf5, plot_obs_vs_beta_hdf5
-from .plot_hdf5 import plot_obs_vs_energy_hdf5_all, plot_obs_vs_beta_hdf5_all
+from .plot_hdf5 import plot_obs_vs_energy, plot_obs_vs_beta
+from .plot_hdf5 import plot_obs_vs_energy_all, plot_obs_vs_beta_all
 from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_all
 
 from netket.utils import _hide_submodules

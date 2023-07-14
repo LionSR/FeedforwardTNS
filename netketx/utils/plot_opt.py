@@ -168,7 +168,7 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_all_beta_optimization(N, invT_list, ham_name, ma_name, sa_name, op_name, dir_name="Data"):
+def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_name, dir_name="Data"):
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False
@@ -184,7 +184,7 @@ def plot_all_beta_optimization(N, invT_list, ham_name, ma_name, sa_name, op_name
         else:
             task_name = f"BETA{multiplier:.1f}"
 
-        filename = f"Ham{ham_name}_Mode{task_name}_Model{ma_name}_Sampler{sa_name}_Optimizer{op_name}"
+        filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
         full_filename = find_matching_file(dir_name, filename, ".log")
         # full_filename = os.path.join(dir_name, filename + ".log")
         print(full_filename)
