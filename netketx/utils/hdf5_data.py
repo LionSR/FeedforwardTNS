@@ -11,7 +11,9 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
     data = deepcopy(data_vqs)
 
     # Identify keys with 'Mean' and 'Sigma'
-    keys_with_mean_sigma = [key for key in data_vqs if isinstance(data_vqs[key], dict) and "Mean" in data_vqs[key].keys() and "Sigma" in data_vqs[key].keys()]
+    keys_with_mean_sigma = [
+        key for key in data_vqs if isinstance(data_vqs[key], dict) and "Mean" in data_vqs[key].keys() and "Sigma" in data_vqs[key].keys()
+    ]
 
     # Extract the "real" part of the mean and the "Sigma" part for the identified entries
     for key in keys_with_mean_sigma:

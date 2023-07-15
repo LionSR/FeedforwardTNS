@@ -126,13 +126,13 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
     x_labels = [r"$\beta_R$"] * 4
 
     try:
-        data_specs = [
+        vqs_specs = [
             (0, 0, data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
             (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
             (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
         ]
     except:
-        data_specs = [
+        vqs_specs = [
             (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
             (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
             (0, 1, data_vqs["mz_tot"]["Mean"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
@@ -140,29 +140,29 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
 
     if has_free_energy:
         try:
-            data_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
+            vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
         except:
-            data_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
+            vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
 
     if has_entropy:
-        data_specs.append((1, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges))
+        vqs_specs.append((1, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges))
 
-    exact_specs = [
+    ref_specs = [
         (0, 0, data_ref["energy"] / N_exact, cm.Blues),
         (0, 1, data_ref["mx"] / N_exact, cm.Reds),
         (0, 1, data_ref["mz"] / N_exact, cm.Greens),
     ]
     if has_free_energy:
-        exact_specs.append((1, 0, data_ref["freeEnergy"] / N_exact, cm.Greys))
+        ref_specs.append((1, 0, data_ref["freeEnergy"] / N_exact, cm.Greys))
     if has_entropy:
-        exact_specs.append((1, 1, data_ref["entropy"] / N_exact, cm.Oranges))
+        ref_specs.append((1, 1, data_ref["entropy"] / N_exact, cm.Oranges))
 
     if data_ref:
-        for row, col, y, y_color in exact_specs:
+        for row, col, y, y_color in ref_specs:
             ax = axs[row, col]
             ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
 
-    for row, col, y, yerr, y_color in data_specs:
+    for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
         if y is not None:
             ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
