@@ -18,11 +18,3 @@ def load_latest_variational_state(variational_state, base_filename, dir_name="Da
     else:
         print("File does not exist")
         return 0, variational_state
-
-
-def load_variational_state_mps_from_previous_mps():
-    return None
-
-
-def load_variational_state_rbm_from_previous_rbm():
-    return None

@@ -12,6 +12,8 @@ plt.rcParams.update(
     }
 )
 
+FIG_SIZE_13 = (10, 3)
+
 from .file_ops import ensure_dir
 
 
@@ -57,7 +59,7 @@ def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, fil
     logs = logs if isinstance(logs, (list, tuple)) else [logs]
     labels = labels if isinstance(labels, (list, tuple)) else [labels]
 
-    fig, axs = plt.subplots(1, 3, figsize=(10, 3))
+    fig, axs = plt.subplots(1, 3, figsize=FIG_SIZE_13)
     if title:
         fig.suptitle(title)
 

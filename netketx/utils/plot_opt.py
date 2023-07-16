@@ -197,3 +197,105 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
             plot_optimization_mixed(data, N, title_str, filename_matched)
         except Exception as e:
             print(f"Error processing {multiplier}: {e}")
+
+
+def plot_energy_optimization_for_all_models(
+    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, E_ref=None, label_ref=None, dir_name="Data_Beta"
+):
+    # Ensure both data_vqs_list and label_list are lists or tuples
+    data_vqs_list = data_vqs_list if isinstance(data_vqs_list, (list, tuple)) else [data_vqs_list]
+    label_list = label_list if isinstance(label_list, (list, tuple)) else [label_list]
+
+    fig, ax = plt.subplots()
+    if title:
+        ax.set_title(title)
+
+    for data, data_name in zip(data_vqs_list, label_list):
+        data = dict_tree_lists_to_dict_tree_arrays(data)
+        energy = data["Energy"]
+
+        if isinstance(energy["Mean"], dict):
+            if "real" not in energy["Mean"]:
+                y = energy["Mean"]
+            else:
+                y = energy["Mean"]["real"]
+        else:
+            y = energy["Mean"]
+
+        # y = y - Egs_exact if Egs_exact is not None else y
+        yerr = energy["Sigma"]
+
+        if N:
+            y /= N
+            yerr /= N
+
+        ax.errorbar(energy["iters"], y, yerr=yerr, label=data_name)
+
+    if Egs_exact is not None:
+        ax.axhline(y=Egs_exact / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
+
+    if E_ref is not None and label_ref:
+        ax.axhline(y=E_ref / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="grey", linestyle="-", label=label_ref)
+
+    if ylim:
+        ax.set_ylim(ylim)
+
+    ax.set_xlabel("Iterations")
+    ax.set_ylabel("Energy Density" if N else "Energy")
+    ax.legend(frameon=False)
+
+    fig.tight_layout()
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
+
+
+def plot_energy_error_optimization_for_all_models(
+    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, dir_name="Data_Beta"
+):
+    """
+    Plot the energy or energy density of data.
+    """
+
+    # Ensure both data_vqs_list and label_list are lists or tuples
+    data_vqs_list = data_vqs_list if isinstance(data_vqs_list, (list, tuple)) else [data_vqs_list]
+    label_list = label_list if isinstance(label_list, (list, tuple)) else [label_list]
+
+    fig, ax = plt.subplots()
+    if title:
+        ax.set_title(title)
+
+    for data, data_name in zip(data_vqs_list, label_list):
+        data = dict_tree_lists_to_dict_tree_arrays(data)
+        energy = data["Energy"]
+
+        if isinstance(energy["Mean"], dict):
+            if "real" not in energy["Mean"]:
+                y = energy["Mean"]
+            else:
+                y = energy["Mean"]["real"]
+        else:
+            y = energy["Mean"]
+
+        y = y - Egs_exact if Egs_exact is not None else y
+
+        yerr = energy["Sigma"]
+
+        if N:
+            y /= N
+            yerr /= N
+
+        ax.errorbar(energy["iters"], y, yerr=yerr, label=data_name)
+
+    ax.set_yscale("log")
+    if ylim:
+        ax.set_ylim(ylim)
+
+    ax.set_xlabel("Iterations")
+    ax.set_ylabel("$(E-E_{gs})/N$" if N else "$(E-E_{gs})$")
+    ax.legend(frameon=False)
+
+    fig.tight_layout()
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")

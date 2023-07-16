@@ -30,13 +30,13 @@ from .plot_data import plot_data_vs_beta, plot_data_vs_beta_for_all_models, get_
 
 from .plot_opt import plot_optimization_mixed, plot_optimization_pure
 from .plot_opt import plot_optimization_for_all_beta
+from .plot_opt import plot_energy_optimization_for_all_models, plot_energy_error_optimization_for_all_models
 
-from .plot_data import plot_energy_optimization_for_all_models, plot_energy_error_optimization_for_all_models
+from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_beta, plot_free_energy_and_entropy_vs_beta
+from .plot_hdf5 import plot_obs_vs_energy, plot_entropy_vs_energy
+from .plot_hdf5 import plot_energy_vs_beta_for_all_models, plot_obs_vs_beta_for_all_models
+from .plot_hdf5 import plot_obs_vs_energy_for_all_models, plot_entropy_vs_energy_for_all_models
 
-from .plot_hdf5 import plot_entropy_vs_energy
-from .plot_hdf5 import plot_free_energy_and_entropy_vs_beta
-from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_energy, plot_obs_vs_beta
-from .plot_hdf5 import plot_energy_vs_beta_for_all_models, plot_obs_vs_energy_for_all_models, plot_obs_vs_beta_for_all_models
 from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_for_all_models
 
 from netket.utils import _hide_submodules
