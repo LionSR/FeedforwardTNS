@@ -190,14 +190,13 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
         full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
         # full_filename = os.path.join(dir_name, filename + ".log")
         print(filename_matched)
-        try:
+        if full_filename_matched:
             data = json.load(open(full_filename_matched))
             data = dict_tree_lists_to_dict_tree_arrays(data)
             title_str = f"{ham_name}, {task_name}\n {ma_name}"
-            print(multiplier)
             plot_optimization_mixed(data, N, title_str, filename_matched)
-        except Exception as e:
-            print(f"Error processing {multiplier}: {e}")
+        else:
+            print(f"File {filename} not found")
 
 
 def plot_energy_optimization_for_all_models(

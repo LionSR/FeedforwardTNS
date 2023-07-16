@@ -104,6 +104,11 @@ def plot_entropy_vs_energy_for_all_models(
         print("No entropy to plot")
         return None
 
+    has_entropy = "Entropy" in data_vqs_list[0]
+    if not has_entropy:
+        print("No entropy to plot")
+        return None
+
     num_curves = len(data_vqs_list)
     N_exact = int(data_ref["N"])
 
@@ -236,12 +241,18 @@ def plot_free_energy_and_entropy_vs_beta(
 def plot_free_energy_and_entropy_vs_beta_for_all_models(
     data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="Data_Beta/Models"
 ):
-    num_curves = len(data_vqs_list)
-
     if "ITensors" in label_ref or "QMC" in label_ref:
         print("No freeEnergy/entropy to plot")
         return None
 
+    has_free_energy = "FreeEnergy" in data_vqs_list[0]
+    has_entropy = "Entropy" in data_vqs_list[0]
+
+    if not has_free_energy and not has_entropy:
+        print("No freeEnergy/entropy to plot")
+        return None
+
+    num_curves = len(data_vqs_list)
     N_exact = int(data_ref["N"])
 
     fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)

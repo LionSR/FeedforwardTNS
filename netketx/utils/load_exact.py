@@ -106,8 +106,8 @@ def load_itensors_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks
         params_str = f"J{J}hx{hx}hz{hz}"
     elif problem == "Heis1D":
         problem = "Heisenberg1D"
-        J, h = params
-        params_str = f"J{J}h{h}"
+        J = params[0]
+        params_str = f"J{J}h{0.0}"
     else:
         raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'niIsing1D', or 'Heis1D'.")
 

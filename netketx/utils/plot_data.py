@@ -99,18 +99,13 @@ def get_data_for_all_beta_log(invT_list, ma_name_short, N, ham_name, ma_name, sa
         full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
         if full_filename_matched is not None:
             print(filename_matched)
-        else:
-            print(filename)
-
-        try:
             data = json.load(open(full_filename_matched))
             data = dict_tree_lists_to_dict_tree_arrays(data)
             data_mean = dict_tree_arrays_to_dict_tree_means(data, k=50)
             append_dict_tree_values(data_vqs, data_mean)
             data_vqs["beta"].append(invT_list[ind])
-            print(multiplier)
-        except Exception as e:
-            print(f"Error processing {multiplier}: {e}")
+        else:
+            print(f"File {filename} not found")
     return data_vqs
 
 
@@ -136,16 +131,11 @@ def get_data_for_all_beta_eval(invT_list, ma_name_short, N, ham_name, ma_name, s
         full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
         if full_filename_matched is not None:
             print(filename_matched)
-        else:
-            print(filename)
-
-        try:
             data, attrs = read_data_from_hdf5(filename_matched)
             append_dict_tree_values(data_vqs, data)
             data_vqs["beta"].append(invT_list[ind])
-            print(multiplier)
-        except Exception as e:
-            print(f"Error processing {multiplier}: {e}")
+        else:
+            print(f"File {filename} not found")
     return data_vqs
 
 
