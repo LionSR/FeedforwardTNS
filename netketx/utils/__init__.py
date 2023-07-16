@@ -27,7 +27,9 @@ from .plot_data import (
     dict_tree_arrays_to_dict_tree_means,
 )
 from .plot_data import append_dict_tree_values
-from .plot_data import plot_data_vs_beta, plot_data_vs_beta_for_all_models, get_data_vqs_for_all_beta
+from .plot_data import plot_data_vs_beta, plot_data_vs_beta_for_all_models
+from .plot_data import plot_data_vs_energy
+from .plot_data import get_data_for_all_beta_log, get_data_for_all_beta_eval
 
 from .plot_opt import plot_optimization_mixed, plot_optimization_pure
 from .plot_opt import plot_optimization_for_all_beta

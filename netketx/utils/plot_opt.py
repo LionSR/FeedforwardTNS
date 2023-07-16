@@ -145,7 +145,8 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
         fig, axs = plt.subplots(3, 2, figsize=FIG_SIZE_32)
     else:
         fig, axs = plt.subplots(2, 2, figsize=FIG_SIZE_22, squeeze=False)
-    fig.suptitle(title_str)
+    if title_str:
+        fig.suptitle(title_str)
 
     for data_spec, (_, _, color, ylabel, label) in zip(data_specs, format_specs):
         if data_spec:

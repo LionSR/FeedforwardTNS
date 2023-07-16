@@ -35,6 +35,10 @@ def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, E
         print("No entropy to plot")
         return None
 
+    if "ITensors" in label_ref or "QMC" in label_ref:
+        print("No entropy to plot")
+        return None
+
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
 
@@ -96,8 +100,11 @@ def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, E
 def plot_entropy_vs_energy_for_all_models(
     data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta/Models"
 ):
-    num_curves = len(data_vqs_list)
+    if "ITensors" in label_ref or "QMC" in label_ref:
+        print("No entropy to plot")
+        return None
 
+    num_curves = len(data_vqs_list)
     N_exact = int(data_ref["N"])
 
     fig, ax = plt.subplots(figsize=FIG_SIZE_11)
@@ -154,6 +161,10 @@ def plot_free_energy_and_entropy_vs_beta(
 ):
     if data_vqs is None:
         print("No vqs to plot")
+        return None
+
+    if "ITensors" in label_ref or "QMC" in label_ref:
+        print("No freeEnergy/entropy to plot")
         return None
 
     has_free_energy = "FreeEnergy" in data_vqs
@@ -226,6 +237,10 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
     data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="Data_Beta/Models"
 ):
     num_curves = len(data_vqs_list)
+
+    if "ITensors" in label_ref or "QMC" in label_ref:
+        print("No freeEnergy/entropy to plot")
+        return None
 
     N_exact = int(data_ref["N"])
 
@@ -612,12 +627,11 @@ def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_e
                 y_data = np.append(y_data, 0)
                 ax.plot(x_data / N_exact, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
+    x = data_vqs["Energy"]
     for row, col, y, yerr, y_color, obs_name in data_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(
-                data_vqs["Energy"] / N, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}"
-            )
+            ax.errorbar(x / N, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
 
         ax.set_ylabel(y_labels[col])
         ax.set_xlabel(x_labels[col])
@@ -678,6 +692,7 @@ def plot_obs_vs_energy_for_all_models(
             continue
         N = data_vqs["N"]
         vqs_name = label_vqs_list[i]
+        x = data_vqs["Energy"]
 
         keys_vqs = ["mx_tot", "mx_tot_err", "mz_tot", "mz_tot_err", "corrxx", "corrxx_err", "corrzz", "corrzz_err"]
         data_vqs_values = {key: get_value_or_none(data_vqs, key, N) for key in keys_vqs}
@@ -696,9 +711,7 @@ def plot_obs_vs_energy_for_all_models(
                 color = y_color(0.5)
             ax = axs[row, col]
             if y is not None:
-                ax.errorbar(
-                    data_vqs["Energy"] / N, y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
-                )
+                ax.errorbar(x / N, y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
 
             ax.set_ylabel(y_labels[(row, col)])
             ax.set_xlabel(x_labels[0])
