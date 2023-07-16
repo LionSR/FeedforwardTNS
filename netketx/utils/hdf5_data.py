@@ -8,6 +8,10 @@ from .misc import get_dtype_reverse
 
 
 def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
+    if data_vqs is None or ("beta" in data_vqs.keys() and len(data_vqs["beta"]) == 0):
+        print("No data to save")
+        return None
+
     data = deepcopy(data_vqs)
 
     # Identify keys with 'Mean' and 'Sigma'
@@ -75,18 +79,23 @@ def write_data_to_hdf5(data, attributes, filename, dir_name="Data"):
             hf.attrs[key] = value
 
 
+# Define a function to handle both groups and datasets
+def handle_hdf5_item(item):
+    if isinstance(item, h5py.Group):
+        return {sub_key: handle_hdf5_item(sub_item) for sub_key, sub_item in item.items()}
+    elif isinstance(item, h5py.Dataset):
+        return item[()]
+    else:
+        raise ValueError(f"Unexpected item type: {type(item)}")
+
+
 def read_data_from_hdf5(filename, dir_name="Data"):
     # Determine the full filename
     full_filename = os.path.join(dir_name, filename + ".h5")
 
-    # Define a function to handle both groups and datasets
-    def handle_hdf5_item(item):
-        if isinstance(item, h5py.Group):
-            return {sub_key: handle_hdf5_item(sub_item) for sub_key, sub_item in item.items()}
-        elif isinstance(item, h5py.Dataset):
-            return item[()]
-        else:
-            raise ValueError(f"Unexpected item type: {type(item)}")
+    if os.path.isfile(full_filename) is False:
+        print(f"File {full_filename} does not exist")
+        return None, None
 
     # Open the HDF5 file
     with h5py.File(full_filename, "r") as hf:

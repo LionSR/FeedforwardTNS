@@ -26,12 +26,12 @@ from .plot_data import (
     dict_tree_arrays_to_dict_tree_means,
 )
 from .plot_data import append_dict_tree_values
-from .plot_data import plot_data_vs_beta, plot_data_vs_beta_all, get_data_vqs_for_all_beta
+from .plot_data import plot_data_vs_beta, plot_data_vs_beta_for_all_models, get_data_vqs_for_all_beta
 
 from .plot_opt import plot_optimization_mixed, plot_optimization_pure
 from .plot_opt import plot_optimization_for_all_beta
 
-from .plot_data import plot_data_vs_energy, plot_data_vs_energy_error
+from .plot_data import plot_energy_optimization_for_all_models, plot_energy_error_optimization_for_all_models
 
 from .plot_hdf5 import plot_entropy_vs_energy
 from .plot_hdf5 import plot_free_energy_and_entropy_vs_beta

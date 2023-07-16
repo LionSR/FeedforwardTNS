@@ -21,12 +21,15 @@ plt.rcParams.update(
         "lines.markersize": 4,
     }
 )
+alpha = 0.7
+
+FIG_SIZE_22 = (10, 7.5)
+FIG_SIZE_32 = (10, 11)
 
 
 def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename=None, dir_name="Data"):
-    fig, axs = plt.subplots(3, 2, figsize=(10, 11))
+    fig, axs = plt.subplots(3, 2, figsize=FIG_SIZE_32)
     fig.suptitle(title_str)
-    alpha = 0.7
 
     if isinstance(data["Energy"]["Mean"], dict):
         data_specs = [
@@ -103,8 +106,6 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
 
 
 def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data"):
-    alpha = 0.7
-
     has_free_energy = "FreeEnergy" in data
     has_entropy = "Entropy" in data
 
@@ -141,9 +142,9 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
         format_specs.extend([(2, 1, "orange", r"$S(\rho)/N$", None)])
 
     if has_free_energy and has_entropy:
-        fig, axs = plt.subplots(3, 2, figsize=(10, 11))
+        fig, axs = plt.subplots(3, 2, figsize=FIG_SIZE_32)
     else:
-        fig, axs = plt.subplots(2, 2, figsize=(10, 7.5), squeeze=False)
+        fig, axs = plt.subplots(2, 2, figsize=FIG_SIZE_22, squeeze=False)
     fig.suptitle(title_str)
 
     for data_spec, (_, _, color, ylabel, label) in zip(data_specs, format_specs):

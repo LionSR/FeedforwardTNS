@@ -22,6 +22,10 @@ plt.rcParams.update(
 )
 markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
+FIG_SIZE_11 = (5, 4.25)
+FIG_SIZE_12 = (10, 4.25)
+FIG_SIZE_22 = (10, 7.5)
+
 from copy import deepcopy
 
 
@@ -108,7 +112,11 @@ def get_data_vqs_for_all_beta(invT_list, ma_name_short, N, ham_name, ma_name, sa
     return data_vqs
 
 
-def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=None, dir_name="Data_Beta"):
+def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=None, dir_name="DataLog_Beta"):
+    if data_vqs is None or len(data_vqs["beta"]) == 0:
+        print("No data to plot")
+        return None
+
     N = int(data_vqs["N"])
     N_exact = int(data_ref["N"])
     vqs_name = data_vqs["name"]
@@ -196,7 +204,7 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_data_vs_beta_all(data_vqs_list, label_vqs_list, data_ref, Egs_exact, title_str=None, filename=None, dir_name="Data_Beta"):
+def plot_data_vs_beta_for_all_models(data_vqs_list, label_vqs_list, data_ref, Egs_exact, title_str=None, filename=None, dir_name="Data_Beta"):
     N_exact = data_ref["N"]
     fig, axs = plt.subplots(2, 2, figsize=(10, 7.5))
     fig.suptitle(f"{title_str}")
@@ -267,22 +275,18 @@ def plot_data_vs_beta_all(data_vqs_list, label_vqs_list, data_ref, Egs_exact, ti
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_data_vs_energy(
-    data_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, E_ref=None, label_ref=None, dir_name="Data_Beta"
+def plot_energy_optimization_for_all_models(
+    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, E_ref=None, label_ref=None, dir_name="Data_Beta"
 ):
-    """
-    Plot the energy or energy density of data.
-    """
-
-    # Ensure both data_list and label_list are lists or tuples
-    data_list = data_list if isinstance(data_list, (list, tuple)) else [data_list]
+    # Ensure both data_vqs_list and label_list are lists or tuples
+    data_vqs_list = data_vqs_list if isinstance(data_vqs_list, (list, tuple)) else [data_vqs_list]
     label_list = label_list if isinstance(label_list, (list, tuple)) else [label_list]
 
     fig, ax = plt.subplots()
     if title:
         ax.set_title(title)
 
-    for data, data_name in zip(data_list, label_list):
+    for data, data_name in zip(data_vqs_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
 
@@ -322,20 +326,22 @@ def plot_data_vs_energy(
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_data_vs_energy_error(data_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, dir_name="Data_Beta"):
+def plot_energy_error_optimization_for_all_models(
+    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, dir_name="Data_Beta"
+):
     """
     Plot the energy or energy density of data.
     """
 
-    # Ensure both data_list and label_list are lists or tuples
-    data_list = data_list if isinstance(data_list, (list, tuple)) else [data_list]
+    # Ensure both data_vqs_list and label_list are lists or tuples
+    data_vqs_list = data_vqs_list if isinstance(data_vqs_list, (list, tuple)) else [data_vqs_list]
     label_list = label_list if isinstance(label_list, (list, tuple)) else [label_list]
 
     fig, ax = plt.subplots()
     if title:
         ax.set_title(title)
 
-    for data, data_name in zip(data_list, label_list):
+    for data, data_name in zip(data_vqs_list, label_list):
         data = dict_tree_lists_to_dict_tree_arrays(data)
         energy = data["Energy"]
 
@@ -364,6 +370,140 @@ def plot_data_vs_energy_error(data_list, label_list, N=None, title=None, Egs_exa
     ax.set_xlabel("Iterations")
     ax.set_ylabel("$(E-E_{gs})/N$" if N else "$(E-E_{gs})$")
     ax.legend(frameon=False)
+
+    fig.tight_layout()
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
+
+
+def plot_data_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"):
+    if data_vqs is None:
+        print("No data to plot")
+        return None
+
+    has_entropy = "Entropy" in data_vqs
+
+    N = data_vqs["N"]
+    N_exact = int(data_ref["N"])
+
+    if label_vqs is None:
+        label_vqs = data_vqs["name"]
+
+    fig, ax = plt.subplots(figsize=FIG_SIZE_11)
+
+    if title_str:
+        fig.suptitle(f"{title_str}")
+
+    x_labels = [r"$E / N$"]
+    # sub_titles = {0: r"$\langle S \rangle/N$"}
+
+    vqs_spec = (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges, "Energy")
+    ref_spec = (data_ref["entropy"] / N_exact, cm.Oranges, "Entropy")
+
+    if data_ref:
+        y, y_color, obs_name = ref_spec
+        ax.plot(data_ref["energy"] / N_exact, data_ref["entropy"] / N_exact, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+
+    y, yerr, y_color, obs_name = vqs_spec
+    if y is not None:
+        ax.errorbar(
+            data_vqs["Energy"]["Mean"] / N,
+            y,
+            yerr=yerr,
+            color=y_color(0.5),
+            marker="s",
+            alpha=0.5,
+            linestyle="None",
+            label=f"{label_vqs}, {obs_name}",
+        )
+
+    if has_entropy:
+        ax.axhline(
+            y=np.log(2),
+            xmin=np.min(data_vqs["Energy"]["Mean"] / N) - 1,
+            xmax=np.max(data_vqs["Energy"]["Mean"] / N) + 2,
+            linewidth=1.5,
+            color="brown",
+            label=f"$\ln(2)$",
+        )
+        ax.set_ylim([0, np.log(2) + 0.1])
+
+    ax.set_xlim([np.min(data_vqs["Energy"]["Mean"]) / N - 0.02, 0])
+
+    ax.set_ylabel(r"$\langle S \rangle/N$")
+    ax.set_xlabel(x_labels[0])
+
+    fig.tight_layout()
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
+
+
+def plot_data_free_energy_and_entropy_vs_beta(
+    data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"
+):
+    if data_vqs is None:
+        print("No data to plot")
+        return None
+
+    has_free_energy = "FreeEnergy" in data_vqs
+    has_entropy = "Entropy" in data_vqs
+
+    if not has_free_energy and not has_entropy:
+        print("No data to plot")
+        return None
+
+    N = data_vqs["N"]
+    N_exact = int(data_ref["N"])
+
+    if label_vqs is None:
+        label_vqs = data_vqs["name"]
+
+    fig, axs = plt.subplots(1, 2, figsize=(10, 4.25), squeeze=False)
+
+    if title_str:
+        fig.suptitle(f"{title_str}")
+    if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
+        x_label = r"$\beta=\beta_R$"
+    else:
+        x_label = r"$\beta_R$"
+
+    vqs_specs = [
+        (0, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys, "Free Energy"),
+        (0, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges, "Entropy"),
+    ]
+
+    ref_specs = [(0, 0, data_ref["freeEnergy"] / N_exact, cm.Greys), (0, 1, data_ref["entropy"] / N_exact, cm.Oranges)]
+
+    if data_ref:
+        for row, col, y, y_color in ref_specs:
+            ax = axs[row, col]
+            ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+
+    for row, col, y, yerr, y_color, obs_name in vqs_specs:
+        ax = axs[row, col]
+        ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+
+        ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
+        ax.set_ylabel(obs_name + r"$/N$")
+        ax.set_xlabel(x_label)
+        ax.legend(loc="best")
+
+    if has_free_energy:
+        try:
+            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
+            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+        except:
+            min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
+            max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
+        axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
+
+    if has_entropy:
+        axs[0, 1].axhline(
+            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+        )
+        axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 
     fig.tight_layout()
     if filename:

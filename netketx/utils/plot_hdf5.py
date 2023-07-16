@@ -16,18 +16,24 @@ plt.rcParams.update(
 )
 markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
+FIG_SIZE_11 = (5, 4.25)
+FIG_SIZE_12 = (10, 4.25)
+FIG_SIZE_22 = (10, 7.5)
+
 
 def get_value_or_none(data, key, divisor):
     return data.get(key, None) / divisor if key in data else None
 
-def plot_entropy_vs_energy(
-    data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"
-):
+
+def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"):
     if data_vqs is None:
-        print("No data to plot")
+        print("No vqs to plot")
         return None
-    
+
     has_entropy = "Entropy" in data_vqs
+    if not has_entropy:
+        print("No entropy to plot")
+        return None
 
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
@@ -35,37 +41,51 @@ def plot_entropy_vs_energy(
     if label_vqs is None:
         label_vqs = data_vqs["name"]
 
-    fig, ax = plt.subplots(figsize=(5, 4.25))
+    fig, ax = plt.subplots(figsize=FIG_SIZE_11)
 
     if title_str:
         fig.suptitle(f"{title_str}")
 
-    x_labels = [r"$E / N$"]
-    # sub_titles = {0: r"$\langle S \rangle/N$"}
-
-    vqs_spec = (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges, "Energy")
-    ref_spec = (data_ref["entropy"] / N_exact, cm.Oranges, "Entropy")
+    x_label = r"$E / N$"
+    y_label = r"$\langle S \rangle/N$"
 
     if data_ref:
-        y, y_color, obs_name = ref_spec
-        ax.plot(data_ref["energy"] / N_exact, data_ref["entropy"] / N_exact, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+        if "entropy" in data_ref:
+            ref_spec = (data_ref["entropy"] / N_exact, cm.Oranges, "Entropy")
 
-    
+            y, y_color, obs_name = ref_spec
+            ax.plot(data_ref["energy"] / N_exact, data_ref["entropy"] / N_exact, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+
+    vqs_spec = (data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges, "Energy")
 
     y, yerr, y_color, obs_name = vqs_spec
     if y is not None:
-        ax.errorbar(data_vqs["Energy"]["Mean"] / N, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+        ax.errorbar(
+            data_vqs["Energy"] / N,
+            y,
+            yerr=yerr,
+            color=y_color(0.5),
+            marker="s",
+            alpha=0.5,
+            linestyle="None",
+            label=f"{label_vqs}, {obs_name}",
+        )
 
     if has_entropy:
         ax.axhline(
-            y=np.log(2), xmin=np.min(data_vqs["Energy"]["Mean"]/N) - 1, xmax=np.max(data_vqs["Energy"]["Mean"]/N) + 2, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+            y=np.log(2),
+            xmin=np.min(data_vqs["Energy"] / N) - 1,
+            xmax=np.max(data_vqs["Energy"] / N) + 2,
+            linewidth=1.5,
+            color="brown",
+            label=f"$\ln(2)$",
         )
         ax.set_ylim([0, np.log(2) + 0.1])
 
-    ax.set_xlim([np.min(data_vqs["Energy"]["Mean"])/N - 0.02], 0)
+    ax.set_xlim([np.min(data_vqs["Energy"]) / N - 0.02, 0])
 
-    ax.set_ylabel(r"$\langle S \rangle/N$")
-    ax.set_xlabel(x_labels[0])
+    ax.set_ylabel(y_label)
+    ax.set_xlabel(x_label)
 
     fig.tight_layout()
     if filename:
@@ -73,16 +93,75 @@ def plot_entropy_vs_energy(
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
+def plot_entropy_vs_energy_for_all_models(
+    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta/Models"
+):
+    num_curves = len(data_vqs_list)
+
+    N_exact = int(data_ref["N"])
+
+    fig, ax = plt.subplots(figsize=FIG_SIZE_11)
+    if title_str:
+        fig.suptitle(f"{title_str}")
+
+    x_label = r"$E / N$"
+    y_label = r"$\langle S \rangle/N$"
+
+    if data_ref:
+        if "entropy" in data_ref:
+            y, y_color = (data_ref["entropy"] / N_exact, cm.Oranges)
+            ax.plot(data_ref["energy"] / N_exact, y, color=y_color(0.8), linestyle="-", label=f"{label_ref}")
+
+    for i, data_vqs in enumerate(data_vqs_list):
+        if data_vqs is None or len(data_vqs["Energy"]) == 0:
+            continue
+
+        N = data_vqs["N"]
+        vqs_name = label_vqs_list[i]
+
+        y, yerr, y_color = (data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges)
+        if num_curves > 1:
+            color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))
+        else:
+            color = y_color(0.5)
+
+        if y is not None:
+            ax.errorbar(
+                data_vqs["Energy"] / N,
+                y,
+                yerr=yerr,
+                color=color,
+                marker=markers[i],
+                alpha=0.5,
+                linestyle="None",
+                label=f"{vqs_name}",
+            )
+
+        ax.set_xlim([np.min(data_vqs["Energy"]) / N - 0.02, 0])
+
+    ax.legend(loc="best")
+    ax.set_ylabel(y_label)
+    ax.set_xlabel(x_label)
+
+    fig.tight_layout()
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
+
 
 def plot_free_energy_and_entropy_vs_beta(
     data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"
 ):
     if data_vqs is None:
-        print("No data to plot")
+        print("No vqs to plot")
         return None
 
     has_free_energy = "FreeEnergy" in data_vqs
     has_entropy = "Entropy" in data_vqs
+
+    if not has_free_energy and not has_entropy:
+        print("No freeEnergy/entropy to plot")
+        return None
 
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
@@ -91,43 +170,44 @@ def plot_free_energy_and_entropy_vs_beta(
         label_vqs = data_vqs["name"]
 
     fig, axs = plt.subplots(1, 2, figsize=(10, 4.25), squeeze=False)
-
     if title_str:
         fig.suptitle(f"{title_str}")
+
     if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
         x_label = r"$\beta=\beta_R$"
     else:
         x_label = r"$\beta_R$"
 
-    if has_free_energy:
-        vqs_specs = [
-            (0, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys, "Free Energy"),
-            (0, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges, "Entropy"),
-        ]
-
-        ref_specs = [(0, 0, data_ref["freeEnergy"] / N_exact, cm.Greys), (0, 1, data_ref["entropy"] / N_exact, cm.Oranges)]
+    y_labels = {
+        (0, 0): r"$\beta F(\rho)/N$",
+        (0, 1): r"$S(\rho)/N$",
+    }
 
     if data_ref:
-        for row, col, y, y_color in ref_specs:
-            ax = axs[row, col]
-            ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+        if "freeEnergy" in data_ref:
+            ref_specs = [(0, 0, data_ref["freeEnergy"] / N_exact, cm.Greys), (0, 1, data_ref["entropy"] / N_exact, cm.Oranges)]
 
-    for row, col, y, yerr, y_color, obs_name in vqs_specs:
+            for row, col, y, y_color in ref_specs:
+                ax = axs[row, col]
+                ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+
+    vqs_specs = [
+        (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
+        (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
+    ]
+
+    for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
-        ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+        ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}")
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
-        ax.set_ylabel(obs_name + r"$/N$")
         ax.set_xlabel(x_label)
+        ax.set_ylabel(y_labels[(row, col)])
         ax.legend(loc="best")
 
     if has_free_energy:
-        try:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
-        except:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
+        min_free_energy = np.min(data_vqs["FreeEnergy"])
+        max_free_energy = np.max(data_vqs["FreeEnergy"])
         axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
@@ -142,9 +222,77 @@ def plot_free_energy_and_entropy_vs_beta(
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
+def plot_free_energy_and_entropy_vs_beta_for_all_models(
+    data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="Data_Beta/Models"
+):
+    num_curves = len(data_vqs_list)
+
+    N_exact = int(data_ref["N"])
+
+    fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)
+    if title_str:
+        fig.suptitle(f"{title_str}")
+
+    if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
+        x_label = r"$\beta=\beta_R$"
+    else:
+        x_label = r"$\beta_R$"
+
+    y_labels = {
+        (0, 0): r"$\beta F(\rho)/N$",
+        (0, 1): r"$S(\rho)/N$",
+    }
+
+    if data_ref:
+        if "freeEnergy" in data_ref:
+            ref_specs = [(0, 0, data_ref["freeEnergy"] / N_exact, cm.Greys), (0, 1, data_ref["entropy"] / N_exact, cm.Oranges)]
+
+            for row, col, y, y_color in ref_specs:
+                ax = axs[row, col]
+                ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+
+    beta_max = np.max(data_vqs_list[0]["beta"])
+
+    for i, data_vqs in enumerate(data_vqs_list):
+        if data_vqs is None or len(data_vqs["beta"]) == 0:
+            continue
+
+        N = data_vqs["N"]
+        vqs_name = label_vqs_list[i]
+
+        data_specs = [
+            (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
+            (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
+        ]
+
+        for row, col, y, yerr, y_color in data_specs:
+            ax = axs[row, col]
+            if num_curves > 1:
+                color = y_color(0.3 + 0.7 * (i / (num_curves - 1)))
+            else:
+                color = y_color(0.5)
+
+            if y is not None:
+                ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+
+            ax.set_xlim([0, beta_max + 0.02])
+            ax.set_xlabel(x_label)
+            ax.set_ylabel(y_labels[(row, col)])
+            ax.legend(loc="best")
+
+        min_free_energy = np.min(data_vqs["FreeEnergy"])
+        max_free_energy = np.max(data_vqs["FreeEnergy"])
+        axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
+
+    fig.tight_layout()
+    if filename:
+        ensure_dir(f"{dir_name}/{filename}.pdf")
+        fig.savefig(f"{dir_name}/{filename}.pdf")
+
+
 def plot_energy_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"):
     if data_vqs is None:
-        print("No data to plot")
+        print("No vqs to plot")
         return None
 
     N = data_vqs["N"]
@@ -153,10 +301,10 @@ def plot_energy_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_
     if label_vqs is None:
         label_vqs = data_vqs["name"]
 
-    fig, ax = plt.subplots(figsize=(5, 4.25))
-
+    fig, ax = plt.subplots(figsize=FIG_SIZE_11)
     if title_str:
         fig.suptitle(f"{title_str}")
+
     if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
         x_label = r"$\beta=\beta_R$"
     else:
@@ -198,7 +346,7 @@ def plot_energy_vs_beta_for_all_models(
 ):
     N_exact = int(data_ref["N"])
 
-    fig, ax = plt.subplots(figsize=(5, 4.25))
+    fig, ax = plt.subplots(figsize=FIG_SIZE_11)
 
     if title_str:
         fig.suptitle(f"{title_str}")
@@ -253,7 +401,7 @@ def plot_energy_vs_beta_for_all_models(
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"):
+def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, title_str=None, filename=None, dir_name="Data_Beta"):
     if data_vqs is None:
         print("No data to plot")
         return None
@@ -264,12 +412,12 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exa
     if label_vqs is None:
         label_vqs = data_vqs["name"]
 
-    fig, axs = plt.subplots(1, 2, figsize=(10, 4.25), squeeze=False)
+    fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)
 
     if title_str:
         fig.suptitle(f"{title_str}")
 
-    sub_titles = {(0, 0): r"$\langle O \rangle/N$", (0, 1): r"$\langle C \rangle/N$"}
+    y_labels = {(0, 0): r"$\langle O \rangle/N$", (0, 1): r"$\langle C \rangle/N$"}
     if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
         x_labels = [r"$\beta=\beta_R$"] * 4
     else:
@@ -316,7 +464,7 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exa
             ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
-        ax.set_ylabel(sub_titles[(row, col)])
+        ax.set_ylabel(y_labels[(row, col)])
         ax.set_xlabel(x_labels[row])
 
     ax.legend(loc="best")
@@ -327,17 +475,15 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exa
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_obs_vs_beta_for_all_models(
-    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta/Models"
-):
+def plot_obs_vs_beta_for_all_models(data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="Data_Beta/Models"):
     N_exact = int(data_ref["N"])
 
-    fig, axs = plt.subplots(2, 2, figsize=(10, 7.5), squeeze=False)
+    fig, axs = plt.subplots(2, 2, figsize=FIG_SIZE_22, squeeze=False)
 
     if title_str:
         fig.suptitle(f"{title_str}")
 
-    sub_titles = {
+    y_labels = {
         (0, 0): r"$\langle O_x \rangle/N$",
         (0, 1): r"$\langle O_z \rangle/N$",
         (1, 0): r"$\langle C_{xx} \rangle/N$",
@@ -406,7 +552,7 @@ def plot_obs_vs_beta_for_all_models(
                 )
 
             ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
-            ax.set_ylabel(sub_titles[(row, col)])
+            ax.set_ylabel(y_labels[(row, col)])
             ax.set_xlabel(x_labels[row])
             ax.legend(loc="best")
 
@@ -427,11 +573,11 @@ def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_e
     if label_vqs is None:
         label_vqs = data_vqs["name"]
 
-    fig, axs = plt.subplots(1, 2, figsize=(10, 4.25), squeeze=False)
+    fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)
 
     if title_str:
         fig.suptitle(f"{title_str}")
-    sub_titles = {0: r"$\langle O \rangle/N$", 1: r"$\langle C \rangle/N$"}
+    y_labels = {0: r"$\langle O \rangle/N$", 1: r"$\langle C \rangle/N$"}
     x_labels = [r"$E / N$"] * 2
 
     keys_vqs = ["mx_tot", "mx_tot_err", "mz_tot", "mz_tot_err", "corrxx", "corrxx_err", "corrzz", "corrzz_err"]
@@ -473,7 +619,7 @@ def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_e
                 data_vqs["Energy"] / N, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}"
             )
 
-        ax.set_ylabel(sub_titles[col])
+        ax.set_ylabel(y_labels[col])
         ax.set_xlabel(x_labels[col])
         ax.legend(loc="best")
 
@@ -488,18 +634,18 @@ def plot_obs_vs_energy_for_all_models(
 ):
     N_exact = int(data_ref["N"])
 
-    fig, axs = plt.subplots(2, 2, figsize=(10, 7.5), squeeze=False)
+    fig, axs = plt.subplots(2, 2, figsize=FIG_SIZE_22, squeeze=False)
 
     if title_str:
         fig.suptitle(f"{title_str}")
 
-    sub_titles = {
+    y_labels = {
         (0, 0): r"$\langle O_x \rangle/N$",
         (0, 1): r"$\langle O_z \rangle/N$",
         (1, 0): r"$\langle C_{xx} \rangle/N$",
         (1, 1): r"$\langle C_{zz} \rangle/N$",
     }
-    x_labels = [r"$E / N$"] * 5
+    x_labels = [r"$E / N$"] * 4
 
     if data_ref:
         keys_ref = ["mx", "mz", "corrxx", "corrzz"]
@@ -554,7 +700,7 @@ def plot_obs_vs_energy_for_all_models(
                     data_vqs["Energy"] / N, y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
                 )
 
-            ax.set_ylabel(sub_titles[(row, col)])
+            ax.set_ylabel(y_labels[(row, col)])
             ax.set_xlabel(x_labels[0])
             ax.legend(loc="best")
 
@@ -564,86 +710,96 @@ def plot_obs_vs_energy_for_all_models(
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def create_methods_comparison_plots(ham_name, ma_name_vqs, sa_name_vqs, op_name_vqs, data_vqs, label_vqs, data_ref, label_ref, Egs_exact=None):
+def get_method_details(label_ref):
+    if "ED" and "Renyi" in label_ref:
+        method_title = "ED(Renyi)"
+        method_filename = "EDRenyi"
+    elif "ED" and "Gibbs" in label_ref:
+        method_title = "ED(Gibbs)"
+        method_filename = "EDGibbs"
+    elif "ITensors" in label_ref:
+        method_title = "ITensors(Gibbs)"
+        method_filename = "ITensors"
+    elif "QMC" in label_ref:
+        method_title = "QMC(Gibbs)"
+        method_filename = "QMC"
+    else:
+        raise ValueError("Invalid method argument. Must be one of ['ED(Renyi)', 'ED(Gibbs)', 'ED(ITensors)', 'ED(QMC)'].")
+    return method_title, method_filename
+
+
+def create_methods_comparison_plots(
+    ham_name, ma_name, sa_name, op_name, data_vqs, label_vqs, data_ref, label_ref, Egs_exact=None, dir_name="Data_Beta"
+):
     if data_vqs is None or len(data_vqs["beta"]) == 0:
         print("No data to plot")
         return None
 
-    if "ED" and "Renyi" in label_ref:
-        method_title = "ED(Renyi)"
-        method_filename = "EDRenyi"
-    elif "ED" and "Gibbs" in label_ref:
-        method_title = "ED(Gibbs)"
-        method_filename = "EDGibbs"
-    elif "ITensors" in label_ref:
-        method_title = "ITensors(Gibbs)"
-        method_filename = "ITensors"
-    elif "QMC" in label_ref:
-        method_title = "QMC(Gibbs)"
-        method_filename = "QMC"
-    else:
-        raise ValueError("Invalid method argument. Must be one of ['ED(Renyi)', 'ED(Gibbs)', 'ED(ITensors)', 'ED(QMC)'].")
+    method_title, method_filename = get_method_details(label_ref)
 
-    title_str_energy = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Energy"
-    title_str_obs = f"{ham_name}\n{method_title} vs {ma_name_vqs}(Renyi)\n Observables"
+    title_str_energy = f"{ham_name}\n{method_title} vs {ma_name}(Renyi)\n Energy"
+    title_str_obs = f"{ham_name}\n{method_title} vs {ma_name}(Renyi)\n Observables"
+    title_str_entropy = f"{ham_name}\n{method_title} vs {ma_name}(Renyi)\n Entropy"
+    title_str_free_energy = f"{ham_name}\n{method_title} vs {ma_name}(Renyi)\n FreeEnergy"
 
-    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_vqs}_Sampler{sa_name_vqs}_Optimizer{op_name_vqs}"
-    filename_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
-    filename_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
-    filename_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
+    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name}_Sampler{sa_name}_Optimizer{op_name}"
+    filename_energy_beta = f"{filename_base}_EnergyBeta_vs{method_filename}"
+    filename_obs_beta = f"{filename_base}_ObsBeta_vs{method_filename}"
+    filename_obs_energy = f"{filename_base}_ObsEnergy_vs{method_filename}"
+    filename_FreeEnergy_beta = f"{filename_base}_FreeEnergyBeta_vs{method_filename}"
+    filename_entropy_energy = f"{filename_base}_EntropyEnergy_vs{method_filename}"
 
-    common_args = {"data_ref": data_ref, "data_vqs": data_vqs, "label_ref": label_ref, "label_vqs": label_vqs, "Egs_exact": Egs_exact}
+    common_args = {"data_ref": data_ref, "data_vqs": data_vqs, "label_ref": label_ref, "label_vqs": label_vqs, "dir_name": dir_name}
 
-    plot_energy_vs_beta(**common_args, title_str=title_str_energy, filename=filename_energy)
-    plot_obs_vs_beta(**common_args, title_str=title_str_obs, filename=filename_obs)
-    plot_obs_vs_energy(**common_args, title_str=title_str_obs, filename=filename_energy_obs)
+    plot_energy_vs_beta(**common_args, Egs_exact=Egs_exact, title_str=title_str_energy, filename=filename_energy_beta)
+    plot_obs_vs_beta(**common_args, title_str=title_str_obs, filename=filename_obs_beta)
+    plot_obs_vs_energy(**common_args, title_str=title_str_obs, filename=filename_obs_energy)
+    plot_free_energy_and_entropy_vs_beta(**common_args, title_str=title_str_free_energy, filename=filename_FreeEnergy_beta)
+    plot_entropy_vs_energy(**common_args, title_str=title_str_entropy, filename=filename_entropy_energy)
 
 
-def create_methods_comparison_plots_for_all_models(ham_name, ma_name_short_vqs, data_vqs_list, label_vqs_list, data_ref, label_ref, Egs_exact=None):
-    if "ED" and "Renyi" in label_ref:
-        method_title = "ED(Renyi)"
-        method_filename = "EDRenyi"
-    elif "ED" and "Gibbs" in label_ref:
-        method_title = "ED(Gibbs)"
-        method_filename = "EDGibbs"
-    elif "ITensors" in label_ref:
-        method_title = "ITensors(Gibbs)"
-        method_filename = "ITensors"
-    elif "QMC" in label_ref:
-        method_title = "QMC(Gibbs)"
-        method_filename = "QMC"
-    else:
-        raise ValueError("Invalid method argument. Must be one of ['ED(Renyi)', 'ED(Gibbs)', 'ED(ITensors)', 'ED(QMC)'].")
-
-    title_str_energy = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Energy"
-    title_str_obs = f"{ham_name}\n{method_title} vs {ma_name_short_vqs}(Renyi)\n Observables"
-
-    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_short_vqs}"
-    filename_energy = f"{filename_base}_EnergyBeta_vs{method_filename}"
-    filename_obs = f"{filename_base}_ObsBeta_vs{method_filename}"
-    filename_energy_obs = f"{filename_base}_ObsEnergy_vs{method_filename}"
-
+def create_methods_comparison_plots_for_all_models(
+    ham_name, ma_name_short, data_vqs_list, label_vqs_list, data_ref, label_ref, Egs_exact=None, dir_name="Data_Beta/Models"
+):
     num_curves = 0
     for idx in range(len(data_vqs_list)):
         if data_vqs_list[idx] is None:
             break
-        if len(data_vqs_list[idx]["beta"]) > 0:
+        elif len(data_vqs_list[idx]["beta"]) > 0:
             num_curves += 1
+
     if num_curves == 0:
         print("No data to plot")
         return None
-    if num_curves == 1:
+    elif num_curves == 1:
         print("Only one vqs is given. Cannot create comparison plots.")
         return None
+
+    method_title, method_filename = get_method_details(label_ref)
+
+    title_str_energy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Energy"
+    title_str_obs = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Observables"
+    title_str_entropy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Entropy"
+    title_str_free_energy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n FreeEnergy"
+
+    filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_short}"
+    filename_energy_beta = f"{filename_base}_EnergyBeta_vs{method_filename}"
+    filename_obs_beta = f"{filename_base}_ObsBeta_vs{method_filename}"
+    filename_obs_energy = f"{filename_base}_ObsEnergy_vs{method_filename}"
+    filename_FreeEnergy_beta = f"{filename_base}_FreeEnergyBeta_vs{method_filename}"
+    filename_entropy_energy = f"{filename_base}_EntropyEnergy_vs{method_filename}"
 
     common_args = {
         "data_ref": data_ref,
         "data_vqs_list": data_vqs_list,
         "label_ref": label_ref,
         "label_vqs_list": label_vqs_list,
-        "Egs_exact": Egs_exact,
+        "dir_name": dir_name,
     }
 
-    plot_energy_vs_beta_for_all_models(**common_args, title_str=title_str_energy, filename=filename_energy)
-    plot_obs_vs_beta_for_all_models(**common_args, title_str=title_str_obs, filename=filename_obs)
-    plot_obs_vs_energy_for_all_models(**common_args, title_str=title_str_obs, filename=filename_energy_obs)
+    plot_energy_vs_beta_for_all_models(**common_args, Egs_exact=Egs_exact, title_str=title_str_energy, filename=filename_energy_beta)
+    plot_obs_vs_beta_for_all_models(**common_args, title_str=title_str_obs, filename=filename_obs_beta)
+    plot_obs_vs_energy_for_all_models(**common_args, title_str=title_str_obs, filename=filename_obs_energy)
+
+    plot_free_energy_and_entropy_vs_beta_for_all_models(**common_args, title_str=title_str_free_energy, filename=filename_FreeEnergy_beta)
+    plot_entropy_vs_energy_for_all_models(**common_args, title_str=title_str_entropy, filename=filename_entropy_energy)
