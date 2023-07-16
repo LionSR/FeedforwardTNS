@@ -83,6 +83,36 @@ def identity_initializer(args, vs_parameters):
                 pars["right_tensors"] = pars["right_tensors"] - iden_boundary_tensor
                 pars["middle_tensors"] = pars["middle_tensors"] - iden_middle_tensors
             params[f"mpdo_list_{idx_str}"] = pars
+    elif args.model == "LiftedSBDO":
+        L = math.isqrt(N)
+        D = args.bond_dim_liftedsbdo
+        Χ = args.kraus_dim
+        d = 2
+        bell_pair = jnp.diag(jnp.ones(2)) / jnp.sqrt(2)
+
+        for key in ["sbdo_horizontal", "sbdo_vertical"]:
+            pars = params[key]
+            if args.pbc:
+                iden_tensors, _ = create_iden_tensors_mixed(D, D, Χ, (L, L, d), param_dtype)
+                for i in range(L):
+                    for j in range(L):
+                        pars["tensors"] = pars["tensors"].at[i, j, :, 0, 0, :].set(bell_pair)
+
+                pars["tensors"] = pars["tensors"] - iden_tensors
+            else:
+                iden_middle_tensors, _ = create_iden_tensors_mixed(D, D, Χ, (L, L - 2, d), param_dtype)
+                iden_boundary_tensor = jnp.ones((L, d, D, Χ), dtype=param_dtype)
+                for i in range(L):
+                    pars["left_tensors"] = pars["left_tensors"].at[i, :, 0, :].set(bell_pair)
+                    pars["right_tensors"] = pars["right_tensors"].at[i, :, 0, :].set(bell_pair)
+                for i in range(L):
+                    for j in range(L - 2):
+                        pars["middle_tensors"] = pars["middle_tensors"].at[i, j, :, 0, 0, :].set(bell_pair)
+
+                pars["left_tensors"] = pars["left_tensors"] - iden_boundary_tensor
+                pars["right_tensors"] = pars["right_tensors"] - iden_boundary_tensor
+                pars["middle_tensors"] = pars["middle_tensors"] - iden_middle_tensors
+            params[key] = pars
 
     return params
 

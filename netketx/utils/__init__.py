@@ -15,6 +15,7 @@ from .load_exact import load_ED_data, load_itensors_data, load_QMC_data
 from .hdf5_data import save_data_vqs_to_hdf5
 from .hdf5_data import write_data_to_hdf5, read_data_from_hdf5
 
+from .param_init import create_iden_tensors_mixed, create_iden_tensors_pure
 from .param_init import identity_initializer
 from .param_init import load_from_smaller_model_pure, load_from_smaller_model_mixed
 
