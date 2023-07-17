@@ -38,7 +38,7 @@ print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
 ## Initializing Parser
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
-args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag
+args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag // nk.utils.mpi.n_nodes
 args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
 
 # args.n_discard_per_chain = 50 if args.cpu else 5
@@ -268,6 +268,7 @@ else:
         if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
             with report_time("vs.entropy()"):
                 entropy, purity = vs.entropy()
+        print("\n")
 
     if args.chunk_size_grad:
         print("\n### Auto chunking")
