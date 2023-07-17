@@ -103,15 +103,27 @@ filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
 print(f"\n\n## The filename is {filename}")
 
 # try to load from a previous run
-if args.continue_niters > 0:
+if args.niters_continue > 0:
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
-    filename = f"{filename}_Continued{total_continued_niters + args.continue_niters}"
-    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.continue_niters} iterations.\n The filename is {filename}")
+    filename = f"{filename}_Continued{total_continued_niters + args.niters_continue}"
+    print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.niters_continue} iterations.\n The filename is {filename}")
 
-    args.niters = args.continue_niters
+    args.niters = args.niters_continue
     if args.decrease_lr:
-        args.lr = args.lr * 0.1
-        print(f"Decrease learning rate to {args.lr}")
+        args.lr = args.lr * 0.3
+        args.diag_shift = args.diag_shift * 0.3
+        print(f"Decrease learning rate to {args.lr}, and diag_shift to {args.diag_shift}")
+    if args.increase_samples:
+        vs.n_samples = vs.n_samples * 2
+        vs.n_samples_diag = vs.n_samples_diag * 2
+        print(f"Increase n_samples to {args.n_samples}, and n_samples_diag to {args.n_samples_diag}")
+
+    if args.lr_continue:
+        args.lr = args.lr_continue
+        print(f"Learning rate changed to {args.lr}")
+    if args.diag_shift_continue:
+        args.diag_shift = args.diag_shift_continue
+        print(f"Diagonal shift changed to {args.diag_shift}")
 
     op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
     print(f"New Optimizer name: {op_name}")
@@ -222,8 +234,8 @@ else:
     print("\n\n## Optimization started\n")
 
     niters = args.niters
-    if args.continue_niters > 0:
-        niters = args.continue_niters
+    if args.niters_continue > 0:
+        niters = args.niters_continue
 
     start = time.time()
     gs.run(

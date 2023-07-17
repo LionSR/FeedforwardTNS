@@ -119,14 +119,24 @@ function set_optimizer_args() {
     LR=${LR:-0.01}
     NITERS=${NITERS:-2000}
     NITERSLOAD=${NITERSLOAD:-0}
-    CONTINUE_NITERS=${CONTINUE_NITERS:-0}
+    NITERS_CONTINUE=${NITERS_CONTINUE:-0}
     PRECONDITIONER=${PRECONDITIONER:-False}
 
     OUTFILE_SUFFIX=""
     CONTINUE_ARGS=""
-    if [ "$CONTINUE_NITERS" -gt 0 ]; then
-        OUTFILE_SUFFIX="_continue${CONTINUE_NITERS}"
-        CONTINUE_ARGS="--continue_niters=${CONTINUE_NITERS}"
+    if [ "$NITERS_CONTINUE" -gt 0 ]; then
+        OUTFILE_SUFFIX="_continue${NITERS_CONTINUE}"
+        CONTINUE_ARGS="--niters_continue=${NITERS_CONTINUE}"
+        
+        LR_CONTINUE=${LR_CONTINUE:-0}
+        if [ "$LR_CONTINUE" -gt 0 ]; then
+            CONTINUE_ARGS="${CONTINUE_ARGS} --lr_continue=${LR_CONTINUE}"
+        fi
+        
+        DIAGSHIFT_CONTINUE=${DIAGSHIFT_CONTINUE:-0}
+        if [ "$DIAGSHIFT_CONTINUE" -gt 0 ]; then
+            CONTINUE_ARGS="${CONTINUE_ARGS} --diag_shift_continue=${DIAGSHIFT_CONTINUE}"
+        fi
     fi
 
     if [ "$PRECONDITIONER" = "True" ]; then

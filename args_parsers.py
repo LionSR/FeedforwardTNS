@@ -250,16 +250,22 @@ def get_parser_mixed():
     ## Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
+    group.add_argument(
+        "--lr_continue", type=float, default=0.0, dest="lr_continue", help="Learning rate for the optimizer when continuing (default: 0.0)"
+    )
     group.add_argument("--niters", type=int, default=5, dest="niters", help="Number of optimization iterations (default: 5)")
     group.add_argument(
         "--niters_load_from", type=int, default=None, dest="niters_load_from", help="Number of optimization iterations to load from (default: 5)"
     )
-    group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
+    group.add_argument("--niters_continue", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
     group.add_argument(
         "--decrease_lr",
         action=argparse.BooleanOptionalAction,
         dest="decrease_lr",
         help="Decrease the learning rate during optimization (default: True)",
+    )
+    group.add_argument(
+        "increase_samples", action=argparse.BooleanOptionalAction, dest="increase_samples", help="Increase the number of samples when continuing"
     )
     group.add_argument(
         "--use_sr",
@@ -276,6 +282,7 @@ def get_parser_mixed():
     group.add_argument(
         "--diag_shift", type=float, default=0.01, dest="diag_shift", help="Diagonal shift value for stochastic reconfiguration (default: 0.01)"
     )
+    group.add_argument("--diag_shift_continue", type=float, default=0.0, dest="diag_shift_continue", help="Diagonal shift value when continuing")
     group.add_argument(
         "--use_scheduler",
         action=argparse.BooleanOptionalAction,
@@ -427,16 +434,22 @@ def get_parser_pure():
     ## Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
+    group.add_argument(
+        "--lr_continue", type=float, default=0.0, dest="lr_continue", help="Learning rate for the optimizer when continuing (default: 0.0)"
+    )
     group.add_argument("--niters", type=int, default=5, dest="niters", help="Number of optimization iterations (default: 5)")
     group.add_argument(
         "--niters_load_from", type=int, default=None, dest="niters_load_from", help="number of iterations to be loaded from previous run"
     )
-    group.add_argument("--continue_niters", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
+    group.add_argument("--niters_continue", type=int, default=0, help="Number of iterations to continue the optimization (default: 0)")
     group.add_argument(
         "--decrease_lr",
         action=argparse.BooleanOptionalAction,
         dest="decrease_lr",
         help="Decrease the learning rate during optimization (default: True)",
+    )
+    group.add_argument(
+        "increase_samples", action=argparse.BooleanOptionalAction, dest="increase_samples", help="Increase the number of samples when continuing"
     )
     group.add_argument(
         "--use_sr",
@@ -454,6 +467,7 @@ def get_parser_pure():
     group.add_argument(
         "--diag_shift", type=float, default=0.01, dest="diag_shift", help="Diagonal shift value for stochastic reconfiguration (default: 0.01)"
     )
+    group.add_argument("--diag_shift_continue", type=float, default=0.0, dest="diag_shift_continue", help="Diagonal shift value when continuing")
     group.add_argument(
         "--use_scheduler",
         action=argparse.BooleanOptionalAction,

@@ -35,7 +35,7 @@ def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, E
         print("No entropy to plot")
         return None
 
-    if "ITensors" in label_ref or "QMC" in label_ref:
+    if "ITensors" in label_ref or "QMC" in label_ref or "Gibbs" in label_ref:
         print("No entropy to plot")
         return None
 
@@ -100,7 +100,7 @@ def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, E
 def plot_entropy_vs_energy_for_all_models(
     data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta/Models"
 ):
-    if "ITensors" in label_ref or "QMC" in label_ref:
+    if "ITensors" in label_ref or "QMC" in label_ref or "Gibbs" in label_ref:
         print("No entropy to plot")
         return None
 
@@ -310,15 +310,15 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
             ax.set_ylabel(y_labels[(row, col)])
             ax.legend(loc="best")
 
-        min_free_energy = np.min(data_vqs["FreeEnergy"])
-        max_free_energy = np.max(data_vqs["FreeEnergy"])
-        axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
+    min_free_energy = np.min(data_vqs["FreeEnergy"])
+    max_free_energy = np.max(data_vqs["FreeEnergy"])
+    axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
-        if has_entropy:
-            axs[0, 1].axhline(
-                y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
-            )
-            axs[0, 1].set_ylim([0, np.log(2) + 0.1])
+    if has_entropy:
+        axs[0, 1].axhline(
+            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+        )
+        axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 
     fig.tight_layout()
     if filename:
