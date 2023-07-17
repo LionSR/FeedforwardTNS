@@ -120,7 +120,7 @@ function set_optimizer_args() {
     if [ "$PRECONDITIONER" = "True" ]; then
         DIAGSHIFT=${DIAGSHIFT:-0.01}
         OP_PREFIX="SRlr${LR}diagshift${DIAGSHIFT}"
-        OP_ARGS="--lr=${LR} --diagshift=${DIAGSHIFT} --use_sr"
+        OP_ARGS="--lr=${LR} --diag_shift=${DIAGSHIFT} --use_sr"
     else
         OP_PREFIX="Adamlr${LR}"
         OP_ARGS="--lr=${LR}"
@@ -136,7 +136,12 @@ function set_optimizer_args() {
 
 function set_variation_state_pure_args() {
     # Add general arguments
-    GENERAL_ARGS="--dtype=float64 --cpu"
+    MACHINE=${$MACHINE:-"cpu"}
+    if ["$MACHINE" = "cpu"]; then
+        GENERAL_ARGS="--dtype=float64 --cpu"
+    else
+        GENERAL_ARGS="--dtype=float64 --no-cpu"
+    fi
 
     # Add filename argument
     FILENAME=${FILENAME:-""}
@@ -164,7 +169,13 @@ function set_variation_state_pure_args() {
 
 function set_variation_state_mixed_args() {
     # Add general arguments
-    GENERAL_ARGS="--dtype=float64 --no-cpu"
+    MACHINE=${$MACHINE:-"cpu"}
+    if ["$MACHINE" = "cpu"]; then
+        GENERAL_ARGS="--dtype=float64 --cpu"
+    else
+        GENERAL_ARGS="--dtype=float64 --no-cpu"
+    fi
+    
     if [ "$MONITOR_FREEENERGY" = "True" ]; then
         GENERAL_ARGS="${GENERAL_ARGS} --monitor_freeenergy"
     fi
@@ -268,7 +279,7 @@ function set_model_mixed_args() {
     case "$MODEL" in
         "NDM")
             MODEL_SUFFIX="a${ALPHA}b${BETA}"
-            MODEL_ARGS="NDM --alpha_ndm=${ALPHA} --beta_ndm=${BETA}--vb --hb --ab"
+            MODEL_ARGS="NDM --alpha_ndm=${ALPHA} --beta_ndm=${BETA} --vb --hb --ab"
             ;;
         "MPDO")
             MODEL_SUFFIX="bd${D}kd2"
