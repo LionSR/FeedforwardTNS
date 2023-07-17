@@ -265,7 +265,7 @@ def get_parser_mixed():
         help="Decrease the learning rate during optimization (default: True)",
     )
     group.add_argument(
-        "increase_samples", action=argparse.BooleanOptionalAction, dest="increase_samples", help="Increase the number of samples when continuing"
+        "--increase_samples", action=argparse.BooleanOptionalAction, dest="increase_samples", help="Increase the number of samples when continuing"
     )
     group.add_argument(
         "--use_sr",
@@ -449,7 +449,7 @@ def get_parser_pure():
         help="Decrease the learning rate during optimization (default: True)",
     )
     group.add_argument(
-        "increase_samples", action=argparse.BooleanOptionalAction, dest="increase_samples", help="Increase the number of samples when continuing"
+        "--increase_samples", action=argparse.BooleanOptionalAction, dest="increase_samples", help="Increase the number of samples when continuing"
     )
     group.add_argument(
         "--use_sr",
