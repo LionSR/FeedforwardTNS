@@ -227,8 +227,8 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
 
     fig.tight_layout()
     if filename:
-        ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf")
+        ensure_dir(f"{dir_name}/{filename}_vsBETA.pdf")
+        fig.savefig(f"{dir_name}/{filename}_vsBETA.pdf")
 
 
 def plot_data_vs_beta_for_all_models(data_vqs_list, label_vqs_list, data_ref, Egs_exact, title_str=None, filename=None, dir_name="Data_Beta"):
@@ -299,8 +299,8 @@ def plot_data_vs_beta_for_all_models(data_vqs_list, label_vqs_list, data_ref, Eg
 
     fig.tight_layout()
     if filename:
-        ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf")
+        ensure_dir(f"{dir_name}/{filename}_vsBETA.pdf")
+        fig.savefig(f"{dir_name}/{filename}_vsBETA.pdf")
 
 
 def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=None, dir_name="DataLog_Beta"):
@@ -396,8 +396,8 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
 
     fig.tight_layout()
     if filename:
-        ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf")
+        ensure_dir(f"{dir_name}/{filename}_vsENERGY.pdf")
+        fig.savefig(f"{dir_name}/{filename}_vsENERGY.pdf")
 
 
 def plot_data_entropy_vs_energy(

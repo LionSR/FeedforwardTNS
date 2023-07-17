@@ -187,7 +187,8 @@ if args.evaluate_mode:
     print("\n### Auto-chunking")
     while True:
         try:
-            energy = vs.expect(ham)
+            with report_time("vs.expect(ham)"):
+                energy = vs.expect(ham)
             break
         except RuntimeError as e:
             gc.collect()
@@ -196,18 +197,14 @@ if args.evaluate_mode:
 
     while True:
         try:
-            entropy, purity = vs.entropy()
+            with report_time("vs.entropy()"):
+                entropy, purity = vs.entropy()
             break
         except RuntimeError as e:
             gc.collect()
             vs.chunk_size_entropy = vs.chunk_size_entropy // 2
             print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
 
-    print("\n### Time it")
-    with report_time("vs.expect(ham)"):
-        energy = vs.expect(ham)
-    with report_time("vs.entropy()"):
-        entropy, purity = vs.entropy()
     print("\n")
 
     print("Measured quantities")
