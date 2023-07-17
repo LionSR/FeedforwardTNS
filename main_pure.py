@@ -144,46 +144,51 @@ if ma_load_from:
 if args.evaluate_mode:
     print("\n\n## Evaluation mode:")
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
-    if total_continued_niters > 0:
-        filename = f"{filename}_Continued{total_continued_niters}"
-    print(f"Continued for {total_continued_niters} iterations. \n")
-    print(f"The filename is {filename}")
+    if total_continued_niters < 0:
+        print("File do not exist. Quiting evaluation mode.")
+    else:
+        if total_continued_niters > 0:
+            filename = f"{filename}_Continued{total_continued_niters}"
+        print(f"Continued for {total_continued_niters} iterations. \n")
+        print(f"The filename is {filename}")
 
-    vs.n_samples = args.n_samples_eval
-    vs.chunk_size = args.chunk_size_eval
-    print(f"n_samples_eval={args.n_samples_eval}")
-    print(f"chunk_size={vs.chunk_size}")
+        vs.n_samples = args.n_samples_eval
+        vs.chunk_size = args.chunk_size_eval
+        print(f"n_samples_eval={args.n_samples_eval}")
+        print(f"chunk_size={vs.chunk_size}")
 
-    print("\n### Time it")
-    for i in range(2):
-        with report_time("vs.sample()"):
-            vs.sample()
-            vs.samples.block_until_ready()
+        print("\n### Time it")
+        for i in range(2):
+            with report_time("vs.sample()"):
+                vs.sample()
+                vs.samples.block_until_ready()
 
-    print("\n### Auto-chunking")
-    while True:
-        try:
+        print("\n### Auto-chunking")
+        while True:
+            try:
+                energy = vs.expect(ham)
+                break
+            except RuntimeError as e:
+                gc.collect()
+                vs.chunk_size = vs.chunk_size // 2
+                print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+
+        with report_time("vs.expect(ham)"):
             energy = vs.expect(ham)
-            break
-        except RuntimeError as e:
-            gc.collect()
-            vs.chunk_size = vs.chunk_size // 2
-            print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+        print("\n")
 
-    with report_time("vs.expect(ham)"):
-        energy = vs.expect(ham)
-    print("\n")
+        print("Measured quantities")
+        obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
+        obs_vals.update({"Energy": energy})
+        for ob in obs_vals:
+            print(f"{ob}:", obs_vals[ob])
 
-    print("Measured quantities")
-    obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
-    obs_vals.update({"Energy": energy})
-    for ob in obs_vals:
-        print(f"{ob}:", obs_vals[ob])
-
-    args_dict = vars(args)
-    args_dict.update({"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename})
-    nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
-    print("Finished writing to hdf5 file")
+        args_dict = vars(args)
+        args_dict.update(
+            {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename}
+        )
+        nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
+        print("Finished writing to hdf5 file")
 else:
     print("\n\n## Before the optimization")
 

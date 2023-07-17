@@ -128,7 +128,7 @@ def get_data_for_all_beta_eval(invT_list, ma_name_short, N, ham_name, ma_name, s
             task_name = f"BETA{multiplier:.1f}"
 
         filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
-        full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
+        full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".h5")
         if full_filename_matched is not None:
             print(filename_matched)
             data, attrs = read_data_from_hdf5(filename_matched)

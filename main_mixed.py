@@ -169,83 +169,89 @@ if ma_load_from:
 if args.evaluate_mode:
     print("\n\n## Evaluation mode:")
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
-    if total_continued_niters > 0:
-        filename = f"{filename}_Continued{total_continued_niters}"
-    print(f"Continued for {total_continued_niters} iterations. \n")
-    print(f"The filename is {filename}")
+    if total_continued_niters < 0:
+        print("File do not exist. Quiting evaluation mode.")
+    else:
+        if total_continued_niters > 0:
+            filename = f"{filename}_Continued{total_continued_niters}"
 
-    vs.n_samples_diag = args.n_samples_diag_eval
-    vs.chunk_size = args.chunk_size_eval
-    vs.chunk_size_entropy = args.chunk_size_entropy_eval
-    print(f"n_samples_diag: {vs.n_samples_diag}\nchunk_size: {vs.chunk_size}\nchunk_size_entropy: {vs.chunk_size_entropy}")
+        print(f"Continued for {total_continued_niters} iterations. \n")
+        print(f"The filename is {filename}")
 
-    for i in range(2):
-        with report_time("vs.sample_diag()"):
-            vs.diagonal.sample()
-            vs.diagonal.samples.block_until_ready()
+        vs.n_samples_diag = args.n_samples_diag_eval
+        vs.chunk_size = args.chunk_size_eval
+        vs.chunk_size_entropy = args.chunk_size_entropy_eval
+        print(f"n_samples_diag: {vs.n_samples_diag}\nchunk_size: {vs.chunk_size}\nchunk_size_entropy: {vs.chunk_size_entropy}")
 
-    print("\n### Auto-chunking")
-    while True:
-        try:
-            with report_time("vs.expect(ham)"):
-                energy = vs.expect(ham)
-            break
-        except RuntimeError as e:
-            gc.collect()
-            vs.chunk_size = vs.chunk_size // 2
-            print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+        for i in range(2):
+            with report_time("vs.sample_diag()"):
+                vs.diagonal.sample()
+                vs.diagonal.samples.block_until_ready()
 
-    while True:
-        try:
-            with report_time("vs.entropy()"):
-                entropy, purity = vs.entropy()
-            break
-        except RuntimeError as e:
-            gc.collect()
-            vs.chunk_size_entropy = vs.chunk_size_entropy // 2
-            print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
+        print("\n### Auto-chunking")
+        while True:
+            try:
+                with report_time("vs.expect(ham)"):
+                    energy = vs.expect(ham)
+                break
+            except RuntimeError as e:
+                gc.collect()
+                vs.chunk_size = vs.chunk_size // 2
+                print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
 
-    print("\n")
+        while True:
+            try:
+                with report_time("vs.entropy()"):
+                    entropy, purity = vs.entropy()
+                break
+            except RuntimeError as e:
+                gc.collect()
+                vs.chunk_size_entropy = vs.chunk_size_entropy // 2
+                print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
 
-    print("Measured quantities")
-    obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
+        print("\n")
 
-    obs_vals.update({"Energy": energy})
-    obs_vals.update({"Entropy": entropy, "Purity": purity})
-    if args.beta_mode:
-        free_energy_mean = args.multiplier * energy.mean - entropy.mean
-        free_energy_error_of_mean = np.sqrt((args.multiplier * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2)
-        free_energy_stats = nk.stats.Stats(
-            free_energy_mean,
-            free_energy_error_of_mean,
-            energy.variance,
-            energy.tau_corr,
-            energy.R_hat,
+        print("Measured quantities")
+        obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
+
+        obs_vals.update({"Energy": energy})
+        obs_vals.update({"Entropy": entropy, "Purity": purity})
+        if args.beta_mode:
+            free_energy_mean = args.multiplier * energy.mean - entropy.mean
+            free_energy_error_of_mean = np.sqrt((args.multiplier * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2)
+            free_energy_stats = nk.stats.Stats(
+                free_energy_mean,
+                free_energy_error_of_mean,
+                energy.variance,
+                energy.tau_corr,
+                energy.R_hat,
+            )
+            print(f"FreeEnergy (Beta): {free_energy_stats}")
+            obs_vals.update({"FreeEnergy": free_energy_stats})
+        elif args.lamda_mode:
+            free_energy_mean = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
+            free_energy_error_of_mean = np.sqrt(
+                (args.multiplier**2 * (args.E - energy.error_of_mean) * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2
+            )
+            free_energy_stats = nk.stats.Stats(
+                free_energy_mean,
+                free_energy_error_of_mean,
+                energy.variance,
+                energy.tau_corr,
+                energy.R_hat,
+            )
+            print(f"FreeEnergy (Lamda): {free_energy}")
+            obs_vals.update({"FreeEnergy": free_energy_stats})
+
+        for ob in obs_vals:
+            print(f"{ob}:", obs_vals[ob])
+
+        args_dict = vars(args)
+        args_dict.update(
+            {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename}
         )
-        print(f"FreeEnergy (Beta): {free_energy_stats}")
-        obs_vals.update({"FreeEnergy": free_energy_stats})
-    elif args.lamda_mode:
-        free_energy_mean = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
-        free_energy_error_of_mean = np.sqrt(
-            (args.multiplier**2 * (args.E - energy.error_of_mean) * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2
-        )
-        free_energy_stats = nk.stats.Stats(
-            free_energy_mean,
-            free_energy_error_of_mean,
-            energy.variance,
-            energy.tau_corr,
-            energy.R_hat,
-        )
-        print(f"FreeEnergy (Lamda): {free_energy}")
-        obs_vals.update({"FreeEnergy": free_energy_stats})
-
-    for ob in obs_vals:
-        print(f"{ob}:", obs_vals[ob])
-
-    args_dict = vars(args)
-    args_dict.update({"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename})
-    nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
-    print("Finished writing to hdf5 file")
+        nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
+        print("Finished writing to hdf5 file")
 else:
     print("\n\n## Before the optimization")
 

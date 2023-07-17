@@ -17,4 +17,4 @@ def load_latest_variational_state(variational_state, base_filename, dir_name="Da
         return total_continued_niters, variational_state
     else:
         print("File does not exist")
-        return 0, variational_state
+        return -1, variational_state
