@@ -269,15 +269,16 @@ else:
             with report_time("vs.entropy()"):
                 entropy, purity = vs.entropy()
 
-    print("\n### Auto chunking")
-    while True:
-        try:
-            with report_time("vs.expect_and_grad_operator(ham)"):
-                _, grad_ham = vs.expect_and_grad_operator(ham)
-        except RuntimeError as e:
-            gc.collect()
-            vs.chunk_size_grad = vs.chunk_size_grad // 2
-            print(f"Chunk size(Energy_grad) too large, decrease to {vs.chunk_size_grad}")
+    if args.chunk_size_grad:
+        print("\n### Auto chunking")
+        while True:
+            try:
+                with report_time("vs.expect_and_grad_operator(ham)"):
+                    _, grad_ham = vs.expect_and_grad_operator(ham)
+            except RuntimeError as e:
+                gc.collect()
+                vs.chunk_size_grad = vs.chunk_size_grad // 2
+                print(f"Chunk size(Energy_grad) too large, decrease to {vs.chunk_size_grad}")
 
     for i in range(2):
         with report_time("vs.expect_and_grad_operator(ham)"):

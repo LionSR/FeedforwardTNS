@@ -164,14 +164,15 @@ if args.evaluate_mode:
                 vs.samples.block_until_ready()
 
         print("\n### Auto-chunking")
-        while True:
-            try:
-                energy = vs.expect(ham)
-                break
-            except RuntimeError as e:
-                gc.collect()
-                vs.chunk_size = vs.chunk_size // 2
-                print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+        if args.chunk_size:
+            while True:
+                try:
+                    energy = vs.expect(ham)
+                    break
+                except RuntimeError as e:
+                    gc.collect()
+                    vs.chunk_size = vs.chunk_size // 2
+                    print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
 
         with report_time("vs.expect(ham)"):
             energy = vs.expect(ham)
