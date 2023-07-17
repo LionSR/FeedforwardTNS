@@ -136,11 +136,19 @@ function set_optimizer_args() {
 
 function set_variation_state_pure_args() {
     # Add general arguments
-    MACHINE=${$MACHINE:-"cpu"}
-    if ["$MACHINE" = "cpu"]; then
-        GENERAL_ARGS="--dtype=float64 --cpu"
+
+    GENERAL_ARGS="--dtype=float64"
+    
+    MACHINE=${MACHINE:-"cpu"}
+    if [ "$MACHINE" = "cpu" ]; then
+        GENERAL_ARGS="${GENERAL_ARGS} --cpu"
     else
-        GENERAL_ARGS="--dtype=float64 --no-cpu"
+        GENERAL_ARGS="${GENERAL_ARGS} --no-cpu"
+    fi
+
+    LOGMODE=${LOGMODE:-"False"}
+    if [ "$LOGMODE" = "True" ]; then
+        GENERAL_ARGS="${GENERAL_ARGS} --log_mode"
     fi
 
     # Add filename argument
@@ -169,11 +177,19 @@ function set_variation_state_pure_args() {
 
 function set_variation_state_mixed_args() {
     # Add general arguments
-    MACHINE=${$MACHINE:-"cpu"}
-    if ["$MACHINE" = "cpu"]; then
-        GENERAL_ARGS="--dtype=float64 --cpu"
+
+    GENERAL_ARGS="--dtype=float64"
+    
+    MACHINE=${MACHINE:-"cpu"}
+    if [ "$MACHINE" = "cpu" ]; then
+        GENERAL_ARGS="${GENERAL_ARGS} --cpu"
     else
-        GENERAL_ARGS="--dtype=float64 --no-cpu"
+        GENERAL_ARGS="${GENERAL_ARGS} --no-cpu"
+    fi
+
+    LOGMODE=${LOGMODE:-"False"}
+    if [ "$LOGMODE" = "True" ]; then
+        GENERAL_ARGS="${GENERAL_ARGS} --log_mode"
     fi
     
     if [ "$MONITOR_FREEENERGY" = "True" ]; then
