@@ -361,18 +361,23 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
             ax = axs[row, col]
             ax.plot(data_ref["energy"] / N_exact, y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
 
+    if isinstance(data_vqs["Energy"]["Mean"], dict):
+        data_vqs_energy = data_vqs["Energy"]["Mean"]["real"] / N
+    else:
+        data_vqs_energy = data_vqs["Energy"]["Mean"] / N
+
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(data_vqs["Energy"]["Mean"] / N, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+            ax.errorbar(data_vqs_energy, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
 
-        ax.set_xlim([np.min(data_vqs["Energy"]["Mean"]) / N - 0.1, 0])
+        ax.set_xlim([np.min(data_vqs_energy) - 0.1, 0])
         ax.set_ylabel(y_labels[(row, col)])
         ax.set_xlabel(x_labels[row])
         ax.legend(loc="best")
 
     if Egs_exact is not None:
-        axs[0, 0].axhline(y=Egs_exact / N, xmin=np.min(data_vqs["Energy"]["Mean"]) / N - 1, xmax=0, linewidth=2, color="black", label=f"GS($N$={N})")
+        axs[0, 0].axhline(y=Egs_exact / N, xmin=np.min(data_vqs_energy) - 1, xmax=0, linewidth=2, color="black", label=f"GS($N$={N})")
 
     if has_free_energy:
         try:
@@ -386,8 +391,8 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
     if has_entropy:
         axs[1, 1].axhline(
             y=np.log(2),
-            xmin=np.min(data_vqs["Energy"]["Mean"] / N) - 1,
-            xmax=np.max(data_vqs["Energy"]["Mean"] / N) + 2,
+            xmin=np.min(data_vqs_energy) - 1,
+            xmax=np.max(data_vqs_energy) + 2,
             linewidth=1.5,
             color="brown",
             label=f"$\ln(2)$",

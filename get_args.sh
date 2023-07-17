@@ -63,6 +63,12 @@ function set_sampler_pure_args() {
     SAMPLER_COMMON_ARGS="--nchains=${NCHAINS} --nsamples=${NSAMPLES}"
     SAMPLER="${SA_NAME}nc${NCHAINS}ns${NSAMPLES}"
     SAMPLER_ARGS="${SA_ARGS} ${SAMPLER_COMMON_ARGS}"
+    
+    DECREASELR=${DECREASELR:-False}
+    if [ "$DECREASELR" = "True" ]; then
+        SAMPLER_ARGS="${SAMPLER_ARGS} --decrease_lr"
+    fi
+
     echo "$SAMPLER_ARGS"
 }
 
@@ -100,6 +106,12 @@ function set_sampler_mixed_args() {
     SAMPLER_COMMON_ARGS="--nchains=${NCHAINS} --nchains_diag=${NCHAINS_DIAG} --nsamples=${NSAMPLES} --nsamples_diag=${NSAMPLES_DIAG}"
     SAMPLER="${SA_NAME}nc${NCHAINS}ncd${NCHAINS_DIAG}ns${NSAMPLES}nsd${NSAMPLES_DIAG}"
     SAMPLER_ARGS="${SA_ARGS} ${SAMPLER_COMMON_ARGS}"
+    
+    DECREASELR=${DECREASELR:-False}
+    if [ "$DECREASELR" = "True" ]; then
+        SAMPLER_ARGS="${SAMPLER_ARGS} --decrease_lr"
+    fi
+    
     echo "$SAMPLER_ARGS"
 }
 
