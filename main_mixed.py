@@ -283,14 +283,13 @@ else:
             try:
                 with report_time("vs.expect_and_grad_operator(ham)"):
                     _, grad_ham = vs.expect_and_grad_operator(ham)
+                break
             except RuntimeError as e:
                 gc.collect()
                 vs.chunk_size_grad = vs.chunk_size_grad // 2
                 print(f"Chunk size(Energy_grad) too large, decrease to {vs.chunk_size_grad}")
 
     for i in range(2):
-        with report_time("vs.expect_and_grad_operator(ham)"):
-            _, grad_ham = vs.expect_and_grad_operator(ham)
         with report_time("vs.entropy_grad()"):
             grad_entropy = vs.entropy_grad()
         if args.beta_mode:
