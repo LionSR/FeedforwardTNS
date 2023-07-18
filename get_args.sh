@@ -137,6 +137,9 @@ function set_optimizer_args() {
         if (( $(echo "$DIAGSHIFT_CONTINUE > 0" | bc -l) )); then
             CONTINUE_ARGS="${CONTINUE_ARGS} --diag_shift_continue=${DIAGSHIFT_CONTINUE}"
         fi
+        if [ "$INCR_SAMPLES" = "True" ]; then
+            CONTINUE_ARGS="${CONTINUE_ARGS} --increase_samples"
+        fi
     fi
 
     if [ "$PRECONDITIONER" = "True" ]; then

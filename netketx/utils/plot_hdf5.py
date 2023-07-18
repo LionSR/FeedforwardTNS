@@ -124,6 +124,13 @@ def plot_entropy_vs_energy_for_all_models(
             y, y_color = (data_ref["entropy"] / N_exact, cm.Oranges)
             ax.plot(data_ref["energy"] / N_exact, y, color=y_color(0.8), linestyle="-", label=f"{label_ref}")
 
+    beta_min = np.min(data_vqs_list[0]["beta"])
+    beta_max = np.max(data_vqs_list[0]["beta"])
+
+    if has_entropy:
+        ax.axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$")
+        ax.set_ylim([0, np.log(2) + 0.1])
+
     for i, data_vqs in enumerate(data_vqs_list):
         if data_vqs is None or len(data_vqs["Energy"]) == 0:
             continue
@@ -151,13 +158,9 @@ def plot_entropy_vs_energy_for_all_models(
 
         ax.set_xlim([np.min(data_vqs["Energy"]) / N - 0.02, 0])
 
-    if has_entropy:
-        ax.axhline(y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$")
-        ax.set_ylim([0, np.log(2) + 0.1])
-
-    ax.legend(loc="best")
     ax.set_ylabel(y_label)
     ax.set_xlabel(x_label)
+    ax.legend(loc="best")
 
     fig.tight_layout()
     if filename:
@@ -211,10 +214,16 @@ def plot_free_energy_and_entropy_vs_beta(
                 ax = axs[row, col]
                 ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
 
-    vqs_specs = [
-        (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
-        (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
-    ]
+    try:
+        vqs_specs = [
+            (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
+            (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
+        ]
+    except:
+        vqs_specs = [
+            (0, 0, data_vqs["FreeEnergy"] / N, None, cm.Greys),
+            (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
+        ]
 
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
@@ -226,9 +235,9 @@ def plot_free_energy_and_entropy_vs_beta(
         ax.legend(loc="best")
 
     if has_free_energy:
-        min_free_energy = np.min(data_vqs["FreeEnergy"])
-        max_free_energy = np.max(data_vqs["FreeEnergy"])
-        axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
+        free_energy_min = np.min(data_vqs["FreeEnergy"])
+        free_energy_max = np.max(data_vqs["FreeEnergy"])
+        axs[0, 0].set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
 
     if has_entropy:
         axs[0, 1].axhline(
@@ -281,7 +290,17 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
                 ax = axs[row, col]
                 ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
 
+    beta_min = np.min(data_vqs_list[0]["beta"])
     beta_max = np.max(data_vqs_list[0]["beta"])
+
+    N = data_vqs_list[0]["N"]
+    free_energy_min = np.min(data_vqs_list[0]["FreeEnergy"])
+    free_energy_max = np.max(data_vqs_list[0]["FreeEnergy"])
+    axs[0, 0].set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
+
+    if has_entropy:
+        axs[0, 1].axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$")
+        axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 
     for i, data_vqs in enumerate(data_vqs_list):
         if data_vqs is None or len(data_vqs["beta"]) == 0:
@@ -289,11 +308,18 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
 
         N = data_vqs["N"]
         vqs_name = label_vqs_list[i]
+        print(data_vqs.keys())
 
-        data_specs = [
-            (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
-            (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
-        ]
+        try:
+            data_specs = [
+                (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
+                (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
+            ]
+        except:
+            data_specs = [
+                (0, 0, data_vqs["FreeEnergy"] / N, None, cm.Greys),
+                (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
+            ]
 
         for row, col, y, yerr, y_color in data_specs:
             ax = axs[row, col]
@@ -309,16 +335,6 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
             ax.set_xlabel(x_label)
             ax.set_ylabel(y_labels[(row, col)])
             ax.legend(loc="best")
-
-    min_free_energy = np.min(data_vqs["FreeEnergy"])
-    max_free_energy = np.max(data_vqs["FreeEnergy"])
-    axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
-
-    if has_entropy:
-        axs[0, 1].axhline(
-            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
-        )
-        axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 
     fig.tight_layout()
     if filename:

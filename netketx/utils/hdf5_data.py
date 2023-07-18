@@ -23,7 +23,7 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
     for key in keys_with_mean_sigma:
         mean_data = data_vqs[key]["Mean"]
         if isinstance(mean_data, dict):
-            data[key] = mean_data["real"] if "real" in mean_data else mean_data
+            data[key] = mean_data["real"] if "real" in mean_data else np.real(mean_data)
         else:
             data[key] = mean_data
         data[f"{key}_err"] = data_vqs[key]["Sigma"]
@@ -33,7 +33,7 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
 
     # Replace the keys with 'value' entries with their values
     for key in keys_with_value:
-        data[key] = data_vqs[key]["value"]
+        data[key] = np.real(data_vqs[key]["value"])
 
     # Remove 'acceptance' and 'acceptance_diag' from the data dictionary
     keys_to_remove = ["acceptance", "acceptance_diag"]
