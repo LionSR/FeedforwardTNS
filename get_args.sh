@@ -1,6 +1,7 @@
 function set_problem_args() {
     J=${J:-1.0}
     h=${h:-1.0}
+    totsz=${totsz:-1}
 
     if [ "$BC" = "pbc" ]; then
         BC_ARGS="--pbc"
@@ -22,17 +23,21 @@ function set_problem_args() {
             ;;
         "Heis1D")
             PROBLEM="Heis1D${BC}J${J}"
-            PROBLEM_ARGS="--problem=Heis1D --J=${J} ${BC_ARGS} --signrule --totalsz=0"
+            PROBLEM_ARGS="--problem=Heis1D --J=${J} ${BC_ARGS} --signrule"
             ;;
         "Heis2D")
             PROBLEM="Heis2D${BC}J${J}"
-            PROBLEM_ARGS="--problem=Heis2D --J=${J} ${BC_ARGS} --signrule --totalsz=0"
+            PROBLEM_ARGS="--problem=Heis2D --J=${J} ${BC_ARGS} --signrule"
             ;;
         "XY2D")
             PROBLEM="XY2D${BC}J${J}"
-            PROBLEM_ARGS="--problem=XY2D --J=${J} ${BC_ARGS} --totalsz=0"
+            PROBLEM_ARGS="--problem=XY2D --J=${J} ${BC_ARGS}"
             ;;
     esac
+    if [ "$totsz" -eq 0 ]; then
+        PROBLEM_ARGS="${PROBLEM_ARGS} --totalsz=${totsz}"
+    fi
+
     PROBLEM_ARGS="--n=${N} ${PROBLEM_ARGS}"
     echo "$PROBLEM_ARGS"
 }
