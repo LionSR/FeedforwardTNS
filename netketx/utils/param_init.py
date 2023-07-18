@@ -123,6 +123,7 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
     param_dtype = args.dtype
     N = args.N
     d = 2
+    std = 1e-3
 
     if args.model == "MPS":
         D_old = args.bond_dim_mps_load_from
@@ -131,7 +132,9 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
         if args.pbc:
             iden_tensors_old, iden_tensors_new = create_iden_tensors_pure(D_old, D_new, (N, d), param_dtype)
 
-            tensors = np.zeros((N, d, D_new, D_new))
+            # tensors = np.zeros((N, d, D_new, D_new))
+            tensors = np.random.normal(scale=std, size=(N, d, D_new, D_new))
+
             tensors[:, :, :D_old, :D_old] = old_pars["tensors"] + iden_tensors_old
             new_pars["tensors"] = tensors - iden_tensors_new
         else:
@@ -139,8 +142,13 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
             iden_boundary_tensor_new = jnp.ones((d, D_new), dtype=param_dtype)
             iden_middle_tensors_old, iden_middle_tensors_new = create_iden_tensors_pure(D_old, D_new, (N - 2, d), param_dtype)
 
-            left_tensors, right_tensors = np.zeros((d, D_new)), np.zeros((d, D_new))
-            middle_tensors = np.zeros((N - 2, d, D_new, D_new))
+            # left_tensors = np.zeros((d, D_new))
+            # right_tensors = np.zeros((d, D_new))
+            # middle_tensors = np.zeros((N - 2, d, D_new, D_new))
+
+            left_tensors = np.random.normal(scale=std, size=(d, D_new))
+            right_tensors = np.random.normal(scale=std, size=(d, D_new))
+            middle_tensors = np.random.normal(scale=std, size=(N - 2, d, D_new, D_new))
 
             left_tensors[:, :D_old] = old_pars["left_tensors"] + iden_boundary_tensor_old
             right_tensors[:, :D_old] = old_pars["right_tensors"] + iden_boundary_tensor_old
@@ -161,7 +169,9 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
             if args.pbc:
                 iden_tensors_old, iden_tensors_new = create_iden_tensors_pure(D_old, D_new, (N, d), param_dtype)
 
-                tensors = np.zeros((N, d, D_new, D_new))
+                # tensors = np.zeros((N, d, D_new, D_new))
+                tensors = np.random.normal(scale=std, size=(N, d, D_new, D_new))
+
                 tensors[:, :, :D_old, :D_old] = old_pars["tensors"] + iden_tensors_old
                 new_pars_idx["tensors"] = tensors - iden_tensors_new
             else:
@@ -169,9 +179,12 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
                 iden_boundary_tensor_new = jnp.ones((d, D_new), dtype=param_dtype)
                 iden_middle_tensors_old, iden_middle_tensors_new = create_iden_tensors_pure(D_old, D_new, (N - 2, d), param_dtype)
 
-                left_tensors = np.zeros((d, D_new))
-                right_tensors = np.zeros((d, D_new))
-                middle_tensors = np.zeros((N - 2, d, D_new, D_new))
+                # left_tensors = np.zeros((d, D_new))
+                # right_tensors = np.zeros((d, D_new))
+                # middle_tensors = np.zeros((N - 2, d, D_new, D_new))
+                left_tensors = np.random.normal(scale=std, size=(d, D_new))
+                right_tensors = np.random.normal(scale=std, size=(d, D_new))
+                middle_tensors = np.random.normal(scale=std, size=(N - 2, d, D_new, D_new))
 
                 left_tensors[:, :D_old] = old_pars_idx["left_tensors"] + iden_boundary_tensor_old
                 right_tensors[:, :D_old] = old_pars_idx["right_tensors"] + iden_boundary_tensor_old
@@ -193,7 +206,9 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
             if args.pbc:
                 iden_tensors_old, iden_tensors_new = create_iden_tensors_pure(D_old, D_new, (L, L, d), param_dtype)
 
-                tensors = np.zeros((L, L, d, D_new, D_new))
+                # tensors = np.zeros((L, L, d, D_new, D_new))
+                tensors = np.random.normal(scale=std, size=(L, L, d, D_new, D_new))
+
                 tensors[:, :, :, :D_old, :D_old] = old_pars_key["tensors"] + iden_tensors_old
                 new_pars_key["tensors"] = tensors - iden_tensors_new
             else:
@@ -201,8 +216,12 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
                 iden_boundary_tensor_new = jnp.ones((L, d, D_new), dtype=param_dtype)
                 iden_middle_tensors_old, iden_middle_tensors_new = create_iden_tensors_pure(D_old, D_new, (L, L - 2, d), param_dtype)
 
-                left_tensors, right_tensors = np.zeros((L, d, D_new)), np.zeros((L, d, D_new))
-                middle_tensors = np.zeros((L, L - 2, d, D_new, D_new))
+                # left_tensors = np.zeros((L, d, D_new))
+                # right_tensors = np.zeros((L, d, D_new))
+                # middle_tensors = np.zeros((L, L - 2, d, D_new, D_new))
+                left_tensors = np.random.normal(scale=std, size=(L, d, D_new))
+                right_tensors = np.random.normal(scale=std, size=(L, d, D_new))
+                middle_tensors = np.random.normal(scale=std, size=(L, L - 2, d, D_new, D_new))
 
                 left_tensors[:, :, :D_old] = old_pars_key["left_tensors"] + iden_boundary_tensor_old
                 right_tensors[:, :, :D_old] = old_pars_key["right_tensors"] + iden_boundary_tensor_old
@@ -224,6 +243,7 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
     d = 2
     N = args.N
     Χ = args.kraus_dim
+    std = 1e-3
 
     if args.model == "MPDO":
         D_old = args.bond_dim_mpdo_load_from
@@ -232,7 +252,9 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
         if args.pbc:
             iden_tensors_old, iden_tensors_new = create_iden_tensors_mixed(D_old, D_new, Χ, (N, d), param_dtype)
 
-            tensors = np.zeros((N, d, D_new, D_new, Χ))
+            # tensors = np.zeros((N, d, D_new, D_new, Χ))
+            tensors = np.random.normal(scale=std, size=(N, d, D_new, D_new, Χ))
+
             tensors[:, :, :D_old, :D_old, :] = old_pars["tensors"] + iden_tensors_old
 
             new_pars["tensors"] = tensors - iden_tensors_new
@@ -241,8 +263,11 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
             iden_boundary_tensor_new = jnp.ones((d, D_new, Χ), dtype=param_dtype)
             iden_middle_tensors_old, iden_middle_tensors_new = create_iden_tensors_mixed(D_old, D_new, Χ, (N - 2, d), param_dtype)
 
-            left_tensors, right_tensors = np.zeros((d, D_new, Χ)), np.zeros((d, D_new, Χ))
-            middle_tensors = np.zeros((N - 2, d, D_new, D_new, Χ))
+            # left_tensors, right_tensors = np.zeros((d, D_new, Χ)), np.zeros((d, D_new, Χ))
+            # middle_tensors = np.zeros((N - 2, d, D_new, D_new, Χ))
+            left_tensors = np.random.normal(scale=std, size=(d, D_new, Χ))
+            right_tensors = np.random.normal(scale=std, size=(d, D_new, Χ))
+            middle_tensors = np.random.normal(scale=std, size=(N - 2, d, D_new, D_new, Χ))
 
             left_tensors[:, :D_old, :] = old_pars["left_tensors"] + iden_boundary_tensor_old
             right_tensors[:, :D_old, :] = old_pars["right_tensors"] + iden_boundary_tensor_old
@@ -263,7 +288,9 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
             if args.pbc:
                 iden_tensors_old, iden_tensors_new = create_iden_tensors_mixed(D_old, D_new, Χ, (N, d), param_dtype)
 
-                tensors = np.zeros((N, d, D_new, D_new, Χ))
+                # tensors = np.zeros((N, d, D_new, D_new, Χ))
+                tensors = np.random.normal(scale=std, size=(N, d, D_new, D_new, Χ))
+
                 tensors[:, :, :D_old, :D_old, :] = old_pars_idx["tensors"] + iden_tensors_old
                 new_pars_idx["tensors"] = tensors - iden_tensors_new
             else:
@@ -271,8 +298,12 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
                 iden_boundary_tensor_new = jnp.ones((d, D_new, Χ), dtype=param_dtype)
                 iden_middle_tensors_old, iden_middle_tensors_new = create_iden_tensors_mixed(D_old, D_new, Χ, (N - 2, d), param_dtype)
 
-                left_tensors, right_tensors = np.zeros((d, D_new, Χ)), np.zeros((d, D_new, Χ))
-                middle_tensors = np.zeros((N - 2, d, D_new, D_new, Χ))
+                # left_tensors = np.zeros((d, D_new, Χ))
+                # right_tensors = np.zeros((d, D_new, Χ))
+                # middle_tensors = np.zeros((N - 2, d, D_new, D_new, Χ))
+                left_tensors = np.random.normal(scale=std, size=(d, D_new, Χ))
+                right_tensors = np.random.normal(scale=std, size=(d, D_new, Χ))
+                middle_tensors = np.random.normal(scale=std, size=(N - 2, d, D_new, D_new, Χ))
 
                 left_tensors[:, :D_old, :] = old_pars_idx["left_tensors"] + iden_boundary_tensor_old
                 right_tensors[:, :D_old, :] = old_pars_idx["right_tensors"] + iden_boundary_tensor_old
@@ -295,7 +326,9 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
             if args.pbc:
                 iden_tensors_old, iden_tensors_new = create_iden_tensors_mixed(D_old, D_new, Χ, (L, L, d), param_dtype)
 
-                tensors = np.zeros((L, L, d, D_new, D_new, Χ))
+                # tensors = np.zeros((L, L, d, D_new, D_new, Χ))
+                tensors = np.random.normal(scale=std, size=(L, L, d, D_new, D_new, Χ))
+
                 tensors[:, :, :, :D_old, :D_old, :] = old_pars_key["tensors"] + iden_tensors_old
                 new_pars_key["tensors"] = tensors - iden_tensors_new
             else:
@@ -303,8 +336,12 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
                 iden_boundary_tensor_new = jnp.ones((L, d, D_new, Χ), dtype=param_dtype)
                 iden_middle_tensors_old, iden_middle_tensors_new = create_iden_tensors_mixed(D_old, D_new, Χ, (L, L - 2, d), param_dtype)
 
-                left_tensors, right_tensors = np.zeros((L, d, D_new, Χ)), np.zeros((L, d, D_new, Χ))
-                middle_tensors = np.zeros((L, L - 2, d, D_new, D_new, Χ))
+                # left_tensors = np.zeros((L, d, D_new, Χ))
+                # right_tensors = np.zeros((L, d, D_new, Χ))
+                # middle_tensors = np.zeros((L, L - 2, d, D_new, D_new, Χ))
+                left_tensors = np.random.normal(scale=std, size=(L, d, D_new, Χ))
+                right_tensors = np.random.normal(scale=std, size=(L, d, D_new, Χ))
+                middle_tensors = np.random.normal(scale=std, size=(L, L - 2, d, D_new, D_new, Χ))
 
                 left_tensors[:, :, :D_old, :] = old_pars_key["left_tensors"] + iden_boundary_tensor_old
                 right_tensors[:, :, :D_old, :] = old_pars_key["right_tensors"] + iden_boundary_tensor_old
