@@ -308,7 +308,7 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
 
         N = data_vqs["N"]
         vqs_name = label_vqs_list[i]
-        print(data_vqs.keys())
+        # print(data_vqs.keys())
 
         try:
             data_specs = [
