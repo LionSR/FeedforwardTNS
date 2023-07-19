@@ -43,8 +43,8 @@ args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
 
 # args.n_discard_per_chain = 50 if args.cpu else 5
 # args.n_discard_per_chain_diag = 50 if args.cpu else 5
-args.n_discard_per_chain = args.n_samples // args.n_chains
-args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag
+args.n_discard_per_chain = args.n_samples // args.n_chains - 1
+args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag - 1
 
 args.dtype = nkx.utils.get_dtype(args.dtype)
 
@@ -171,6 +171,16 @@ if ma_load_from:
     ### here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_mixed(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
+    
+    if args.decrease_lr:
+        args.lr = args.lr * 0.3
+        args.diag_shift = args.diag_shift * 0.3
+        print(f"Decrease learning rate to {args.lr}, diag_shift decreased to {args.diag_shift}")
+        
+        op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
+        print(f"New Optimizer name: {op_name}")
+        print(f"New Optimizer: {op}")
+        print(f"New Preconditioner: {preconditioner}")
 
 
 if args.evaluate_mode:
@@ -184,8 +194,10 @@ if args.evaluate_mode:
 
         print(f"Continued for {total_continued_niters} iterations. \n")
         print(f"The filename is {filename}")
-
+        
         vs.n_samples_diag = args.n_samples_diag_eval
+        vs.n_discard_per_chain_diag = args.n_samples_diag_eval // args.n_chains_diag
+        
         vs.chunk_size = args.chunk_size_eval
         vs.chunk_size_entropy = args.chunk_size_entropy_eval
         print(f"n_samples_diag: {vs.n_samples_diag}\nchunk_size: {vs.chunk_size}\nchunk_size_entropy: {vs.chunk_size_entropy}")
