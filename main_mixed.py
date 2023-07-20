@@ -111,6 +111,8 @@ vs = MCMixedState(model=ma, **vs_params)
 print("Offdiagonal Variational State:\n", vs)
 print("Diagonal Variational State:\n", vs.diagonal)
 
+flag_gs = True
+
 # filename
 filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
 print(f"\n\n## The filename is {filename}")
@@ -125,6 +127,8 @@ if task_name_previous != task_name:
     filename_previous = get_filename(ham_name, task_name_previous, ma_name, sa_name, op_name)
     total_continued_niters, vs = load_latest_variational_state(vs, filename_previous, "Data")
     print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_previous}")
+    if total_continued_niters < 0:
+        flag_gs = False
 
 # try to load from a previous run with the same beta
 if args.niters_continue > 0:
@@ -133,6 +137,10 @@ if args.niters_continue > 0:
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.niters_continue} iterations.\n The filename is {filename}")
 
     args.niters = args.niters_continue
+
+    if total_continued_niters < 0:
+        flag_gs = False
+
     if args.decrease_lr:
         args.lr = args.lr * 0.3
         args.diag_shift = args.diag_shift * 0.3
@@ -171,6 +179,9 @@ if ma_load_from:
     ### here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_mixed(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
+
+    if total_continued_niters < 0:
+        flag_gs = False
 
     if args.decrease_lr:
         args.lr = args.lr * 0.3
@@ -273,7 +284,7 @@ if args.evaluate_mode:
         )
         nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
         print("Finished writing to hdf5 file")
-else:
+elif flag_gs:
     print("\n\n## Before the optimization")
 
     print("\n### Time it")
