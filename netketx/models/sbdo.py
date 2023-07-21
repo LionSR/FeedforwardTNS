@@ -261,7 +261,7 @@ class DiagSBDO(nn.Module):
             return tensor[index]
 
         def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
+            return vmap(select_tensor)(all_tensors, indices)
 
         selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_r)
         selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_c)
@@ -270,9 +270,9 @@ class DiagSBDO(nn.Module):
             return jnp.einsum("mik,mlk->mil", up_tensor, jnp.conj(down_tensor))
 
         def contract_all_tensors(all_tensors_r, all_tensors_c):
-            return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
+            return vmap(contract_tensors)(all_tensors_r, all_tensors_c)
 
-        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
+        contracted_tensors = vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
 
         edges = jnp.repeat(
             jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],
@@ -287,7 +287,7 @@ class DiagSBDO(nn.Module):
             edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
             return jnp.sum(edge)
 
-        ρ = jax.vmap(jax.vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
+        ρ = vmap(vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
         if self.log_mode:
             log_ρ = jnp.sum(jnp.log(ρ.astype(self.param_dtype_cplx)), axis=0)
             return log_ρ

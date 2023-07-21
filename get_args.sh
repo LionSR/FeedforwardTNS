@@ -293,23 +293,24 @@ function set_mode_mixed_args() {
 function set_model_pure_args() {
     MODEL=${MODEL:-"RBM"}
     
-    # Add load from smaller model argument
-    DLOAD=${DLOAD:-0}
-
     case "$MODEL" in
         "RBM")
+            ALPHALOAD=${ALPHALOAD:-0}
             MODEL_SUFFIX="a${ALPHA}"
-            MODEL_ARGS="RBM --alpha_rbm=${ALPHA} --vb --hb"
+            MODEL_ARGS="RBM --vb --hb --alpha_rbm=${ALPHA} --alpha_rbm_load_from=${ALPHALOAD}"
             ;;
         "MPS")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="bd${D}"
-            MODEL_ARGS="MPS --bond_dim_mps=${D}"
+            MODEL_ARGS="MPS --bond_dim_mps=${D} --bond_dim_mps_load_from=${DLOAD}"
             ;;
         "LiftedSBS")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="bd${D}"
             MODEL_ARGS="LiftedSBS --bond_dim_liftedsbs=${D} --bond_dim_liftedsbs_load_from=${DLOAD}"
             ;;
         "SnakeSBS")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="s${NUM_STRS}bd${D}"
             MODEL_ARGS="SnakeSBS --bond_dim_snakesbs=${D} --num_strings_snakesbs=${NUM_STRS} --bond_dim_snakesbs_load_from=${DLOAD}"
             ;;
@@ -321,21 +322,25 @@ function set_model_mixed_args() {
     MODEL=${MODEL:-"MPDO"}
 
     # Add load from smaller model argument
-    DLOAD=${DLOAD:-0}
     case "$MODEL" in
         "NDM")
+            ALPHALOAD=${ALPHALOAD:-0}
+            BETALOAD=${BETALOAD:-0}
             MODEL_SUFFIX="a${ALPHA}b${BETA}"
-            MODEL_ARGS="NDM --alpha_ndm=${ALPHA} --beta_ndm=${BETA} --vb --hb --ab"
+            MODEL_ARGS="NDM --vb --hb --ab --alpha_ndm=${ALPHA} --beta_ndm=${BETA} --alpha_ndm_load_from=${ALPHALOAD} --beta_ndm_load_from=${BETALOAD}"
             ;;
         "MPDO")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="bd${D}kd2"
             MODEL_ARGS="--kraus_dim=2 MPDO --bond_dim_mpdo=${D} --bond_dim_mpdo_load_from=${DLOAD}"
             ;;
         "LiftedSBDO")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="bd${D}kd2"
             MODEL_ARGS="--kraus_dim=2 LiftedSBDO --bond_dim_liftedsbdo=${D} --bond_dim_liftedsbdo_load_from=${DLOAD}"
             ;;
         "SnakeSBDO")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="s${NUM_STRS}bd${D}kd2"
             MODEL_ARGS="--kraus_dim=2 SnakeSBDO --bond_dim_snakesbdo=${D} --num_strings_snakesbdo=${NUM_STRS} --bond_dim_snakesbdo_load_from=${DLOAD}"
             ;;
