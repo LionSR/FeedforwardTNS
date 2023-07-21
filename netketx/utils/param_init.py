@@ -130,7 +130,7 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
         n_hidden_new = new_pars["Dense"]["kernel"].shape[1]
 
         kernel = np.zeros(new_pars["Dense"]["kernel"].shape, dtype=param_dtype)
-        kernel += np.random.normal(scale=std*0.1, size=kernel.shape)
+        kernel += np.random.normal(scale=std, size=kernel.shape)
         kernel[:, :n_hidden_old] = old_pars["Dense"]["kernel"]
         new_pars["Dense"]["kernel"] = kernel
         
@@ -275,8 +275,8 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
         # Mixed_ASymm_kernel = np.zeros(new_pars["Mixed"]["ASymm"]["kernel"].shape, dtype=param_dtype)
         # Mixed_Symm_kernel = np.zeros(new_pars["Mixed"]["Symm"]["kernel"].shape, dtype=param_dtype)
 
-        Mixed_ASymm_kernel = np.random.normal(scale=std*0.1, size=new_pars["Mixed"]["ASymm"]["kernel"].shape)
-        Mixed_Symm_kernel = np.random.normal(scale=std*0.1, size=new_pars["Mixed"]["Symm"]["kernel"].shape)
+        Mixed_ASymm_kernel = np.random.normal(scale=std, size=new_pars["Mixed"]["ASymm"]["kernel"].shape)
+        Mixed_Symm_kernel = np.random.normal(scale=std, size=new_pars["Mixed"]["Symm"]["kernel"].shape)
     
         Mixed_ASymm_kernel[:, :n_hidden_beta_old] = old_pars["Mixed"]["ASymm"]["kernel"]
         Mixed_Symm_kernel[:, :n_hidden_beta_old] = old_pars["Mixed"]["Symm"]["kernel"]
@@ -287,8 +287,8 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
         # PureASymm_Dense_kernel = np.zeros(new_pars["PureASymm"]["Dense"]["kernel"].shape, dtype=param_dtype)
         # PureSymm_Dense_kernel = np.zeros(new_pars["PureSymm"]["Dense"]["kernel"].shape, dtype=param_dtype)
 
-        PureASymm_Dense_kernel = np.random.normal(scale=std*0.1, size=new_pars["PureASymm"]["Dense"]["kernel"].shape)
-        PureSymm_Dense_kernel = np.random.normal(scale=std*0.1, size=new_pars["PureSymm"]["Dense"]["kernel"].shape)
+        PureASymm_Dense_kernel = np.random.normal(scale=std, size=new_pars["PureASymm"]["Dense"]["kernel"].shape)
+        PureSymm_Dense_kernel = np.random.normal(scale=std, size=new_pars["PureSymm"]["Dense"]["kernel"].shape)
         
         PureASymm_Dense_kernel[:, :n_hidden_alpha_old] = old_pars["PureASymm"]["Dense"]["kernel"]
         PureSymm_Dense_kernel[:, :n_hidden_alpha_old] = old_pars["PureSymm"]["Dense"]["kernel"]
@@ -297,15 +297,15 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
 
         if args.use_ancilla_bias:
             # Mixed_bias = np.zeros(new_pars["Mixed"]["bias"].shape, dtype=param_dtype)
-            Mixed_bias = np.random.normal(scale=std*0.1, size=new_pars["Mixed"]["bias"].shape)
+            Mixed_bias = np.random.normal(scale=std, size=new_pars["Mixed"]["bias"].shape)
             Mixed_bias[:n_hidden_beta_old] = old_pars["Mixed"]["bias"]
             new_pars["Mixed"]["bias"] = Mixed_bias
 
         if args.use_hidden_bias:
             # PureASymm_Dense_bias = np.zeros(new_pars["PureASymm"]["Dense"]["bias"].shape, dtype=param_dtype)
             # PureSymm_Dense_bias = np.zeros(new_pars["PureSymm"]["Dense"]["bias"].shape, dtype=param_dtype)
-            PureASymm_Dense_bias = np.random.normal(scale=std*0.1, size=new_pars["PureASymm"]["Dense"]["bias"].shape)
-            PureSymm_Dense_bias = np.random.normal(scale=std*0.1, size=new_pars["PureSymm"]["Dense"]["bias"].shape)
+            PureASymm_Dense_bias = np.random.normal(scale=std, size=new_pars["PureASymm"]["Dense"]["bias"].shape)
+            PureSymm_Dense_bias = np.random.normal(scale=std, size=new_pars["PureSymm"]["Dense"]["bias"].shape)
 
             PureASymm_Dense_bias[:n_hidden_alpha_old] = old_pars["PureASymm"]["Dense"]["bias"]
             PureSymm_Dense_bias[:n_hidden_alpha_old] = old_pars["PureSymm"]["Dense"]["bias"]
