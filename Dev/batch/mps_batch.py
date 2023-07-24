@@ -81,7 +81,7 @@ class MPSPeriodic(nn.Module):
             return ψ
 
     def trace_mps(self, qn, all_tensors):
-        edge = jnp.repeat(jnp.eye(D)[jnp.newaxis, :, :], (qn.shape[0]), axis=0)
+        edge = jnp.repeat(jnp.eye(self._D)[jnp.newaxis, :, :], (qn.shape[0]), axis=0)
         qn = qn.swapaxes(0, 1)
 
         def scan_func(edge, pair):
@@ -90,7 +90,7 @@ class MPSPeriodic(nn.Module):
             edge = jnp.einsum("bij,bjk->bik", edge, tensor_take)
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, edge, (tensors, qn), unroll=self.unroll)
+        edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn), unroll=self.unroll)
         psi = jnp.trace(edge, axis1=1, axis2=2)
         return psi
 
@@ -149,18 +149,24 @@ class MPSOpen(nn.Module):
     def trace_mps(self, qn):
         left_edge = jnp.take(self.left_tensors, qn[:, 0], axis=0)
         right_edge = jnp.take(self.right_tensors, qn[:, -1], axis=0)
-
+        
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn = pair
             tensor_take = jnp.take(tensor, qn, axis=0)
             edge = jnp.einsum("bi,bij->bj", edge, tensor_take)
             return edge, None
 
-
         qn_middle = qn[:, 1:-1].swapaxes(0, 1)
-        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_middle))
-
+        
+        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_middle), unroll=self.unroll)
         psi = jnp.einsum("bi,bi->b", right_edge, edge)
+        
+        # L = self._L
+        # edge_from_left, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors[0:L//2-1], qn_middle[0:L//2-1]), unroll=self.unroll)
+        # edge_from_right, _ = jax.lax.scan(scan_func, right_edge, (self.middle_tensors[L//2-1:L-2], qn_middle[L//2-1:L-2]), unroll=self.unroll, reverse=True)         
+        # psi = jnp.einsum("bi,bi->b", edge_from_left, edge_from_right)
+        
         return psi
 
 

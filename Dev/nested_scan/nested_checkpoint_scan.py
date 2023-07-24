@@ -26,6 +26,7 @@ def nested_checkpoint_scan(
     # scan_fn: ScanFn = jax.lax.scan,
     scan_fn=jax.lax.scan,
     checkpoint_fn: Callable[[Func], Func] = jax.checkpoint,
+    reverse: bool = False,
 ) -> Tuple[Carry, Output]:
     """A version of lax.scan that supports recursive gradient checkpointing.
 
@@ -63,17 +64,17 @@ def nested_checkpoint_scan(
         return x.reshape(new_shape)
 
     sub_xs = jax.tree_map(nested_reshape, xs)
-    return _inner_nested_scan(f, init, sub_xs, nested_lengths, scan_fn, checkpoint_fn)
+    return _inner_nested_scan(f, init, sub_xs, nested_lengths, scan_fn, checkpoint_fn, reverse=reverse)
 
 
-def _inner_nested_scan(f, init, xs, lengths, scan_fn, checkpoint_fn):
+def _inner_nested_scan(f, init, xs, lengths, scan_fn, checkpoint_fn, reverse=False):
     """Recursively applied scan function."""
     if len(lengths) == 1:
         return scan_fn(f, init, xs, lengths[0])
 
     @checkpoint_fn
     def sub_scans(carry, xs):
-        return _inner_nested_scan(f, carry, xs, lengths[1:], scan_fn, checkpoint_fn)
+        return _inner_nested_scan(f, carry, xs, lengths[1:], scan_fn, checkpoint_fn, reverse=reverse)
 
     carry, out = scan_fn(sub_scans, init, xs, lengths[0])
     stacked_out = jax.tree_map(jnp.concatenate, out)
