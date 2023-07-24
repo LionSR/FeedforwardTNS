@@ -62,10 +62,32 @@ class MPDOOpen(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
+        
         # ρ = jax.vmap(self.trace_mpdo)(qn_x)
         
         qn_r, qn_c = jnp.split(qn_x, 2, axis=-1)
+
+        def select_tensors(qn, tensors):
+            return tensors[qn, :]
         
+        selected_left_tensors_r = jax.vmap(select_tensors, in_axes=(0, None))(qn_r[:, 0], self.left_tensors)
+        selected_left_tensors_c = jax.vmap(select_tensors, in_axes=(0, None))(qn_c[:, 0], self.left_tensors)
+        selected_right_tensors_r = jax.vmap(select_tensors, in_axes=(0, None))(qn_r[:, -1], self.right_tensors)
+        selected_right_tensors_c = jax.vmap(select_tensors, in_axes=(0, None))(qn_c[:, -1], self.right_tensors)
+
+        left_edge = jnp.einsum("ijk,ilk->jl", selected_left_tensors_r, selected_left_tensors_c)
+        right_edge = jnp.einsum("ijk,ilk->jl", selected_right_tensors_r, selected_right_tensors_c)
+
+        @jax.checkpoint
+        def scan_func(edge, pair):
+            tensor, qn_r, qn_c = pair
+            
+            tensor_r = jax.vmap(select_tensors, in_axes=(0, None))(qn_r[:, 0], tensor)
+            tensor_c = jnp.conj(jax.vmap(select_tensors, in_axes=(0, None))(qn_c[:, 0], tensor))
+
+            triangle_tensor = jnp.einsum("nijk,nilk->njlk", tensor_r, edge)
+            edge = jnp.einsum("njlk,njlk->nj", triangle_tensor, tensor_c)
+            return edge, None
         return ρ
 
     def trace_mpdo(self, qn):

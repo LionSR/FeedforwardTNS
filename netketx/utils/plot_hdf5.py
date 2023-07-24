@@ -603,9 +603,10 @@ def plot_obs_vs_beta_for_all_models(data_ref, data_vqs_list, label_ref, label_vq
                     data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
                 )
 
-            ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
-            ax.set_ylabel(y_labels[(row, col)])
-            ax.set_xlabel(x_labels[row])
+            if i == 0:
+                ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
+                ax.set_ylabel(y_labels[(row, col)])
+                ax.set_xlabel(x_labels[row])
             ax.legend(loc="best")
 
     fig.tight_layout()
