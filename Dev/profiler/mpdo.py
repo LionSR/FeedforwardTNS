@@ -18,7 +18,6 @@ from functools import partial
 
 
 class MPDOOpen(nn.Module):
-    # class MPDOOpen(eqx.Module):
     r"""
     A Matrix Product Density Operator (MPDO) with open boundary conditions for a quantum mixed state of discrete
     degrees of freedom, wrapped as a Jax machine.
@@ -50,26 +49,12 @@ class MPDOOpen(nn.Module):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
-
-        # iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        
         
         self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
         self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, D, Χ)
-
-        # define diagonal tensors with correct unit cell shape
-        # iden_tensors = jnp.repeat(
-        #     jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :],
-        #     (L - 2) * d * Χ,
-        #     axis=0,
-        # )
-        # iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
-        # self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
         
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
@@ -81,31 +66,25 @@ class MPDOOpen(nn.Module):
 
     def trace_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
+        
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
-
-        # @jax.checkpoint
-        # def scan_func(edge, pair):
-        #     tensor, qn_r, qn_c = pair
-        #     triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
-        #     edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
-        #     return edge, None
         
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             tensor_r = tensor[qn_r, :]
             tensor_c = jnp.conj(tensor[qn_c, :])
+            
             triangle_tensor = jnp.einsum("ijk,il->jkl", tensor_r, edge)
             edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, tensor_c)
-            
-            # edge = jnp.einsum("ijk,il,lmk->jm", tensor_r, edge, tensor_c, optimize='optimal')
-            
+
             return edge, None
-
-        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
         
-        # edge, _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), nested_lengths=[2, 2, 2, 2, 2, 2, 2])
+        L = self._L
+        
+        edge_from_left, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors[0:L//2-2], qn_r[1:L//2-1], qn_c[1:L//2-1]), unroll=self.unroll)
+        edge_from_right, _ = jax.lax.scan(scan_func, right_edge, (self.middle_tensors[L//2-1:L-2], qn_r[L//2:L-1], qn_c[L//2:L-1]), unroll=self.unroll, reverse=True)
 
-        ρ = jnp.einsum("ij,ij->", edge, right_edge)
+        ρ = jnp.einsum("ij,ij->", edge_from_left, edge_from_right)
         return ρ
