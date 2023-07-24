@@ -98,10 +98,10 @@ class MPDOOpen(nn.Module):
             tensor_c_take = jnp.conj(jnp.take(tensor, qn_c, axis=0))
 
             triangle_tensor = jnp.einsum("bijk,bil->bjkl", tensor_r_take, edge)
-            edge = jnp.einsum("bjkl,bmlk->bjm", triangle_tensor, tensor_c_take)
+            edge = jnp.einsum("bjkl,blmk->bjm", triangle_tensor, tensor_c_take)
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
+        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1, :], qn_c[1:-1, :]), unroll=self.unroll)
         rho = jnp.einsum("bij, bij->b", edge, right_edge)
         return rho
 
