@@ -351,9 +351,9 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
             new_pars["right_tensors"] = right_tensors - iden_boundary_tensor_new
             new_pars["middle_tensors"] = middle_tensors - iden_middle_tensors_new
     elif args.model == "SnakeSBDO":
-        num_strs = args.num_strings_snakesbs
-        D_old = args.bond_dim_snakesbs_load_from
-        D_new = args.bond_dim_snakesbs
+        num_strs = args.num_strings_snakesbdo
+        D_old = args.bond_dim_snakesbdo_load_from
+        D_new = args.bond_dim_snakesbdo
 
         for idx_str in range(num_strs):
             old_pars_idx = old_pars[f"mpdo_list_{idx_str}"]

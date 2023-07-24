@@ -5,6 +5,9 @@ import jax.numpy as jnp
 from netket.operator.spin import sigmax, sigmay, sigmaz
 import optax
 
+from functools import partial
+import jax.scipy as jsp
+
 
 def get_ham(args):
     N = args.N
@@ -224,7 +227,11 @@ def get_optimizer(args):
         # if noisy:
         #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
-        preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
+
+        solver=partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
+        preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift, solver=solver)
+        
+        # preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:
         print("Using Adam optimizer")
@@ -436,7 +443,7 @@ def get_model_mixed(hi, args):
                 pbc=args.pbc,
                 **common_args,
             )
-            ma_name_load_from = f"{args.model}s{args.num_strings}bd{args.bond_dim_snakesbdo_load_from}kd{args.kraus_dim}"
+            ma_name_load_from = f"{args.model}s{args.num_strings_snakesbdo}bd{args.bond_dim_snakesbdo_load_from}kd{args.kraus_dim}"
     elif args.model == "DiagSBDO":
         ma = nkx.models.DiagSBDO(
             hilbert=hi,
