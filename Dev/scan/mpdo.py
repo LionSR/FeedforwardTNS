@@ -78,7 +78,7 @@ class MPDOOpen(nn.Module):
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
 
-        @jax.checkpoint
+        # @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
