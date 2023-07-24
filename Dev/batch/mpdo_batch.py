@@ -196,7 +196,7 @@ class MPDOPeriodic(nn.Module):
             tensor_take_r = jnp.take(tensor, qn_r, axis=0)
             tensor_take_c = jnp.conj(jnp.take(tensor, qn_c, axis=0))
             tensor_contracted = jnp.einsum("bijk,blmk->biljm",tensor_take_r, tensor_take_c)
-            matrix = tensor_contracted.reshape(-1, D**2, D**2)
+            matrix = tensor_contracted.reshape(-1, self._D**2, self._D**2)
             edge = jnp.einsum("bij,bjk->bik", edge, matrix)
             return edge, None
 
