@@ -14,8 +14,6 @@ from typing import Optional
 
 from functools import partial
 
-# from nested_checkpoint_scan import nested_checkpoint_scan
-
 
 class MPDOOpen(nn.Module):
     r"""

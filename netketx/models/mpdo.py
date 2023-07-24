@@ -107,8 +107,8 @@ class MPDOPeriodic(nn.Module):
 
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c), unroll=self.unroll)
-        ρ = jnp.trace(edge)
-        return ρ
+        rho = jnp.trace(edge)
+        return rho
 
 
 class MPDOOpen(nn.Module):
@@ -192,8 +192,8 @@ class MPDOOpen(nn.Module):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
 
-        ρ = jnp.einsum("ij,ij->", edge, right_edge)
-        return ρ
+        rho = jnp.einsum("ij,ij->", edge, right_edge)
+        return rho
 
 
 class MPDODiag(nn.Module):
@@ -254,5 +254,5 @@ class MPDODiag(nn.Module):
 
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll)
-        ρ = jnp.sum(edge)
-        return ρ
+        rho = jnp.sum(edge)
+        return rho
