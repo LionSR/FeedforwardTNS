@@ -91,13 +91,13 @@ class MPDOOpen(nn.Module):
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
-            tensor_r_take = jnp.take(tensor, qn_r, axis=0)
-            tensor_c_take = jnp.conj(jnp.take(tensor, qn_c, axis=0))
+            tensors_selected_r = jnp.take(tensor, qn_r, axis=0)
+            tensors_selected_c = jnp.conj(jnp.take(tensor, qn_c, axis=0))
 
-            edge = jnp.einsum("bkij,bil,bklm->bjm", tensor_r_take, edge, tensor_c_take)
+            edge = jnp.einsum("bkij,bil,bklm->bjm", tensors_selected_r, edge, tensors_selected_c)
 
-            # triangle_tensor = jnp.einsum("bkij,bil->bkjl", tensor_r_take, edge)
-            # edge = jnp.einsum("bkjl,bklm->bjm", triangle_tensor, tensor_c_take)
+            # triangle_tensor = jnp.einsum("bkij,bil->bkjl", tensors_selected_r, edge)
+            # edge = jnp.einsum("bkjl,bklm->bjm", triangle_tensor, tensors_selected_c)
 
             return edge, None
 

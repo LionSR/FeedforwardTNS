@@ -23,23 +23,18 @@ class MPSPeriodicCell(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
-    
+
     def setup(self):
         D = self.bond_dim
         d = self.local_size
         self._D = D
         self._d = d
         self.tensors = self.param("tensors", self.kernel_init, (d, D, D), self.param_dtype)
-        
-    def __call__(self, carry, qn_x):
 
+    def __call__(self, carry, qn_x):
         tensors_selected = jnp.take(self.tensors, qn_x, axis=0)
         carry = jnp.einsum("bij,bjk->bik", carry, tensors_selected)
         return carry, None
-
-
-
-
 
 
 class MPSPeriodic(nn.Module):
@@ -61,16 +56,18 @@ class MPSPeriodic(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
 
         ScanMPSPeriodic = nn.scan(
-            MPSPeriodicCell, 
+            MPSPeriodicCell,
             variable_axes={"params": 0},
-            split_rngs={"params": True}, 
+            split_rngs={"params": True},
             in_axes=1,
             out_axes=1,
         )
 
-        mps = ScanMPSPeriodic(self.bond_dim)
+        mps = ScanMPSPeriodic(
+            bond_dim=self.bond_dim, local_size=self.local_size, kernel_init=self.kernel_init, param_dtype=self.param_dtype, name="mps"
+        )
         carry = jnp.repeat(jnp.eye(self.bond_dim, dtype=self.param_dtype)[jnp.newaxis, :, :], qn_x.shape[0], axis=0)
-        
+
         carry, _ = mps(carry, qn_x)
         psi = jnp.trace(carry, axis1=1, axis2=2)
         return psi
@@ -85,16 +82,15 @@ class MPSOpenCell(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
-    
+
     def setup(self):
         D = self.bond_dim
         d = self.local_size
         self._D = D
         self._d = d
         self.tensors = self.param("tensors", self.kernel_init, (d, D, D), self.param_dtype)
-        
-    def __call__(self, carry, qn_x):
 
+    def __call__(self, carry, qn_x):
         tensors_selected = jnp.take(self.tensors, qn_x, axis=0)
         carry = jnp.einsum("bj,bjk->bk", carry, tensors_selected)
         return carry, None
@@ -123,12 +119,12 @@ class MPSOpen(nn.Module):
         self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)
 
         self.mps = nn.scan(
-            MPSOpenCell, 
+            MPSOpenCell,
             variable_axes={"params": 0},
-            split_rngs={"params": True}, 
+            split_rngs={"params": True},
             in_axes=1,
             out_axes=1,
-        )(bond_dim=self.bond_dim)
+        )(bond_dim=self.bond_dim, local_size=self.local_size, kernel_init=self.kernel_init, param_dtype=self.param_dtype, name="mps")
 
     def __call__(self, x):
         qn_x = self.hilbert.states_to_local_indices(x)
@@ -137,6 +133,6 @@ class MPSOpen(nn.Module):
         right_edge = jnp.take(self.right_tensors, qn_x[:, -1], axis=0)
 
         carry, _ = self.mps(left_edge, qn_x[:, 1:-1])
-        
+
         psi = jnp.einsum("bi,bi->b", carry, right_edge)
         return psi

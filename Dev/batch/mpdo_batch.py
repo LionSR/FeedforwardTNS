@@ -94,20 +94,20 @@ class MPDOOpen(nn.Module):
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
-            tensor_r_take = jnp.take(tensor, qn_r, axis=0)
-            tensor_c_take = jnp.conj(jnp.take(tensor, qn_c, axis=0))
+            tensors_selected_r = jnp.take(tensor, qn_r, axis=0)
+            tensors_selected_c = jnp.conj(jnp.take(tensor, qn_c, axis=0))
 
-            triangle_tensor = jnp.einsum("bijk,bil->bjkl", tensor_r_take, edge)
-            edge = jnp.einsum("bjkl,blmk->bjm", triangle_tensor, tensor_c_take)
+            triangle_tensor = jnp.einsum("bijk,bil->bjkl", tensors_selected_r, edge)
+            edge = jnp.einsum("bjkl,blmk->bjm", triangle_tensor, tensors_selected_c)
 
-            # edge = jnp.einsum("bijk,bil,blmk->bjm", tensor_r_take, edge, tensor_c_take)
+            # edge = jnp.einsum("bijk,bil,blmk->bjm", tensors_selected_r, edge, tensors_selected_c)
 
-            # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensor_r_take, edge)
-            # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensor_c_take)
+            # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensors_selected_r, edge)
+            # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensors_selected_c)
             # slower
 
-            # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensor_r_take, edge)
-            # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensor_c_take)
+            # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensors_selected_r, edge)
+            # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensors_selected_c)
             # slower
 
             return edge, None
