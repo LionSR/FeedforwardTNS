@@ -54,8 +54,7 @@ class MPDOOpen(nn.Module):
         # iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        
-        
+
         self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
         self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
 
@@ -70,7 +69,7 @@ class MPDOOpen(nn.Module):
         # )
         # iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
         # self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
-        
+
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
@@ -81,13 +80,19 @@ class MPDOOpen(nn.Module):
 
     def trace_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
-        
-        left_edge = jax.lax.dynamic_index_in_dim(self.left_tensors, jax.lax.index_in_dim(qn_r, 0, keepdims=False), keepdims=False) @ jnp.conj(jax.lax.dynamic_index_in_dim(self.left_tensors, jax.lax.index_in_dim(qn_c, 0, keepdims=False), keepdims=False)).T
-        right_edge = jax.lax.dynamic_index_in_dim(self.right_tensors, jax.lax.index_in_dim(qn_r, self._L-1, keepdims=False), keepdims=False) @ jnp.conj(jax.lax.dynamic_index_in_dim(self.right_tensors, jax.lax.index_in_dim(qn_c, self._L-1, keepdims=False), keepdims=False)).T
-        
+
+        left_edge = (
+            jax.lax.dynamic_index_in_dim(self.left_tensors, jax.lax.index_in_dim(qn_r, 0, keepdims=False), keepdims=False)
+            @ jnp.conj(jax.lax.dynamic_index_in_dim(self.left_tensors, jax.lax.index_in_dim(qn_c, 0, keepdims=False), keepdims=False)).T
+        )
+        right_edge = (
+            jax.lax.dynamic_index_in_dim(self.right_tensors, jax.lax.index_in_dim(qn_r, self._L - 1, keepdims=False), keepdims=False)
+            @ jnp.conj(jax.lax.dynamic_index_in_dim(self.right_tensors, jax.lax.index_in_dim(qn_c, self._L - 1, keepdims=False), keepdims=False)).T
+        )
+
         # left_edge = jax.lax.dynamic_index_in_dim(self.left_tensors, qn_r[0], keepdims=False) @ jnp.conj(jax.lax.dynamic_index_in_dim(self.left_tensors, qn_c[0], keepdims=False)).T
         # right_edge = jax.lax.dynamic_index_in_dim(self.right_tensors, qn_r[self._L-1], keepdims=False) @ jnp.conj(jax.lax.dynamic_index_in_dim(self.right_tensors, qn_c[self._L-1], keepdims=False)).T
-        
+
         # left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         # right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
 
@@ -97,7 +102,7 @@ class MPDOOpen(nn.Module):
         #     triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
         #     edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
         #     return edge, None
-        
+
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
@@ -105,18 +110,23 @@ class MPDOOpen(nn.Module):
             # tensor_c = jnp.conj(tensor[qn_c, :])
             tensor_r = jax.lax.dynamic_index_in_dim(tensor, qn_r, keepdims=False)
             tensor_c = jnp.conj(jax.lax.dynamic_index_in_dim(tensor, qn_c, keepdims=False))
-            
+
             triangle_tensor = jnp.einsum("ijk,il->jkl", tensor_r, edge)
             edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, tensor_c)
-            
+
             # edge = jnp.einsum("ijk,il,lmk->jm", tensor_r, edge, tensor_c, optimize='optimal')
-            
+
             return edge, None
-        
-        edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, jax.lax.slice_in_dim(qn_r, 1, self._L-1), jax.lax.slice_in_dim(qn_c, 1, self._L-1)), unroll=self.unroll)
-        
+
+        edge, _ = jax.lax.scan(
+            scan_func,
+            left_edge,
+            (self.middle_tensors, jax.lax.slice_in_dim(qn_r, 1, self._L - 1), jax.lax.slice_in_dim(qn_c, 1, self._L - 1)),
+            unroll=self.unroll,
+        )
+
         # edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
-        
+
         # edge, _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), nested_lengths=[2, 2, 2, 2, 2, 2, 2])
 
         ρ = jnp.einsum("ij,ij->", edge, right_edge)

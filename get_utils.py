@@ -228,9 +228,9 @@ def get_optimizer(args):
         #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
 
-        solver=partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
+        solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
         preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift, solver=solver)
-        
+
         # preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:

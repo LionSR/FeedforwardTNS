@@ -52,7 +52,7 @@ class MPDOOpen(nn.Module):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
-        
+
         self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
         self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
 
@@ -60,7 +60,6 @@ class MPDOOpen(nn.Module):
         unit_cell_shape = (L - 2, d, D, D, Χ)
 
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-        
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -76,13 +75,13 @@ class MPDOOpen(nn.Module):
 
     def trace_mpdo(self, qn):
         # qn_r, qn_c = jnp.split(qn, 2, axis=-1)
-        
+
         # qn_r = qn_r.swapaxes(0, 1)
         # qn_c = qn_c.swapaxes(0, 1)
-        
+
         qn = qn.swapaxes(0, 1)
         qn_r, qn_c = jnp.split(qn, 2, axis=0)
-        
+
         left_edge_r = jnp.take(self.left_tensors, qn_r[0, :], axis=0)
         left_edge_c = jnp.take(self.left_tensors, qn_c[0, :], axis=0)
 
@@ -100,9 +99,9 @@ class MPDOOpen(nn.Module):
 
             triangle_tensor = jnp.einsum("bijk,bil->bjkl", tensor_r_take, edge)
             edge = jnp.einsum("bjkl,blmk->bjm", triangle_tensor, tensor_c_take)
-            
+
             # edge = jnp.einsum("bijk,bil,blmk->bjm", tensor_r_take, edge, tensor_c_take)
-            
+
             # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensor_r_take, edge)
             # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensor_c_take)
             # slower
@@ -110,7 +109,7 @@ class MPDOOpen(nn.Module):
             # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensor_r_take, edge)
             # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensor_c_take)
             # slower
-            
+
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1, :], qn_c[1:-1, :]), unroll=self.unroll)
@@ -207,11 +206,11 @@ class MPDOPeriodic(nn.Module):
             tensor, qn_r, qn_c = pair
             tensor_take_r = jnp.take(tensor, qn_r, axis=0)
             tensor_take_c = jnp.conj(jnp.take(tensor, qn_c, axis=0))
-            tensor_contracted = jnp.einsum("bijk,blmk->biljm",tensor_take_r, tensor_take_c)
+            tensor_contracted = jnp.einsum("bijk,blmk->biljm", tensor_take_r, tensor_take_c)
             matrix = tensor_contracted.reshape(-1, self._D**2, self._D**2)
             edge = jnp.einsum("bij,bjk->bik", edge, matrix)
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll) 
+        edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll)
         rho = jnp.einsum("bij->b", edge)
         return rho

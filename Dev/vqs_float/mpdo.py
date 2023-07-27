@@ -166,7 +166,6 @@ class MPDOOpen(nn.Module):
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
 
-        
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             # triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
@@ -179,9 +178,6 @@ class MPDOOpen(nn.Module):
 
         ρ = jnp.einsum("ij,ij->", edge, right_edge, precision="float32")
         return ρ
-
-
-
 
 
 class MPDOOpen_loop(nn.Module):

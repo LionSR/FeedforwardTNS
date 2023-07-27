@@ -155,13 +155,13 @@ class MPDOOpen(nn.Module):
         iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
-    def __call__(self, x):        
+    def __call__(self, x):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
         ρ = jax.vmap(trace_mpdo, in_axes=(0, None, None, None))(qn_x, self.left_tensors, self.right_tensors, self.middle_tensors)
         return ρ
 
-    
+
 # @partial(jax.checkpoint, policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable)
 @partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable)
 def trace_mpdo(qn, left_tensors, right_tensors, middle_tensors):

@@ -53,7 +53,7 @@ class MPDOOpen(nn.Module):
         # iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        
+
         self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
         self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
 
@@ -69,7 +69,6 @@ class MPDOOpen(nn.Module):
         # iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
         # self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
-        
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -81,9 +80,9 @@ class MPDOOpen(nn.Module):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
-        
+
         L = self._L
-        
+
         # @jax.checkpoint
         # @partial(jax.checkpoint, policy=jax.checkpoint_policies.everything_saveable)
         @partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable)
@@ -95,22 +94,32 @@ class MPDOOpen(nn.Module):
 
         # edge_from_left, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors[0:L//2-1], qn_r[1:L//2], qn_c[1:L//2]), unroll=self.unroll)
         # edge_from_right, _ = jax.lax.scan(scan_func, right_edge, (self.middle_tensors[L//2-1:L-2], qn_r[L//2:L-1], qn_c[L//2:L-1]), unroll=self.unroll, reverse=True)
-        
 
-        edge_from_left,  _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors[0:L//2-1], qn_r[1:L//2], qn_c[1:L//2]), nested_lengths=[7,7], checkpoint_fn=partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable))
-        edge_from_right, _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors[L//2-1:L-2], qn_r[L//2:L-1], qn_c[L//2:L-1]), nested_lengths=[7,7], checkpoint_fn=partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable), reverse=True)
-        
+        edge_from_left, _ = nested_checkpoint_scan(
+            scan_func,
+            left_edge,
+            (self.middle_tensors[0 : L // 2 - 1], qn_r[1 : L // 2], qn_c[1 : L // 2]),
+            nested_lengths=[7, 7],
+            checkpoint_fn=partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable),
+        )
+        edge_from_right, _ = nested_checkpoint_scan(
+            scan_func,
+            left_edge,
+            (self.middle_tensors[L // 2 - 1 : L - 2], qn_r[L // 2 : L - 1], qn_c[L // 2 : L - 1]),
+            nested_lengths=[7, 7],
+            checkpoint_fn=partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable),
+            reverse=True,
+        )
+
         ρ = jnp.einsum("ij,ij->", edge_from_left, edge_from_right)
-        
+
         # edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
         # edge, _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), nested_lengths=[7,14], checkpoint_fn=partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable))
-        
+
         # ρ = jnp.einsum("ij,ij->", edge, right_edge)
         return ρ
 
-    
-    
-    
+
 class MPDOPeriodic(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) with periodic boundary conditions for a quantum mixed state of discrete
@@ -206,8 +215,14 @@ class MPDOPeriodic(nn.Module):
 
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         # edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c), unroll=self.unroll)
-        
-        edge, _ = nested_checkpoint_scan(scan_func, edge, (all_tensors, qn_r, qn_c), nested_lengths=[10,10], checkpoint_fn=partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable))
-        
+
+        edge, _ = nested_checkpoint_scan(
+            scan_func,
+            edge,
+            (all_tensors, qn_r, qn_c),
+            nested_lengths=[10, 10],
+            checkpoint_fn=partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable),
+        )
+
         ρ = jnp.trace(edge)
         return ρ

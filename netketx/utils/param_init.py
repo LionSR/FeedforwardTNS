@@ -133,7 +133,7 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
         kernel += np.random.normal(scale=std, size=kernel.shape)
         kernel[:, :n_hidden_old] = old_pars["Dense"]["kernel"]
         new_pars["Dense"]["kernel"] = kernel
-        
+
         if args.use_hidden_bias:
             hidden_bias = np.zeros(new_pars["Dense"]["bias"].shape, dtype=param_dtype)
             hidden_bias += np.random.normal(scale=std, size=hidden_bias.shape)
@@ -143,7 +143,7 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
             # visible_bias = np.zeros(new_pars["visible_bias"].shape, dtype=param_dtype)
             # visible_bias += np.random.normal(scale=std, size=visible_bias.shape)
             # visible_bias[:n_visible] = old_pars["visible_bias"]
-            # new_pars["visible_bias"] = visible_bias        
+            # new_pars["visible_bias"] = visible_bias
 
             new_pars["visible_bias"] = old_pars["visible_bias"]
     elif args.model == "MPS":
@@ -277,7 +277,7 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
 
         Mixed_ASymm_kernel = np.random.normal(scale=std, size=new_pars["Mixed"]["ASymm"]["kernel"].shape)
         Mixed_Symm_kernel = np.random.normal(scale=std, size=new_pars["Mixed"]["Symm"]["kernel"].shape)
-    
+
         Mixed_ASymm_kernel[:, :n_hidden_beta_old] = old_pars["Mixed"]["ASymm"]["kernel"]
         Mixed_Symm_kernel[:, :n_hidden_beta_old] = old_pars["Mixed"]["Symm"]["kernel"]
 
@@ -289,7 +289,7 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
 
         PureASymm_Dense_kernel = np.random.normal(scale=std, size=new_pars["PureASymm"]["Dense"]["kernel"].shape)
         PureSymm_Dense_kernel = np.random.normal(scale=std, size=new_pars["PureSymm"]["Dense"]["kernel"].shape)
-        
+
         PureASymm_Dense_kernel[:, :n_hidden_alpha_old] = old_pars["PureASymm"]["Dense"]["kernel"]
         PureSymm_Dense_kernel[:, :n_hidden_alpha_old] = old_pars["PureSymm"]["Dense"]["kernel"]
         new_pars["PureASymm"]["Dense"]["kernel"] = PureASymm_Dense_kernel
@@ -313,7 +313,7 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
             new_pars["PureASymm"]["Dense"]["bias"] = PureASymm_Dense_bias
             new_pars["PureSymm"]["Dense"]["bias"] = PureSymm_Dense_bias
 
-        if args.use_visible_bias:            
+        if args.use_visible_bias:
             PureASymm_visible_bias = old_pars["PureASymm"]["visible_bias"]
             PureSymm_visible_bias = old_pars["PureSymm"]["visible_bias"]
 
