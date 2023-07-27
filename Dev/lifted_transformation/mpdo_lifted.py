@@ -34,7 +34,8 @@ class MPDOPeriodicCell(nn.Module):
         self._d = d
         self._Χ = Χ
         self.tensors = self.param("tensors", self.kernel_init, (d, D, D, Χ), self.param_dtype)
-
+    
+    @nn.checkpoint
     def __call__(self, carry, qn_r, qn_c):
         tensors_selected_r = jnp.take(self.tensors, qn_r, axis=0)
         tensors_selected_c = jnp.conj(jnp.take(self.tensors, qn_c, axis=0))
@@ -104,7 +105,8 @@ class MPDOOpenCell(nn.Module):
         self._d = d
         self._Χ = Χ
         self.tensors = self.param("tensors", self.kernel_init, (d, D, D, Χ), self.param_dtype)
-
+    
+    @nn.checkpoint
     def __call__(self, carry, qn_r, qn_c):
         tensors_selected_r = jnp.take(self.tensors, qn_r, axis=0)
         tensors_selected_c = jnp.conj(jnp.take(self.tensors, qn_c, axis=0))
