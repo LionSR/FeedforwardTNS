@@ -89,9 +89,7 @@ class MPDOOpen(nn.Module):
         qn_r = qn_r.swapaxes(0, 1)
         qn_c = qn_c.swapaxes(0, 1)
                 
-        # @jax.checkpoint
-        # @partial(jax.checkpoint, policy=jax.checkpoint_policies.everything_saveable)
-        @partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable)
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             tensor_r_take = jnp.take(tensor, qn_r, axis=0)
@@ -99,6 +97,10 @@ class MPDOOpen(nn.Module):
 
             triangle_tensor = jnp.einsum("bijk,bil->bjkl", tensor_r_take, edge)
             edge = jnp.einsum("bjkl,blmk->bjm", triangle_tensor, tensor_c_take)
+
+            # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensor_r_take, edge)
+            # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensor_c_take)
+            
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1, :], qn_c[1:-1, :]), unroll=self.unroll)

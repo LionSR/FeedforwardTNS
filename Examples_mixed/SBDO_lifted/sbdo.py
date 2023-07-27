@@ -38,6 +38,10 @@ class MPDOOpen(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
+    local_size: int = 2
+    """Size of the local degrees of freedom"""
+    L: Optional[int] = None
+    """Number of sites in the MPS chain (which can be used to re-define the length)."""
     unroll: int = 1
     """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -49,6 +53,8 @@ class MPDOOpen(nn.Module):
 
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        if self.L is not None:
+            L = self.L
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
         
@@ -125,6 +131,8 @@ class Lifted2DSBDO(nn.Module):
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
         )
+        ma_class = nn.checkpoint(ma_class)
+        
         VmapSBDO_horizontal = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
         VmapSBDO_vertical = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
 
@@ -140,11 +148,16 @@ class Lifted2DSBDO(nn.Module):
 
         x_horizontal = jnp.concatenate((xr, xc), axis=2)
         x_vertical = jnp.concatenate((xr_transposed, xc_transposed), axis=2)
-        
-        ma = VmapSBDO_horizontal(name="sbdo_horizontal")
 
-        ρ_horizontal = ma(x_horizontal)
-        ρ_vertical = ma(x_vertical)
+        # ma_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")
+        # ma_vertical = VmapSBDO_vertical(name="sbdo_vertical")
+
+        # ρ_horizontal = ma_horizontal(x_horizontal)
+        # ρ_vertical = ma_vertical(x_vertical)
+
+        ρ_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")(x_horizontal)
+        ρ_vertical = VmapSBDO_vertical(name="sbdo_vertical")(x_vertical)
+        
         if self.log_mode:
             log_ρ = jnp.sum(ρ_horizontal, axis=0) + jnp.sum(ρ_vertical, axis=0)
             return log_ρ
