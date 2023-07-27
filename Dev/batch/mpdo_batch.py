@@ -75,23 +75,24 @@ class MPDOOpen(nn.Module):
         return ρ
 
     def trace_mpdo(self, qn):
-        qn_r, qn_c = jnp.split(qn, 2, axis=-1)
+        # qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         
-        left_edge_r = jnp.take(self.left_tensors, qn_r[:, 0], axis=0)
-        left_edge_c = jnp.take(self.left_tensors, qn_c[:, 0], axis=0)
+        # qn_r = qn_r.swapaxes(0, 1)
+        # qn_c = qn_c.swapaxes(0, 1)
+        
+        qn = qn.swapaxes(0, 1)
+        qn_r, qn_c = jnp.split(qn, 2, axis=0)
+        
+        left_edge_r = jnp.take(self.left_tensors, qn_r[0, :], axis=0)
+        left_edge_c = jnp.take(self.left_tensors, qn_c[0, :], axis=0)
 
-        right_edge_r = jnp.take(self.right_tensors, qn_r[:, -1], axis=0)
-        right_edge_c = jnp.take(self.right_tensors, qn_c[:, -1], axis=0)
+        right_edge_r = jnp.take(self.right_tensors, qn_r[-1, :], axis=0)
+        right_edge_c = jnp.take(self.right_tensors, qn_c[-1, :], axis=0)
 
         left_edge = jnp.einsum("bij,bkj->bik", left_edge_r, jnp.conj(left_edge_c))
         right_edge = jnp.einsum("bij,bkj->bik", right_edge_r, jnp.conj(right_edge_c))
 
-        qn_r = qn_r.swapaxes(0, 1)
-        qn_c = qn_c.swapaxes(0, 1)
-                
-        # @jax.checkpoint
-        # @partial(jax.checkpoint, policy=jax.checkpoint_policies.everything_saveable)
-        @partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable)
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             tensor_r_take = jnp.take(tensor, qn_r, axis=0)
@@ -99,6 +100,17 @@ class MPDOOpen(nn.Module):
 
             triangle_tensor = jnp.einsum("bijk,bil->bjkl", tensor_r_take, edge)
             edge = jnp.einsum("bjkl,blmk->bjm", triangle_tensor, tensor_c_take)
+            
+            # edge = jnp.einsum("bijk,bil,blmk->bjm", tensor_r_take, edge, tensor_c_take)
+            
+            # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensor_r_take, edge)
+            # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensor_c_take)
+            # slower
+
+            # triangle_tensor = jnp.einsum("bijk,bil->bjlk", tensor_r_take, edge)
+            # edge = jnp.einsum("bjlk,blmk->bjm", triangle_tensor, tensor_c_take)
+            # slower
+            
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1, :], qn_c[1:-1, :]), unroll=self.unroll)
