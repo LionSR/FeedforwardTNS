@@ -31,6 +31,7 @@ from . import (
     sampler,
     vqs,
     utils,
+    optimizer,
 )
 
 
