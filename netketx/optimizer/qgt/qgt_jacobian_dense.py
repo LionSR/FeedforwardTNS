@@ -146,9 +146,7 @@ def QGTJacobianDense(
     else:
         scale = None
 
-    pars_struct = jax.tree_map(
-        lambda x: jax.ShapeDtypeStruct(x.shape, x.dtype), vstate.parameters
-    )
+    pars_struct = jax.tree_map(lambda x: jax.ShapeDtypeStruct(x.shape, x.dtype), vstate.parameters)
 
     return QGTJacobianDenseT(
         O=jacobians,
@@ -205,9 +203,7 @@ class QGTJacobianDenseT(LinearOperator):
         if not hasattr(vec, "ndim") and not self._in_solve:
             check_valid_vector_type(self._params_structure, vec)
 
-        vec, reassemble = convert_tree_to_dense_format(
-            vec, self.mode, disable=self._in_solve
-        )
+        vec, reassemble = convert_tree_to_dense_format(vec, self.mode, disable=self._in_solve)
 
         if self.scale is not None:
             vec = vec * self.scale
@@ -265,10 +261,7 @@ class QGTJacobianDenseT(LinearOperator):
         return mpi.mpi_sum_jax(O.conj().T @ O)[0] + self.diag_shift * diag
 
     def __repr__(self):
-        return (
-            f"QGTJacobianDense(diag_shift={self.diag_shift}, "
-            f"scale={self.scale}, mode={self.mode})"
-        )
+        return f"QGTJacobianDense(diag_shift={self.diag_shift}, " f"scale={self.scale}, mode={self.mode})"
 
 
 #################################################

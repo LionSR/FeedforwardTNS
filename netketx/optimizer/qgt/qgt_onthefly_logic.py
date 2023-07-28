@@ -145,9 +145,7 @@ def _mat_vec_chunked_transposable(forward_fn, params, samples, v, diag_shift, pd
     def _mv_trans(extra_args, y):
         # the linear operator is hermitian
         params, samples, diag_shift, pdf = extra_args
-        return tree_conj(
-            _mat_vec_chunked(forward_fn, params, samples, tree_conj(y), diag_shift, pdf)
-        )
+        return tree_conj(_mat_vec_chunked(forward_fn, params, samples, tree_conj(y), diag_shift, pdf))
 
     return jax.custom_derivatives.linear_call(_mv, _mv_trans, extra_args, v)
 
@@ -184,7 +182,5 @@ def mat_vec_chunked_factory(forward_fn, params, model_state, samples, pdf=None):
     def fun(W, samples):
         return forward_fn({"params": W, **model_state}, samples)
 
-    return Partial(
-        partial(_mat_vec_chunked_transposable, fun), params, samples, pdf=pdf
-    )
+    return Partial(partial(_mat_vec_chunked_transposable, fun), params, samples, pdf=pdf)
     # return Partial(lambda f, *args: jax.jit(f)(*args), Partial(partial(_mat_vec_chunked, fun), params, samples))

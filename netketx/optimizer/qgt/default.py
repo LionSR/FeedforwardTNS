@@ -115,9 +115,7 @@ class QGTAuto:
         if self._last_vstate != variational_state:
             self._last_vstate = variational_state
 
-            self._last_matrix = default_qgt_matrix(
-                variational_state, solver=self._solver, **self._kwargs, **kwargs
-            )
+            self._last_matrix = default_qgt_matrix(variational_state, solver=self._solver, **self._kwargs, **kwargs)
 
         return self._last_matrix(variational_state, *args, **kwargs)
 

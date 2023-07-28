@@ -31,9 +31,7 @@ from . import jacobian_dense
 from . import jacobian_pytree
 
 
-@partial(
-    jax.jit, static_argnames=("apply_fun", "mode", "chunk_size", "center", "dense")
-)
+@partial(jax.jit, static_argnames=("apply_fun", "mode", "chunk_size", "center", "dense"))
 def jacobian(
     apply_fun: Callable,
     params: PyTree,
@@ -284,11 +282,7 @@ def jacobian(
         split_complex_params = False
         jacobian_fun = jac_type.jacobian_real_holo_fun
     else:
-        raise NotImplementedError(
-            'Differentiation mode should be one of "real", "complex", or "holomorphic", got {}'.format(
-                mode
-            )
-        )
+        raise NotImplementedError('Differentiation mode should be one of "real", "complex", or "holomorphic", got {}'.format(mode))
 
     # pre-apply the model state
     forward_fn = lambda W, σ: apply_fun({"params": W, **model_state}, σ)
@@ -303,22 +297,16 @@ def jacobian(
     # jacobians is a tree with leaf shapes:
     # - (n_samples, 2, ...) if mode complex, holding the real and imaginary jacobian
     # - (n_samples, ...) if mode real/holomorphic
-    jacobians = vmap_chunked(
-        jacobian_fun, in_axes=(None, None, 0), chunk_size=chunk_size
-    )(f, params, samples)
+    jacobians = vmap_chunked(jacobian_fun, in_axes=(None, None, 0), chunk_size=chunk_size)(f, params, samples)
 
     if pdf is None:
         sqrt_n_samp = math.sqrt(samples.shape[0] * mpi.n_nodes)  # maintain weak type
         if center:
-            jacobians = jax.tree_map(
-                lambda x: subtract_mean(x, axis=0) / sqrt_n_samp, jacobians
-            )
+            jacobians = jax.tree_map(lambda x: subtract_mean(x, axis=0) / sqrt_n_samp, jacobians)
 
     else:
         if center:
-            jacobians_avg = jax.tree_map(
-                partial(sum_mpi, axis=0), _multiply_by_pdf(jacobians, pdf)
-            )
+            jacobians_avg = jax.tree_map(partial(sum_mpi, axis=0), _multiply_by_pdf(jacobians, pdf))
             jacobians = jax.tree_map(lambda x, y: x - y, jacobians, jacobians_avg)
 
         jacobians = _multiply_by_pdf(jacobians, jnp.sqrt(pdf))

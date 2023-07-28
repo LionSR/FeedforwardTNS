@@ -128,9 +128,7 @@ def AdaGrad(
         """
     from optax import adagrad
 
-    return adagrad(
-        learning_rate, eps=epscut, initial_accumulator_value=initial_accumulator_value
-    )
+    return adagrad(learning_rate, eps=epscut, initial_accumulator_value=initial_accumulator_value)
 
 
 def Adam(learning_rate: float = 0.001, b1: float = 0.9, b2: float = 0.999, eps=1e-08):

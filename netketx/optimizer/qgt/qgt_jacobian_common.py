@@ -34,23 +34,15 @@ def sanitize_diag_shift(diag_shift, diag_scale, rescale_shift):
         diag_shift = 0.0
 
     if rescale_shift is False:
-        warn_deprecation(
-            "`rescale_shift` is deprecated, please do not specify `rescale_shift=False`."
-        )
+        warn_deprecation("`rescale_shift` is deprecated, please do not specify `rescale_shift=False`.")
         if diag_scale is not None:
-            raise ValueError(
-                "`rescale_shift` and `diag_scale` must not be specified together."
-            )
+            raise ValueError("`rescale_shift` and `diag_scale` must not be specified together.")
 
         return diag_shift, 0.0
     elif rescale_shift is True:
-        warn_deprecation(
-            f"`rescale_shift` is deprecated, use `diag_scale={diag_shift}, diag_shift=0` instead."
-        )
+        warn_deprecation(f"`rescale_shift` is deprecated, use `diag_scale={diag_shift}, diag_shift=0` instead.")
         if diag_scale is not None:
-            raise ValueError(
-                "`rescale_shift` and `diag_scale` must not be specified together."
-            )
+            raise ValueError("`rescale_shift` and `diag_scale` must not be specified together.")
 
         return 0.0, diag_shift
     elif rescale_shift is None:
@@ -86,11 +78,7 @@ def rescale(centered_oks, offset, *, ndims: int = 1):
     axis = tuple(range(ndims))
 
     scale = jax.tree_map(
-        lambda x: (
-            mpi.mpi_sum_jax(jnp.sum((x * x.conj()).real, axis=axis, keepdims=True))[0]
-            + offset
-        )
-        ** 0.5,
+        lambda x: (mpi.mpi_sum_jax(jnp.sum((x * x.conj()).real, axis=axis, keepdims=True))[0] + offset) ** 0.5,
         centered_oks,
     )
     centered_oks = jax.tree_map(jnp.divide, centered_oks, scale)

@@ -46,7 +46,7 @@ def jacobian_real_holo(forward_fn: Callable, params: PyTree, samples: Array) -> 
 
     y, vjp_fun = jax.vjp(lambda pars: _single_sample(forward_fn)(pars, samples), params)
     # (res,) = vjp_fun(np.array(1.0, dtype=jnp.result_type(y)))
-    (res,) = vjp_fun(1.0/y)
+    (res,) = vjp_fun(1.0 / y)
     return res
 
 
@@ -72,8 +72,8 @@ def _jacobian_cplx(
     y, vjp_fun = jax.vjp(lambda pars: _single_sample(forward_fn)(pars, samples), params)
     # (gr,) = vjp_fun(np.array(1.0, dtype=jnp.result_type(y)))
     # (gi,) = vjp_fun(np.array(-1.0j, dtype=jnp.result_type(y)))
-    (gr,) = vjp_fun(1.0/y)
-    (gi,) = vjp_fun(-1.0j/y)
+    (gr,) = vjp_fun(1.0 / y)
+    (gi,) = vjp_fun(-1.0j / y)
 
     return _build_fn(gr, gi)
 

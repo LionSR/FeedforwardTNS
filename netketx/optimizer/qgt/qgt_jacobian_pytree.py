@@ -227,16 +227,11 @@ class QGTJacobianPyTreeT(LinearOperator):
         return _to_dense(self)
 
     def __repr__(self):
-        return (
-            f"QGTJacobianPyTree(diag_shift={self.diag_shift}, "
-            f"scale={self.scale}, mode={self.mode})"
-        )
+        return f"QGTJacobianPyTree(diag_shift={self.diag_shift}, " f"scale={self.scale}, mode={self.mode})"
 
 
 @jax.jit
-def _matmul(
-    self: QGTJacobianPyTreeT, vec: Union[PyTree, Array]
-) -> Union[PyTree, Array]:
+def _matmul(self: QGTJacobianPyTreeT, vec: Union[PyTree, Array]) -> Union[PyTree, Array]:
     # Turn vector RHS into PyTree
     if hasattr(vec, "ndim"):
         _, unravel = nkjax.tree_ravel(self._params_structure)
@@ -272,10 +267,7 @@ def _matmul(
 
 
 @jax.jit
-def _solve(
-    self: QGTJacobianPyTreeT, solve_fun, y: PyTree, *, x0: Optional[PyTree] = None
-) -> PyTree:
-
+def _solve(self: QGTJacobianPyTreeT, solve_fun, y: PyTree, *, x0: Optional[PyTree] = None) -> PyTree:
     check_valid_vector_type(self._params_structure, y)
 
     # Real-imaginary split RHS in R→R and R→C modes

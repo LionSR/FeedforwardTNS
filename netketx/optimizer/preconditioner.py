@@ -33,9 +33,7 @@ LHSConstructorT = Callable[[VariationalState, Optional[Scalar]], LinearOperator]
 """Signature for the constructor of a LinerOperator"""
 
 
-def identity_preconditioner(
-    vstate: VariationalState, gradient: PyTree, step: Optional[Scalar] = 0
-) -> PyTree:
+def identity_preconditioner(vstate: VariationalState, gradient: PyTree, step: Optional[Scalar] = 0) -> PyTree:
     return gradient
 
 
@@ -82,10 +80,7 @@ class AbstractLinearPreconditioner:
         self.solver = solver
         self.solver_restart = solver_restart
 
-    def __call__(
-        self, vstate: VariationalState, gradient: PyTree, step: Optional[Scalar] = None
-    ) -> PyTree:
-
+    def __call__(self, vstate: VariationalState, gradient: PyTree, step: Optional[Scalar] = None) -> PyTree:
         self._lhs = self.lhs_constructor(vstate, step)
 
         x0 = self.x0 if self.solver_restart else None
@@ -101,12 +96,7 @@ class AbstractLinearPreconditioner:
         """
 
     def __repr__(self):
-        return (
-            f"{type(self).__name__}("
-            + f"\n\tsolver          = {self.solver}, "
-            + f"\n\tsolver_restart  = {self.solver_restart},"
-            + ")"
-        )
+        return f"{type(self).__name__}(" + f"\n\tsolver          = {self.solver}, " + f"\n\tsolver_restart  = {self.solver_restart}," + ")"
 
 
 # This exists for backward compatibility

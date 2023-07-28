@@ -138,19 +138,13 @@ class SR(AbstractLinearPreconditioner):
         diag_shift = self.diag_shift
         if callable(self.diag_shift):
             if step is None:
-                raise TypeError(
-                    "If you use a scheduled `diag_shift`, you must call "
-                    "the precoditioner with an extra argument `step`."
-                )
+                raise TypeError("If you use a scheduled `diag_shift`, you must call " "the precoditioner with an extra argument `step`.")
             diag_shift = diag_shift(step)
 
         diag_scale = self.diag_scale
         if callable(self.diag_scale):
             if step is None:
-                raise TypeError(
-                    "If you use a scheduled `diag_scale`, you must call "
-                    "the precoditioner with an extra argument `step`."
-                )
+                raise TypeError("If you use a scheduled `diag_scale`, you must call " "the precoditioner with an extra argument `step`.")
             diag_scale = diag_scale(step)
 
         return self.qgt_constructor(

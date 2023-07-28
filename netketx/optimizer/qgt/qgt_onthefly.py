@@ -37,9 +37,7 @@ from .qgt_onthefly_logic import mat_vec_factory, mat_vec_chunked_factory
 from ..linear_operator import LinearOperator, Uninitialized
 
 
-def QGTOnTheFly(
-    vstate=None, *, chunk_size=None, holomorphic: bool = None, **kwargs
-) -> "QGTOnTheFlyT":
+def QGTOnTheFly(vstate=None, *, chunk_size=None, holomorphic: bool = None, **kwargs) -> "QGTOnTheFlyT":
     """
     Lazy representation of an S Matrix computed by performing 2 jvp
     and 1 vjp products, using the variational state's model, the
@@ -57,9 +55,7 @@ def QGTOnTheFly(
                     memory than the forward pass).
     """
     if vstate is None:
-        return partial(
-            QGTOnTheFly, chunk_size=chunk_size, holomorphic=holomorphic, **kwargs
-        )
+        return partial(QGTOnTheFly, chunk_size=chunk_size, holomorphic=holomorphic, **kwargs)
 
     if kwargs.pop("diag_scale", None) is not None:
         raise NotImplementedError(
@@ -199,9 +195,7 @@ class QGTOnTheFlyT(LinearOperator):
 
 
 @jax.jit
-def onthefly_mat_treevec(
-    S: QGTOnTheFly, vec: Union[PyTree, jnp.ndarray]
-) -> Union[PyTree, jnp.ndarray]:
+def onthefly_mat_treevec(S: QGTOnTheFly, vec: Union[PyTree, jnp.ndarray]) -> Union[PyTree, jnp.ndarray]:
     """
     Perform the lazy mat-vec product, where vec is either a tree with the same structure as
     params or a ravelled vector
@@ -238,10 +232,7 @@ def onthefly_mat_treevec(
 
 
 @jax.jit
-def _solve(
-    self: QGTOnTheFlyT, solve_fun, y: PyTree, *, x0: Optional[PyTree], **kwargs
-) -> PyTree:
-
+def _solve(self: QGTOnTheFlyT, solve_fun, y: PyTree, *, x0: Optional[PyTree], **kwargs) -> PyTree:
     check_valid_vector_type(self._params, y)
 
     y = nkjax.tree_cast(y, self._params)
