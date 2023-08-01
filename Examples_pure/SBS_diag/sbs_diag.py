@@ -7,42 +7,39 @@ from jax import vmap
 from jax.nn.initializers import normal, constant
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.jax import dtype_complex
 
 
 class DiagSBS(nn.Module):
+    """
+    The DiagSBS class represents a String Bond State (SBS) model with diagonal tensors.
+    It uses multiple strings and diagonal MPDO tensors to compute the state.
+    """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    num_strings: int = 1
+    num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 3
+    bond_dim: Union[float, int] = 2
     """Bond dimension of the MPDO tensors."""
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = True
+    """Whether to compute the log of the wavefunction."""
 
-    @nn.compact
-    def __call__(self, x: Array):
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
-
-        qn_x = self.hilbert.states_to_local_indices(x)
-
-        N = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
+    def setup(self):
+        N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        all_tensors = (
-            self.param(
-                "tensors",
-                self.kernel_init,
-                (self.num_strings, N, d, D),
-                self.param_dtype,
-            )
-            + iden_tensors
-        )
+        self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
+        # self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
+
+    def __call__(self, x: Array):
+        x = jnp.atleast_2d(x)
+        qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
             return tensor[index]
@@ -53,6 +50,12 @@ class DiagSBS(nn.Module):
                 axis=-1,
             )
 
-        y = vmap(psi_all_tensors, (None, 0))(all_tensors, qn_x)
-        log_ψ = jnp.sum(jnp.log(y), axis=-1)
-        return log_ψ
+        out = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
+
+        if self.log_mode:
+            out = out.astype(self.param_dtype_cplx)
+            log_ψ = jnp.sum(jnp.log(out), axis=-1)
+            return log_ψ
+        else:
+            ψ = jnp.prod(out, axis=-1)
+            return ψ

@@ -229,9 +229,15 @@ def get_optimizer(args):
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
 
         solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
-        preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift, solver=solver)
 
-        # preconditioner = nk.optimizer.SR(diag_shift=args.diag_shift)
+        if args.log_mode:
+            from netket.optimizer import SR
+        else:
+            from netketx.optimizer import SR
+
+        preconditioner = SR(diag_shift=args.diag_shift, solver=solver)
+
+        # preconditioner = SR(diag_shift=args.diag_shift)
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:
         print("Using Adam optimizer")

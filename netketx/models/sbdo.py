@@ -287,9 +287,10 @@ class DiagSBDO(nn.Module):
             edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
             return jnp.sum(edge)
 
-        ρ = vmap(vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
+        out = vmap(vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
         if self.log_mode:
-            log_ρ = jnp.sum(jnp.log(ρ.astype(self.param_dtype_cplx)), axis=0)
+            log_ρ = jnp.sum(jnp.log(out.astype(self.param_dtype_cplx)), axis=0)
             return log_ρ
         else:
+            ρ = jnp.prod(out, axis=0)
             return ρ

@@ -16,12 +16,7 @@ from netket.utils.types import NNInitFunc
 
 class DiagSBDO(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
-    degrees of freedom, wrapped as Jax machine.
-    The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    A String Bond Density Operator (SBDO) model with diagonal tensors.
     """
 
     hilbert: HomogeneousHilbert
@@ -36,32 +31,22 @@ class DiagSBDO(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.complex128
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # define diagonal tensors with correct unit cell shape
-        unit_cell_shape = (self.features, L, d, D, Χ)
+        unit_cell_shape = (self.num_strings, L, d, D, Χ)
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
         self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
         all_tensors = self.tensors
+        x = jnp.atleast_2d(x)
 
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
         σr, σc = jax.numpy.split(x, 2, axis=-1)
         qn_r = self.hilbert.states_to_local_indices(σr)
         qn_c = self.hilbert.states_to_local_indices(σc)
@@ -89,13 +74,17 @@ class DiagSBDO(nn.Module):
             axis=0,
         )
 
-        def trace_mpdo(tensors, edge):
+        def trace_diagonal_mpdo(tensors, edge):
             def multiply_tensors(left_tensor, right_tensor):
                 return jnp.multiply(left_tensor, right_tensor), None
 
             edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
             return jnp.sum(edge)
 
-        ρ = jax.vmap(jax.vmap(trace_mpdo), (0, None))(contracted_tensors, edges)
-        log_ρ = jnp.sum(jnp.log(ρ), axis=0)
-        return log_ρ
+        out = vmap(vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
+        if self.log_mode:
+            log_ρ = jnp.sum(jnp.log(out.astype(self.param_dtype_cplx)), axis=0)
+            return log_ρ
+        else:
+            ρ = jnp.prod(out, axis=0)
+            return ρ

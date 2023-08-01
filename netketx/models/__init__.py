@@ -12,13 +12,11 @@ from .mpdo import (
 from .mpdo_suboptimal import MPDOPeriodic_suboptimal, MPDOOpen_suboptimal
 from .mpdo_netket import MPDOPeriodicNK, MPDODiagNK
 
-# from .sbs import SnakeSBSOpen, SnakeSBSPeriodic
-# from .sbdo import SnakeSBDOOpen, SnakeSBDOPeriodic
 from .sbs import SnakeSBS, Lines2DSBS, Lifted2DSBS
 from .sbdo import SnakeSBDO, Lines2DSBDO, Lifted2DSBDO
 
 
-from .sbs import DiagSBS, DiagSBS_optimal
+from .sbs import DiagSBS
 from .sbdo import DiagSBDO
 
 from .eps import EPS, EPS_shared
