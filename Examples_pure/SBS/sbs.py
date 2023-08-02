@@ -1,13 +1,11 @@
-from typing import Union, Any
+from typing import Any
 from flax import linen as nn
 
 import jax.numpy as jnp
 
-from jax import vmap
-from jax.nn.initializers import normal, constant
-from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
-from netket.jax import dtype_complex
+from jax.nn.initializers import normal
+from netket.utils.types import NNInitFunc
+from netket.hilbert import HomogeneousHilbert
 
 from netketx.models.mps import MPSPeriodic, MPSOpen
 from netketx.models.orderings import get_orderings_2d_pure

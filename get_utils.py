@@ -1,6 +1,6 @@
 import netket as nk
 import netketx as nkx
-import math
+from math import isqrt
 import jax.numpy as jnp
 from netket.operator.spin import sigmax, sigmay, sigmaz
 import optax
@@ -24,7 +24,7 @@ def get_ham(args):
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Ising2D":
-        L = math.isqrt(N)
+        L = isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
@@ -33,7 +33,7 @@ def get_ham(args):
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
         ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.totsz}J{args.J}N{args.N}"
     elif problem == "Heis2D":
-        L = math.isqrt(N)
+        L = isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
         ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.totsz}J{args.J}N{args.N}"
@@ -42,7 +42,7 @@ def get_ham(args):
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "J1J22D":
-        L = math.isqrt(N)
+        L = isqrt(N)
         lattice = nk.graph.Square(L, max_neighbor_order=2)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
@@ -51,12 +51,12 @@ def get_ham(args):
         ham = nkx.operator.XY(hilbert=hi, graph=lattice)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}N{args.N}"
     elif problem == "XY2D":
-        L = math.isqrt(N)
+        L = isqrt(N)
         lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=args.J)  # more interesting for -1.0
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}N{args.N}"
     elif problem == "CSL2D":
-        L = math.isqrt(N)
+        L = isqrt(N)
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, J=args.J, Jc=args.Jc, total_sz=args.totsz)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}Jc{args.Jc}N{args.N}"
 
@@ -179,10 +179,10 @@ def get_sampler_pure(hi, lattice, args, ham=None):
     # sa_dtype = jnp.float32
 
     if args.log_mode:
-        from netket.sampler import MetropolisSampler
+        # from netket.sampler import MetropolisSampler
         from netket.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
     else:
-        from netketx.sampler import MetropolisSamplerPsi as MetropolisSampler
+        # from netketx.sampler import MetropolisSamplerPsi as MetropolisSampler
         from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
 
     N = lattice.n_nodes
@@ -224,8 +224,6 @@ def get_optimizer(args):
     if args.use_sr:
         print("Using SGD with Stochastic Reconfiguration preconditioner")
         op = optax.sgd(lr_schedule)
-        # if noisy:
-        #     op = optax.noisy_sgd(lr_schedule, eta=0.001)
         # preconditioner = nk.optimizer.SR(solver=nk.optimizer.solver.cholesky)
 
         solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
@@ -235,9 +233,9 @@ def get_optimizer(args):
         else:
             from netketx.optimizer import SR
 
+        # preconditioner = SR(diag_shift=args.diag_shift)
         preconditioner = SR(diag_shift=args.diag_shift, solver=solver)
 
-        # preconditioner = SR(diag_shift=args.diag_shift)
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:
         print("Using Adam optimizer")

@@ -50,7 +50,7 @@ class MCMixedState(MCMixedStateNK):
             sampler_diag: The sampler for the diagonal.
             n_samples_diag: The total number of samples across chains and processes when sampling the diagonal of the density matrix.
             n_samples_per_rank_diag: The total number of samples across chains on one process when sampling the diagonal.
-            n_discard_per_chain_diag: Number of discarded samples at the beginning of each monte-carlo chain used when sampling 
+            n_discard_per_chain_diag: Number of discarded samples at the beginning of each monte-carlo chain used when sampling
             the diagonal of the density matrix for observables.
             seed: RNG seed used to generate a set of parameters (only if parameters is not passed). Defaults to a random one.
             sampler_seed: RNG seed used to initialise the sampler. Defaults to a random one.

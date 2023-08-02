@@ -1,17 +1,11 @@
-from typing import Any, Optional
+from typing import Any
 
-import numpy as np
-
-import jax
-import flax
 from flax import linen as nn
 from jax.nn.initializers import normal
-from jax import random, numpy as jnp
+from jax import numpy as jnp
 from netket.utils.types import NNInitFunc
 
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
-
-from functools import partial
+from netket.hilbert import HomogeneousHilbert
 
 
 class MPDOPeriodicCell(nn.Module):

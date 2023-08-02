@@ -1,7 +1,7 @@
 # Copyright 2022 Google LLC.
 # SPDX-License-Identifier: Apache-2.0
-import math
-from typing import Any, Callable, Optional, Sequence, Tuple, TypeVar, Union
+from math import prod
+from typing import Callable, Optional, Sequence, Tuple, TypeVar
 
 # from typing import ScanFn
 
@@ -55,7 +55,7 @@ def nested_checkpoint_scan(
     Returns:
       Carry and output values.
     """
-    if length is not None and length != math.prod(nested_lengths):
+    if length is not None and length != prod(nested_lengths):
         raise ValueError(f"inconsistent {length=} and {nested_lengths=}")
 
     def nested_reshape(x):

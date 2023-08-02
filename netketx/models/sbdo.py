@@ -11,7 +11,7 @@ from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
-import math
+from math import isqrt
 
 from .mpdo import MPDOOpen, MPDOPeriodic
 
@@ -39,7 +39,7 @@ class Lifted2DSBDO(nn.Module):
     @nn.compact
     def __call__(self, x):
         N, d, D, Χ = self.hilbert.size, self.local_size, self.bond_dim, self.kraus_dim
-        L = math.isqrt(N)
+        L = isqrt(N)
         ma_class = partial(
             MPDOPeriodic if self.pbc else MPDOOpen,
             hilbert=self.hilbert,
@@ -104,7 +104,7 @@ class Lines2DSBDO(nn.Module):
 
     def setup(self):
         N, d, D, Χ = self.hilbert.size, self.local_size, self.bond_dim, self.kraus_dim
-        L = math.isqrt(N)
+        L = isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
         ma_class = MPDOPeriodic if self.pbc else MPDOOpen
 

@@ -1,19 +1,14 @@
-from typing import Any, Optional
-
-import numpy as np
+from typing import Any
 
 import jax
-import flax
 from flax import linen as nn
 from jax.nn.initializers import normal
-from jax import random, numpy as jnp
+from jax import numpy as jnp
 from netket.utils.types import NNInitFunc
 
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 
-from functools import partial
-
-import math
+from math import isqrt
 
 
 class MPDOPeriodicCell(nn.Module):
@@ -105,7 +100,7 @@ class MPDOPeriodicParallel(nn.Module):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
 
         N = qn_r.shape[1]
-        L = math.isqrt(N)
+        L = isqrt(N)
 
         qn_r = qn_r.reshape(-1, L, L)
         qn_c = qn_c.reshape(-1, L, L)

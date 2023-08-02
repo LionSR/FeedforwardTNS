@@ -1,13 +1,10 @@
-from typing import Union, Any
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
 from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
-
-import math
+from netket.hilbert import HomogeneousHilbert
 
 
 class EPDO_1d(nn.Module):
@@ -78,5 +75,5 @@ class EPDO_1d(nn.Module):
         selected_tensors_r = vmap(select_all_tensors, (None, 0))(EPS, outr)
         selected_tensors_c = vmap(select_all_tensors, (None, 0))(EPS, outc)
         y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
-        log_psi = jnp.sum(jnp.log(y), axis=-1)
-        return log_psi
+        logpsi = jnp.sum(jnp.log(y), axis=-1)
+        return logpsi

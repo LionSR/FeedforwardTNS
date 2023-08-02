@@ -1,7 +1,7 @@
 import flax
 import jax.numpy as jnp
 import numpy as np
-import math
+from math import isqrt
 
 
 def create_iden_tensors_pure(D_old, D_new, shape, param_dtype):
@@ -84,7 +84,7 @@ def identity_initializer(args, vs_parameters):
                 pars["middle_tensors"] = pars["middle_tensors"] - iden_middle_tensors
             params[f"mpdo_list_{idx_str}"] = pars
     elif args.model == "LiftedSBDO":
-        L = math.isqrt(N)
+        L = isqrt(N)
         D = args.bond_dim_liftedsbdo
         Χ = args.kraus_dim
         d = 2
@@ -200,7 +200,7 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
                 new_pars_idx["middle_tensors"] = middle_tensors - iden_middle_tensors_new
             new_pars[f"mps_list_{idx_str}"] = new_pars_idx
     elif args.model == "LiftedSBS":
-        L = math.isqrt(N)
+        L = isqrt(N)
         D_old = args.bond_dim_liftedsbs_load_from
         D_new = args.bond_dim_liftedsbs
 
@@ -350,7 +350,7 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
 
             new_pars[f"mpdo_list_{idx_str}"] = new_pars_idx
     elif args.model == "LiftedSBDO":
-        L = math.isqrt(N)
+        L = isqrt(N)
         D_old = args.bond_dim_liftedsbdo_load_from
         D_new = args.bond_dim_liftedsbdo
 

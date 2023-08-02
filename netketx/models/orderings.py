@@ -1,4 +1,4 @@
-import math
+from math import isqrt
 import numpy as np
 
 
@@ -36,7 +36,7 @@ def get_orderings_2d_pure(N):
 
 
 def get_orderings_2d_pure_zigzag(N):
-    L = math.isqrt(N)
+    L = isqrt(N)
     arr = np.arange(N).reshape((L, L))
 
     ordering1 = np.ravel(arr[:, ::-1] if L % 2 == 0 else arr)
@@ -48,7 +48,7 @@ def get_orderings_2d_pure_zigzag(N):
 
 
 def get_orderings_2d_mixed_zigzag(N):
-    L = math.isqrt(N)
+    L = isqrt(N)
     arr = np.arange(N).reshape((L, L))
 
     ordering1 = mixed_ordering(np.ravel(arr[:, ::-1] if L % 2 == 0 else arr), N)

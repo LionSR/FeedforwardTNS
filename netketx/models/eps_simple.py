@@ -8,7 +8,7 @@ from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
-import math
+from math import isqrt
 
 
 class EPS_1d(nn.Module):
@@ -94,7 +94,7 @@ class EPS_2d(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         N = self.hilbert.size
-        L = math.isqrt(N)  # currently only support square lattice
+        L = isqrt(N)  # currently only support square lattice
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))

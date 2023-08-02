@@ -1,13 +1,11 @@
 from typing import Any, Optional
 
-import igraph as ig
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
-import numpy as np
 from jax.nn.initializers import normal
 
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
 
@@ -181,11 +179,11 @@ class MPDOPeriodic_suboptimal(nn.Module):
             tensors = self.tensors
 
         # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(params, (self._L // self._symperiod, 1, 1, 1, 1))
+        all_tensors = jnp.tile(tensors, (self._L // self._symperiod, 1, 1, 1, 1))
 
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
+        x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
@@ -285,7 +283,7 @@ class MPDOOpen_suboptimal(nn.Module):
 
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
+        x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
@@ -395,7 +393,7 @@ class MPDOOpen(nn.Module):
 
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
+        x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
@@ -491,7 +489,7 @@ class MPDODiag(nn.Module):
 
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
+        x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 

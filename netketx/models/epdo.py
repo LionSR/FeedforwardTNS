@@ -8,7 +8,7 @@ from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
-import math
+from math import isqrt
 
 from jax import eval_shape
 from jax import ShapedArray
@@ -89,7 +89,7 @@ class _EPDO(nn.Module):
         xc_indices = self.hilbert.states_to_local_indices(xc)
         if len(kernel_size) == 2:
             N = self.hilbert.size
-            L = math.isqrt(N)  # currently only support square lattice
+            L = isqrt(N)  # currently only support square lattice
             xr_indices = xr_indices.reshape(x_shape[0], L, L)
             xc_indices = xc_indices.reshape(x_shape[0], L, L)
 

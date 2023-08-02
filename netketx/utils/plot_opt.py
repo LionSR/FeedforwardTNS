@@ -5,7 +5,7 @@ from .plot_data import dict_tree_lists_to_dict_tree_arrays
 import matplotlib.pyplot as plt
 
 import json
-import math
+from math import isclose
 
 plt.rcParams.update(
     {
@@ -170,9 +170,9 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False
-    if math.isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
+    if isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
         hundred_beta = True
-    if math.isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
+    if isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
         ten_beta = True
 
     for ind in range(len(invT_list)):

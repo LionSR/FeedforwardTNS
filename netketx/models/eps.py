@@ -8,7 +8,7 @@ from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
-import math
+from math import isqrt
 
 from jax import eval_shape
 from jax import ShapedArray
@@ -88,7 +88,7 @@ class _EPS(nn.Module):
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
-            L = math.isqrt(N)  # currently only support square lattice
+            L = isqrt(N)  # currently only support square lattice
             qn_x = qn_x.reshape(x_shape[0], L, L)
 
         inputs = jnp.expand_dims(qn_x, axis=-1)

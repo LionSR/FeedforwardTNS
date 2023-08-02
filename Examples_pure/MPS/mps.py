@@ -1,14 +1,14 @@
 from typing import Any, Optional
 
-import igraph as ig
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class MPSPeriodic(nn.Module):
@@ -40,13 +40,8 @@ class MPSPeriodic(nn.Module):
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
+        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        self._L, self._d, self._D = L, d, D
 
         # determine shape of unit cell
         if self.symperiod is None:
@@ -94,7 +89,7 @@ class MPSPeriodic(nn.Module):
 
         if len(x.shape) == 1:  # batch size is one
             x = jnp.expand_dims(x, 0)
-
+        x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
@@ -157,9 +152,7 @@ class MPSOpen(nn.Module):
         d = self.hilbert.local_size
         D = self.bond_dim
 
-        self._L = L
-        self._d = d
-        self._D = D
+        self._L, self._d, self._D = L, d, D
 
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)
         # self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype)

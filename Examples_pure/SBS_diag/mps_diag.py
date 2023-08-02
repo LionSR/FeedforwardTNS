@@ -6,7 +6,7 @@ from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
@@ -89,7 +89,7 @@ class MPSDiag(nn.Module):
 
         if self.log_mode:
             ψ = ψ.astype(self.param_dtype_cplx)
-            log_ψ = jnp.log(out)
+            log_ψ = jnp.log(ψ)
             return log_ψ
         else:
             return ψ

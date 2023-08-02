@@ -1,31 +1,21 @@
-from typing import Union, Any
+from typing import List, Optional, Sequence, Tuple, Union
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
 from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 
-import math
-
-#
-import flax
-from jax import lax
+from math import isqrt, prod
 
 from jax import eval_shape
-from jax import lax
 from jax import ShapedArray
-
-from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
 # create the unshared EntanglePlaquettes kernel.
 
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
-
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-from math import prod
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
@@ -91,7 +81,7 @@ class _EPDO(nn.Module):
         xc_indices = self.hilbert.states_to_local_indices(xc)
         if len(kernel_size) == 2:
             N = self.hilbert.size
-            L = math.isqrt(N)  # currently only support square lattice
+            L = isqrt(N)  # currently only support square lattice
             xr_indices = xr_indices.reshape(x_shape[0], L, L)
             xc_indices = xc_indices.reshape(x_shape[0], L, L)
 
@@ -114,8 +104,8 @@ class _EPDO(nn.Module):
         in_features = jnp.shape(xr_indices)[-1]
 
         if self.shared_weights:
+            # kernel_shape = kernel_size + (in_features, self.features)
             # One shared EPS kernel for all spins in the output.
-            kernel_shape = kernel_size + (in_features, self.features)
             EPS_shape = (d ** (prod(kernel_size)),)
         else:
             conv_output_shape = eval_shape(
@@ -133,10 +123,7 @@ class _EPDO(nn.Module):
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            kernel_shape = conv_output_shape[1:-1] + (
-                prod(kernel_size) * in_features,
-                self.features,
-            )
+            # kernel_shape = conv_output_shape[1:-1] + (prod(kernel_size) * in_features, self.features)
             EPS_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), Χ)
 
         # initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))

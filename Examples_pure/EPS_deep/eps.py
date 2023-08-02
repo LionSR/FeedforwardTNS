@@ -1,27 +1,19 @@
-from typing import Union, Any
+from typing import List, Optional, Sequence, Tuple, Union
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
 from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 
-import math
-
-import flax
-from jax import lax
+from math import isqrt
 
 from jax import eval_shape
-from jax import lax
 from jax import ShapedArray
-
-from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
 # create the unshared EntanglePlaquettes kernel.
-
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 from math import prod
@@ -86,7 +78,7 @@ class _EPS(nn.Module):
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
-            L = math.isqrt(N)  # currently only support square lattice
+            L = isqrt(N)  # currently only support square lattice
             x_indices = x_indices.reshape(x_shape[0], L, L)
 
         inputs = jnp.expand_dims(x_indices, axis=-1)

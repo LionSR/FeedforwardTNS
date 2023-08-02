@@ -9,7 +9,7 @@ import matplotlib.cm as cm
 from copy import deepcopy
 
 import json
-import math
+from math import isclose
 
 from .hdf5_data import read_data_from_hdf5
 
@@ -83,9 +83,9 @@ def get_data_for_all_beta_log(invT_list, ma_name_short, N, ham_name, ma_name, sa
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False
-    if math.isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
+    if isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
         hundred_beta = True
-    if math.isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
+    if isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
         ten_beta = True
 
     for ind in range(len(invT_list)):
@@ -119,9 +119,9 @@ def get_data_for_all_beta_eval(invT_list, ma_name_short, N, ham_name, ma_name, s
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False
-    if math.isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
+    if isclose(multiplier % 0.01, 0, rel_tol=1e-9, abs_tol=1e-9):
         hundred_beta = True
-    if math.isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
+    if isclose(multiplier % 0.1, 0, rel_tol=1e-9, abs_tol=1e-9):
         ten_beta = True
 
     for ind in range(len(invT_list)):

@@ -14,7 +14,7 @@ from netket.jax import dtype_complex
 from .mps import MPSPeriodic, MPSOpen
 from .orderings import get_orderings_2d_pure
 
-import math
+from math import isqrt
 
 
 class Lifted2DSBS(nn.Module):
@@ -36,7 +36,7 @@ class Lifted2DSBS(nn.Module):
     @nn.compact
     def __call__(self, x):
         N, d, D = self.hilbert.size, self.local_size, self.bond_dim
-        L = math.isqrt(N)
+        L = isqrt(N)
         ma_class = partial(
             MPSPeriodic if self.pbc else MPSOpen,
             hilbert=self.hilbert,
@@ -90,7 +90,7 @@ class Lines2DSBS(nn.Module):
 
     def setup(self):
         N, d, D = self.hilbert.size, self.local_size, self.bond_dim
-        L = math.isqrt(N)
+        L = isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
         ma_class = MPSPeriodic if self.pbc else MPSOpen
 

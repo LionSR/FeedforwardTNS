@@ -420,7 +420,7 @@ class PureRBMSymm(nn.Module):
     """
 
     symmetries: Union[HashableArray, PermutationGroup]
-    """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant. 
+    """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant.
     Numpy/Jax arrays must be wrapped into an :class:`netket.utils.HashableArray`.
     """
     param_dtype: Any = np.float64
@@ -507,7 +507,7 @@ class MixedRBMSymm(nn.Module):
     """
 
     symmetries: Union[HashableArray, PermutationGroup]
-    """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant. 
+    """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant.
     Numpy/Jax arrays must be wrapped into an :class:`netket.utils.HashableArray`.
     """
     param_dtype: Any = np.float64
@@ -594,7 +594,7 @@ class NDMSym(nn.Module):
     """
 
     symmetries: Union[HashableArray, PermutationGroup]
-    """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant. 
+    """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant.
     Numpy/Jax arrays must be wrapped into an :class:`netket.utils.HashableArray`.
     """
     param_dtype: Any = np.float64

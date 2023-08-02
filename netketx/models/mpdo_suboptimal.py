@@ -17,11 +17,11 @@ class MPDOPeriodic_suboptimal(nn.Module):
     degrees of freedom, wrapped as a Jax machine.
 
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A^{\alpha_1}[s_1, s_1'] 
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A^{\alpha_1}[s_1, s_1']
     \dots A^{\alpha_{N-1}}[s_N, s_N'] \dots A^{\alpha_N}[s_1, s_1'],
 
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
-    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and 
+    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and
     the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
 
     The periodic boundary conditions imply that there are connections between the first and the last tensors:
@@ -129,7 +129,8 @@ class MPDOOpen_suboptimal(nn.Module):
     degrees of freedom, wrapped as a Jax machine.
 
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A[s_1, s_1']^{\alpha_1} \dots A[s_N, s_N']^{\alpha_{N-1}},
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}}
+    A[s_1, s_1']^{\alpha_1} \dots A[s_N, s_N']^{\alpha_{N-1}},
 
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
     of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and

@@ -1,63 +1,23 @@
-from typing import Union, Any
+from typing import Any, List, Optional, Sequence, Tuple, Union
 import jax.numpy as jnp
 import jax
 from jax import lax
 from jax import vmap
+
 from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 
-import math
-
-import flax
-from jax import lax
+from math import isqrt, prod
 
 from jax import eval_shape
-from jax import lax
 from jax import ShapedArray
-
-from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
 # create the unshared EntanglePlaquettes kernel.
 
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
-
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-from math import prod
-
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
-
-
-from typing import Union, Any
-import jax.numpy as jnp
-import jax
-from jax import lax
-from jax import vmap
-from flax import linen as nn
-from jax.nn.initializers import normal
-from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
-
-import math
-
-import flax
-from jax import lax
-
-from jax import eval_shape
-from jax import lax
-from jax import ShapedArray
-
-from jax import eval_shape
-
-# Need to know the spatial output shape of a standard convolution to
-# create the unshared EntanglePlaquettes kernel.
-
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
-
-from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-from math import prod
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
@@ -131,7 +91,7 @@ class _EPDOFirstLayer(nn.Module):
         xc_indices = jnp.asarray(xc_indices, dtype=jnp.float32)  # for gpu
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
-            L = math.isqrt(N)  # currently only support square lattice
+            L = isqrt(N)  # currently only support square lattice
             xr_indices = xr_indices.reshape(x_shape[0], L, L)
             xc_indices = xc_indices.reshape(x_shape[0], L, L)
 

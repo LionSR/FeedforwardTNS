@@ -111,7 +111,7 @@ class CustomLocalExchangeRule_(MetropolisRule):
 
         # Custom Exchange update
         N = σ.shape[1] // 2
-        σ = σ.at[:, N: 2 * N].multiply(-1)
+        σ = σ.at[:, N : 2 * N].multiply(-1)
 
         cluster_id = jax.random.randint(key3, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
 
@@ -123,7 +123,7 @@ class CustomLocalExchangeRule_(MetropolisRule):
             return σp.at[sj].set(σ[si])
 
         σp_exchange = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id)
-        σp_exchange = σp_exchange.at[:, N: 2 * N].multiply(-1)
+        σp_exchange = σp_exchange.at[:, N : 2 * N].multiply(-1)
 
         # Combine updates with 50% probability
         condition = jax.random.randint(key4, shape=(n_chains,), minval=0, maxval=2)
@@ -185,7 +185,7 @@ class CustomLocalExchangeRule2_(MetropolisRule):
 
         # Custom Exchange update
         N = σ.shape[1] // 2
-        σ = σ.at[:, N: 2 * N].multiply(-1)
+        σ = σ.at[:, N : 2 * N].multiply(-1)
 
         cluster_id = jax.random.randint(key3, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
 
@@ -197,7 +197,7 @@ class CustomLocalExchangeRule2_(MetropolisRule):
             return σp.at[sj].set(σ[si])
 
         σp_exchange = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id)
-        σp_exchange = σp_exchange.at[:, N: 2 * N].multiply(-1)
+        σp_exchange = σp_exchange.at[:, N : 2 * N].multiply(-1)
 
         # Combine updates with 50% probability
         condition = jax.random.randint(key4, shape=(n_chains,), minval=0, maxval=2)

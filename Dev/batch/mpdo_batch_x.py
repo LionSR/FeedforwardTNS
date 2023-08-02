@@ -3,15 +3,12 @@ from typing import Any, Optional
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
-import numpy as np
+
 from jax.nn.initializers import normal
 
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
-
-
-from functools import partial
 
 # from nested_checkpoint_scan import nested_checkpoint_scan
 
@@ -23,10 +20,12 @@ class MPDOOpen(nn.Module):
     degrees of freedom, wrapped as a Jax machine.
 
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A[s_1, s_1']^{\alpha_1} \dots A[s_N, s_N']^{\alpha_{N-1}},
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}}
+    A[s_1, s_1']^{\alpha_1} \dots A[s_N, s_N']^{\alpha_{N-1}},
 
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
-    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
+    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i`
+    and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
 
     The open boundary conditions imply that there are no connections between the first and the last tensors:
     .. math:: A[s_1, s_1']^{\alpha_0} = A[s_N, s_N']^{\alpha_N} = \delta_{s_1, s_1'} \delta_{s_N, s_N'}
@@ -111,10 +110,12 @@ class MPDOPeriodic(nn.Module):
     degrees of freedom, wrapped as a Jax machine.
 
     The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A^{\alpha_1}[s_1, s_1'] \dots A^{\alpha_{N-1}}[s_N, s_N'] \dots A^{\alpha_N}[s_1, s_1'],
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}}
+    A^{\alpha_1}[s_1, s_1'] \dots A^{\alpha_{N-1}}[s_N, s_N'] \dots A^{\alpha_N}[s_1, s_1'],
 
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
-    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
+    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i`
+    and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
 
     The periodic boundary conditions imply that there are connections between the first and the last tensors:
     .. math:: A^{\alpha_N}[s_1, s_1'] = A^{\alpha_1}[s_1, s_1'] \delta_{s_N, s_N'}
@@ -170,9 +171,6 @@ class MPDOPeriodic(nn.Module):
         self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
-        # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1, 1))
-
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
@@ -199,6 +197,9 @@ class MPDOPeriodic(nn.Module):
             edge = jnp.einsum("bij,bjk->bik", edge, matrix)
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll)
+        # create all tensors in mps from unit cell
+        all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1, 1))
+
+        edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn_r, qn_c), unroll=self.unroll)
         rho = jnp.einsum("bij->b", edge)
         return rho

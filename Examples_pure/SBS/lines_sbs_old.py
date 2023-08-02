@@ -1,17 +1,17 @@
-from typing import Union, Any
+from typing import Any
 
 from flax import linen as nn
 
 import jax
 import jax.numpy as jnp
 from jax import vmap
-from jax.nn.initializers import normal, constant
+from jax.nn.initializers import normal
 
-from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.utils.types import NNInitFunc
+from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
-import math
+from math import isqrt
 
 
 class Lines2DSBSOpen(nn.Module):
@@ -35,7 +35,7 @@ class Lines2DSBSOpen(nn.Module):
 
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
-        L = math.isqrt(N)
+        L = isqrt(N)
         self._N, self._d, self._D, self._L = N, d, D, L
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -97,6 +97,9 @@ class Lines2DSBSOpen(nn.Module):
         qn_right_vertical = qn[:, -1]
         left_edge_vertical = vmap(select_edge)(self.left_tensors_vertical, qn_left_vertical)
         right_edge_vertical = vmap(select_edge)(self.right_tensors_vertical, qn_right_vertical)
+
+        def select_middle(edge, qn):
+            return edge[:, :, qn]
 
         def scan_func(edge, pair):
             tensor, qn = pair

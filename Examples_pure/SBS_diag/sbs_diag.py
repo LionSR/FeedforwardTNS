@@ -1,12 +1,12 @@
-from typing import Union, Any
+from typing import Union
 from flax import linen as nn
 
 import jax.numpy as jnp
 
 from jax import vmap
-from jax.nn.initializers import normal, constant
+from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
 
