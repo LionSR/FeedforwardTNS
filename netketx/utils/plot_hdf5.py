@@ -82,7 +82,7 @@ def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, E
             xmax=np.max(data_vqs["Energy"] / N) + 2,
             linewidth=1.5,
             color="brown",
-            label=f"$\ln(2)$",
+            label=r"$\ln(2)$",
         )
         ax.set_ylim([0, np.log(2) + 0.1])
 
@@ -128,7 +128,7 @@ def plot_entropy_vs_energy_for_all_models(
     beta_max = np.max(data_vqs_list[0]["beta"])
 
     if has_entropy:
-        ax.axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$")
+        ax.axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$")
         ax.set_ylim([0, np.log(2) + 0.1])
 
     for i, data_vqs in enumerate(data_vqs_list):
@@ -219,7 +219,7 @@ def plot_free_energy_and_entropy_vs_beta(
             (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
             (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
         ]
-    except:
+    except KeyError:
         vqs_specs = [
             (0, 0, data_vqs["FreeEnergy"] / N, None, cm.Greys),
             (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
@@ -241,7 +241,7 @@ def plot_free_energy_and_entropy_vs_beta(
 
     if has_entropy:
         axs[0, 1].axhline(
-            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$"
         )
         axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 
@@ -299,7 +299,7 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
     axs[0, 0].set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
 
     if has_entropy:
-        axs[0, 1].axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$")
+        axs[0, 1].axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$")
         axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 
     for i, data_vqs in enumerate(data_vqs_list):
@@ -315,7 +315,7 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
                 (0, 0, data_vqs["FreeEnergy"] / N, data_vqs["FreeEnergy_err"] / N, cm.Greys),
                 (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),
             ]
-        except:
+        except KeyError:
             data_specs = [
                 (0, 0, data_vqs["FreeEnergy"] / N, None, cm.Greys),
                 (0, 1, data_vqs["Entropy"] / N, data_vqs["Entropy_err"] / N, cm.Oranges),

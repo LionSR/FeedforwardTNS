@@ -75,7 +75,7 @@ def _forces_expect_hermitian_chunked(
 ) -> Tuple[PyTree, PyTree]:
     # Define functions for the density matrix elements
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples to 2D if they are not already
     n_chains = σ.shape[0]

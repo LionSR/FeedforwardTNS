@@ -7,16 +7,15 @@ from jax import tree_map
 
 from flax.core.scope import CollectionFilter
 
-from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 from netket.utils.types import PyTree
 
-from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost
+# from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+# from .kernels import local_value_and_grad_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost_batch
 
 from .state import MCMixedStateRho
@@ -77,7 +76,7 @@ def _free_energy_and_grad_nochunking(
 ) -> Tuple[PyTree, PyTree]:
     # Define functions for rho and rho_diag
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples
     n_chains = σ.shape[0]

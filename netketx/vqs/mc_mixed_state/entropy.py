@@ -8,7 +8,10 @@ import jax
 from jax import numpy as jnp
 from jax import vmap
 
-from netket.stats import Stats, statistics as mpi_statistics
+from netket.stats import Stats
+
+# is the mpi_statistics function needed?
+# from netket.stats import statistics as mpi_statistics
 
 from .state import MCMixedState
 from .state import entropy, purity

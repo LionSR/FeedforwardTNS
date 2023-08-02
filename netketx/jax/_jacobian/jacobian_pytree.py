@@ -18,7 +18,7 @@ import jax
 import jax.flatten_util
 import jax.numpy as jnp
 
-import numpy as np
+# import numpy as np
 
 from netket import jax as nkjax
 from netket.utils.types import Array, Callable, PyTree

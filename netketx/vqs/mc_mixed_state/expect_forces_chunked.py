@@ -18,7 +18,7 @@ from netket.operator import DiscreteOperator
 from .state import MCMixedState
 from .state import expect_and_forces_operator
 
-from .kernels import local_values_op_op_cost_chunked
+# from .kernels import local_values_op_op_cost_chunked
 from .kernels import local_value_and_grad_op_op_cost
 
 
@@ -76,7 +76,7 @@ def _forces_expect_hermitian_chunked(
 ) -> Tuple[PyTree, PyTree]:
     # Define log-density functions
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples to 2D if not already
     n_chains = σ.shape[0]

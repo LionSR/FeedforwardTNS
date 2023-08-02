@@ -5,7 +5,6 @@ This module implements some common kernels used by MCState and MCMixedState.
 from typing import Callable, Optional
 from functools import partial
 
-import jax
 import jax.numpy as jnp
 
 from netket.utils.types import PyTree, Array
@@ -41,7 +40,7 @@ def local_value_squared_kernel(psi: Callable, pars: PyTree, σ: Array, args: PyT
     return jnp.abs(local_value_kernel(psi, pars, σ, args)) ** 2
 
 
-## Chunked versions of those kernels are defined below.
+# Chunked versions of those kernels are defined below.
 def local_value_kernel_chunked(
     psi: Callable,
     pars: PyTree,

@@ -1,4 +1,4 @@
-from typing import Union, Any
+from typing import Union, List, Optional, Sequence, Tuple
 import jax.numpy as jnp
 import jax
 from jax import lax
@@ -6,24 +6,16 @@ from jax import vmap
 from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
 import math
 
-import flax
-from jax import lax
-
 from jax import eval_shape
-from jax import lax
 from jax import ShapedArray
-
-from jax import eval_shape
 
 # Need to know the spatial output shape of a standard convolution to
 # create the unshared EntanglePlaquettes.
-
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 from math import prod
@@ -233,7 +225,6 @@ class _EPSMiddleLayer(nn.Module):
 
     @nn.compact
     def __call__(self, inputs: Array):
-        d = self.hilbert.local_size
         in_features = inputs.shape[-1]
         features = self.features
 
@@ -396,7 +387,6 @@ class _EPSFinalLayer(nn.Module):
 
     @nn.compact
     def __call__(self, inputs: Array):
-        d = self.hilbert.local_size
         in_features = inputs.shape[-1]
         features = 1
 

@@ -87,7 +87,7 @@ def local_values_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyT
     return mel * jnp.exp(logrho(pars, σ_σp) - logrho(pars, σ_σ))
 
 
-## Chunked versions of those kernels are defined below.
+# Chunked versions of those kernels are defined below.
 def local_values_kernel_chunked(
     logrho: Callable,
     pars: PyTree,

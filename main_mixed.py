@@ -21,7 +21,6 @@ import netket as nk
 import netketx as nkx
 
 import numpy as np
-from jax import numpy as jnp
 import flax
 
 from get_utils import (
@@ -36,7 +35,6 @@ from netketx.utils import report_time, ensure_dir, load_latest_variational_state
 
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
 
-## Initializing Parser
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag // nk.utils.mpi.n_nodes
 args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
@@ -226,7 +224,7 @@ if args.evaluate_mode:
                 with report_time("vs.expect(ham)"):
                     energy = vs.expect(ham)
                 break
-            except RuntimeError as e:
+            except RuntimeError:
                 gc.collect()
                 vs.chunk_size = vs.chunk_size // 2
                 print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
@@ -236,7 +234,7 @@ if args.evaluate_mode:
                 with report_time("vs.entropy()"):
                     entropy, purity = vs.entropy()
                 break
-            except RuntimeError as e:
+            except RuntimeError:
                 gc.collect()
                 vs.chunk_size_entropy = vs.chunk_size_entropy // 2
                 print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
@@ -309,7 +307,7 @@ elif flag_gs:
                 with report_time("vs.expect_and_grad_operator(ham)"):
                     _, grad_ham = vs.expect_and_grad_operator(ham)
                 break
-            except RuntimeError as e:
+            except RuntimeError:
                 gc.collect()
                 vs.chunk_size_grad = vs.chunk_size_grad // 2
                 print(f"Chunk size(Energy_grad) too large, decrease to {vs.chunk_size_grad}")

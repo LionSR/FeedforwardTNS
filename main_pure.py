@@ -20,7 +20,6 @@ else:
 import netket as nk
 import netketx as nkx
 
-from jax import numpy as jnp
 import flax
 
 
@@ -181,7 +180,7 @@ if args.evaluate_mode:
                 try:
                     energy = vs.expect(ham)
                     break
-                except RuntimeError as e:
+                except RuntimeError:
                     gc.collect()
                     vs.chunk_size = vs.chunk_size // 2
                     print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")

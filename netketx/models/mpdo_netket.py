@@ -1,13 +1,12 @@
 from typing import Any, Optional
 
-import igraph as ig
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
-import numpy as np
+
 from jax.nn.initializers import normal
 
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 

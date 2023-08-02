@@ -6,7 +6,9 @@ from .file_ops import ensure_dir, find_matching_file
 import matplotlib.pyplot as plt
 import matplotlib.cm as cm
 
-import os, json
+from copy import deepcopy
+
+import json
 import math
 
 from .hdf5_data import read_data_from_hdf5
@@ -26,8 +28,6 @@ markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 FIG_SIZE_11 = (5, 4.25)
 FIG_SIZE_12 = (10, 4.25)
 FIG_SIZE_22 = (10, 7.5)
-
-from copy import deepcopy
 
 
 def dict_lists_to_dict_arrays(dict_lists):
@@ -101,7 +101,7 @@ def get_data_for_all_beta_log(invT_list, ma_name_short, N, ham_name, ma_name, sa
             print(filename_matched)
             try:
                 data = json.load(open(full_filename_matched))
-            except:
+            except (FileNotFoundError, json.JSONDecodeError):
                 print(f"Error loading file {filename_matched}")
                 continue
             data = dict_tree_lists_to_dict_tree_arrays(data)
@@ -170,7 +170,7 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
             (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
             (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
         ]
-    except:
+    except KeyError:
         vqs_specs = [
             (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
             (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
@@ -180,7 +180,7 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
     if has_free_energy:
         try:
             vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
-        except:
+        except KeyError:
             vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
 
     if has_entropy:
@@ -218,14 +218,14 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
         try:
             min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
             max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
-        except:
+        except KeyError:
             min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
             max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
         axs[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
         axs[1, 1].axhline(
-            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$"
         )
         axs[1, 1].set_ylim([0, np.log(2) + 0.1])
 
@@ -295,7 +295,7 @@ def plot_data_vs_beta_for_all_models(data_vqs_list, label_vqs_list, data_ref, Eg
 
         if idx == 3:
             ax.axhline(
-                y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+                y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$"
             )
             ax.set_ylim([0, np.log(2) + 0.1])
 
@@ -334,7 +334,7 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
             (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
             (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
         ]
-    except:
+    except KeyError:
         vqs_specs = [
             (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
             (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
@@ -344,7 +344,7 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
     if has_free_energy:
         try:
             vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
-        except:
+        except KeyError:
             vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
 
     if has_entropy:
@@ -387,7 +387,7 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
         try:
             min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
             max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
-        except:
+        except KeyError:
             min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
             max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
         axs[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
@@ -399,7 +399,7 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
             xmax=np.max(data_vqs_energy) + 2,
             linewidth=1.5,
             color="brown",
-            label=f"$\ln(2)$",
+            label=r"$\ln(2)$",
         )
         axs[1, 1].set_ylim([0, np.log(2) + 0.1])
 
@@ -459,7 +459,7 @@ def plot_data_entropy_vs_energy(
             xmax=np.max(data_vqs["Energy"]["Mean"] / N) + 2,
             linewidth=1.5,
             color="brown",
-            label=f"$\ln(2)$",
+            label=r"$\ln(2)$",
         )
         ax.set_ylim([0, np.log(2) + 0.1])
 
@@ -527,14 +527,14 @@ def plot_data_free_energy_and_entropy_vs_beta(
         try:
             min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
             max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
-        except:
+        except KeyError:
             min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
             max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
         axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
         axs[0, 1].axhline(
-            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=f"$\ln(2)$"
+            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$"
         )
         axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 

@@ -13,12 +13,12 @@ from netketx import jax as nkjax_real
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket.utils.types import PyTree
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 
 from .state import MCMixedStateRho
 from .state import finite_energy_and_grad
 
-from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+# from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
 
 
@@ -85,7 +85,7 @@ def _finite_energy_and_grad_chunked(
 ) -> Tuple[PyTree, PyTree]:
     # Define functions for rho=<s|rho|s'> and rho_diag=<s|rho|s>
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples and diagonal samples if they are not 2D
     n_chains = σ.shape[0]

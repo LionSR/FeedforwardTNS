@@ -7,7 +7,6 @@ from jax import tree_map
 
 from flax.core.scope import CollectionFilter
 
-from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
 from netket.utils import mpi
@@ -18,8 +17,8 @@ from netket.operator import DiscreteOperator
 from .state import MCMixedStateRho
 from .state import expect_and_forces_operator
 
-from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost
+# from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+# from .kernels import local_value_and_grad_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost_batch
 
 
@@ -71,7 +70,7 @@ def _forces_expect_hermitian_nochunking(
 ) -> Tuple[PyTree, PyTree]:
     # Define functions for rho=<s|rho|s'> and rho_diag=<s|rho|s>
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples to 2D if they are not
     n_chains = σ.shape[0]

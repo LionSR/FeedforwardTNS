@@ -5,7 +5,7 @@ _parser_locked = False
 
 def get_parser_mixed():
     parser = argparse.ArgumentParser()
-    ### Hamiltonian parameters
+    # Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
     group.add_argument("--n", type=int, default=10, dest="N", help="Number of sites in the system")
@@ -41,7 +41,7 @@ def get_parser_mixed():
     group.add_argument("--pbc", default=False, action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic or open boundary conditions")
     group.add_argument("--obs_fast", default=False, action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast or slow observable")
 
-    ### Variational state generic parameters
+    # Variational state generic parameters
     group = parser.add_argument_group("variational state generic parameters")
     group.add_argument("--kraus_dim", type=int, default=2, dest="kraus_dim", help="Kraus Dimension")
 
@@ -90,7 +90,7 @@ def get_parser_mixed():
         help="Chunk size for entropy computation in the evaluation mode (default: None)",
     )
 
-    ### Variational state model parameters
+    # Variational state model parameters
     subparsers = parser.add_subparsers(help="Select a variational state model", dest="model", required=True)
 
     sp_epdo = subparsers.add_parser("EPDO", help="Parameters for Entangled Plaquette Density Operator (EPDO)")
@@ -165,7 +165,7 @@ def get_parser_mixed():
         help="Load number of strings for DiagSBDO from previous run",
     )
 
-    ## Mode parameters
+    # Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
     group_mode.add_argument("--energy_mode", action="store_true", dest="energy_mode", help="Activate energy mode")
     group_mode.add_argument("--entropy_mode", action="store_true", dest="entropy_mode", help="Activate entropy mode")
@@ -175,10 +175,10 @@ def get_parser_mixed():
 
     group = parser.add_argument_group("choose from modes: energy, entropy, freeEnergy(Beta), freeEnergy(Lamda)")
 
-    ### entropy mode
+    # entropy mode
     group.add_argument("--monitor_entropy", action=argparse.BooleanOptionalAction, dest="monitor_entropy", help="Monitor entropy only")
 
-    ### beta mode
+    # beta mode
     group.add_argument("--ten_beta", type=float, default=-1, dest="tenbeta", help="10 times beta (inverse temperature)")
     group.add_argument("--hundred_beta", type=float, default=-1, dest="hundredbeta", help="100 times beta (1/temperature)")
     group.add_argument("--ten_beta_previous", type=float, default=0, dest="tenbeta_previous", help="10 times beta (1/temperature)")
@@ -190,7 +190,7 @@ def get_parser_mixed():
     group.add_argument("--hundred_beta_max", type=float, default=-1, dest="hundredbeta_max", help="100 times beta (1/temperature)")
     group.add_argument("--monitor_freeenergy", action=argparse.BooleanOptionalAction, dest="monitor_free_energy", help="Monitor free energy")
 
-    ### lamda mode
+    # lamda mode
     group.add_argument("--lamda", type=float, default=1001, dest="lamda", help="Lagrange multiplier value")
     group.add_argument("--energy_density", type=float, default=5, dest="energy", help="Negative targeted energy density")
     group.add_argument("--ten_energy_density", type=float, default=5, dest="ten_energy_density", help="Negative 10 times targeted energy density")
@@ -202,7 +202,7 @@ def get_parser_mixed():
         help="Monitor finite energy",
     )
 
-    ### Sampler parameters
+    # Sampler parameters
     group = parser.add_argument_group("sampler parameters")
     group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples to be used in the sampler")
     group.add_argument("--nsamples_diag", type=int, default=2048, dest="n_samples_diag", help="Number of diagonal samples to be used in the sampler")
@@ -247,7 +247,7 @@ def get_parser_mixed():
         help="Use two local diagonal sampler",
     )
 
-    ## Optimizer parameters
+    # Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
     group.add_argument(
@@ -295,7 +295,7 @@ def get_parser_mixed():
 
 def get_parser_pure():
     parser = argparse.ArgumentParser()
-    ### Hamiltonian parameters
+    # Hamiltonian parameters
 
     group = parser.add_argument_group("hamiltonian parameters")
     group.add_argument("--n", type=int, default=10, dest="N", help="Number of system sites (default: 10)")
@@ -319,7 +319,7 @@ def get_parser_pure():
     group.add_argument("--pbc", action=argparse.BooleanOptionalAction, dest="pbc", help="Use periodic boundary conditions (default: False)")
     group.add_argument("--obs_fast", action=argparse.BooleanOptionalAction, dest="obs_fast", help="Use fast observable (default: False)")
 
-    ### Variational state parameters
+    # Variational state parameters
     group = parser.add_argument_group("variational state generic parameters")
     group.add_argument("--sym", action=argparse.BooleanOptionalAction, dest="sym", help="Use symmetric variational state (default: False)")
     group.add_argument(
@@ -345,7 +345,7 @@ def get_parser_pure():
         "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
     )
 
-    ### Variational state model parameters
+    # Variational state model parameters
     subparsers = parser.add_subparsers(help="Specify the variational state model", dest="model", required=True)
 
     sp_eps = subparsers.add_parser("EPS", help="Entangled Plaquette States (EPS)")
@@ -406,7 +406,7 @@ def get_parser_pure():
         help="Load DiagSBS number of strings from previous run",
     )
 
-    ### Sampler parameters
+    # Sampler parameters
     group = parser.add_argument_group("sampler parameters")
     group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples for the sampler")
     group.add_argument("--nsamples_eval", type=int, default=4096, dest="n_samples_eval", help="Number of samples for the sampler")
@@ -431,7 +431,7 @@ def get_parser_pure():
         help="Use two local diagonal sampler",
     )
 
-    ## Optimizer parameters
+    # Optimizer parameters
     group = parser.add_argument_group("optimizer parameters")
     group.add_argument("--lr", type=float, default=0.03, dest="lr", help="Learning rate for the optimizer (default: 0.03)")
     group.add_argument(

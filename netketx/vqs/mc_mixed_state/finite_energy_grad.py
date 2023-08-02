@@ -4,13 +4,12 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
-from jax import tree_map
 
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 from netket.utils.types import PyTree
 
 from .kernels import local_value_and_grad_op_op_cost_batch
@@ -115,7 +114,7 @@ def _finite_energy_and_grad_nochunking(
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
     # Add energy and entropy gradients together
-    grads = tree_map(
+    grads = jax.tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,
         der_logs_diag_ave,

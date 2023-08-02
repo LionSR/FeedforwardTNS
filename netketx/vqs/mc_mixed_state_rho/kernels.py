@@ -6,7 +6,8 @@ import jax.numpy as jnp
 
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
-import netketx.jax as nkjax_real
+
+# import netketx.jax as nkjax_real
 
 from netket.vqs.mc.kernels import batch_discrete_kernel
 

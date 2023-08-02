@@ -1,25 +1,18 @@
 from functools import partial
-from typing import Any, Callable, Optional, Tuple, Union
-from textwrap import dedent
+from typing import Callable, Optional, Tuple, Union
 
 import jax
 from flax import linen as nn
 from jax import numpy as jnp
 
-from netket.hilbert import AbstractHilbert, ContinuousHilbert
-
-from netket.utils import mpi, wrap_afun
+from netket.utils import wrap_afun
 from netket.utils.types import PyTree
 
-from netket.utils.deprecation import deprecated
 from netket.utils import struct
 
-from netket.sampler.base import Sampler, SamplerState
+from netket.sampler.base import SamplerState
 
-from netket.sampler.rules import MetropolisRule
-
-
-from netket.sampler import MetropolisSamplerState, MetropolisSampler
+from netket.sampler import MetropolisSampler
 
 from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_log_prob_shape
 
@@ -232,7 +225,8 @@ def MetropolisExchange(hilbert, *, clusters=None, graph=None, d_max=1, **kwargs)
           >>> # Construct a MetropolisExchange Sampler
           >>> sa = nk.sampler.MetropolisExchange(hi, graph=g)
           >>> print(sa)
-          MetropolisSampler(rule = ExchangeRule(# of clusters: 200), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, dtype = <class 'numpy.float64'>)
+          MetropolisSampler(rule = ExchangeRule(# of clusters: 200), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, 
+          dtype = <class 'numpy.float64'>)
     """
 
     from netket.sampler.rules import ExchangeRule
@@ -285,68 +279,12 @@ def MetropolisHamiltonian(hilbert, hamiltonian, **kwargs) -> MetropolisSamplerPs
        >>> # Construct a MetropolisHamiltonian Sampler
        >>> sa = nk.sampler.MetropolisHamiltonian(hi, hamiltonian=ha)
        >>> print(sa)
-       MetropolisSampler(rule = HamiltonianRule(Ising(J=1.0, h=1.0; dim=100)), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, dtype = <class 'numpy.float64'>)
+       MetropolisSampler(rule = HamiltonianRule(Ising(J=1.0, h=1.0; dim=100)), n_chains = 16, n_sweeps = 100, reset_chains = False, machine_power = 2, 
+       dtype = <class 'numpy.float64'>)
     """
 
+    # this might need to be corrected in the future
     from netket.sampler.rules import HamiltonianRule
 
     rule = HamiltonianRule(hamiltonian)
-    return MetropolisSamplerPsi(hilbert, rule, **kwargs)
-
-
-def MetropolisGaussian(hilbert, sigma=1.0, **kwargs) -> MetropolisSamplerPsi:
-    """This sampler acts on all particle positions simultaneously
-    and proposes a new state according to a Gaussian distribution
-    with width `sigma`.
-
-    Args:
-        hilbert: The continuous Hilbert space to sample.
-        sigma: The width of the Gaussian proposal distribution (default = 1.0).
-        n_chains: The total number of independent Markov chains across all MPI ranks. Either specify this or `n_chains_per_rank`.
-        n_chains_per_rank: Number of independent chains on every MPI rank (default = 16).
-        n_sweeps: Number of sweeps for each step along the chain. Defaults to the number of sites in the Hilbert space.
-                This is equivalent to subsampling the Markov chain.
-        reset_chains: If True, resets the chain state when `reset` is called on every new sampling (default = False).
-        machine_pow: The power to which the machine should be exponentiated to generate the pdf (default = 2).
-        dtype: The dtype of the states sampled (default = np.float64).
-    """
-    if not isinstance(hilbert, ContinuousHilbert):
-        raise ValueError("This sampler only works for Continuous Hilbert spaces.")
-
-    from netket.sampler.rules import GaussianRule
-
-    rule = GaussianRule(sigma)
-    return MetropolisSamplerPsi(hilbert, rule, **kwargs)
-
-
-def MetropolisAdjustedLangevin(hilbert, dt=0.001, chunk_size=None, **kwargs) -> MetropolisSamplerPsi:
-    r"""This sampler acts on all particle positions simultaneously
-    and takes a Langevin step [1]:
-
-    .. math::
-       x_{t+dt} = x_t + dt \nabla_x \log p(x) \vert_{x=x_t} + \sqrt{2 dt}\eta,
-
-    where  :math:`\eta` is normal distributed noise :math:`\eta \sim \mathcal{N}(0,1)`.
-    This sampler only works for continuous Hilbert spaces.
-
-    [1]: https://en.wikipedia.org/wiki/Metropolis-adjusted_Langevin_algorithm
-
-    Args:
-        hilbert: The continuous Hilbert space to sample.
-        dt: Time step size for the Langevin dynamics (noise with variance 2*dt).
-        chunk_size: Chunk size to compute the gradients of the log probability.
-        n_chains: The total number of independent Markov chains across all MPI ranks. Either specify this or `n_chains_per_rank`.
-        n_chains_per_rank: Number of independent chains on every MPI rank (default = 16).
-        n_sweeps: Number of sweeps for each step along the chain. Defaults to the number of sites in the Hilbert space.
-                This is equivalent to subsampling the Markov chain.
-        reset_chains: If True, resets the chain state when `reset` is called on every new sampling (default = False).
-        machine_pow: The power to which the machine should be exponentiated to generate the pdf (default = 2).
-        dtype: The dtype of the states sampled (default = np.float64).
-    """
-    if not isinstance(hilbert, ContinuousHilbert):
-        raise ValueError("This sampler only works for Continuous Hilbert spaces.")
-
-    from netket.sampler.rules import LangevinRule
-
-    rule = LangevinRule(dt=dt, chunk_size=chunk_size)
     return MetropolisSamplerPsi(hilbert, rule, **kwargs)

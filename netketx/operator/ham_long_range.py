@@ -1,7 +1,5 @@
-from netket.operator.spin import sigmax, sigmay, sigmaz
 import netket as nk
 import numpy as np
-
 
 sx = np.array([[0, 1], [1, 0]])
 sy = np.array([[0, -1j], [1j, 0]])
@@ -65,7 +63,6 @@ def long_range_Ising1D(L, hx=1.0, hz=1.0, J=1.0, alpha=2.0, pbc=False):
     """
     The Hamiltonian of the one-dimensional long-range transverse field Ising model
     """
-    graph = nk.graph.Chain(length=L, pbc=pbc)
     hi = nk.hilbert.Spin(s=0.5, N=L)
 
     edges = [(i, j) for i in range(L) for j in range(i + 1, L)]
@@ -94,7 +91,6 @@ def long_range_Ising2D(L, hx=1.0, hz=1.0, J=1.0, alpha=2.0, pbc=False):
     """
     The Hamiltonian of the two-dimensional long-range Ising model
     """
-    graph = nk.graph.Grid(length=[L, L], pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=L * L)
 
     positions = [(x, y) for x in range(L) for y in range(L)]
@@ -124,7 +120,6 @@ def long_range_XY1D(N, hx=1.0, hz=1.0, J=1.0, alpha=2.0, pbc=False):
     """
     The Hamiltonian of the one-dimensional long-range XY model
     """
-    graph = nk.graph.Chain(N, pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=N)
 
     edges = [(i, j) for i in range(N) for j in range(i + 1, N) if distance_1d(i, j, N, pbc) > 0]
@@ -153,7 +148,6 @@ def long_range_XY2D(L, hx=1.0, hz=None, J=1.0, alpha=2.0, pbc=False):
     """
     The Hamiltonian of the two-dimensional long-range XY model
     """
-    graph = nk.graph.Grid(length=[L, L], pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=L * L)
 
     positions = [(x, y) for x in range(L) for y in range(L)]
@@ -183,7 +177,6 @@ def long_range_Rydberg1D(N, Omega=1.0, Delta=None, V=1.0, alpha=6.0, pbc=False):
     """
     The Hamiltonian of the one-dimensional long-range Rydberg atom array
     """
-    graph = nk.graph.Chain(N, pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=N)
 
     edges = [(i, j) for i in range(N) for j in range(i + 1, N) if distance_1d(i, j, N, pbc) > 0]
@@ -193,6 +186,8 @@ def long_range_Rydberg1D(N, Omega=1.0, Delta=None, V=1.0, alpha=6.0, pbc=False):
 
     sigmax_matrix = Omega * sx
     sigmaz_matrix = None if Delta is None else np.diag(-Delta)
+
+    # what is ni?
     interaction = V * np.kron(ni, ni)
 
     site_ops = [sigmax_matrix]
@@ -210,7 +205,6 @@ def long_range_Rydberg1D(N, Omega=1.0, Delta=None, V=1.0, alpha=6.0, pbc=False):
 
 
 def long_range_Rydberg2D(L, Omega=1.0, Delta=1.0, V=1.0, alpha=6, pbc=False):
-    N = L * L
     graph = nk.graph.Square(L, L, pbc=pbc)
 
     # Define the local operators

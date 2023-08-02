@@ -4,13 +4,12 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
-from jax import tree_map
 
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 from netket.utils.types import PyTree
 
 from .kernels import local_value_and_grad_op_op_cost_batch
@@ -71,7 +70,7 @@ def _free_energy_and_grad_nochunking(
 ) -> Tuple[PyTree, PyTree]:
     # Define logrho function
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples
     n_chains = σ.shape[0]

@@ -22,7 +22,7 @@ import numpy as np
 
 from netket.utils import get_afun_if_module, mpi, module_version
 from netket.utils.types import Array
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
+from netket.hilbert import DiscreteHilbert
 
 from flax.traverse_util import flatten_dict, unflatten_dict
 from flax.core import unfreeze

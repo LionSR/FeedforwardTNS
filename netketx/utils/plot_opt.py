@@ -1,14 +1,10 @@
-import numpy as np
-
 from .misc import get_filename
 from .file_ops import ensure_dir, find_matching_file
-from .plot_data import dict_tree_lists_to_dict_tree_arrays, dict_tree_arrays_to_dict_tree_means
+from .plot_data import dict_tree_lists_to_dict_tree_arrays
 
 import matplotlib.pyplot as plt
-import matplotlib.cm as cm
 
 import json
-import os
 import math
 
 plt.rcParams.update(
@@ -64,17 +60,17 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
 
     format_specs = [
         (0, 0, "blue", r"$\langle H \rangle/N$", ma_name_short),
-        (0, 1, "orange", r"Observables", "$\\langle \sigma_x^i \sigma_x^j\\rangle/N$"),
-        # (0, 1, "green", None, "$\\langle \sigma_y^i \sigma_y^j\\rangle/N$"),
-        (0, 1, "purple", None, "$\\langle \sigma_z^i \sigma_z^j\\rangle/N$"),
-        (1, 1, "orange", r"Observables", "$\\langle \sigma_x^i \\rangle/N$"),
-        # (1, 1, "green", None, "$\\langle \sigma_y^i \\rangle/N$"),
-        (1, 1, "purple", None, "$\\langle \sigma_z^i \\rangle/N$"),
-        (1, 0, "orange", r"Observables", "$\\langle \sigma_x^i(-1)^i \\rangle/N$"),
-        # (1, 0, "green", None, "$\\langle \sigma_y^i(-1)^i \\rangle/N$"),
-        (1, 0, "purple", None, "$\\langle \sigma_z^i(-1)^i \\rangle/N$"),
+        (0, 1, "orange", r"Observables", r"$\\langle \sigma_x^i \sigma_x^j\\rangle/N$"),
+        # (0, 1, "green", None, r"$\\langle \sigma_y^i \sigma_y^j\\rangle/N$"),
+        (0, 1, "purple", None, r"$\\langle \sigma_z^i \sigma_z^j\\rangle/N$"),
+        (1, 1, "orange", r"Observables", r"$\\langle \sigma_x^i \\rangle/N$"),
+        # (1, 1, "green", None, r"$\\langle \sigma_y^i \\rangle/N$"),
+        (1, 1, "purple", None, r"$\\langle \sigma_z^i \\rangle/N$"),
+        (1, 0, "orange", r"Observables", r"$\\langle \sigma_x^i(-1)^i \\rangle/N$"),
+        # (1, 0, "green", None, r"$\\langle \sigma_y^i(-1)^i \\rangle/N$"),
+        (1, 0, "purple", None, r"$\\langle \sigma_z^i(-1)^i \\rangle/N$"),
         (2, 0, "grey", r"$R_{hat}$", None),
-        (2, 1, "red", r"Acceptance ratios", "$\|\\psi_s\|^2$"),
+        (2, 1, "red", r"Acceptance ratios", r"$\|\\psi_s\|^2$"),
     ]
 
     for (row, col, x, y), (_, _, color, ylabel, label) in zip(data_specs, format_specs):
@@ -117,7 +113,7 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
             (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
             (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
         ]
-    except:
+    except KeyError:
         data_specs = [
             (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"] / N),
             (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
@@ -193,8 +189,8 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
         if full_filename_matched:
             try:
                 data = json.load(open(full_filename_matched))
-            except:
-                print(f"Error loading file {filename_matched}")
+            except (json.JSONDecodeError, FileNotFoundError) as e:
+                print(f"Error loading file {filename_matched}: {str(e)}")
                 continue
             data = dict_tree_lists_to_dict_tree_arrays(data)
             title_str = f"{ham_name}, {task_name}\n {ma_name}"

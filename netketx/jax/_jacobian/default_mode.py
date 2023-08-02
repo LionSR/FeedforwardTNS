@@ -106,7 +106,7 @@ def jacobian_default_mode(
             # all real or mixed real/complex parameters. It's not holomorphic
             raise IllegalHolomorphicDeclarationForRealParametersError()
         else:
-            ## all complex parameters
+            # all complex parameters
             mode = HolomorphicMode
     else:
         complex_output = jax.numpy.iscomplexobj(

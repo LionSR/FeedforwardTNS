@@ -7,12 +7,10 @@ from jax import tree_map
 
 from flax.core.scope import CollectionFilter
 
-from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
 from netket.utils import mpi
-from netket.utils.types import PyTree, Array
-from netket.stats import Stats, statistics, mean
+from netket.utils.types import PyTree
 
 from .state import MCMixedStateRho
 from .state import entropy_grad
@@ -61,11 +59,10 @@ def _entropy_grad_chunked(
     σσp: jnp.ndarray,
 ) -> Tuple[PyTree, PyTree]:
     # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functionss
-    rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
+    # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples if necessary
-    n_chains = σ.shape[0]
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
     if σσp.ndim >= 3:

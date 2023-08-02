@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Any, Optional
+from typing import Any
 
 from netket.hilbert import AbstractHilbert
 from netket.utils.dispatch import dispatch

@@ -1,6 +1,13 @@
-from netket.operator.spin import sigmax, sigmay, sigmaz
+from netket.operator.spin import sigmax, sigmaz
 import netket as nk
 import numpy as np
+
+# XY model
+from typing import List, Sequence, Union
+
+from netket.graph import AbstractGraph
+from netket.operator._graph_operator import GraphOperator
+from netket.hilbert import DiscreteHilbert
 
 
 def quantum_ising(N, hx=-1.05, hz=0.5, J=1.0, pbc=False):
@@ -42,18 +49,9 @@ def heisenberg2D(L, pbc=False, sign_rule=True):
     The Hamiltonian of the 2D Heisenberg model on a square lattice
     """
     g = nk.graph.Hypercube(length=L, n_dim=2, pbc=pbc)
-    N = L * L
     hi = nk.hilbert.Spin(s=1 / 2, N=g.n_nodes)
     ham = nk.operator.Heisenberg(hilbert=hi, graph=g, sign_rule=sign_rule)
     return ham, hi
-
-
-# XY model
-from typing import List, Sequence, Union
-
-from netket.graph import AbstractGraph, Graph
-from netket.operator._graph_operator import GraphOperator
-from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 
 
 class XY(GraphOperator):

@@ -1,4 +1,4 @@
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Callable
 
 import jax
 import numpy as np
@@ -11,7 +11,9 @@ from netket.sampler.metropolis import MetropolisRule
 from netket.sampler import Sampler, SamplerState
 
 from netket.utils.types import PyTree, PRNGKeyT
-from typing import Any, Callable, Optional, Tuple, Union
+
+from netket.graph.abstract_graph import AbstractGraph, Edge, ColoredEdge, EdgeSequence
+from netket.graph import Graph
 
 
 def compute_clusters(graph, d_max):
@@ -25,10 +27,6 @@ def compute_clusters(graph, d_max):
         res_clusters[i] = np.asarray(cluster)
 
     return res_clusters
-
-
-from netket.graph.abstract_graph import AbstractGraph, Edge, ColoredEdge, EdgeSequence
-from netket.graph import Graph
 
 
 def DoubledGraphSym(graph: AbstractGraph) -> Graph:
@@ -173,7 +171,7 @@ class CustomExchangeRule_(MetropolisRule):
     def transition(rule, sampler, machine, parameters, state, key, σ):
         n_chains = σ.shape[0]
         N = σ.shape[1] // 2
-        σ = σ.at[:, N : 2 * N].multiply(-1)
+        σ = σ.at[:, N:2 * N].multiply(-1)
 
         # pick a random cluster
         cluster_id = jax.random.randint(key, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
@@ -187,7 +185,7 @@ class CustomExchangeRule_(MetropolisRule):
             return σp.at[sj].set(σ[si])
 
         σp = jax.vmap(scalar_update_fun, in_axes=(0, 0), out_axes=0)(σ, cluster_id)
-        σp = σp.at[:, N : 2 * N].multiply(-1)
+        σp = σp.at[:, N:2 * N].multiply(-1)
         return (
             σp,
             None,

@@ -17,7 +17,7 @@ from netket.operator import (
 
 from netket.vqs import MCMixedState
 
-from .kernels import local_values_op_op_cost
+# from .kernels import local_values_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost_batch
 
 from .state import expect_and_forces_operator

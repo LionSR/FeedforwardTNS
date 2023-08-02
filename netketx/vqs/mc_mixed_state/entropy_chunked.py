@@ -5,12 +5,14 @@ from netket.utils.types import PyTree, Array
 
 import jax
 from jax import numpy as jnp
-from jax import vmap
 
 import netket as nk
 import netket.jax as nkjax
 
-from netket.stats import Stats, statistics as mpi_statistics
+from netket.stats import Stats
+
+# is the mpi_statistics function needed?
+# from netket.stats import statistics as mpi_statistics
 
 from .state import MCMixedState
 from .state import entropy, purity

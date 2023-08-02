@@ -9,7 +9,6 @@ from netket.vqs import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
-from netket.stats import Stats, statistics, mean
 
 
 def local_values_op_op_cost_exact(logpsi, pars, σ, σp, mel):
@@ -24,8 +23,9 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     """
     Monte Carlo approximations to the expectation value and gradient of the operator Ô of the variational state vstate
     """
+
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    # logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     local_values_vmap_exact = jax.vmap(
         partial(local_values_op_op_cost_exact, logpsi),
@@ -141,7 +141,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     Monte Carlo approximation to the free energy and the gradients of the free energy of the variational state vstate
     """
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    # logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     local_values_vmap_exact = jax.vmap(
         partial(local_values_op_op_cost_exact, logpsi),
@@ -208,7 +208,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
         vstate.parameters,
     )
 
-    ## add two parts (energy, entropy) together
+    # add two parts (energy, entropy) together
     grad = tree_map(
         lambda x, y, z: beta * (x - Ō * y) + 2 * (z - y),
         der_loc_vals,
@@ -226,12 +226,12 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
 
 
 # Mixed state, Hermitian operator, Renyi finite energy
-def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
+def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E):
     """
     Monte Carlo approximation to the finite energy and the gradients of the finite energy of the variational state vstate
     """
     logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
+    # logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
 
     local_values_vmap_exact = jax.vmap(
         partial(local_values_op_op_cost_exact, logpsi),
@@ -298,7 +298,7 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
         vstate.parameters,
     )
 
-    ## add two parts (energy, entropy) together
+    # add two parts (energy, entropy) together
     grad = tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō - E) * (x - Ō * y),
         der_loc_vals,

@@ -1,5 +1,4 @@
-from typing import Callable, Tuple
-from functools import partial
+from typing import Tuple
 
 import jax
 import jax.numpy as jnp
@@ -7,7 +6,7 @@ from flax.core.scope import CollectionFilter
 
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
-from netket.utils.types import PyTree, Array
+from netket.utils.types import PyTree
 
 from .state import MCMixedStateRho
 from .state import expect_and_grad_operator, expect_and_forces_operator

@@ -10,7 +10,7 @@ from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 from netket.utils.types import PyTree
 
 from .kernels import local_value_and_grad_op_op_cost
@@ -79,7 +79,7 @@ def _finite_energy_and_grad_chunked(
 ) -> Tuple[PyTree, PyTree]:
     # Define logrho function
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Get samples
     n_chains = σ.shape[0]

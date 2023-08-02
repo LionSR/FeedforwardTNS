@@ -13,12 +13,12 @@ from netketx import jax as nkjax_real
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket.utils.types import PyTree
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 
 from .state import MCMixedStateRho
 from .state import free_energy_and_grad
 
-from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+# from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost
 
 
@@ -82,7 +82,7 @@ def _free_energy_and_grad_chunked(
 ) -> Tuple[PyTree, PyTree]:
     # Define density matrix functions
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Reshape samples if necessary
     n_chains = σ.shape[0]

@@ -1,5 +1,6 @@
-import numpy as np
 import matplotlib.pyplot as plt
+
+from .file_ops import ensure_dir
 
 plt.rcParams.update(
     {
@@ -13,8 +14,6 @@ plt.rcParams.update(
 )
 
 FIG_SIZE_13 = (10, 3)
-
-from .file_ops import ensure_dir
 
 
 def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Figs"):

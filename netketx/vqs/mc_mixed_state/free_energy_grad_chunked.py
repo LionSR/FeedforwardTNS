@@ -4,13 +4,12 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
-from jax import tree_map
 
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket import jax as nkjax
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 from netket.utils.types import PyTree
 
 from .kernels import local_value_and_grad_op_op_cost
@@ -80,7 +79,7 @@ def _free_energy_and_grad_chunked(
 ) -> Tuple[PyTree, PyTree]:
     # Define logrho function
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
-    logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
+    # logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)
 
     # Get samples
     n_chains = σ.shape[0]
@@ -118,7 +117,7 @@ def _free_energy_and_grad_chunked(
     # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
     # Normalize gradient values
-    der_loc_vals = tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
+    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp
     if mutable is False:
@@ -140,7 +139,7 @@ def _free_energy_and_grad_chunked(
     der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples_per_rank) / n_samples)[0]
 
     # Combine the gradients
-    grads = tree_map(
+    grads = jax.tree_map(
         lambda x, y, z: beta * (x - Ō.mean * y) + 2 * (z - y),
         der_loc_vals,
         der_logs_diag_ave,

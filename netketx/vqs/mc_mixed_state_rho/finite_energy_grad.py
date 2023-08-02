@@ -7,19 +7,18 @@ from jax import tree_map
 
 from flax.core.scope import CollectionFilter
 
-from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
 from netket.operator import DiscreteOperator
 from netket.utils import mpi
 from netket.utils.types import PyTree
-from netket.stats import Stats, statistics, mean
+from netket.stats import Stats, statistics
 
 from .state import MCMixedStateRho
 from .state import finite_energy_and_grad
 
-from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
-from .kernels import local_value_and_grad_op_op_cost
+# from .kernels import local_value_op_op_cost, local_grad_value_op_op_cost
+# from .kernels import local_value_and_grad_op_op_cost
 from .kernels import local_value_and_grad_op_op_cost_batch
 
 

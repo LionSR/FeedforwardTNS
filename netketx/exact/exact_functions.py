@@ -1,13 +1,7 @@
 import numpy as np
 import netket as nk
 
-# from jax import numpy as jnp
 from jax import numpy as jnp
-
-# from netket.vqs.mc_mixed_state import MCMixedState
-# from netket.operator import DiscreteOperator
-
-## Finite differences
 
 
 def central_diff_grad(func, x, eps, *args, dtype=None):
@@ -78,9 +72,6 @@ def finite_energy_exact(x, unravel, vstate, H_dense, E, lamda):
     entropy = -np.log(purity)
     finite_energy = (lamda**2) / 2 * (energy - E) ** 2 - entropy
     return finite_energy
-
-
-## Exact calculations
 
 
 def expect_exact_vstate(vstate, H_dense):

@@ -18,7 +18,6 @@ from functools import partial
 import jax
 
 import netket.jax as nkjax
-import netketx.jax as nkjax_real
 
 from .qgt_jacobian_dense import QGTJacobianDense
 from .qgt_jacobian_pytree import QGTJacobianPyTree

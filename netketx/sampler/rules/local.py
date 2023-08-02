@@ -1,7 +1,5 @@
-import numpy as np
 import jax
 from jax import numpy as jnp
-import netket as nk
 from flax import struct
 
 from netket.hilbert.random import flip_state
