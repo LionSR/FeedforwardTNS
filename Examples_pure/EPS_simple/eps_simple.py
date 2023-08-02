@@ -13,7 +13,7 @@ import math
 class EPS_1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
@@ -71,7 +71,7 @@ class EPS_1d(nn.Module):
 class EPS_2d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""

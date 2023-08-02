@@ -26,7 +26,7 @@ class DiagSBS(nn.Module):
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
-    log_mode: bool = True
+    log_mode: bool = False
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):

@@ -1,5 +1,4 @@
 from typing import Any, Optional
-import warnings
 
 import igraph as ig
 from flax import linen as nn
@@ -9,7 +8,6 @@ import numpy as np
 from jax import vmap
 from jax.nn.initializers import normal
 
-from netket.graph import AbstractGraph, Chain
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
@@ -29,7 +27,7 @@ class DiagSBDO(nn.Module):
     """The number of strings"""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
     log_mode: bool = False
     """whether to return the log of the density matrix."""

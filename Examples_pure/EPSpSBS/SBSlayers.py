@@ -1,5 +1,4 @@
 from typing import Any, Optional
-import warnings
 
 import igraph as ig
 from flax import linen as nn
@@ -9,8 +8,6 @@ import numpy as np
 from jax.nn.initializers import normal
 from jax import vmap
 
-from netket.utils import deprecate_dtype
-from netket.graph import AbstractGraph, Chain
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
@@ -20,7 +17,7 @@ class MPSLayer(nn.Module):
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     @nn.compact
@@ -58,7 +55,7 @@ class MPSDiagLayer(nn.Module):
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     @nn.compact
@@ -88,7 +85,7 @@ class DiagSBSLayer(nn.Module):
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     @nn.compact

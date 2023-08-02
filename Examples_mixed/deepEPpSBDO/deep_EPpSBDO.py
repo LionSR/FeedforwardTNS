@@ -72,7 +72,7 @@ class _EPDOFirstLayer(nn.Module):
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
     kernel_dilation: Union[None, int, Sequence[int]] = 1
-    param_dtype: DType = jnp.complex128
+    param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
@@ -274,7 +274,7 @@ class MPSDiagLayer(nn.Module):
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
 
     @nn.compact

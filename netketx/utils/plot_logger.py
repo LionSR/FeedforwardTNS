@@ -17,7 +17,7 @@ FIG_SIZE_13 = (10, 3)
 from .file_ops import ensure_dir
 
 
-def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Data"):
+def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Figs"):
     """
     Plot the energy or energy density of a logger.
     """
@@ -52,7 +52,7 @@ def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, fi
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Data"):
+def plot_logger_renyi(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Figs"):
     """
     Plot the free energy, energy, and entropy (or their density) of a logger.
     """

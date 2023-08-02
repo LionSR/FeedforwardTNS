@@ -1,7 +1,6 @@
 from .jastrow import Jastrow, Jastrow_nobias
 
 from .mps import MPSPeriodic, MPSOpen, MPSDiag
-from .mps import MPSOpen_last
 from .mps_netket import MPSPeriodicNK
 
 from .mpdo import (

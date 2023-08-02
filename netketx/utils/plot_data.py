@@ -99,7 +99,11 @@ def get_data_for_all_beta_log(invT_list, ma_name_short, N, ham_name, ma_name, sa
         full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
         if full_filename_matched is not None:
             print(filename_matched)
-            data = json.load(open(full_filename_matched))
+            try:
+                data = json.load(open(full_filename_matched))
+            except:
+                print(f"Error loading file {filename_matched}")
+                continue
             data = dict_tree_lists_to_dict_tree_arrays(data)
             data_mean = dict_tree_arrays_to_dict_tree_means(data, k=50)
             append_dict_tree_values(data_vqs, data_mean)

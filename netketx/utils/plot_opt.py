@@ -191,7 +191,11 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
         # full_filename = os.path.join(dir_name, filename + ".log")
         print(filename_matched)
         if full_filename_matched:
-            data = json.load(open(full_filename_matched))
+            try:
+                data = json.load(open(full_filename_matched))
+            except:
+                print(f"Error loading file {filename_matched}")
+                continue
             data = dict_tree_lists_to_dict_tree_arrays(data)
             title_str = f"{ham_name}, {task_name}\n {ma_name}"
             plot_optimization_mixed(data, N, title_str, filename_matched)

@@ -1,5 +1,4 @@
 from typing import Any, Optional
-import warnings
 
 import igraph as ig
 from flax import linen as nn
@@ -8,8 +7,6 @@ from jax import numpy as jnp
 import numpy as np
 from jax.nn.initializers import normal
 
-from netket.utils import deprecate_dtype
-from netket.graph import AbstractGraph, Chain
 from netket.hilbert import DiscreteHilbert, HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
@@ -41,7 +38,7 @@ class MPDOPeriodic(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
@@ -142,19 +139,12 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
         if self.symperiod is None:
@@ -246,19 +236,12 @@ class MPDOOpen_suboptimal(nn.Module):
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
@@ -362,19 +345,13 @@ class MPDOOpen(nn.Module):
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
 
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
@@ -484,19 +461,12 @@ class MPDODiag(nn.Module):
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.complex128
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
         if self.symperiod is None:

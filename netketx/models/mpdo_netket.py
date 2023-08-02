@@ -1,5 +1,4 @@
 from typing import Any, Optional
-import warnings
 
 import igraph as ig
 from flax import linen as nn
@@ -44,15 +43,8 @@ class MPDOPeriodicNK(nn.Module):
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
         if self.symperiod is None:
@@ -168,15 +160,8 @@ class MPDODiagNK(nn.Module):
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-        Χ = self.kraus_dim
-
-        self._L = L
-        self._d = d
-        self._D = D
-        self._Χ = Χ
+        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
         if self.symperiod is None:
