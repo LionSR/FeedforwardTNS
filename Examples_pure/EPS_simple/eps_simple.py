@@ -5,6 +5,7 @@ from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
+from netket.jax import dtype_complex
 
 from math import isqrt
 
@@ -19,6 +20,7 @@ class EPS_1d(nn.Module):
     width: int = 3
     strides: int = 1
     dilation: int = 1
+    log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
@@ -62,9 +64,14 @@ class EPS_1d(nn.Module):
 
         #         def logpsi_all_tensors(all_tensors, indices):
         #             return jnp.sum(jnp.log(vmap(vmap(select_tensor), (0, None))(all_tensors, out), axis=-1))
-        selected_tensors = vmap(select_all_tensors, (None, 0))(EPS, out)
-        y = jnp.sum(jnp.log(selected_tensors), axis=-1)
-        return y
+        out = vmap(select_all_tensors, (None, 0))(EPS, out)
+        if self.log_mode:
+            out = out.astype(dtype_complex(self.param_dtype))
+            log_ψ = jnp.sum(jnp.log(out), axis=-1)
+            return log_ψ
+        else:
+            ψ = jnp.prod(out, axis=-1)
+            return ψ
 
 
 class EPS_2d(nn.Module):
@@ -78,6 +85,7 @@ class EPS_2d(nn.Module):
     height: int = 3
     strides: int = 1
     dilation: int = 1
+    log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
@@ -125,6 +133,12 @@ class EPS_2d(nn.Module):
         def select_all_tensors(all_tensors, indices):
             return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
-        selected_tensors = vmap(select_all_tensors, (None, 0))(EPS, out)
-        y = jnp.sum(jnp.log(selected_tensors), axis=[-1, -2])
-        return y
+        out = vmap(select_all_tensors, (None, 0))(EPS, out)
+
+        if self.log_mode:
+            out = out.astype(dtype_complex(self.param_dtype))
+            log_ψ = jnp.sum(jnp.log(out), axis=[-1, -2])
+            return log_ψ
+        else:
+            ψ = jnp.prod(out, axis=[-1, -2])
+            return ψ

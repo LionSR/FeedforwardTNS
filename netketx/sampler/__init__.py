@@ -8,8 +8,8 @@ from .metropolis import (
     MetropolisRule,
     # MetropolisSamplerState,
     MetropolisHamiltonian,
-    MetropolisGaussian,
-    MetropolisAdjustedLangevin,
+    # MetropolisGaussian,
+    # MetropolisAdjustedLangevin,
     # sample_next,
 )
 

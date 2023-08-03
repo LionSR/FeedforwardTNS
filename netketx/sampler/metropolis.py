@@ -12,6 +12,9 @@ from netket.utils import struct
 
 from netket.sampler.base import SamplerState
 
+# this is being imported in a different file
+from netket.sampler.rules import MetropolisRule
+
 from netket.sampler import MetropolisSampler
 
 from netket.sampler.metropolis import _assert_good_sample_shape, _assert_good_log_prob_shape

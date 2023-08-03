@@ -8,6 +8,7 @@ from flax import linen as nn
 
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class DiagSBDO(nn.Module):
@@ -33,6 +34,7 @@ class DiagSBDO(nn.Module):
     def setup(self):
         L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
+        self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self.num_strings, L, d, D, Χ)
