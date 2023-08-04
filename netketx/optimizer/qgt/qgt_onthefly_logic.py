@@ -38,12 +38,14 @@ from netket.jax import (
 # jitted; the arguments of mat_vec are outputs of jax.linearize, which are pytrees
 
 
-def _mat_vec(jvp_fn, v, diag_shift, pdf=None):
+# def _mat_vec(jvp_fn, v, diag_shift, pdf=None):
+def _mat_vec(jvp_fn, _, v, diag_shift, pdf=None):
     # Save linearisation work
     # TODO move to mat_vec_factory after jax v0.2.19
     vjp_fn = jax.linear_transpose(jvp_fn, v)
 
-    w = jvp_fn(v)
+    # w = jvp_fn(v)
+    w = jvp_fn(v / _)  # but this does not wrok
     if pdf is None:
         w = w * (1.0 / (w.size * mpi.n_nodes))
         w = subtract_mean(w)  # w/ MPI
@@ -85,6 +87,7 @@ def mat_vec_factory(forward_fn, params, model_state, samples, pdf=None):
         return forward_fn({"params": W, **model_state}, samples)
 
     _, jvp_fn = jax.linearize(fun, params)
+    # return Partial(_mat_vec, jvp_fn, _, pdf=pdf)
     return Partial(_mat_vec, jvp_fn, pdf=pdf)
 
 

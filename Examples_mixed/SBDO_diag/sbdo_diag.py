@@ -41,6 +41,9 @@ class DiagSBDO(nn.Module):
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
         self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
+        # encountered numerical instability with the following initialization
+        # self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
+
     def __call__(self, x):
         all_tensors = self.tensors
         x = jnp.atleast_2d(x)

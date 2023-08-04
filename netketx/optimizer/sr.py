@@ -22,7 +22,7 @@ from netket.vqs import VariationalState
 from netket.utils.types import Scalar, ScalarOrSchedule
 
 from .qgt import QGTAuto
-from .preconditioner import AbstractLinearPreconditioner
+from netket.optimizer.preconditioner import AbstractLinearPreconditioner
 
 
 @dataclass
