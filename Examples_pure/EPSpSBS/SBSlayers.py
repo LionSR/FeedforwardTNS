@@ -7,6 +7,7 @@ from jax.nn.initializers import normal
 from jax import vmap
 
 from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
 
 
 class MPSLayer(nn.Module):
@@ -44,6 +45,7 @@ class MPSLayer(nn.Module):
             return jnp.trace(edge)
 
         ψ = jax.vmap(contract_mps)(x)
+        ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)
 
 
@@ -72,11 +74,12 @@ class MPSDiagLayer(nn.Module):
 
         out = vmap(vmap(contract_tensor_diagonal), (0, None))(x, MPSDiag_tensors)
         ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
+        ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)
 
 
 class DiagSBSLayer(nn.Module):
-    features: int = 2
+    num_strs: int = 2
     """The number of strings"""
     bond_dim: int = 3
     """Bond dimension of the MPS tensors."""
@@ -92,7 +95,7 @@ class DiagSBSLayer(nn.Module):
         d = x_shape[-1]
         D = self.bond_dim
 
-        DiagSBS_tensors_shape = (self.features, L, d, D)
+        DiagSBS_tensors_shape = (self.num_strs, L, d, D)
 
         DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
 
@@ -107,5 +110,6 @@ class DiagSBSLayer(nn.Module):
 
         out = vmap(vmap(vmap(contract_tensor_diagonal), (0, None)), (None, 0))(x, DiagSBS_tensors)
         ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
+        ψ = ψ.astype(dtype_complex(self.param_dtype))
         log_ψ = jnp.sum(jnp.log(ψ), axis=0)
         return log_ψ

@@ -186,8 +186,6 @@ def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
 
 
 class _EPSMiddleLayer(nn.Module):
-    hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
     features: int = 1
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
@@ -344,8 +342,6 @@ class EPSSharedMiddleLayer(_EPSMiddleLayer):
 
 
 class _EPSFinalLayer(nn.Module):
-    hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
     padding: PaddingLike = "VALID"
