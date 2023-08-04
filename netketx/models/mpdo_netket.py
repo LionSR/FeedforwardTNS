@@ -130,7 +130,7 @@ class MPDOPeriodicNK(nn.Module):
         return jnp.log(ρ)
 
 
-class MPDODiagNK(nn.Module):
+class DiagMPDONK(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.

@@ -10,7 +10,7 @@ from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
 
-class MPDODiag(nn.Module):
+class DiagMPDO(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.
@@ -99,7 +99,7 @@ class MPDODiag(nn.Module):
             return ρ
 
 
-class MPDODiag_netket(nn.Module):
+class DiagMPDO_netket(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.

@@ -1,4 +1,4 @@
-from typing import Any, List, Optional, Sequence, Tuple, Union
+from typing import List, Optional, Sequence, Tuple, Union
 import jax.numpy as jnp
 import jax
 from jax import lax
@@ -209,48 +209,3 @@ def select_all_tensors_1d(all_tensors, indices):
 @jax.jit
 def select_all_tensors_2d(all_tensors, indices):
     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
-
-
-class EPDOFirstLayer(_EPDOFirstLayer):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
-
-    @property
-    def shared_weights(self) -> bool:
-        return False
-
-
-class EPDOFirstLayer_shared(_EPDOFirstLayer):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
-
-    @property
-    def shared_weights(self) -> bool:
-        return True
-
-
-class MPSDiagLayer(nn.Module):
-    # num_strings: int = 2
-    """The number of strings"""
-    bond_dim: int = 3
-    """Bond dimension of the MPS tensors."""
-    kernel_init: NNInitFunc = normal(stddev=0.01)
-    """the initializer for the MPS weights."""
-    param_dtype: Any = jnp.float64
-    """complex or float, whether the variational parameters of the MPS are real or complex."""
-
-    @nn.compact
-    def __call__(self, x):
-        x_shape = x.shape
-        L = x_shape[-3]
-        d = x_shape[-1]
-        D = self.bond_dim
-
-        # MPSDiag_tensors_shape = (self.num_strings, L, d, D)
-        MPSDiag_tensors_shape = (L, d, D)
-        # MPSDiag_tensors =  self.param("tensors", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype)
-        iden_tensors = jnp.ones(MPSDiag_tensors_shape, dtype=self.param_dtype)
-        MPSDiag_tensors = self.param("tensors", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype) + iden_tensors
-
-        out = jnp.einsum("ijkl,jkm,jln->ijmn", x, MPSDiag_tensors, jnp.conj(MPSDiag_tensors))
-        out1 = jnp.prod(out, axis=-3)
-        log_ρ = jnp.log(jnp.sum(out1, axis=(-1, -2)))
-        return log_ρ

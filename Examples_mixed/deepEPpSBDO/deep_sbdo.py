@@ -1,0 +1,42 @@
+from typing import Any
+import jax.numpy as jnp
+
+from flax import linen as nn
+from jax.nn.initializers import normal
+from netket.utils.types import NNInitFunc
+from netket.jax import dtype_complex
+
+
+class DiagMPSLayer(nn.Module):
+    # num_strings: int = 2
+    """The number of strings"""
+    bond_dim: int = 3
+    """Bond dimension of the MPS tensors."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """the initializer for the MPS weights."""
+    param_dtype: Any = jnp.float64
+    """complex or float, whether the variational parameters of the MPS are real or complex."""
+    log_mode: bool = False
+
+    @nn.compact
+    def __call__(self, x):
+        x_shape = x.shape
+        L = x_shape[-3]
+        d = x_shape[-1]
+        D = self.bond_dim
+
+        # DiagMPS_tensors_shape = (self.num_strings, L, d, D)
+        DiagMPS_tensors_shape = (L, d, D)
+        # DiagMPS_tensors =  self.param("tensors", self.kernel_init, DiagMPS_tensors_shape, self.param_dtype)
+        iden_tensors = jnp.ones(DiagMPS_tensors_shape, dtype=self.param_dtype)
+        DiagMPS_tensors = self.param("tensors", self.kernel_init, DiagMPS_tensors_shape, self.param_dtype) + iden_tensors
+
+        out = jnp.einsum("ijkl,jkm,jln->ijmn", x, DiagMPS_tensors, jnp.conj(DiagMPS_tensors))
+        out1 = jnp.prod(out, axis=-3)
+        ρ = jnp.sum(out1, axis=(-1, -2))
+        if self.log_mode:
+            ρ = ρ.astype(dtype_complex(self.param_dtype))
+            log_ρ = jnp.log(ρ)
+            return log_ρ
+        else:
+            return ρ

@@ -11,7 +11,7 @@ from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
 
-class MPSDiag(nn.Module):
+class DiagMPS(nn.Module):
     r"""
     A diagonal Matrix Product State (MPS) for a quantum state of discrete
     degrees of freedom, wrapped as Jax machine.

@@ -49,7 +49,7 @@ class MPSLayer(nn.Module):
         return jnp.log(ψ)
 
 
-class MPSDiagLayer(nn.Module):
+class DiagMPSLayer(nn.Module):
     bond_dim: int
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -64,15 +64,15 @@ class MPSDiagLayer(nn.Module):
         d = x_shape[-1]
         D = self.bond_dim
 
-        MPSDiag_tensors_shape = (L, d, D)
-        iden_tensors = jnp.ones(MPSDiag_tensors_shape, dtype=self.param_dtype)
+        DiagMPS_tensors_shape = (L, d, D)
+        iden_tensors = jnp.ones(DiagMPS_tensors_shape, dtype=self.param_dtype)
 
-        MPSDiag_tensors = self.param("tensors", self.kernel_init, MPSDiag_tensors_shape, self.param_dtype) + iden_tensors
+        DiagMPS_tensors = self.param("tensors", self.kernel_init, DiagMPS_tensors_shape, self.param_dtype) + iden_tensors
 
         def contract_tensor_diagonal(vec, tensor):
             return vec @ tensor
 
-        out = vmap(vmap(contract_tensor_diagonal), (0, None))(x, MPSDiag_tensors)
+        out = vmap(vmap(contract_tensor_diagonal), (0, None))(x, DiagMPS_tensors)
         ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
         ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)

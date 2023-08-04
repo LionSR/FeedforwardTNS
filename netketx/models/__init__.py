@@ -1,15 +1,15 @@
 from .jastrow import Jastrow, Jastrow_nobias
 
-from .mps import MPSPeriodic, MPSOpen, MPSDiag
+from .mps import MPSPeriodic, MPSOpen, DiagMPS
 from .mps_netket import MPSPeriodicNK
 
 from .mpdo import (
     MPDOPeriodic,
     MPDOOpen,
-    MPDODiag,
+    DiagMPDO,
 )
 from .mpdo_suboptimal import MPDOPeriodic_suboptimal, MPDOOpen_suboptimal
-from .mpdo_netket import MPDOPeriodicNK, MPDODiagNK
+from .mpdo_netket import MPDOPeriodicNK, DiagMPDONK
 
 from .sbs import SnakeSBS, Lines2DSBS, Lifted2DSBS
 from .sbdo import SnakeSBDO, Lines2DSBDO, Lifted2DSBDO
