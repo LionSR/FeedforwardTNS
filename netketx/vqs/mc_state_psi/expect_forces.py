@@ -83,11 +83,11 @@ def forces_expect_hermitian(
     _, vjp_fun, *new_model_state = nkjax.vjp(
         lambda w: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable),
         parameters,
-        conjugate=False,
+        conjugate=True,
         has_aux=is_mutable,
     )
 
-    Ō_grad = vjp_fun(O_loc / n_samples)[0]
+    Ō_grad = vjp_fun(jnp.conjugate(O_loc) / n_samples)[0]
 
     new_model_state = new_model_state[0] if is_mutable else None
 

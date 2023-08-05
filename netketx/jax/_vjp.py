@@ -44,8 +44,9 @@ def vjp_cc(fun: Callable, *primals, has_aux: bool = False, conjugate: bool = Fal
 
     def vjp_fun(ȳ):
         ȳ = jnp.asarray(ȳ, dtype=out.dtype)
-
+        # print(ȳ)
         dȳ = _vjp_fun(ȳ / out)
+        # dȳ = _vjp_fun(ȳ / jnp.conjugate(out))
 
         if conjugate:
             dȳ = tree_map(jnp.conjugate, dȳ)
@@ -83,6 +84,7 @@ def vjp_rr(fun: Callable, *primals, has_aux: bool = False, conjugate: bool = Fal
         return primals_out, vjp_fun
 
 
+# this one is not yet divided by primals_out
 def vjp_rc(fun: Callable, *primals, has_aux: bool = False, conjugate: bool = False) -> Union[Tuple[Any, Callable], Tuple[Any, Callable, Any]]:
     if has_aux:
 
