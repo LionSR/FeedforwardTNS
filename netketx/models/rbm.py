@@ -85,7 +85,7 @@ class RBM(nn.Module):
             out_bias = jnp.dot(input, v_bias)
             y = x + out_bias
         else:
-            y = y
+            y = x
         if self.log_mode:
             return y
         else:

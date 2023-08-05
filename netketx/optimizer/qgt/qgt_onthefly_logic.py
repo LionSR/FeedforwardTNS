@@ -54,7 +54,7 @@ def _mat_vec(jvp_fn, _, v, diag_shift, pdf=None):
     # Oᴴw = (wᴴO)ᴴ = (w* O)* since 1D arrays are not transposed
     # vjp_fn packages output into a length-1 tuple
     (res,) = tree_conj(vjp_fn(w.conjugate() / _))
-    
+
     res = jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], res)
 
     return tree_axpy(diag_shift, v, res)  # res + diag_shift * v

@@ -17,6 +17,8 @@ class MPSLayer(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
+    log_mode: bool = False
+    """Whether to return the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, x):
@@ -45,8 +47,11 @@ class MPSLayer(nn.Module):
             return jnp.trace(edge)
 
         ψ = jax.vmap(contract_mps)(x)
-        ψ = ψ.astype(dtype_complex(self.param_dtype))
-        return jnp.log(ψ)
+        if self.log_mode:
+            ψ = ψ.astype(dtype_complex(self.param_dtype))
+            return jnp.log(ψ)
+        else:
+            return ψ
 
 
 class DiagMPSLayer(nn.Module):
@@ -56,6 +61,8 @@ class DiagMPSLayer(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
+    log_mode: bool = False
+    """Whether to return the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, x):
@@ -74,8 +81,11 @@ class DiagMPSLayer(nn.Module):
 
         out = vmap(vmap(contract_tensor_diagonal), (0, None))(x, DiagMPS_tensors)
         ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
-        ψ = ψ.astype(dtype_complex(self.param_dtype))
-        return jnp.log(ψ)
+        if self.log_mode:
+            ψ = ψ.astype(dtype_complex(self.param_dtype))
+            return jnp.log(ψ)
+        else:
+            return ψ
 
 
 class DiagSBSLayer(nn.Module):
@@ -87,6 +97,8 @@ class DiagSBSLayer(nn.Module):
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
+    log_mode: bool = False
+    """Whether to return the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, x):
@@ -110,6 +122,9 @@ class DiagSBSLayer(nn.Module):
 
         out = vmap(vmap(vmap(contract_tensor_diagonal), (0, None)), (None, 0))(x, DiagSBS_tensors)
         ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
-        ψ = ψ.astype(dtype_complex(self.param_dtype))
-        log_ψ = jnp.sum(jnp.log(ψ), axis=0)
-        return log_ψ
+        if self.log_mode:
+            ψ = ψ.astype(dtype_complex(self.param_dtype))
+            log_ψ = jnp.sum(jnp.log(ψ), axis=0)
+            return log_ψ
+        else:
+            return ψ
