@@ -12,7 +12,7 @@ from netket.jax import dtype_complex
 from math import isqrt
 
 from jax import eval_shape
-from jax import ShapedArray
+from jax.core import ShapedArray
 
 # Need to know the spatial output shape of a standard convolution to
 # create the unshared EntanglePlaquettes.

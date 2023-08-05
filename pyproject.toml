@@ -1,11 +1,11 @@
 [build-system]
-requires = ["hatchling>=1.8.0", "hatch-vcs", "h5py", "mat4py"]
+requires = ["hatchling>=1.8.0", "hatch-vcs", "h5py", "mat4py", "netket", "flax>=0.7.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "NetKetX"
 readme = "README.md"
-version = "0.3.3"
+version = "0.4.0"
 requires-python = ">=3.9"
 dependencies = ["h5py", "mat4py", "plum-dispatch==1.7.4"]
 
