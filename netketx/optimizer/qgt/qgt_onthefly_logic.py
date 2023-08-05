@@ -43,9 +43,9 @@ def _mat_vec(jvp_fn, _, v, diag_shift, pdf=None):
     # Save linearisation work
     # TODO move to mat_vec_factory after jax v0.2.19
     vjp_fn = jax.linear_transpose(jvp_fn, v)
+    w = jvp_fn(v)
+    w = w / _
 
-    # w = jvp_fn(v)
-    w = jvp_fn(v / _)  # but this does not wrok
     if pdf is None:
         w = w * (1.0 / (w.size * mpi.n_nodes))
         w = subtract_mean(w)  # w/ MPI
@@ -53,7 +53,8 @@ def _mat_vec(jvp_fn, _, v, diag_shift, pdf=None):
         w = pdf * (w - mpi.mpi_sum_jax(pdf @ w)[0])
     # Oᴴw = (wᴴO)ᴴ = (w* O)* since 1D arrays are not transposed
     # vjp_fn packages output into a length-1 tuple
-    (res,) = tree_conj(vjp_fn(w.conjugate()))
+    (res,) = tree_conj(vjp_fn(w.conjugate() / _))
+    
     res = jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], res)
 
     return tree_axpy(diag_shift, v, res)  # res + diag_shift * v
@@ -87,8 +88,7 @@ def mat_vec_factory(forward_fn, params, model_state, samples, pdf=None):
         return forward_fn({"params": W, **model_state}, samples)
 
     _, jvp_fn = jax.linearize(fun, params)
-    # return Partial(_mat_vec, jvp_fn, _, pdf=pdf)
-    return Partial(_mat_vec, jvp_fn, pdf=pdf)
+    return Partial(_mat_vec, jvp_fn, _, pdf=pdf)
 
 
 # -------------------------------------------------------------------------------
@@ -99,15 +99,14 @@ def mat_vec_factory(forward_fn, params, model_state, samples, pdf=None):
 def _O_jvp(forward_fn, params, samples, v):
     # TODO apply the transpose of sum_inplace (allreduce) to the arg v here
     # in order to get correct transposition with MPI
-    _, res = jax.jvp(lambda p: forward_fn(p, samples), (params,), (v,))
-    return res
+    primals_out, res = jax.jvp(lambda p: forward_fn(p, samples), (params,), (v,))
+    return res / primals_out
 
 
 @partial(scanmap, scan_fun=scan_reduce, argnums=(2, 3))
 def _O_vjp(forward_fn, params, samples, w):
-    _, vjp_fun = jax.vjp(forward_fn, params, samples)
-    res, _ = vjp_fun(w)
-    # res, _ = vjp_fun(w/_)
+    primals_out, vjp_fun = jax.vjp(forward_fn, params, samples)
+    res, _ = vjp_fun(w / primals_out)
     return res
 
 

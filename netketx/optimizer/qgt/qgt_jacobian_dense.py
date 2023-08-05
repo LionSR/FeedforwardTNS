@@ -25,6 +25,7 @@ import netket.jax as nkjax
 import netketx.jax as nkjax_real
 from netket.nn import split_array_mpi
 
+# might be replaced by the netket version
 from ..linear_operator import LinearOperator, Uninitialized
 
 from .common import check_valid_vector_type

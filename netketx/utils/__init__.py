@@ -42,6 +42,8 @@ from .plot_hdf5 import plot_obs_vs_energy_for_all_models, plot_entropy_vs_energy
 
 from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_for_all_models
 
+from .holomorphic import is_probably_holomorphic
+
 from netket.utils import _hide_submodules
 
 _hide_submodules(__name__)
