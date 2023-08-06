@@ -23,14 +23,14 @@ def local_value_kernel(psi: Callable, pars: PyTree, σ: Array, args: PyTree):
     return jnp.sum(mel * psi(pars, σp) / psi(pars, σ))
 
 
-def local_value_kernel_jax(logpsi: Callable, pars: PyTree, σ: Array, O: DiscreteJaxOperator):
+def local_value_kernel_jax(psi: Callable, pars: PyTree, σ: Array, O: DiscreteJaxOperator):
     """
     local_value kernel for MCState for jax-compatible operators
     """
     σp, mel = O.get_conn_padded(σ)
-    logpsi_σ = logpsi(pars, σ)
-    logpsi_σp = logpsi(pars, σp)
-    return jnp.sum(mel * jnp.exp(logpsi_σp - jnp.expand_dims(logpsi_σ, -1)), axis=-1)
+    psi_σ = psi(pars, σ)
+    psi_σp = psi(pars, σp)
+    return jnp.sum(mel * psi_σp / jnp.expand_dims(psi_σ, -1), axis=-1)
 
 
 def local_value_squared_kernel(psi: Callable, pars: PyTree, σ: Array, args: PyTree):

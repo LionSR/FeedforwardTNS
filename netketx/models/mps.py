@@ -75,11 +75,17 @@ class MPSPeriodic(nn.Module):
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
+        
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
+
         qn_x = self.hilbert.states_to_local_indices(x)
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
 
         ψ = jax.vmap(self.trace_mps, in_axes=(0, None))(qn_x, all_tensors)
+        ψ = ψ.reshape(x_shape[:-1])
         if self.log_mode:
             return jnp.log(ψ.astype(self.param_dtype_cplx))
         else:
@@ -150,12 +156,16 @@ class MPSOpen(nn.Module):
         # print("x.shape=", x.shape)
         # print("x = jnp.atleast_2d(x)")
         x = jnp.atleast_2d(x)
-        # if x.ndim > 2:
-        #     x = jax.lax.collapse(x, 0, 2)
+        x_shape = x.shape
+        if x.ndim > 2:
+            x = jax.lax.collapse(x, 0, 2)
         # print("x.shape=", x.shape)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         ψ = jax.vmap(self.trace_mps)(qn_x)
+
+        ψ = ψ.reshape(x_shape[:-1])
+
         if self.log_mode:
             return jnp.log(ψ.astype(self.param_dtype_cplx))
         else:
