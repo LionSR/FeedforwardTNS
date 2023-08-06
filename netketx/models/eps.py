@@ -130,7 +130,9 @@ class _EPS(nn.Module):
             EPS_shape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)),)
 
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
-        EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
+        # EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
+        iden_EPS = jnp.ones(EPS_shape)
+        EPS = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
