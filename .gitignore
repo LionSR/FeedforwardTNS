@@ -150,5 +150,6 @@ sync_data_from_remote.sh
 upload_scripts_to_remote.sh
 runBETA_cobra.sh
 runBETA_raven.sh
+runBETA_raven2.sh
 runBETA_tqog.sh
 runBETA_tqo.sh

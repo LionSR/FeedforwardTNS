@@ -84,7 +84,7 @@ class MPDOPeriodic(nn.Module):
         ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x, all_tensors)
         return ρ
 
-    # @jax.checkpoint
+    @jax.checkpoint
     def trace_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
 
@@ -164,7 +164,8 @@ class MPDOOpen(nn.Module):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
-
+        
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             # triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
