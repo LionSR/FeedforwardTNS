@@ -1,22 +1,19 @@
 from .jastrow import Jastrow, Jastrow_nobias
 
-from .mps import MPSPeriodic, MPSOpen, DiagMPS
+from .mps import MPSPeriodic, MPSOpen
 from .mps_netket import MPSPeriodicNK
 
-from .mpdo import (
-    MPDOPeriodic,
-    MPDOOpen,
-    DiagMPDO,
-)
+from .mpdo import MPDOPeriodic, MPDOOpen
 from .mpdo_suboptimal import MPDOPeriodic_suboptimal, MPDOOpen_suboptimal
 from .mpdo_netket import MPDOPeriodicNK, DiagMPDONK
 
 from .sbs import SnakeSBS, Lines2DSBS, Lifted2DSBS
 from .sbdo import SnakeSBDO, Lines2DSBDO, Lifted2DSBDO
 
-
-from .sbs import DiagSBS
-from .sbdo import DiagSBDO
+from .mps import DiagMPS
+from .mpdo import DiagMPDO, DiagMPDO_scan, DiagMPDO_take
+from .sbs import DiagSBS, DiagSBS_take
+from .sbdo import DiagSBDO, DiagSBDO_scan, DiagSBDO_einsum
 
 from .eps import EPS, EPS_shared
 from .epdo import EPDO, EPDO_shared
