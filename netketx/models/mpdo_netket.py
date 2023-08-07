@@ -94,7 +94,7 @@ class MPDOPeriodicNK(nn.Module):
         qn_c = self.hilbert.states_to_local_indices(σc)
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
         def select_all_tensors(all_tensors, indices):
             return jax.vmap(select_tensor)(all_tensors, indices)
@@ -192,7 +192,7 @@ class DiagMPDONK(nn.Module):
         qn_c = self.hilbert.states_to_local_indices(σc)
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
         def select_all_tensors(all_tensors, indices):
             return jax.vmap(select_tensor)(all_tensors, indices)

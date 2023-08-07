@@ -199,7 +199,68 @@ class MPDOOpen(nn.Module):
         return rho
 
 
-class DiagMPDO(nn.Module):
+class DiagMPDO_take(nn.Module):
+    r"""
+    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
+    degrees of freedom, wrapped as Jax machine.
+    The MPDO is defined as
+    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
+    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
+    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    """
+
+    hilbert: HomogeneousHilbert
+    """Hilbert space on which the state is defined."""
+    bond_dim: int
+    """Bond dimension of the MPDO tensors."""
+    kraus_dim: int = 2
+    """Bond dimension of the MPDO tensors."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """the initializer for the MPS weights."""
+    param_dtype: Any = jnp.float64
+    """complex or float, whether the variational parameters of the MPDO are real or complex."""
+    log_mode: bool = False
+    """whether to return the log of the density matrix."""
+
+    def setup(self):
+        self._L, self._d, self._D, self._Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        self.param_dtype_cplx = dtype_complex(self.param_dtype)
+
+        # determine shape of unit cell
+        unit_cell_shape = (self._L, self._d, self._D, self._Χ)
+        # define diagonal tensors with correct unit cell shape
+        iden_tensors = jnp.ones((self._L, self._d, self._D, self._Χ), dtype=self.param_dtype)
+        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+
+    def __call__(self, x):
+        if len(x.shape) == 1:  # batch size is one
+            x = jnp.expand_dims(x, 0)
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
+
+        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_r, qn_c = jax.numpy.split(qn_x, 2, axis=-1)
+
+        def select_tensor(tensor, indices):
+            return jnp.take(tensor, indices, axis=0)
+
+        selected_tensors_r = jax.vmap(select_tensor, (0, 1), 1)(self.tensors, qn_r)
+        selected_tensors_c = jax.vmap(select_tensor, (0, 1), 1)(self.tensors, qn_c)
+
+        contracted_tensors = jnp.einsum("bnik,bnlk->bnil", selected_tensors_r, jnp.conj(selected_tensors_c))
+
+        out = jnp.prod(contracted_tensors, axis=-3)
+        ρ = jnp.sum(out, axis=(-2, -1))
+
+        if self.log_mode:
+            log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
+            return log_ρ
+        else:
+            return ρ
+
+
+class DiagMPDO_scan(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
     degrees of freedom, wrapped as Jax machine.
@@ -259,3 +320,6 @@ class DiagMPDO(nn.Module):
         edge, _ = jax.lax.scan(scan_func, edge, (self.tensors, qn_r, qn_c), unroll=self.unroll)
         rho = jnp.sum(edge)
         return rho
+
+
+DiagMPDO = DiagMPDO_take

@@ -184,7 +184,6 @@ class MPSOpen(nn.Module):
         return psi
 
 
-# this can be a SBS?
 class DiagMPS(nn.Module):
     r"""
     A diagonal Matrix Product State (MPS) for a quantum state of discrete
@@ -206,14 +205,11 @@ class DiagMPS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D = self.L, self.local_size, self.bond_dim
-        self._L, self._d, self._D = L, d, D
+        self._L, self._d, self._D = self.L, self.local_size, self.bond_dim
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        unit_cell_shape = (L, d, D)
-
-        # define diagonal tensors with correct unit cell shape
-        iden_tensors = jnp.ones((L, d, D), dtype=self.param_dtype)
+        unit_cell_shape = (self._L, self._d, self._D)
+        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
         self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
@@ -221,14 +217,14 @@ class DiagMPS(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
-        def psi_all_tensors(all_tensor, indices):
-            selected_tensor = jax.vmap(select_tensor)(all_tensor, indices)
-            return jnp.sum(jnp.prod(selected_tensor, axis=-2), axis=-1)
+        def select_all_tensors(all_tensors, indices):
+            return jax.vmap(select_tensor)(all_tensors, indices)
 
-        # selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_x)
-        ψ = jax.vmap(psi_all_tensors, (None, 0))(self.tensors, qn_x)
+        selected_tensors = jax.vmap(select_all_tensors, (None, 0))(self.tensors, qn_x)
+        ψ = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
+
         if self.log_mode:
             return jnp.log(ψ.astype(self.param_dtype_cplx))
         else:

@@ -11,7 +11,7 @@ from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
 
-class DiagSBDO(nn.Module):
+class DiagSBDO_einsum(nn.Module):
     r"""
     A String Bond Density Operator (SBDO) model with diagonal tensors.
     """
@@ -38,10 +38,10 @@ class DiagSBDO(nn.Module):
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self.num_strings, self._L, self._d, self._D, self._Χ)
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype) / (self._D**2)
-        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        self.all_tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
         # encountered numerical instability with the following initialization
-        # self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
+        # self.all_tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -57,19 +57,22 @@ class DiagSBDO(nn.Module):
         # print(f"qn_c.shape = {qn_c.shape}")
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
 
-        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(self.tensors, qn_r)
-        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(self.tensors, qn_c)
+        # selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(self.all_tensors, qn_r)
+        # selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(self.all_tensors, qn_c)
+
+        selected_tensors_r = vmap(vmap(select_all_tensors, (0, None)), (None, 0))(self.all_tensors, qn_r)
+        selected_tensors_c = vmap(vmap(select_all_tensors, (0, None)), (None, 0))(self.all_tensors, qn_c)
 
         # def select_tensor(tensor, indices):
         #     return jnp.take(tensor, indices, axis=1)
 
-        # selected_tensors_r = vmap(select_tensor, (1, 1), 2)(self.tensors, qn_r)
-        # selected_tensors_c = vmap(select_tensor, (1, 1), 2)(self.tensors, qn_c)
+        # selected_tensors_r = vmap(select_tensor, (1, 1), 2)(self.all_tensors, qn_r)
+        # selected_tensors_c = vmap(select_tensor, (1, 1), 2)(self.all_tensors, qn_c)
 
         # print(f"selected_tensors_r.shape = {selected_tensors_r.shape}")
         # print(f"selected_tensors_c.shape = {selected_tensors_c.shape}")
@@ -82,11 +85,11 @@ class DiagSBDO(nn.Module):
 
         if self.log_mode:
             out = out.astype(self.param_dtype_cplx)
-            log_ρ = jnp.sum(jnp.log(out), axis=0)
+            log_ρ = jnp.sum(jnp.log(out), axis=-1)
             log_ρ = log_ρ.reshape(x_shape[:-1])
             return log_ρ
         else:
-            ρ = jnp.prod(out, axis=0)
+            ρ = jnp.prod(out, axis=-1)
             ρ = ρ.reshape(x_shape[:-1])
             # print(f"ρ.shape = {ρ.shape}")
             return ρ
@@ -119,13 +122,13 @@ class DiagSBDO_scan(nn.Module):
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self.num_strings, self._L, self._d, self._D, self._Χ)
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
-        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        self.all_tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
         # encountered numerical instability with the following initialization
-        # self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
+        # self.all_tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
-        all_tensors = self.tensors
+        all_tensors = self.all_tensors
         x = jnp.atleast_2d(x)
         # print(f"x.shape = {x.shape}")
         x_shape = x.shape
@@ -139,7 +142,7 @@ class DiagSBDO_scan(nn.Module):
         # print(f"qn_c.shape = {qn_c.shape}")
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)

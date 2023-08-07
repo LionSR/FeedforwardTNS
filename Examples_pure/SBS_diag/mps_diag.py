@@ -11,7 +11,7 @@ from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
 
-class DiagMPS(nn.Module):
+class DiagMPS_take(nn.Module):
     r"""
     A diagonal Matrix Product State (MPS) for a quantum state of discrete
     degrees of freedom, wrapped as Jax machine.
@@ -44,12 +44,12 @@ class DiagMPS(nn.Module):
         # self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
-        # transform input to indices
         x = jnp.atleast_2d(x)
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
 
+        # transform input to indices
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, indices):
@@ -69,7 +69,7 @@ class DiagMPS(nn.Module):
             return ψ
 
 
-class DiagMPS_old(nn.Module):
+class DiagMPS_vmap(nn.Module):
     r"""
     A diagonal Matrix Product State (MPS) for a quantum state of discrete
     degrees of freedom, wrapped as Jax machine.
@@ -103,8 +103,7 @@ class DiagMPS_old(nn.Module):
         # self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
 
     def __call__(self, x):
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
+        x = jnp.atleast_2d(x)
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
@@ -113,7 +112,7 @@ class DiagMPS_old(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
         def select_all_tensors(all_tensors, indices):
             return jax.vmap(select_tensor)(all_tensors, indices)

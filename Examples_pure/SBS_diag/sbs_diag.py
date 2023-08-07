@@ -10,7 +10,7 @@ from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
 
-class DiagSBS(nn.Module):
+class DiagSBS_take(nn.Module):
     """
     The DiagSBS class represents a String Bond State (SBS) model with diagonal tensors.
     It uses multiple strings and diagonal MPDO tensors to compute the state.
@@ -57,7 +57,7 @@ class DiagSBS(nn.Module):
             return ψ
 
 
-class DiagSBS_old(nn.Module):
+class DiagSBS_vmap(nn.Module):
     """
     The DiagSBS class represents a String Bond State (SBS) model with diagonal tensors.
     It uses multiple strings and diagonal MPDO tensors to compute the state.
@@ -89,12 +89,15 @@ class DiagSBS_old(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
 
-        selected_tensors = vmap(vmap(select_all_tensors, (0, None)), (None, 0))(self.all_tensors, qn_x)
+        # selected_tensors = vmap(vmap(select_all_tensors, (0, None)), (None, 0))(self.all_tensors, qn_x)
+        # out = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
+
+        selected_tensors = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(self.all_tensors, qn_x)
         out = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
 
         # def psi_all_tensors(all_tensors, indices):
@@ -107,8 +110,10 @@ class DiagSBS_old(nn.Module):
 
         if self.log_mode:
             out = out.astype(self.param_dtype_cplx)
-            log_ψ = jnp.sum(jnp.log(out), axis=-1)
+            # log_ψ = jnp.sum(jnp.log(out), axis=-1)
+            log_ψ = jnp.sum(jnp.log(out), axis=0)
             return log_ψ
         else:
-            ψ = jnp.prod(out, axis=-1)
+            # ψ = jnp.prod(out, axis=-1)
+            ψ = jnp.prod(out, axis=0)
             return ψ

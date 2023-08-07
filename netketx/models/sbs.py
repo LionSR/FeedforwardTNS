@@ -216,28 +216,27 @@ class DiagSBS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        self._N, self._d, self._D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        # iden_tensors = jnp.ones((self.num_strings, N, d, D), dtype=self.param_dtype)
-        # self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype) + iden_tensors
+        iden_tensors = jnp.ones((self.num_strings, self._N, self._d, self._D), dtype=self.param_dtype)
+        self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype) + iden_tensors
 
-        self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
+        # self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
 
     def __call__(self, x: Array):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
-            return tensor[index]
+            return tensor[index, :]
 
-        def psi_all_tensors(all_tensors, indices):
-            return jnp.sum(
-                jnp.prod(vmap(vmap(select_tensor), (0, None))(all_tensors, indices), axis=-2),
-                axis=-1,
-            )
+        def select_all_tensors(all_tensors, indices):
+            return vmap(select_tensor)(all_tensors, indices)
 
-        out = vmap(psi_all_tensors, (None, 0))(self.all_tensors, qn_x)
+        selected_tensors = vmap(vmap(select_all_tensors, (0, None)), (None, 0))(self.all_tensors, qn_x)
+        out = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
+
         if self.log_mode:
             out = out.astype(self.param_dtype_cplx)
             log_ψ = jnp.sum(jnp.log(out), axis=-1)
