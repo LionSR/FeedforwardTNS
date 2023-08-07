@@ -32,13 +32,12 @@ class DiagSBDO(nn.Module):
     """whether to return the log of the density matrix."""
 
     def setup(self):
-        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
-        self._L, self._d, self._D, self._Χ = L, d, D, Χ
+        self._L, self._d, self._D, self._Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # define diagonal tensors with correct unit cell shape
-        unit_cell_shape = (self.num_strings, L, d, D, Χ)
-        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
+        unit_cell_shape = (self.num_strings, self._L, self._d, self._D, self._Χ)
+        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype) / (self._D**2)
         self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
         # encountered numerical instability with the following initialization
@@ -46,32 +45,50 @@ class DiagSBDO(nn.Module):
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
+        # print(f"x.shape = {x.shape}")
 
         σr, σc = jax.numpy.split(x, 2, axis=-1)
         qn_r = self.hilbert.states_to_local_indices(σr)
         qn_c = self.hilbert.states_to_local_indices(σc)
+        # print(f"qn_r.shape = {qn_r.shape}")
+        # print(f"qn_c.shape = {qn_c.shape}")
 
-        def select_tensor(tensor, indices):
-            return jnp.take(tensor, indices, axis=0)
+        def select_tensor(tensor, index):
+            return tensor[index]
 
-        selected_tensors_r = jax.vmap(select_tensor, (1, 1), 2)(self.tensors, qn_r)
-        selected_tensors_c = jax.vmap(select_tensor, (1, 1), 2)(self.tensors, qn_c)
+        def select_all_tensors(all_tensors, indices):
+            return vmap(select_tensor)(all_tensors, indices)
 
-        def contract_tensors(up_tensor, down_tensor):
-            return jnp.einsum("sik,mlk->sil", up_tensor, jnp.conj(down_tensor))
+        selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(self.tensors, qn_r)
+        selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(self.tensors, qn_c)
 
-        def contract_all_tensors(all_tensors_r, all_tensors_c):
-            return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
+        # def select_tensor(tensor, indices):
+        #     return jnp.take(tensor, indices, axis=1)
 
-        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
+        # selected_tensors_r = vmap(select_tensor, (1, 1), 2)(self.tensors, qn_r)
+        # selected_tensors_c = vmap(select_tensor, (1, 1), 2)(self.tensors, qn_c)
 
-        out = jnp.sum(jnp.prod(contracted_tensors, axis=2), axis=(2, 3))
+        # print(f"selected_tensors_r.shape = {selected_tensors_r.shape}")
+        # print(f"selected_tensors_c.shape = {selected_tensors_c.shape}")
+
+        contracted_tensors = jnp.einsum("sbnik,sbnlk->sbnil", selected_tensors_r, jnp.conj(selected_tensors_c))
+        # print(f"contracted_tensors.shape = {contracted_tensors.shape}")
+
+        out = jnp.sum(jnp.prod(contracted_tensors, axis=-3), axis=(-2, -1))
+        # print(f"out.shape = {out.shape}")
 
         if self.log_mode:
-            log_ρ = jnp.sum(jnp.log(out.astype(self.param_dtype_cplx)), axis=1)
+            out = out.astype(self.param_dtype_cplx)
+            log_ρ = jnp.sum(jnp.log(out), axis=0)
+            log_ρ = log_ρ.reshape(x_shape[:-1])
             return log_ρ
         else:
-            ρ = jnp.prod(out, axis=1)
+            ρ = jnp.prod(out, axis=0)
+            ρ = ρ.reshape(x_shape[:-1])
+            # print(f"ρ.shape = {ρ.shape}")
             return ρ
 
 
@@ -96,12 +113,11 @@ class DiagSBDO_scan(nn.Module):
     """whether to return the log of the density matrix."""
 
     def setup(self):
-        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
-        self._L, self._d, self._D, self._Χ = L, d, D, Χ
+        self._L, self._d, self._D, self._Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # define diagonal tensors with correct unit cell shape
-        unit_cell_shape = (self.num_strings, L, d, D, Χ)
+        unit_cell_shape = (self.num_strings, self._L, self._d, self._D, self._Χ)
         iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
         self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
@@ -111,27 +127,30 @@ class DiagSBDO_scan(nn.Module):
     def __call__(self, x):
         all_tensors = self.tensors
         x = jnp.atleast_2d(x)
+        # print(f"x.shape = {x.shape}")
+        x_shape = x.shape
+        if jnp.ndim(x) != 2:
+            x = x.reshape((-1, x_shape[-1]))
 
         σr, σc = jax.numpy.split(x, 2, axis=-1)
         qn_r = self.hilbert.states_to_local_indices(σr)
         qn_c = self.hilbert.states_to_local_indices(σc)
+        # print(f"qn_r.shape = {qn_r.shape}")
+        # print(f"qn_c.shape = {qn_c.shape}")
 
         def select_tensor(tensor, index):
             return tensor[index]
 
         def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
+            return vmap(select_tensor)(all_tensors, indices)
 
         selected_tensors_r = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_r)
         selected_tensors_c = vmap(vmap(select_all_tensors, (None, 0)), (0, None))(all_tensors, qn_c)
+        # print(f"selected_tensors_r.shape = {selected_tensors_r.shape}")
+        # print(f"selected_tensors_c.shape = {selected_tensors_c.shape}")
 
-        def contract_tensors(up_tensor, down_tensor):
-            return jnp.einsum("mik,mlk->mil", up_tensor, jnp.conj(down_tensor))
-
-        def contract_all_tensors(all_tensors_r, all_tensors_c):
-            return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
-
-        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
+        contracted_tensors = jnp.einsum("sbnik,sbnlk->sbnil", selected_tensors_r, jnp.conj(selected_tensors_c))
+        # print(f"contracted_tensors.shape = {contracted_tensors.shape}")
 
         edges = jnp.repeat(
             jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],

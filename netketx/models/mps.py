@@ -75,7 +75,7 @@ class MPSPeriodic(nn.Module):
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
-        
+
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
