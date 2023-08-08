@@ -271,7 +271,7 @@ class DiagSBS_take(nn.Module):
 
         iden_tensors = jnp.ones((self.num_strings, self._N, self._d, self._D), dtype=self.param_dtype)
         self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype) + iden_tensors
-        
+
         # self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype)
 
     def __call__(self, x: Array):

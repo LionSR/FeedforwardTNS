@@ -58,7 +58,7 @@ class DiagSBDO_einsum(nn.Module):
 
         def select_tensor(tensor, index):
             return tensor[index, :]
-        
+
         @jax.checkpoint
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
@@ -77,16 +77,15 @@ class DiagSBDO_einsum(nn.Module):
 
         # print(f"selected_tensors_r.shape = {selected_tensors_r.shape}")
         # print(f"selected_tensors_c.shape = {selected_tensors_c.shape}")
-                
+
         @jax.checkpoint
         def contract_tensors(tensors_r, tensors_c):
             return jnp.einsum("sbnik,sbnlk->sbnil", tensors_r, jnp.conj(tensors_c))
-        
+
         contracted_tensors = contract_tensors(selected_tensors_r, jnp.conj(selected_tensors_c))
-        
+
         # contracted_tensors = jnp.einsum("sbnik,sbnlk->sbnil", selected_tensors_r, jnp.conj(selected_tensors_c))
         # print(f"contracted_tensors.shape = {contracted_tensors.shape}")
-            
 
         out = jnp.sum(jnp.prod(contracted_tensors, axis=-3), axis=(-2, -1))
         # print(f"out.shape = {out.shape}")
@@ -151,7 +150,7 @@ class DiagSBDO_scan(nn.Module):
 
         def select_tensor(tensor, index):
             return tensor[index, :]
-        
+
         @jax.checkpoint
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
