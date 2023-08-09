@@ -423,19 +423,19 @@ class _EPSFinalLayer(nn.Module):
         if self.shared_weights:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(out), axis=-1)
+                log_psi = jnp.sum(jnp.log(out), axis=-1)
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
+                log_psi = jnp.sum(jnp.log(out), axis=(-1, -2))
         else:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_1d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(out), axis=-1)
+                log_psi = jnp.sum(jnp.log(out), axis=-1)
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_2d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
+                log_psi = jnp.sum(jnp.log(out), axis=(-1, -2))
 
-        return logpsi
+        return log_psi
 
 
 class EPSFinalLayer(_EPSFinalLayer):

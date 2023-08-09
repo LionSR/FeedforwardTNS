@@ -148,16 +148,16 @@ class _EPS(nn.Module):
                     return vmap(select_tensor)(all_tensors, indices)
 
                 out = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(out), axis=-1)
+                log_psi = jnp.sum(jnp.log(out), axis=-1)
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
                 out = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
-                logpsi = jnp.sum(jnp.log(out), axis=(-1, -2))
+                log_psi = jnp.sum(jnp.log(out), axis=(-1, -2))
 
-        return logpsi
+        return log_psi
 
 
 class EPS(_EPS):

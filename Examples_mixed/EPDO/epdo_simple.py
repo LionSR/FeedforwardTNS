@@ -75,5 +75,5 @@ class EPDO_1d(nn.Module):
         selected_tensors_r = vmap(select_all_tensors, (None, 0))(EPS, outr)
         selected_tensors_c = vmap(select_all_tensors, (None, 0))(EPS, outc)
         y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
-        logpsi = jnp.sum(jnp.log(y), axis=-1)
-        return logpsi
+        log_psi = jnp.sum(jnp.log(y), axis=-1)
+        return log_psi
