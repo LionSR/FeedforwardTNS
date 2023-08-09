@@ -86,6 +86,7 @@ class MPSPeriodic(nn.Module):
 
         ψ = jax.vmap(self.trace_mps, in_axes=(0, None))(qn_x, all_tensors)
         ψ = ψ.reshape(x_shape[:-1])
+
         if self.log_mode:
             return jnp.log(ψ.astype(self.param_dtype_cplx))
         else:
@@ -94,6 +95,7 @@ class MPSPeriodic(nn.Module):
     def trace_mps(self, qn, all_tensors):
         edge = jnp.eye(self._D, dtype=self.param_dtype)
 
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn = pair
             edge = edge @ tensor[qn, :]
@@ -163,7 +165,6 @@ class MPSOpen(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
 
         ψ = jax.vmap(self.trace_mps)(qn_x)
-
         ψ = ψ.reshape(x_shape[:-1])
 
         if self.log_mode:
@@ -174,6 +175,7 @@ class MPSOpen(nn.Module):
     def trace_mps(self, qn):
         edge = self.left_tensors[qn[0], :]
 
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor, qn = pair
             edge = edge @ tensor[qn, :]
