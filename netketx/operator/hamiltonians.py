@@ -24,13 +24,13 @@ def quantum_ising(N, hx=-1.05, hz=0.5, J=1.0, pbc=False):
     return ham, hi
 
 
-def quantum_ising2D(L, h, pbc=False):
+def quantum_ising2D(L, J, h, pbc=False):
     """
     The Hamiltonian of the quantum Ising model in two-dimensional lattice
     """
     g = nk.graph.Hypercube(length=L, n_dim=2, pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=g.n_nodes)
-    ham = nk.operator.Ising(hilbert=hi, graph=g, h=h)  # h=3 is critical
+    ham = nk.operator.Ising(hilbert=hi, graph=g, J=J, h=h)  # h=3 is critical
     return ham, hi
 
 
