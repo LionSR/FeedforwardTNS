@@ -198,6 +198,8 @@ class SnakeSBDO(nn.Module):
                 bond_dim=D,
                 kraus_dim=Χ,
                 param_dtype=self.param_dtype,
+                kernel_init=self.kernel_init,
+                log_mode=self.log_mode,
             )
             for _ in range(self.num_strings)
         ]
