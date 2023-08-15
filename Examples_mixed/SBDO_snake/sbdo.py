@@ -100,7 +100,7 @@ class MPDOOpen(nn.Module):
         return ρ
 
 
-class SnakeSBDO(nn.Module):
+class SnakeSBDOShared(nn.Module):
     """
     The SnakeSBDO class represents a String Bond Density Operator (SBDO) model.
     It combines multiple MPDOOpen/MPDOPeriodic instances, each corresponding to a
@@ -128,16 +128,6 @@ class SnakeSBDO(nn.Module):
     def setup(self):
         N, D, Χ = self.hilbert.size, self.bond_dim, self.kraus_dim
         ma_class = MPDOPeriodic if self.pbc else MPDOOpen
-
-        # self.mpdo_list = [
-        #     ma_class(
-        #         hilbert=self.hilbert,
-        #         bond_dim=D,
-        #         kraus_dim=Χ,
-        #         param_dtype=self.param_dtype,
-        #     )
-        #     for _ in range(self.num_strings)
-        # ]
 
         self.mpdo = ma_class(
             hilbert=self.hilbert,
