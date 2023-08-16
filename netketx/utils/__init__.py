@@ -44,6 +44,9 @@ from .plot_hdf5 import create_methods_comparison_plots, create_methods_compariso
 
 from .holomorphic import is_probably_holomorphic
 
+from .notebook import get_ham_notebook
+
+
 from netket.utils import _hide_submodules
 
 _hide_submodules(__name__)

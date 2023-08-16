@@ -10,7 +10,7 @@ from netket.operator._graph_operator import GraphOperator
 from netket.hilbert import DiscreteHilbert
 
 
-def quantum_ising(N, hx=-1.05, hz=0.5, J=1.0, pbc=False):
+def quantum_ising(N, J=1.0, hx=-1.05, hz=0.5, pbc=False):
     """
     The Hamiltonian of the quantum Ising model with transverse and tilted field
     """
