@@ -12,7 +12,7 @@ import jax.scipy as jsp
 def get_ham(args):
     N = args.N
     problem = args.problem
-    hi = nk.hilbert.Spin(s=1 / 2, N=N)
+    # hi = nk.hilbert.Spin(s=1 / 2, N=N)
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.totsz)
 
     if problem == "niIsing1D":
