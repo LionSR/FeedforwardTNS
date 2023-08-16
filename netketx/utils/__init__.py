@@ -1,7 +1,6 @@
 from .misc import get_filename, get_ham_name
 from .misc import get_dtype, get_dtype_reverse
 
-
 from .timer import report_time
 
 from .eigenvalues import ground_state_energy
@@ -44,8 +43,7 @@ from .plot_hdf5 import create_methods_comparison_plots, create_methods_compariso
 
 from .holomorphic import is_probably_holomorphic
 
-from .notebook import get_ham_notebook
-
+from .notebook import get_ham_notebook, get_sampler_mixed_notebook
 
 from netket.utils import _hide_submodules
 

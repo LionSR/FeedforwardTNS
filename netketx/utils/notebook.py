@@ -2,6 +2,9 @@ import netket as nk
 import netketx as nkx
 from math import isqrt
 
+import numpy as np
+import jax.numpy as jnp
+
 
 def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True):
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=totsz)
@@ -35,3 +38,26 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True):
         raise ValueError(f"Unknown problem type: {problem}")
 
     return ham, hi, lattice
+
+
+def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, n_discard_per_chain, n_discard_per_chain_diag, log_mode=False):
+    from netketx.sampler.rules import CustomLocalRule, LocalExchangeRule, CustomLocalExchangeRule
+
+    if log_mode:
+        from netket.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
+        from netketx.vqs import MCMixedState
+    else:
+        from netketx.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
+        from netketx.vqs import MCMixedStateRho as MCMixedState
+
+    if "Ising" in problem:
+        sa = MetropolisSampler(hi_hi, CustomLocalRule(), n_chains=n_chains, dtype=np.int8)
+        sa_diag = MetropolisLocal(hi, n_chains=n_chains_diag, dtype=np.int8)
+    elif "Heis" in problem:
+        sa_graph = nkx.sampler.rules.DoubledGraphSym(g)
+        sa = MetropolisSampler(hi_hi, CustomLocalExchangeRule(graph=sa_graph, d_max=2), n_chains=n_chains, dtype=np.int8)
+        sa_diag = MetropolisSampler(hi, LocalExchangeRule(graph=g, d_max=2), n_chains=n_chains_diag, dtype=np.int8)
+    else:
+        raise ValueError(f"Unknown problem type: {problem}")
+
+    return sa, sa_diag, MCMixedState
