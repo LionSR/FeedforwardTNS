@@ -20,7 +20,7 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True):
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=J, h=h)
     elif "Heis" in problem:
-        J = params
+        J = params[0]
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=sign_rule, J=J)
     elif "J1J2" in problem:
@@ -28,7 +28,7 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True):
         lattice = nk.graph.Square(L, max_neighbor_order=2)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[J1, J2], sign_rule=sign_rule)
     elif "XY" in problem:
-        J = params
+        J = params[0]
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=J)
     elif "CSL2D" in problem:
@@ -40,15 +40,17 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True):
     return ham, hi, lattice
 
 
-def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, n_discard_per_chain, n_discard_per_chain_diag, log_mode=False):
+def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, log_mode=False, total_sz=None):
     from netketx.sampler.rules import CustomLocalRule, LocalExchangeRule, CustomLocalExchangeRule
 
     if log_mode:
         from netket.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netketx.vqs import MCMixedState
+        from netket.optimizer import SR
     else:
         from netketx.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netketx.vqs import MCMixedStateRho as MCMixedState
+        from netketx.optimizer import SR
 
     if "Ising" in problem:
         sa = MetropolisSampler(hi_hi, CustomLocalRule(), n_chains=n_chains, dtype=np.int8)
@@ -61,3 +63,32 @@ def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, n
         raise ValueError(f"Unknown problem type: {problem}")
 
     return sa, sa_diag, MCMixedState
+
+
+def get_sampler_pure_notebook(problem, hi, g, n_chains, log_mode=False, total_sz=None):
+    from netketx.sampler.rules import CustomLocalRule, LocalExchangeRule, CustomLocalExchangeRule
+
+    if log_mode:
+        from netket.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
+        from netket.vqs import MCState
+        from netket.optimizer import SR
+
+        # from netket.optimizer.qgt import QGTJacobianPyTree, QGTJacobianDense
+    else:
+        from netketx.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
+        from netketx.vqs import MCStatePsi as MCState
+        from netketx.optimizer import SR
+
+        # from netketx.optimizer.qgt import QGTJacobianPyTree, QGTJacobianDense
+
+    if "Ising" in problem:
+        sa = MetropolisLocal(hi, n_chains=n_chains, dtype=np.int8)
+    elif "heis" or "XY" in problem:
+        if total_sz == 0:
+            sa = MetropolisExchange(hi, graph=g, n_chains=n_chains, dtype=np.int8)
+        else:
+            sa = MetropolisSampler(hi, LocalExchangeRule(graph=g, d_max=2), n_chains=n_chains, dtype=np.int8)
+    else:
+        raise ValueError(f"Unknown problem type: {problem}")
+
+    return sa, MCState
