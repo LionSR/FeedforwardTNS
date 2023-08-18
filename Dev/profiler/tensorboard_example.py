@@ -1,7 +1,7 @@
+import os
+os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+
 import tensorflow as tf
-
-print("TensorFlow version: ", tf.__version__)
-
 
 device_name = tf.test.gpu_device_name()
 if not device_name:
