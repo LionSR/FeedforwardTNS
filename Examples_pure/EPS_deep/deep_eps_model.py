@@ -30,6 +30,7 @@ class DeepEPS_example1d(nn.Module):
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
@@ -54,7 +55,7 @@ class DeepEPS_example1d(nn.Module):
         # kernel_dilation_final = (2,)
 
         model_final1d = EPSFinalLayer(
-            self.hilbert, self.kernel_size, strides_final, self.padding, self.input_dilation, kernel_dilation_final, log_mode=False
+            self.hilbert, self.kernel_size, strides_final, self.padding, self.input_dilation, kernel_dilation_final, log_mode=self.log_mode
         )
 
         x = model_first1d(x)
@@ -76,6 +77,7 @@ class DeepEPS_example2d(nn.Module):
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
@@ -104,7 +106,7 @@ class DeepEPS_example2d(nn.Module):
         strides_final = (2, 2)
         kernel_dilation_final = (1, 1)
         model_final = EPSFinalLayer(
-            self.hilbert, self.kernel_size, strides_final, self.padding, self.input_dilation, kernel_dilation_final, log_mode=False
+            self.hilbert, self.kernel_size, strides_final, self.padding, self.input_dilation, kernel_dilation_final, log_mode=self.log_mode
         )
 
         x = model_first(x)
@@ -126,6 +128,7 @@ class DeepEPS_example_shared2d(nn.Module):
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
@@ -154,7 +157,7 @@ class DeepEPS_example_shared2d(nn.Module):
         strides_final = (2, 2)
         kernel_dilation_final = (1, 1)
         model_final = EPSSharedFinalLayer(
-            self.hilbert, self.kernel_size, strides_final, self.padding, self.input_dilation, kernel_dilation_final, log_mode=False
+            self.hilbert, self.kernel_size, strides_final, self.padding, self.input_dilation, kernel_dilation_final, log_mode=self.log_mode
         )
 
         x = model_first(x)

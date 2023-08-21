@@ -59,9 +59,9 @@ class _EPSFirstLayer(nn.Module):
             kernel_size = tuple(self.kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         kernel_total = prod(kernel_size)
         EPS_features = d**kernel_total
@@ -175,7 +175,7 @@ def select_all_tensors_2d(all_tensors, indices):
 
 
 # this function might be problematic
-def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
+def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tuple[int, ...]:
     if x is None:
         # backward compatibility with using None as sentinel for
         # broadcast 1
@@ -220,9 +220,9 @@ class _EPSMiddleLayer(nn.Module):
             kernel_size = tuple(self.kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -363,9 +363,9 @@ class _EPSFinalLayer(nn.Module):
             kernel_size = tuple(self.kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":

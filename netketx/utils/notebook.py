@@ -84,7 +84,9 @@ def get_sampler_pure_notebook(problem, hi, g, n_chains, log_mode=False, total_sz
     if "Ising" in problem:
         sa = MetropolisLocal(hi, n_chains=n_chains, dtype=np.int8)
     elif "heis" or "XY" in problem:
-        if total_sz == 0:
+        if total_sz is None:
+            sa = MetropolisSampler(hi, LocalExchangeRule(graph=g, d_max=2), n_chains=n_chains, dtype=np.int8)
+        elif total_sz == 0:
             sa = MetropolisExchange(hi, graph=g, n_chains=n_chains, dtype=np.int8)
         else:
             sa = MetropolisSampler(hi, LocalExchangeRule(graph=g, d_max=2), n_chains=n_chains, dtype=np.int8)

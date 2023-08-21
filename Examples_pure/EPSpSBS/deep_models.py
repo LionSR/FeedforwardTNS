@@ -6,7 +6,7 @@ from netketx.models import EPSFinalLayer, EPSSharedFinalLayer
 # from deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
 # from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
-from deep_sbs import MPSLayer, DiagMPSLayer, DiagSBSLayer
+from deep_sbs import DiagSBSLayer
 
 from typing import Sequence, Tuple, Union
 from jax.nn.initializers import normal
