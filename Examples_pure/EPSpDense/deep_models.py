@@ -1,0 +1,58 @@
+import jax.numpy as jnp
+
+from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
+from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
+from netketx.models import EPSFinalLayer, EPSSharedFinalLayer
+
+from typing import Any, Sequence, Tuple, Union
+from jax.nn.initializers import normal
+from flax import linen as nn
+from netket.hilbert import HomogeneousHilbert
+from netket.utils.types import DType, Array, NNInitFunc
+from netket import nn as nknn
+
+PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
+
+
+class EPSpDense_example1d(nn.Module):
+    hilbert: HomogeneousHilbert
+    """Hilbert space on which the state is defined."""
+    features: int = 2
+    kernel_size: Sequence[int] = (3,)
+    strides: Sequence[int] = (1,)
+    padding: PaddingLike = ("VALID",)
+    input_dilation: Union[None, int, Sequence[int]] = (1,)
+    kernel_dilation: Union[None, int, Sequence[int]] = (1,)
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """Initializer for the weights."""
+    activation: Any = nknn.log_cosh
+    """The nonlinear activation function."""
+
+    @nn.compact
+    def __call__(self, x: Array):
+        model_first1d = EPSFirstLayer(
+            self.hilbert,
+            self.features,
+            self.kernel_size,
+            self.strides,
+            self.padding,
+            self.input_dilation,
+            self.kernel_dilation,
+            param_dtype=self.param_dtype,
+        )
+
+        x = model_first1d(x)
+        x = x.reshape((x.shape[0], -1))  # flatten
+        x = nn.Dense(
+            name="Dense",
+            features=self.features,
+            param_dtype=self.param_dtype,
+            # param_dtype=jnp.complex128,
+            use_bias=False,
+            kernel_init=self.kernel_init,
+        )(x)
+        x = self.activation(x)
+        x = jnp.sum(x, axis=-1)
+        return x

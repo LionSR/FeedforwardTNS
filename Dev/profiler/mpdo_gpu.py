@@ -1,4 +1,3 @@
-
 import os
 
 dir_path = "/mpcdf/soft/SLE_15/packages/x86_64/cuda/11.6.2/extras/CUPTI"
@@ -22,7 +21,7 @@ import numpy as np
 import jax
 
 
-## Problem
+# Problem
 multiplier = 0.7
 N = 40
 
@@ -41,7 +40,7 @@ Egs, Ngs_exact = nkx.utils.get_exact_groundstate(problem, N, params, pbc)
 print(Egs)
 
 
-## VMC
+# VMC
 log_mode = False
 
 n_samples = 2048
@@ -56,8 +55,6 @@ n_chains_diag = 16 if cpu else n_samples_diag
 sa, sa_diag, MCMixedState = nkx.utils.get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, log_mode)
 
 
-
-
 niters = 100
 
 # Optimizer
@@ -68,8 +65,7 @@ sr = None
 # sr = nk.optimizer.SR(diag_shift=0.01)
 
 
-## Model
-
+# Model
 
 
 ma_name = "MPDO"
@@ -108,7 +104,7 @@ sr = None
 # op = nk.optimizer.Sgd(lr)
 # sr = nk.optimizer.SR(diag_shift=0.01)
 
-## MPDO
+# MPDO
 
 log_mpdo = nk.logging.RuntimeLog()
 gs_mpdo = nkx.VMC_Renyi(
@@ -129,4 +125,3 @@ jax.profiler.stop_trace()
 
 
 nkx.utils.plot_logger_energy([log_mpdo], ["MPDO"], title=None)
-
