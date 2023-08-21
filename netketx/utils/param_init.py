@@ -56,14 +56,14 @@ def identity_initializer(args, vs_parameters):
             params["right_tensors"] = params["right_tensors"] - iden_boundary_tensor
             params["middle_tensors"] = params["middle_tensors"] - iden_middle_tensors
     elif args.model == "SnakeSBDO":
-        num_strs = args.num_strings_snakesbdo
+        num_strings = args.num_strings_snakesbdo
         D = args.bond_dim_snakesbdo
         N = args.N
         Χ = args.kraus_dim
         d = 2
         bell_pair = jnp.diag(jnp.ones(2)) / jnp.sqrt(2)
 
-        for idx_str in range(num_strs):
+        for idx_str in range(num_strings):
             pars = params[f"mpdo_list_{idx_str}"]
             if args.pbc:
                 iden_tensors, _ = create_iden_tensors_mixed(D, D, Χ, (N, d), param_dtype)
@@ -167,11 +167,11 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
             new_pars["right_tensors"] = right_tensors - iden_boundary_tensor_new
             new_pars["middle_tensors"] = middle_tensors - iden_middle_tensors_new
     elif args.model == "SnakeSBS":
-        num_strs = args.num_strings_snakesbs
+        num_strings = args.num_strings_snakesbs
         D_old = args.bond_dim_snakesbs_load_from
         D_new = args.bond_dim_snakesbs
 
-        for idx_str in range(num_strs):
+        for idx_str in range(num_strings):
             old_pars_idx = old_pars[f"mps_list_{idx_str}"]
             new_pars_idx = new_pars[f"mps_list_{idx_str}"]
 
@@ -316,11 +316,11 @@ def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
             new_pars["right_tensors"] = right_tensors - iden_boundary_tensor_new
             new_pars["middle_tensors"] = middle_tensors - iden_middle_tensors_new
     elif args.model == "SnakeSBDO":
-        num_strs = args.num_strings_snakesbdo
+        num_strings = args.num_strings_snakesbdo
         D_old = args.bond_dim_snakesbdo_load_from
         D_new = args.bond_dim_snakesbdo
 
-        for idx_str in range(num_strs):
+        for idx_str in range(num_strings):
             old_pars_idx = old_pars[f"mpdo_list_{idx_str}"]
             new_pars_idx = new_pars[f"mpdo_list_{idx_str}"]
 

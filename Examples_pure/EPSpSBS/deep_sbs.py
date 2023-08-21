@@ -10,7 +10,7 @@ from netket.jax import dtype_complex
 
 
 class DiagSBSLayer(nn.Module):
-    num_strs: int = 2
+    num_strings: int = 2
     """The number of strings"""
     bond_dim: int = 3
     """Bond dimension of the MPS tensors."""
@@ -28,15 +28,12 @@ class DiagSBSLayer(nn.Module):
         d = x_shape[-1]
         D = self.bond_dim
 
-        DiagSBS_tensors_shape = (self.num_strs, L, d, D)
+        DiagSBS_tensors_shape = (self.num_strings, L, d, D)
 
-        DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
+        # DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
 
-        # iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype)
-        # DiagSBS_tensors = (
-        #     self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
-        #     + iden_tensors
-        # )
+        iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype)
+        DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype) + iden_tensors
 
         def contract_tensor_diagonal(vec, tensor):
             return vec @ tensor
@@ -48,4 +45,4 @@ class DiagSBSLayer(nn.Module):
             log_ψ = jnp.sum(jnp.log(ψ), axis=0)
             return log_ψ
         else:
-            return ψ
+            return jnp.prod(ψ, axis=0)

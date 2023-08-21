@@ -29,10 +29,15 @@ class EPSpSBS_example1d(nn.Module):
     padding: PaddingLike = ("VALID",)
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
+    num_strings: int = 4
+    """The number of strings"""
+    bond_dim: int = 2
+    """Bond dimension of the MPS tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
@@ -47,9 +52,7 @@ class EPSpSBS_example1d(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        num_strs = 4
-        bond_dim = 2
-        model_final1d = DiagSBSLayer(num_strs, bond_dim, param_dtype=self.param_dtype, log_mode=False)
+        model_final1d = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
 
         x = model_first1d(x)
         x = model_final1d(x)
@@ -65,10 +68,15 @@ class EPSpSBS_example2d(nn.Module):
     padding: PaddingLike = ("VALID",)
     input_dilation: Union[None, int, Sequence[int]] = (1, 1)
     kernel_dilation: Union[None, int, Sequence[int]] = (1, 1)
+    num_strings: int = 4
+    """The number of strings"""
+    bond_dim: int = 2
+    """Bond dimension of the MPS tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
@@ -82,13 +90,11 @@ class EPSpSBS_example2d(nn.Module):
             self.kernel_dilation,
         )
 
-        num_strs = 2
-        bond_dim = 2
-        model_final = DiagSBSLayer(num_strs, bond_dim, param_dtype=self.param_dtype, log_mode=False)
+        model_final = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
 
         x_shape = x.shape
         x = model_first(x)
-        x = x.reshape(x_shape[0], -1, bond_dim)
+        x = x.reshape(x_shape[0], -1, self.bond_dim)
         # print(x.shape)
         x = model_final(x)
         return x
