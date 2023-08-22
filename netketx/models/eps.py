@@ -81,7 +81,8 @@ class _EPS(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
-        qn_x = qn_x.astype(jnp.float32)  # for gpu
+        qn_x = qn_x.astype(jnp.int8)  # for gpu
+        # qn_x = qn_x.astype(jnp.float32)  # for gpu
 
         # in_features = jnp.shape(x)[-1]
         in_features = 1

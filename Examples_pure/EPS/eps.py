@@ -35,6 +35,8 @@ class _EPS(nn.Module):
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @property
     def shared_weights(self) -> bool:
@@ -69,19 +71,18 @@ class _EPS(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        x_indices = self.hilbert.states_to_local_indices(x)
-        # x_indices = jnp.asarray(x_indices, dtype=jnp.int8)
-        x_indices = jnp.asarray(x_indices, dtype=jnp.float32)
-
+        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
+        
         # in_features = jnp.shape(x)[-1]
         in_features = 1
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            x_indices = x_indices.reshape(x_shape[0], L, L)
+            qn_x = qn_x.reshape(x_shape[0], L, L)
 
-        inputs = jnp.expand_dims(x_indices, axis=-1)
+        inputs = jnp.expand_dims(qn_x, axis=-1)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
@@ -141,23 +142,40 @@ class _EPS(nn.Module):
 
         if self.shared_weights:
             out = vmap(select_tensor, (None, 0))(EPS, patches)
+            # not supported yet?
+            if self.log_mode:
+                out = out.astype(dtype_complex(self.param_dtype))
+                log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                return log_ψ
+            else:
+                ψ = jnp.prod(out, axis=-1)
+                return ψ
         else:
             if len(kernel_size) == 1:
 
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
-                out = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
-                log_psi = jnp.sum(jnp.log(out), axis=-1)
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=-1)
+                    return ψ
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
                 out = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
-                log_psi = jnp.sum(jnp.log(out), axis=(-1, -2))
-
-        return log_psi
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=(-1, -2))
+                    return ψ
 
 
 class EPS(_EPS):

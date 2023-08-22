@@ -23,6 +23,7 @@ class EPSpDense_example1d(nn.Module):
     padding: PaddingLike = ("VALID",)
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
+    features_dense: int = 10
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -47,7 +48,7 @@ class EPSpDense_example1d(nn.Module):
         x = x.reshape((x.shape[0], -1))  # flatten
         x = nn.Dense(
             name="Dense",
-            features=self.features,
+            features=self.features_dense,
             param_dtype=self.param_dtype,
             # param_dtype=jnp.complex128,
             use_bias=False,

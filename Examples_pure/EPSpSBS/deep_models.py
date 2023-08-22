@@ -23,6 +23,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class EPSpSBS_example1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
+    shared: bool = False
     features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
@@ -41,7 +42,10 @@ class EPSpSBS_example1d(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-        model_first1d = EPSFirstLayer(
+
+        ma_eps_class = EPSSharedFirstLayer if self.shared else EPSFirstLayer
+        
+        model_first1d = ma_eps_class(
             self.hilbert,
             self.features,
             self.kernel_size,
@@ -62,6 +66,7 @@ class EPSpSBS_example1d(nn.Module):
 class EPSpSBS_example2d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
+    shared: bool = False
     features: int = 2
     kernel_size: Sequence[int] = (3, 3)
     strides: Sequence[int] = (1, 1)
@@ -80,7 +85,9 @@ class EPSpSBS_example2d(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-        model_first = EPSFirstLayer(
+        ma_eps_class = EPSSharedFirstLayer if self.shared else EPSFirstLayer
+        
+        model_first = ma_eps_class(
             self.hilbert,
             self.features,
             self.kernel_size,

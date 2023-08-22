@@ -72,7 +72,7 @@ class _EPSFirstLayer(nn.Module):
                 # broadcast 1
                 x = 1
             if isinstance(x, int):
-                return (x,) * len(kernel_size)  # BUG
+                return (x,) * len(kernel_size)
             return tuple(x)
 
         # self.strides or (1,) * (inputs.ndim - 2)
@@ -86,15 +86,16 @@ class _EPSFirstLayer(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        x_indices = self.hilbert.states_to_local_indices(x)
-        # x_indices = jnp.asarray(x_indices, dtype=jnp.float32) # for gpu
+        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
+        # qn_x = jnp.asarray(qn_x, dtype=jnp.float32) # for gpu
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            x_indices = x_indices.reshape(x_shape[0], L, L)
+            qn_x = qn_x.reshape(x_shape[0], L, L)
 
-        inputs = jnp.expand_dims(x_indices, axis=-1)
+        inputs = jnp.expand_dims(qn_x, axis=-1)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -106,31 +107,34 @@ class _EPSFirstLayer(nn.Module):
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
 
-        conv_output_shape = eval_shape(
-            lambda lhs, rhs: lax.conv_general_dilated(
-                lhs=lhs,
-                rhs=rhs,
-                window_strides=strides,
-                padding=padding_lax,
-                dimension_numbers=dimension_numbers,
-                lhs_dilation=input_dilation,
-                rhs_dilation=kernel_dilation,
-            ),
-            inputs,
-            ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
-        ).shape
-
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
             EPS_shape = (EPS_features, features)
         else:
+            conv_output_shape = eval_shape(
+                lambda lhs, rhs: lax.conv_general_dilated(
+                    lhs=lhs,
+                    rhs=rhs,
+                    window_strides=strides,
+                    padding=padding_lax,
+                    dimension_numbers=dimension_numbers,
+                    lhs_dilation=input_dilation,
+                    rhs_dilation=kernel_dilation,
+                ),
+                inputs,
+                ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
+            ).shape
+
             # One (unshared) EntanglePlaquette kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features, features)
 
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
-        EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
+        
+        # EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
+        iden_EPS = jnp.ones(EPS_shape)
+        EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,

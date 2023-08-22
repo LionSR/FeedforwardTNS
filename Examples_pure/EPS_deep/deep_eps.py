@@ -15,7 +15,6 @@ from jax.core import ShapedArray
 # create the unshared EntanglePlaquettes kernel.
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-
 from math import prod, isqrt
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
@@ -25,15 +24,21 @@ class _EPSFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     features: int = 1
+    """Number of output features."""
     kernel_size: Sequence[int] = (3,)
+    """Size of the EntanglePlaquette kernel."""
     strides: Sequence[int] = (1,)
+    """Stride of the EntanglePlaquettes."""
     padding: PaddingLike = "VALID"
+    """Padding mode for the EntanglePlaquettes."""
     input_dilation: Union[None, int, Sequence[int]] = 1
+    """Dilation rate for input of the EntanglePlaquettes."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    """Dilation rate for kernel of the EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
+    """Data type of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the parameters."""
+    """Initializer for the EntanglePlaquette kernel."""
 
     @property
     def shared_weights(self) -> bool:
@@ -69,15 +74,17 @@ class _EPSFirstLayer(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        x_indices = self.hilbert.states_to_local_indices(x)
-        # x_indices = jnp.asarray(x_indices, dtype=jnp.float32) # for gpu
+        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
+        # qn_x = jnp.asarray(qn_x, dtype=jnp.float32) # for gpu
+        
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            x_indices = x_indices.reshape(x_shape[0], L, L)
+            qn_x = qn_x.reshape(x_shape[0], L, L)
 
-        inputs = jnp.expand_dims(x_indices, axis=-1)
+        inputs = jnp.expand_dims(qn_x, axis=-1)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -89,7 +96,11 @@ class _EPSFirstLayer(nn.Module):
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
 
-        conv_output_shape = eval_shape(
+        if self.shared_weights:
+            # One shared EPS kernel for all spins in the output.
+            EPS_shape = (EPS_features, features)
+        else:
+            conv_output_shape = eval_shape(
             lambda lhs, rhs: lax.conv_general_dilated(
                 lhs=lhs,
                 rhs=rhs,
@@ -102,11 +113,7 @@ class _EPSFirstLayer(nn.Module):
             inputs,
             ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
         ).shape
-
-        if self.shared_weights:
-            # One shared EPS kernel for all spins in the output.
-            EPS_shape = (EPS_features, features)
-        else:
+            
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features, features)
 
@@ -402,7 +409,10 @@ class _EPSFinalLayer(nn.Module):
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
-        EPS = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
+        # EPS = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
+
+        iden_EPS = jnp.ones(EPS_shape)
+        EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
