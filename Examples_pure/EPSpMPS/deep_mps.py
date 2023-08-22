@@ -46,7 +46,7 @@ class DiagMPSLayer(nn.Module):
 
 
 # perodic or open?
-class MPSLayer(nn.Module):
+class MPSPeriodicLayer(nn.Module):
     bond_dim: int
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)

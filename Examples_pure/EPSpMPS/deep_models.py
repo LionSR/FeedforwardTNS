@@ -8,7 +8,7 @@ from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
 from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
 from netketx.models import EPSFinalLayer, EPSSharedFinalLayer
 
-from deep_sbs import MPSLayer, DiagMPSLayer
+from deep_sbs import MPSPeriodicLayer, DiagMPSLayer
 
 from typing import Optional, Sequence, Tuple, Union
 from jax.nn.initializers import normal
@@ -80,7 +80,7 @@ class EPSpMPS_example1d(nn.Module):
         )
 
         bond_dim = 4
-        model_final1d = MPSLayer(bond_dim)
+        model_final1d = MPSPeriodicLayer(bond_dim)
 
         x = model_first1d(x)
         x = model_final1d(x)
