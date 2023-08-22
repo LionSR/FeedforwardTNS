@@ -148,9 +148,6 @@ class _EPS(nn.Module):
         d_powered = d ** jnp.arange(prod(kernel_size))[::-1]
         patches = patches.dot(d_powered)
 
-        # def select_tensor(tensor, index):
-        #     return tensor[index.astype(int)]
-
         def select_tensor(tensor, index):
             return tensor[index]
 
