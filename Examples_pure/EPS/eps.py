@@ -6,6 +6,7 @@ from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
+from netket.jax import dtype_complex
 
 from math import isqrt
 
@@ -73,7 +74,7 @@ class _EPS(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
-        
+
         # in_features = jnp.shape(x)[-1]
         in_features = 1
 

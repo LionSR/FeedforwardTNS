@@ -7,6 +7,7 @@ from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
+from netket.jax import dtype_complex
 
 from jax import eval_shape
 from jax.core import ShapedArray
@@ -76,8 +77,6 @@ class _EPSFirstLayer(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
-        # qn_x = jnp.asarray(qn_x, dtype=jnp.float32) # for gpu
-        
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
@@ -101,19 +100,19 @@ class _EPSFirstLayer(nn.Module):
             EPS_shape = (EPS_features, features)
         else:
             conv_output_shape = eval_shape(
-            lambda lhs, rhs: lax.conv_general_dilated(
-                lhs=lhs,
-                rhs=rhs,
-                window_strides=strides,
-                padding=padding_lax,
-                dimension_numbers=dimension_numbers,
-                lhs_dilation=input_dilation,
-                rhs_dilation=kernel_dilation,
-            ),
-            inputs,
-            ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
-        ).shape
-            
+                lambda lhs, rhs: lax.conv_general_dilated(
+                    lhs=lhs,
+                    rhs=rhs,
+                    window_strides=strides,
+                    padding=padding_lax,
+                    dimension_numbers=dimension_numbers,
+                    lhs_dilation=input_dilation,
+                    rhs_dilation=kernel_dilation,
+                ),
+                inputs,
+                ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
+            ).shape
+
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features, features)
 
@@ -395,33 +394,30 @@ class _EPSFinalLayer(nn.Module):
         kernel_total = prod(kernel_size)
         EPS_features = in_features**kernel_total
 
-
-
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
             EPS_shape = (EPS_features,)
         else:
-
             conv_output_shape = eval_shape(
-            lambda lhs, rhs: lax.conv_general_dilated(
-                lhs=lhs,
-                rhs=rhs,
-                window_strides=strides,
-                padding=padding_lax,
-                dimension_numbers=dimension_numbers,
-                lhs_dilation=input_dilation,
-                rhs_dilation=kernel_dilation,
-            ),
-            inputs,
-            ShapedArray(kernel_size + (in_features, features), inputs.dtype),
-        ).shape
-            
+                lambda lhs, rhs: lax.conv_general_dilated(
+                    lhs=lhs,
+                    rhs=rhs,
+                    window_strides=strides,
+                    padding=padding_lax,
+                    dimension_numbers=dimension_numbers,
+                    lhs_dilation=input_dilation,
+                    rhs_dilation=kernel_dilation,
+                ),
+                inputs,
+                ShapedArray(kernel_size + (in_features, features), inputs.dtype),
+            ).shape
+
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features,)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
-        
+
         # EPS = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape)
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype) + iden_EPS
@@ -480,7 +476,6 @@ class _EPSFinalLayer(nn.Module):
                 else:
                     ψ = jnp.prod(out, axis=(-1, -2))
                     return ψ
-
 
         return log_ψ
 

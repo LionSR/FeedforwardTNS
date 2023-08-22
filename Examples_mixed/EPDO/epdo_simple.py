@@ -26,10 +26,10 @@ class EPDO_1d(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         xr, xc = jnp.split(x, 2, axis=-1)
 
-        xr_indices = self.hilbert.states_to_local_indices(xr)
-        xc_indices = self.hilbert.states_to_local_indices(xc)
-        xr_indices = jnp.expand_dims(xr_indices, axis=-1)
-        xc_indices = jnp.expand_dims(xc_indices, axis=-1)
+        qn_xr = self.hilbert.states_to_local_indices(xr)
+        qn_xc = self.hilbert.states_to_local_indices(xc)
+        qn_xr = jnp.expand_dims(qn_xr, axis=-1)
+        qn_xc = jnp.expand_dims(qn_xc, axis=-1)
 
         N = self.hilbert.size
         d = self.hilbert.local_size
@@ -41,10 +41,10 @@ class EPDO_1d(nn.Module):
         initializer = normal(stddev=1 / jnp.sqrt(d**w))
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype)
 
-        dn = lax.conv_dimension_numbers(xr_indices.shape, (w, 1, 1), ("NWC", "WIO", "NWC"))
+        dn = lax.conv_dimension_numbers(qn_xr.shape, (w, 1, 1), ("NWC", "WIO", "NWC"))
 
         outr = lax.conv_general_dilated_patches(
-            xr_indices,
+            qn_xr,
             (w,),
             (self.strides,),
             "VALID",
@@ -53,7 +53,7 @@ class EPDO_1d(nn.Module):
             dn,
         )
         outc = lax.conv_general_dilated_patches(
-            xc_indices,
+            qn_xc,
             (w,),
             (self.strides,),
             "VALID",

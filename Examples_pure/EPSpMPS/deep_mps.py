@@ -29,7 +29,7 @@ class DiagMPSLayer(nn.Module):
         D = self.bond_dim
 
         DiagMPS_tensors_shape = (L, d, D)
-        
+
         iden_tensors = jnp.ones(DiagMPS_tensors_shape, dtype=self.param_dtype)
         DiagMPS_tensors = self.param("tensors", self.kernel_init, DiagMPS_tensors_shape, self.param_dtype) + iden_tensors
 
@@ -64,7 +64,7 @@ class MPSLayer(nn.Module):
         D = self.bond_dim
 
         MPS_tensors_shape = (L, d, D, D)
-        
+
         iden_tensors = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], L * d, axis=0)
         iden_tensors = iden_tensors.reshape(x_shape[-2], x_shape[-1], D, D)
         MPS_tensors = self.param("tensors", self.kernel_init, MPS_tensors_shape, self.param_dtype) + iden_tensors

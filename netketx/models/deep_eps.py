@@ -88,7 +88,6 @@ class _EPSFirstLayer(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
-        # qn_x = jnp.asarray(qn_x, dtype=jnp.float32) # for gpu
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
@@ -131,7 +130,7 @@ class _EPSFirstLayer(nn.Module):
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
-        
+
         # EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape)
         EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
@@ -180,9 +179,13 @@ class EPSSharedFirstLayer(_EPSFirstLayer):
 #     return tensor[:, index.astype(int)]
 
 
+# @jax.jit
+# def select_tensor(tensor, index):
+#     return tensor[index.astype(int), :]
+
 @jax.jit
 def select_tensor(tensor, index):
-    return tensor[index.astype(int), :]
+    return tensor[index, :]
 
 
 @jax.jit

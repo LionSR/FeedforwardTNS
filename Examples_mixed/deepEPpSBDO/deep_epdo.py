@@ -84,60 +84,62 @@ class _EPDOFirstLayer(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         xr, xc = jnp.split(x, 2, axis=-1)
 
-        xr_indices = self.hilbert.states_to_local_indices(xr)
-        xc_indices = self.hilbert.states_to_local_indices(xc)
+        qn_xr = self.hilbert.states_to_local_indices(xr)
+        qn_xc = self.hilbert.states_to_local_indices(xc)
 
-        xr_indices = jnp.asarray(xr_indices, dtype=jnp.float32)  # for gpu
-        xc_indices = jnp.asarray(xc_indices, dtype=jnp.float32)  # for gpu
+        qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
+        qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
+
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            xr_indices = xr_indices.reshape(x_shape[0], L, L)
-            xc_indices = xc_indices.reshape(x_shape[0], L, L)
+            qn_xr = qn_xr.reshape(x_shape[0], L, L)
+            qn_xc = qn_xc.reshape(x_shape[0], L, L)
 
-        xr_indices = jnp.expand_dims(xr_indices, axis=-1)
-        xc_indices = jnp.expand_dims(xc_indices, axis=-1)
+        qn_xr = jnp.expand_dims(qn_xr, axis=-1)
+        qn_xc = jnp.expand_dims(qn_xc, axis=-1)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
             kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
-            xr_indices = jnp.pad(xr_indices, pads, mode="wrap")
-            xc_indices = jnp.pad(xc_indices, pads, mode="wrap")
+            qn_xr = jnp.pad(qn_xr, pads, mode="wrap")
+            qn_xc = jnp.pad(qn_xc, pads, mode="wrap")
             padding_lax = "VALID"
 
-        dimension_numbers = _conv_dimension_numbers(xr_indices.shape)
-        in_features = jnp.shape(xr_indices)[-1]
-
-        conv_output_shape = eval_shape(
-            lambda lhs, rhs: lax.conv_general_dilated(
-                lhs=lhs,
-                rhs=rhs,
-                window_strides=strides,
-                padding=padding_lax,
-                dimension_numbers=dimension_numbers,
-                lhs_dilation=input_dilation,
-                rhs_dilation=kernel_dilation,
-            ),
-            xr_indices,
-            ShapedArray(kernel_size + (in_features, D), xr_indices.dtype),
-        ).shape
+        dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
+        in_features = jnp.shape(qn_xr)[-1]
 
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
             EPDO_shape = (EPDO_features, Χ, D)
         else:
+            conv_output_shape = eval_shape(
+                lambda lhs, rhs: lax.conv_general_dilated(
+                    lhs=lhs,
+                    rhs=rhs,
+                    window_strides=strides,
+                    padding=padding_lax,
+                    dimension_numbers=dimension_numbers,
+                    lhs_dilation=input_dilation,
+                    rhs_dilation=kernel_dilation,
+                ),
+                qn_xr,
+                ShapedArray(kernel_size + (in_features, D), qn_xr.dtype),
+            ).shape
+
             # One (unshared) convolutional kernel per each pixel in the output.
             EPDO_shape = conv_output_shape[1:-1] + (EPDO_features, Χ, D)
 
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         # initializer = normal(stddev=1 / jnp.sqrt(EPDO_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPDO_features))
+
         EPDO = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype)
 
         patches_r = lax.conv_general_dilated_patches(
-            xr_indices,
+            qn_xr,
             kernel_size,
             strides,
             padding_lax,
@@ -147,7 +149,7 @@ class _EPDOFirstLayer(nn.Module):
         )
 
         patches_c = lax.conv_general_dilated_patches(
-            xc_indices,
+            qn_xc,
             kernel_size,
             strides,
             padding_lax,
@@ -196,9 +198,14 @@ class EPDOSharedFirstLayer(_EPDOFirstLayer):
         return True
 
 
+# @jax.jit
+# def select_tensor(tensor, index):
+#     return tensor[index.astype(int), :, :]
+
+
 @jax.jit
 def select_tensor(tensor, index):
-    return tensor[index.astype(int), :, :]
+    return tensor[index, :, :]
 
 
 @jax.jit

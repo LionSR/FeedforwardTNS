@@ -85,19 +85,19 @@ class _EPDO(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         xr, xc = jnp.split(x, 2, axis=-1)
 
-        xr_indices = self.hilbert.states_to_local_indices(xr)
-        xc_indices = self.hilbert.states_to_local_indices(xc)
+        qn_xr = self.hilbert.states_to_local_indices(xr)
+        qn_xc = self.hilbert.states_to_local_indices(xc)
         if len(kernel_size) == 2:
             N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            xr_indices = xr_indices.reshape(x_shape[0], L, L)
-            xc_indices = xc_indices.reshape(x_shape[0], L, L)
+            qn_xr = qn_xr.reshape(x_shape[0], L, L)
+            qn_xc = qn_xc.reshape(x_shape[0], L, L)
 
-        xr_indices = jnp.expand_dims(xr_indices, axis=-1)
-        xc_indices = jnp.expand_dims(xc_indices, axis=-1)
+        qn_xr = jnp.expand_dims(qn_xr, axis=-1)
+        qn_xc = jnp.expand_dims(qn_xc, axis=-1)
 
-        xr_indices = jnp.asarray(xr_indices, dtype=jnp.float32)  # for gpu
-        xc_indices = jnp.asarray(xc_indices, dtype=jnp.float32)  # for gpu
+        qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
+        qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
@@ -109,16 +109,16 @@ class _EPDO(nn.Module):
             kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
-            xr_indices = jnp.pad(xr_indices, pads, mode="wrap")
-            xc_indices = jnp.pad(xc_indices, pads, mode="wrap")
+            qn_xr = jnp.pad(qn_xr, pads, mode="wrap")
+            qn_xc = jnp.pad(qn_xc, pads, mode="wrap")
             padding_lax = "VALID"
 
-        dimension_numbers = _conv_dimension_numbers(xr_indices.shape)
-        in_features = jnp.shape(xr_indices)[-1]
+        dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
+        in_features = jnp.shape(qn_xr)[-1]
 
         if self.shared_weights:
-            # One shared EPS kernel for all spins in the output.
-            EPS_shape = (d ** (prod(kernel_size)),)
+            # One shared EPDO kernel for all spins in the output.
+            EPDOshape = (d ** (prod(kernel_size)),)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -130,18 +130,18 @@ class _EPDO(nn.Module):
                     lhs_dilation=input_dilation,
                     rhs_dilation=kernel_dilation,
                 ),
-                xr_indices,
-                ShapedArray(kernel_size + (in_features, 1), xr_indices.dtype),
+                qn_xr,
+                ShapedArray(kernel_size + (in_features, 1), qn_xr.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)), Χ)
+            EPDOshape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)), Χ)
 
         # initializer = normal(stddev=0.1 / jnp.sqrt(d ** (prod(kernel_size))*Χ))
-        EPS = self.param("EPDO", self.kernel_init, EPS_shape, self.param_dtype)
+        EPDO = self.param("EPDO", self.kernel_init, EPDOshape, self.param_dtype)
 
         patches_r = lax.conv_general_dilated_patches(
-            xr_indices,
+            qn_xr,
             kernel_size,
             strides,
             padding_lax,
@@ -151,7 +151,7 @@ class _EPDO(nn.Module):
         )
 
         patches_c = lax.conv_general_dilated_patches(
-            xc_indices,
+            qn_xc,
             kernel_size,
             strides,
             padding_lax,
@@ -164,13 +164,16 @@ class _EPDO(nn.Module):
         patches_r = patches_r.dot(d_powered)
         patches_c = patches_c.dot(d_powered)
 
+        # def select_tensor(tensor, index):
+        #     return tensor[index.astype(int), :]
+
         def select_tensor(tensor, index):
-            return tensor[index.astype(int), :]
+            return tensor[index, :]
 
         if self.shared_weights:
             # NOT SUPPORTED YET
-            selected_tensors_r = vmap(select_tensor, (None, 0))(EPS, patches_r)
-            selected_tensors_c = vmap(select_tensor, (None, 0))(EPS, patches_c)
+            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO, patches_r)
+            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO, patches_c)
             raise NotImplementedError
         else:
             if len(kernel_size) == 1:
@@ -178,8 +181,8 @@ class _EPDO(nn.Module):
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
-                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPS, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPS, patches_c)
+                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_r)
+                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_c)
                 # print(selected_tensors_r.shape)
                 # print(selected_tensors_c.shape)
                 out = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
@@ -196,8 +199,8 @@ class _EPDO(nn.Module):
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
-                selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPS, patches_c)
+                selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO, patches_r)
+                selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO, patches_c)
 
                 out = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
                 if self.log_mode:

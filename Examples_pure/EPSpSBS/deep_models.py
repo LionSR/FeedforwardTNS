@@ -42,9 +42,8 @@ class EPSpSBS_example1d(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-
         ma_eps_class = EPSSharedFirstLayer if self.shared else EPSFirstLayer
-        
+
         model_first1d = ma_eps_class(
             self.hilbert,
             self.features,
@@ -86,7 +85,7 @@ class EPSpSBS_example2d(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         ma_eps_class = EPSSharedFirstLayer if self.shared else EPSFirstLayer
-        
+
         model_first = ma_eps_class(
             self.hilbert,
             self.features,
