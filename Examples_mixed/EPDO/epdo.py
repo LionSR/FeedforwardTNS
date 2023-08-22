@@ -156,7 +156,7 @@ class _EPDO(nn.Module):
         patches_c = patches_c.dot(d_powered)
 
         def select_tensor(tensor, index):
-            return tensor[index.astype(int), :]
+            return tensor[index, :]
 
         if self.shared_weights:
             # here it is wrong

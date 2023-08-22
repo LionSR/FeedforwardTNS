@@ -139,7 +139,7 @@ class _EPS(nn.Module):
         patches = patches.dot(d_powered)
 
         def select_tensor(tensor, index):
-            return tensor[index.astype(int)]
+            return tensor[index]
 
         if self.shared_weights:
             out = vmap(select_tensor, (None, 0))(EPS, patches)

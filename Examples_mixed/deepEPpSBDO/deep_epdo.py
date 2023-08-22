@@ -198,11 +198,6 @@ class EPDOSharedFirstLayer(_EPDOFirstLayer):
         return True
 
 
-# @jax.jit
-# def select_tensor(tensor, index):
-#     return tensor[index.astype(int), :, :]
-
-
 @jax.jit
 def select_tensor(tensor, index):
     return tensor[index, :, :]

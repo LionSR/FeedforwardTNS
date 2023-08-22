@@ -132,7 +132,7 @@ class MPSPeriodicNK(nn.Module):
         qn = self.hilbert.states_to_local_indices(x)
 
         def select_tensor(tensor, index):
-            return tensor[index.astype(int)]
+            return tensor[index]
 
         def select_all_tensors(all_tensors, indices):
             return jax.vmap(select_tensor)(all_tensors, indices)

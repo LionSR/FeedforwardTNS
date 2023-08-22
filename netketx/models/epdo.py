@@ -164,9 +164,6 @@ class _EPDO(nn.Module):
         patches_r = patches_r.dot(d_powered)
         patches_c = patches_c.dot(d_powered)
 
-        # def select_tensor(tensor, index):
-        #     return tensor[index.astype(int), :]
-
         def select_tensor(tensor, index):
             return tensor[index, :]
 

@@ -174,15 +174,6 @@ class EPSSharedFirstLayer(_EPSFirstLayer):
         return True
 
 
-# @jax.jit
-# def select_tensor(tensor, index):
-#     return tensor[:, index.astype(int)]
-
-
-# @jax.jit
-# def select_tensor(tensor, index):
-#     return tensor[index.astype(int), :]
-
 @jax.jit
 def select_tensor(tensor, index):
     return tensor[index, :]

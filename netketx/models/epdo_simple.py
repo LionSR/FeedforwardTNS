@@ -37,6 +37,10 @@ class EPDO_1d(nn.Module):
 
         qn_xr = self.hilbert.states_to_local_indices(xr)
         qn_xc = self.hilbert.states_to_local_indices(xc)
+
+        qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
+        qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
+
         qn_xr = jnp.expand_dims(qn_xr, axis=-1)
         qn_xc = jnp.expand_dims(qn_xc, axis=-1)
 
@@ -71,7 +75,7 @@ class EPDO_1d(nn.Module):
         outc = outc.dot(two_powered)
 
         def select_tensor(tensor, index):
-            return tensor[index.astype(int), :]
+            return tensor[index, :]
 
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)

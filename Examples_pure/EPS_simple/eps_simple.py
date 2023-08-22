@@ -57,7 +57,7 @@ class EPS_1d(nn.Module):
         out = out.dot(two_powered)
 
         def select_tensor(tensor, index):
-            return tensor[index.astype(int)]
+            return tensor[index]
 
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
@@ -98,6 +98,7 @@ class EPS_2d(nn.Module):
 
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = qn_x.reshape(x_shape[0], L, L, 1)
+        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
         # print("qn_x.shape=",qn_x.shape)
         d = self.hilbert.local_size
         h = self.height
@@ -128,7 +129,7 @@ class EPS_2d(nn.Module):
         # print("out.shape=",out.shape)
 
         def select_tensor(tensor, index):
-            return tensor[index.astype(int)]
+            return tensor[index]
 
         def select_all_tensors(all_tensors, indices):
             return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
