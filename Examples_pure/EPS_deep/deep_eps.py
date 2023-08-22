@@ -349,15 +349,24 @@ class EPSSharedMiddleLayer(_EPSMiddleLayer):
 
 
 class _EPSFinalLayer(nn.Module):
+    hilbert: HomogeneousHilbert
+    """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
+    """EntanglePlaquettes size."""
     strides: Sequence[int] = (1,)
+    """Stride of the EntanglePlaquettes."""
     padding: PaddingLike = "VALID"
+    """Padding mode for the EntanglePlaquettes."""
     input_dilation: Union[None, int, Sequence[int]] = 1
+    """Input dilation rate for EntanglePlaquettes."""
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    """Kernel dilation rate for EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
+    log_mode: bool = False
+    """Whether to compute the log of the wavefunction."""
 
     @nn.compact
     def __call__(self, inputs: Array):
@@ -386,7 +395,14 @@ class _EPSFinalLayer(nn.Module):
         kernel_total = prod(kernel_size)
         EPS_features = in_features**kernel_total
 
-        conv_output_shape = eval_shape(
+
+
+        if self.shared_weights:
+            # One shared EPS kernel for all spins in the output.
+            EPS_shape = (EPS_features,)
+        else:
+
+            conv_output_shape = eval_shape(
             lambda lhs, rhs: lax.conv_general_dilated(
                 lhs=lhs,
                 rhs=rhs,
@@ -399,18 +415,14 @@ class _EPSFinalLayer(nn.Module):
             inputs,
             ShapedArray(kernel_size + (in_features, features), inputs.dtype),
         ).shape
-
-        if self.shared_weights:
-            # One shared EPS kernel for all spins in the output.
-            EPS_shape = (EPS_features,)
-        else:
+            
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features,)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
+        
         # EPS = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
-
         iden_EPS = jnp.ones(EPS_shape)
         EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
@@ -433,19 +445,44 @@ class _EPSFinalLayer(nn.Module):
         if self.shared_weights:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS, patches)
-                log_psi = jnp.sum(jnp.log(out), axis=-1)
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=-1)
+                    return ψ
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS, patches)
-                log_psi = jnp.sum(jnp.log(out), axis=(-1, -2))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=(-1, -2))
+                    return ψ
         else:
             if len(kernel_size) == 1:
                 out = vmap(contract_all_tensors_1d, (None, 0))(EPS, patches)
-                log_psi = jnp.sum(jnp.log(out), axis=-1)
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=-1)
+                    return ψ
             elif len(kernel_size) == 2:
                 out = vmap(contract_all_tensors_2d, (None, 0))(EPS, patches)
-                log_psi = jnp.sum(jnp.log(out), axis=(-1, -2))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    return log_ψ
+                else:
+                    ψ = jnp.prod(out, axis=(-1, -2))
+                    return ψ
 
-        return log_psi
+
+        return log_ψ
 
 
 class EPSFinalLayer(_EPSFinalLayer):
