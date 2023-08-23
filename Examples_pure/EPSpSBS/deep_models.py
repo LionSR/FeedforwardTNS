@@ -27,7 +27,7 @@ class EPSpSBS_example1d(nn.Module):
     out_features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
     num_strings: int = 4
@@ -69,7 +69,7 @@ class EPSpSBS_example2d(nn.Module):
     out_features: int = 2
     kernel_size: Sequence[int] = (3, 3)
     strides: Sequence[int] = (1, 1)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1, 1)
     kernel_dilation: Union[None, int, Sequence[int]] = (1, 1)
     num_strings: int = 4

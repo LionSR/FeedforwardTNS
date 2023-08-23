@@ -21,7 +21,7 @@ class EPSpDiagMPS_example1d(nn.Module):
     out_features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
     bond_dim_mps: int = 4
@@ -65,7 +65,7 @@ class EPSpMPS_example1d(nn.Module):
     out_features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
     param_dtype: DType = jnp.float64

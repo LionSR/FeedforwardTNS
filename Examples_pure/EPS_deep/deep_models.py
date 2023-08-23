@@ -24,7 +24,7 @@ class DeepEPS_example1d(nn.Module):
     out_features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
     param_dtype: DType = jnp.float64
@@ -76,7 +76,7 @@ class DeepEPS_example2d(nn.Module):
     out_features: int = 2
     kernel_size: Sequence[int] = (3, 3)
     strides: Sequence[int] = (1, 1)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1, 1)
     kernel_dilation: Union[None, int, Sequence[int]] = (1, 1)
     param_dtype: DType = jnp.float64

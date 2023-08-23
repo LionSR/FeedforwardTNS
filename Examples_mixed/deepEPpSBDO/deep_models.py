@@ -18,7 +18,7 @@ class deepEPpDiagMPDO_example1d(nn.Module):
     shared: bool = False
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
     bond_dim_out: int = 2
@@ -64,7 +64,7 @@ class deepEPpDiagSBDO_example1d(nn.Module):
     shared: bool = False
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
-    padding: PaddingLike = ("VALID",)
+    padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = (1,)
     kernel_dilation: Union[None, int, Sequence[int]] = (1,)
     bond_dim_out: int = 2
