@@ -53,6 +53,9 @@ class _EPS(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
+        # in_features = jnp.shape(x)[-1]
+        in_features = 1
+        out_features = 1
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -73,9 +76,6 @@ class _EPS(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
-
-        # in_features = jnp.shape(x)[-1]
-        in_features = 1
 
         if len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
@@ -114,7 +114,7 @@ class _EPS(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 inputs,
-                ShapedArray(kernel_size + (in_features, 1), inputs.dtype),
+                ShapedArray(kernel_size + (in_features, out_features), inputs.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.

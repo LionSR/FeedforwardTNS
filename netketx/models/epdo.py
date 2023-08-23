@@ -66,6 +66,9 @@ class _EPDO(nn.Module):
         # D = self.kraus_dim
         Χ = self.kraus_dim
 
+        in_features = 1
+        out_features = 1
+
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
@@ -93,11 +96,11 @@ class _EPDO(nn.Module):
             qn_xr = qn_xr.reshape(x_shape[0], L, L)
             qn_xc = qn_xc.reshape(x_shape[0], L, L)
 
-        qn_xr = jnp.expand_dims(qn_xr, axis=-1)
-        qn_xc = jnp.expand_dims(qn_xc, axis=-1)
-
         qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
         qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
+
+        qn_xr = jnp.expand_dims(qn_xr, axis=-1)
+        qn_xc = jnp.expand_dims(qn_xc, axis=-1)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
@@ -131,7 +134,7 @@ class _EPDO(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 qn_xr,
-                ShapedArray(kernel_size + (in_features, 1), qn_xr.dtype),
+                ShapedArray(kernel_size + (in_features, out_features), qn_xr.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.

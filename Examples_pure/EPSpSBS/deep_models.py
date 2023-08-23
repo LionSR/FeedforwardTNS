@@ -24,7 +24,7 @@ class EPSpSBS_example1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    features: int = 2
+    out_features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
     padding: PaddingLike = ("VALID",)
@@ -46,7 +46,7 @@ class EPSpSBS_example1d(nn.Module):
 
         model_first1d = ma_eps_class(
             self.hilbert,
-            self.features,
+            self.out_features,
             self.kernel_size,
             self.strides,
             self.padding,
@@ -66,7 +66,7 @@ class EPSpSBS_example2d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    features: int = 2
+    out_features: int = 2
     kernel_size: Sequence[int] = (3, 3)
     strides: Sequence[int] = (1, 1)
     padding: PaddingLike = ("VALID",)
@@ -88,7 +88,7 @@ class EPSpSBS_example2d(nn.Module):
 
         model_first = ma_eps_class(
             self.hilbert,
-            self.features,
+            self.out_features,
             self.kernel_size,
             self.strides,
             self.padding,

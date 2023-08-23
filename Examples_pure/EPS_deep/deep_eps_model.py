@@ -21,7 +21,7 @@ class DeepEPS_example1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    features: int = 2
+    out_features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
     padding: PaddingLike = ("VALID",)
@@ -41,7 +41,7 @@ class DeepEPS_example1d(nn.Module):
 
         model_first1d = ma_class_eps_first(
             self.hilbert,
-            self.features,
+            self.out_features,
             self.kernel_size,
             self.strides,
             self.padding,
@@ -51,7 +51,7 @@ class DeepEPS_example1d(nn.Module):
 
         # strides_middle = (2,)
         # kernel_dilation_middle = (1,)
-        # model_middle1d = ma_class_eps_middle(self.hilbert, self.features, self.kernel_size, strides_middle, self.padding,
+        # model_middle1d = ma_class_eps_middle(self.hilbert, out_features, self.kernel_size, strides_middle, self.padding,
         #                   self.input_dilation, kernel_dilation_middle)
 
         strides_final = (2,)
@@ -73,7 +73,7 @@ class DeepEPS_example2d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    features: int = 2
+    out_features: int = 2
     kernel_size: Sequence[int] = (3, 3)
     strides: Sequence[int] = (1, 1)
     padding: PaddingLike = ("VALID",)
@@ -93,7 +93,7 @@ class DeepEPS_example2d(nn.Module):
 
         model_first = ma_class_eps_first(
             self.hilbert,
-            self.features,
+            self.out_features,
             self.kernel_size,
             self.strides,
             self.padding,
@@ -105,7 +105,7 @@ class DeepEPS_example2d(nn.Module):
         # kernel_dilation_middle = (2, 2)
         # model_middle = ma_class_eps_middle(
         #     self.hilbert,
-        #     self.features,
+        #     self.out_features,
         #     self.kernel_size,
         #     strides_middle,
         #     self.padding,

@@ -24,7 +24,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPSFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    features: int = 1
+    out_features: int = 1
     """Number of output features."""
     kernel_size: Sequence[int] = (3,)
     """Size of the EntanglePlaquette kernel."""
@@ -57,7 +57,7 @@ class _EPSFirstLayer(nn.Module):
     def __call__(self, x: Array):
         d = self.hilbert.local_size
         in_features = 1
-        features = self.features
+        out_features = self.out_features
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -97,7 +97,7 @@ class _EPSFirstLayer(nn.Module):
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (EPS_features, features)
+            EPS_shape = (EPS_features, out_features)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -110,11 +110,11 @@ class _EPSFirstLayer(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 inputs,
-                ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
+                ShapedArray(kernel_size + (in_features, out_features), inputs.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (EPS_features, features)
+            EPS_shape = conv_output_shape[1:-1] + (EPS_features, out_features)
 
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
@@ -187,7 +187,7 @@ def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tupl
 
 
 class _EPSMiddleLayer(nn.Module):
-    features: int = 1
+    out_features: int = 1
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
     padding: PaddingLike = "VALID"
@@ -213,7 +213,7 @@ class _EPSMiddleLayer(nn.Module):
     @nn.compact
     def __call__(self, inputs: Array):
         in_features = inputs.shape[-1]
-        features = self.features
+        out_features = self.out_features
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -248,15 +248,15 @@ class _EPSMiddleLayer(nn.Module):
                 rhs_dilation=kernel_dilation,
             ),
             inputs,
-            ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
+            ShapedArray(kernel_size + (in_features, out_features), inputs.dtype),
         ).shape
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (features, EPS_features)
+            EPS_shape = (out_features, EPS_features)
         else:
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (features, EPS_features)
+            EPS_shape = conv_output_shape[1:-1] + (out_features, EPS_features)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
@@ -272,9 +272,9 @@ class _EPSMiddleLayer(nn.Module):
             dimension_numbers,
         )
         if len(kernel_size) == 1:
-            patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), features))
+            patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), out_features))
         elif len(kernel_size) == 2:
-            patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), features))
+            patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), out_features))
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 
@@ -365,7 +365,7 @@ class _EPSFinalLayer(nn.Module):
     @nn.compact
     def __call__(self, inputs: Array):
         in_features = inputs.shape[-1]
-        features = 1
+        out_features = 1
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -404,7 +404,7 @@ class _EPSFinalLayer(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 inputs,
-                ShapedArray(kernel_size + (in_features, features), inputs.dtype),
+                ShapedArray(kernel_size + (in_features, out_features), inputs.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
