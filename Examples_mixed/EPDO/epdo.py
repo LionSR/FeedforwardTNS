@@ -6,6 +6,7 @@ from flax import linen as nn
 from jax.nn.initializers import normal
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
+from netket.jax import dtype_complex
 
 from math import isqrt, prod
 
@@ -23,7 +24,6 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    features: int = 1
     kernel_size: Sequence[int] = (3,)
     strides: int = 1
     padding: PaddingLike = "VALID"
@@ -104,7 +104,7 @@ class _EPDO(nn.Module):
         in_features = jnp.shape(qn_xr)[-1]
 
         if self.shared_weights:
-            # kernel_shape = kernel_size + (in_features, self.features)
+            # kernel_shape = kernel_size + (in_features, 1)
             # One shared EPDO kernel for all spins in the output.
             EPDO_shape = (d ** (prod(kernel_size)),)
         else:
@@ -119,11 +119,11 @@ class _EPDO(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 qn_xr,
-                ShapedArray(kernel_size + (in_features, self.features), qn_xr.dtype),
+                ShapedArray(kernel_size + (in_features, 1), qn_xr.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            # kernel_shape = conv_output_shape[1:-1] + (prod(kernel_size) * in_features, self.features)
+            # kernel_shape = conv_output_shape[1:-1] + (prod(kernel_size) * in_features, 1)
             EPDO_shape = conv_output_shape[1:-1] + (d ** (sum(kernel_size)), Χ)
 
         # initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
@@ -159,9 +159,19 @@ class _EPDO(nn.Module):
             return tensor[index, :]
 
         if self.shared_weights:
-            # here it is wrong
-            # selected_tensors = vmap(select_tensor, (None, 0))(EPDO, patches)
-            raise NotImplementedError
+            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO, patches_r)
+            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO, patches_c)
+            # print(selected_tensors_r.shape)
+            # print(selected_tensors_c.shape)
+            if len(kernel_size) == 1:
+                out = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(out, axis=-1)
+                    return ρ
         else:
             if len(kernel_size) == 1:
 

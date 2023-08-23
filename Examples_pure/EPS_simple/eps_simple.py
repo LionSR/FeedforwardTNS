@@ -62,8 +62,6 @@ class EPS_1d(nn.Module):
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
 
-        #         def logpsi_all_tensors(all_tensors, indices):
-        #             return jnp.sum(jnp.log(vmap(vmap(select_tensor), (0, None))(all_tensors, out), axis=-1))
         out = vmap(select_all_tensors, (None, 0))(EPS, out)
         if self.log_mode:
             out = out.astype(dtype_complex(self.param_dtype))

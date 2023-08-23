@@ -130,10 +130,10 @@ def get_exact_groundstate(problem, N, params, pbc):
         J = params[0]
     elif problem in ["J1J2"]:
         J1, J2 = params
-        
+
     data_obc = dict([])
     data_pbc = dict([])
-    
+
     if problem == "Ising1D" and np.abs(J) == 1.0 and np.abs(J) == 1.0:
         data_obc = dict(
             [
@@ -374,11 +374,11 @@ def get_exact_groundstate(problem, N, params, pbc):
             ]
         )
         data_pbc = dict([])
-        
+
     data = data_pbc if pbc else data_obc
     if not data or N not in data.keys():
         return None, None
-    
+
     Egs_exact = data[N]
     Ngs_exact = N
 

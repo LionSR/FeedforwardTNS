@@ -118,7 +118,7 @@ class _EPDO(nn.Module):
 
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
-            EPDOshape = (d ** (prod(kernel_size)),)
+            EPDOshape = (d ** (prod(kernel_size)), Χ)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -168,10 +168,28 @@ class _EPDO(nn.Module):
             return tensor[index, :]
 
         if self.shared_weights:
-            # NOT SUPPORTED YET
             selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO, patches_r)
             selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO, patches_c)
-            raise NotImplementedError
+            # print(selected_tensors_r.shape)
+            # print(selected_tensors_c.shape)
+            if len(kernel_size) == 1:
+                out = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(out), axis=-1)
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(out, axis=-1)
+                    return ρ
+            elif len(kernel_size) == 2:
+                out = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    out = out.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(out, axis=(-1, -2))
+                    return ρ
         else:
             if len(kernel_size) == 1:
 

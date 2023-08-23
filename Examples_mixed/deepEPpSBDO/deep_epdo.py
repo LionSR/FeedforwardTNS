@@ -25,13 +25,13 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPDOFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    bond_dim: int = 2
-    kraus_dim: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
     kernel_dilation: Union[None, int, Sequence[int]] = 1
+    bond_dim_out: int = 2
+    kraus_dim: int = 2
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -52,7 +52,7 @@ class _EPDOFirstLayer(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
-        D = self.bond_dim
+        D = self.bond_dim_out
         Χ = self.kraus_dim
 
         in_features = 1

@@ -141,7 +141,7 @@ class _EPS(nn.Module):
             strides,
             padding_lax,
             input_dilation,
-            kernel_dilation, 
+            kernel_dilation,
             dimension_numbers,
         )
 
@@ -152,8 +152,8 @@ class _EPS(nn.Module):
             return tensor[index]
 
         if self.shared_weights:
+            out = vmap(select_tensor, (None, 0))(EPS, patches)
             if len(kernel_size) == 1:
-                out = vmap(select_tensor, (None, 0))(EPS, patches)
                 if self.log_mode:
                     out = out.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(out), axis=-1)
@@ -162,7 +162,6 @@ class _EPS(nn.Module):
                     ψ = jnp.prod(out, axis=-1)
                     return ψ
             elif len(kernel_size) == 2:
-                out = vmap(select_tensor, (None, 0))(EPS, patches)
                 if self.log_mode:
                     out = out.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))

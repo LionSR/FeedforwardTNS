@@ -2,7 +2,6 @@ import jax.numpy as jnp
 
 from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
 from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
-from netketx.models import EPSFinalLayer, EPSSharedFinalLayer
 
 from typing import Any, Sequence, Tuple, Union
 from jax.nn.initializers import normal
@@ -33,7 +32,10 @@ class EPSpDense_example1d(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
-        model_first1d = EPSFirstLayer(
+        ma_class_eps_first = EPSSharedFirstLayer if self.shared else EPSFirstLayer
+        # ma_class_eps_middle = EPSSharedMiddleLayer if self.shared else EPSMiddleLayer
+
+        model_first1d = ma_class_eps_first(
             self.hilbert,
             self.features,
             self.kernel_size,

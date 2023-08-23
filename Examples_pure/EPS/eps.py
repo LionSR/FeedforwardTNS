@@ -25,7 +25,6 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPS(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    features: int = 1
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
     # strides: int = 1
@@ -115,7 +114,7 @@ class _EPS(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 inputs,
-                ShapedArray(kernel_size + (in_features, self.features), inputs.dtype),
+                ShapedArray(kernel_size + (in_features, 1), inputs.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
