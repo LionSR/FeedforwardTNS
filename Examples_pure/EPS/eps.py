@@ -27,7 +27,6 @@ class _EPS(nn.Module):
     """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)
-    # strides: int = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
     kernel_dilation: Union[None, int, Sequence[int]] = 1

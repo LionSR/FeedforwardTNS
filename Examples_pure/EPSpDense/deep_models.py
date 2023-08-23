@@ -16,6 +16,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class EPSpDense_example1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
+    shared: bool = False
     out_features: int = 2
     kernel_size: Sequence[int] = (3,)
     strides: Sequence[int] = (1,)

@@ -389,24 +389,24 @@ class _EPSFinalLayer(nn.Module):
         kernel_total = prod(kernel_size)
         EPS_features = in_features**kernel_total
 
+        conv_output_shape = eval_shape(
+            lambda lhs, rhs: lax.conv_general_dilated(
+                lhs=lhs,
+                rhs=rhs,
+                window_strides=strides,
+                padding=padding_lax,
+                dimension_numbers=dimension_numbers,
+                lhs_dilation=input_dilation,
+                rhs_dilation=kernel_dilation,
+            ),
+            inputs,
+            ShapedArray(kernel_size + (in_features, out_features), inputs.dtype),
+        ).shape
+
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
             EPS_shape = (EPS_features,)
         else:
-            conv_output_shape = eval_shape(
-                lambda lhs, rhs: lax.conv_general_dilated(
-                    lhs=lhs,
-                    rhs=rhs,
-                    window_strides=strides,
-                    padding=padding_lax,
-                    dimension_numbers=dimension_numbers,
-                    lhs_dilation=input_dilation,
-                    rhs_dilation=kernel_dilation,
-                ),
-                inputs,
-                ShapedArray(kernel_size + (in_features, out_features), inputs.dtype),
-            ).shape
-
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_features,)
 
