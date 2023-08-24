@@ -5,6 +5,7 @@ import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
 
 from netket import jax as nkjax
+from netketx import nn
 
 from netket.stats import Stats
 from netket.operator import DiscreteOperator
@@ -221,6 +222,18 @@ class MCMixedStateRho(MCMixedStateNK):
             mutable = self.mutable
 
         return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable)
+
+    def to_matrix(self, normalize: bool = True) -> jnp.ndarray:
+        return nn.to_matrix(self.hilbert, self._apply_fun, self.variables, normalize=normalize)
+
+    def to_array(self, normalize: bool = True) -> jnp.ndarray:
+        return nn.to_array(
+            self.hilbert,
+            self._apply_fun,
+            self.variables,
+            normalize=normalize,
+            chunk_size=self.chunk_size,
+        )
 
     def __repr__(self):
         return (
