@@ -98,7 +98,7 @@ class EPS_2d(nn.Module):
         d = self.hilbert.local_size
         h = self.height
         w = self.width
-        
+
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
@@ -138,7 +138,7 @@ class EPS_2d(nn.Module):
             return tensor[index]
 
         def select_all_tensors(all_tensors, indices):
-            return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
+            return vmap(vmap(select_tensor))(all_tensors, indices)
 
         out = vmap(select_all_tensors, (None, 0))(EPS_tensors, idx_patches)
 

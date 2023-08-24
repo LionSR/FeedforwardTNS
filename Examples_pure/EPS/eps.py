@@ -135,7 +135,7 @@ class _EPS(nn.Module):
         )
 
         d_powered = d ** jnp.arange(kernel_total_size)[::-1]
-        idx_patches = patches.dot(d_powered)(d_powered)
+        idx_patches = patches.dot(d_powered)
 
         def select_tensor(tensor, index):
             return tensor[index]
@@ -175,7 +175,7 @@ class _EPS(nn.Module):
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
-                    return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
+                    return vmap(vmap(select_tensor))(all_tensors, indices)
 
                 ψs = vmap(select_all_tensors_2d, (None, 0))(EPS_tensors, idx_patches)
                 if self.log_mode:

@@ -186,7 +186,7 @@ def select_all_tensors_1d(all_tensors, indices):
 
 @jax.jit
 def select_all_tensors_2d(all_tensors, indices):
-    return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
+    return vmap(vmap(select_tensor))(all_tensors, indices)
 
 
 class _EPSMiddleLayer(nn.Module):

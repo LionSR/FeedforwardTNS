@@ -212,7 +212,7 @@ class _EPDO(nn.Module):
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
-                    return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
+                    return vmap(vmap(select_tensor))(all_tensors, indices)
 
                 selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO_tensors, idx_patches_r)
                 selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO_tensors, idx_patches_c)
