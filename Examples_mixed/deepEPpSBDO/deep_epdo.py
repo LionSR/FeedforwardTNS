@@ -54,6 +54,7 @@ class _EPDOFirstLayer(nn.Module):
         d = self.hilbert.local_size
         D = self.bond_dim_out
         Χ = self.kraus_dim
+        N = self.hilbert.size
 
         in_features = 1
 
@@ -86,18 +87,16 @@ class _EPDOFirstLayer(nn.Module):
 
         qn_xr = self.hilbert.states_to_local_indices(xr)
         qn_xc = self.hilbert.states_to_local_indices(xc)
+        if len(kernel_size) == 1:
+            qn_xr = jnp.expand_dims(qn_xr, axis=-1)
+            qn_xc = jnp.expand_dims(qn_xc, axis=-1)
+        elif len(kernel_size) == 2:
+            L = isqrt(N)  # currently only support square lattice
+            qn_xr = qn_xr.reshape(x_shape[0], L, L, 1)
+            qn_xc = qn_xc.reshape(x_shape[0], L, L, 1)
 
         qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
         qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
-
-        if len(kernel_size) == 2:  # 2D
-            N = self.hilbert.size
-            L = isqrt(N)  # currently only support square lattice
-            qn_xr = qn_xr.reshape(x_shape[0], L, L)
-            qn_xc = qn_xc.reshape(x_shape[0], L, L)
-
-        qn_xr = jnp.expand_dims(qn_xr, axis=-1)
-        qn_xc = jnp.expand_dims(qn_xc, axis=-1)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":

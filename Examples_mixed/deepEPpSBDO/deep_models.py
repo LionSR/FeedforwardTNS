@@ -24,17 +24,17 @@ class deepEPpDiagMPDO_example1d(nn.Module):
     bond_dim_out: int = 2
     kraus_dim: int = 2
     bond_dim: int = 2
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
     log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
         ma_class_epdo_first = EPDOSharedFirstLayer if self.shared else EPDOFirstLayer
 
-        model_first1d = ma_class_epdo_first(
+        ma_first = ma_class_epdo_first(
             self.hilbert,
             self.kernel_size,
             self.strides,
@@ -43,22 +43,24 @@ class deepEPpDiagMPDO_example1d(nn.Module):
             self.kernel_dilation,
             self.bond_dim,
             self.kraus_dim,
+            kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
         )
 
-        model_final1d = DiagMPSLayer(
+        ma_final = DiagMPSLayer(
             self.bond_dim,
             self.kernel_init,
+            kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
             log_mode=self.log_mode,
         )
 
-        x = model_first1d(x)
-        x = model_final1d(x)
+        x = ma_first(x)
+        x = ma_final(x)
         return x
 
 
-class deepEPpDiagSBDO_example1d(nn.Module):
+class deepEPpDiagSBDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
@@ -71,17 +73,17 @@ class deepEPpDiagSBDO_example1d(nn.Module):
     kraus_dim: int = 2
     num_strings: int = 2
     bond_dim: int = 2
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
     log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
         ma_class_epdo_first = EPDOSharedFirstLayer if self.shared else EPDOFirstLayer
 
-        model_first1d = ma_class_epdo_first(
+        ma_first = ma_class_epdo_first(
             self.hilbert,
             self.kernel_size,
             self.strides,
@@ -90,17 +92,19 @@ class deepEPpDiagSBDO_example1d(nn.Module):
             self.kernel_dilation,
             self.bond_dim,
             self.kraus_dim,
+            kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
         )
 
-        model_final1d = DiagSBDOLayer(
+        ma_final = DiagSBDOLayer(
             self.num_strings,
             self.bond_dim,
             self.kernel_init,
             param_dtype=self.param_dtype,
+            kernel_init=self.kernel_init,
             log_mode=self.log_mode,
         )
 
-        x = model_first1d(x)
-        x = model_final1d(x)
+        x = ma_first(x)
+        x = ma_final(x)
         return x
