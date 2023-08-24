@@ -21,10 +21,20 @@ from math import prod, isqrt
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
+def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tuple[int, ...]:
+    if x is None:
+        # backward compatibility with using None as sentinel for
+        # broadcast 1
+        x = 1
+    if isinstance(x, int):
+        return (x,) * len(kernel_size)
+    return tuple(x)
+
+
 class _EPSFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    bond_dim_out: int = 1
+    bond_dim_out: int
     """Number of output features."""
     kernel_size: Sequence[int]
     """Size of the EntanglePlaquette kernel."""
@@ -55,6 +65,7 @@ class _EPSFirstLayer(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
+        N = self.hilbert.size
         d = self.hilbert.local_size
         bond_dim_in = 1
         bond_dim_out = self.bond_dim_out
@@ -78,12 +89,11 @@ class _EPSFirstLayer(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
+        if len(kernel_size) == 1:
+            inputs = jnp.expand_dims(qn_x, axis=-1)
         if len(kernel_size) == 2:  # 2D
-            N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            qn_x = qn_x.reshape(x_shape[0], L, L)
-
-        inputs = jnp.expand_dims(qn_x, axis=-1)
+            inputs = qn_x.reshape(x_shape[0], L, L, 1)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -175,19 +185,8 @@ def select_all_tensors_2d(all_tensors, indices):
     return vmap(vmap(select_tensor))(all_tensors, indices)
 
 
-# this function might be problematic
-def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tuple[int, ...]:
-    if x is None:
-        # backward compatibility with using None as sentinel for
-        # broadcast 1
-        x = 1
-    if isinstance(x, int):
-        return (x,) * len(kernel_size)
-    return tuple(x)
-
-
 class _EPSMiddleLayer(nn.Module):
-    bond_dim_out: int = 1
+    bond_dim_out: int
     kernel_size: Sequence[int]
     strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
@@ -291,6 +290,21 @@ class _EPSMiddleLayer(nn.Module):
 
         return out
 
+class EPSMiddleLayer(_EPSMiddleLayer):
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
+
+    @property
+    def shared_weights(self) -> bool:
+        return False
+
+
+class EPSSharedMiddleLayer(_EPSMiddleLayer):
+    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
+
+    @property
+    def shared_weights(self) -> bool:
+        return True
+
 
 @jax.jit
 def multi_kron(*vecs):
@@ -326,20 +340,7 @@ def contract_all_tensors_shared_2d(all_tensors, vecs):
     return vmap(vmap(contract_tensor, (None, 0)), (None, 0))(all_tensors, vecs)
 
 
-class EPSMiddleLayer(_EPSMiddleLayer):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
-    @property
-    def shared_weights(self) -> bool:
-        return False
-
-
-class EPSSharedMiddleLayer(_EPSMiddleLayer):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
-
-    @property
-    def shared_weights(self) -> bool:
-        return True
 
 
 class _EPSFinalLayer(nn.Module):
@@ -427,50 +428,33 @@ class _EPSFinalLayer(nn.Module):
             dimension_numbers,
         )
         if len(kernel_size) == 1:
+            axis = -1
             patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_in))
         elif len(kernel_size) == 2:
+            axis = (-1, -2)
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
+                
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 
         if self.shared_weights:
             if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(out, axis=-1)
-                    return ψ
+                ψs = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
             elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(out, axis=(-1, -2))
-                    return ψ
+                ψs = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
         else:
             if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(out, axis=-1)
-                    return ψ
+                ψs = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
             elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(out, axis=(-1, -2))
-                    return ψ
+                ψs = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
+
+        if self.log_mode:
+            ψs = ψs.astype(dtype_complex(self.param_dtype))
+            log_ψ = jnp.sum(jnp.log(ψs), axis=axis)
+            return log_ψ
+        else:
+            ψ = jnp.prod(ψs, axis=axis)
+            return ψ
 
         return log_ψ
 

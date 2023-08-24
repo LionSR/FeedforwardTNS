@@ -54,8 +54,8 @@ class Lifted2DSBDO(nn.Module):
         VmapSBDO_horizontal = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
         VmapSBDO_vertical = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
 
-        x = jnp.atleast_2d(x)
         x_shape = x.shape
+        x = jnp.atleast_2d(x)
         xr, xc = jnp.split(x, 2, axis=1)
 
         xr = xr.reshape(x_shape[0], L, L)

@@ -22,7 +22,7 @@ class DeepEPS_example1d(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
-    kernel_size: Sequence[int]
+    kernel_size: Sequence[int] = (2,)
     strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
@@ -53,7 +53,7 @@ class DeepEPS_example1d(nn.Module):
 
         # strides_middle = (2,)
         # kernel_dilation_middle = (1,)
-        # model_middle = ma_class_eps_middle(self.hilbert, bond_dim_out, self.kernel_size, strides_middle, self.padding,
+        # model_middle = ma_class_eps_middle(bond_dim_out, self.kernel_size, strides_middle, self.padding,
         #                   self.input_dilation, kernel_dilation_middle, kernel_init=self.kernel_init, param_dtype=self.param_dtype)
 
         strides_final = (2,)
@@ -62,15 +62,14 @@ class DeepEPS_example1d(nn.Module):
         # kernel_dilation_final = (2,)
 
         model_final = ma_class_eps_final(
-            self.hilbert,
             self.kernel_size,
             strides_final,
             self.padding,
             self.input_dilation,
             kernel_dilation_final,
-            log_mode=self.log_mode,
             kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
+            log_mode=self.log_mode,
         )
 
         x = model_first(x)
@@ -114,7 +113,6 @@ class DeepEPS_example2d(nn.Module):
         # strides_middle = (1, 1)
         # kernel_dilation_middle = (2, 2)
         # model_middle = ma_class_eps_middle(
-        #     self.hilbert,
         #     self.bond_dim_out,
         #     self.kernel_size,
         #     strides_middle,
@@ -126,15 +124,14 @@ class DeepEPS_example2d(nn.Module):
         strides_final = (2, 2)
         kernel_dilation_final = (1, 1)
         model_final = ma_class_eps_final(
-            self.hilbert,
             self.kernel_size,
             strides_final,
             self.padding,
             self.input_dilation,
             kernel_dilation_final,
-            log_mode=self.log_mode,
             kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
+            log_mode=self.log_mode,
         )
 
         x = model_first(x)

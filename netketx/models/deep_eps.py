@@ -9,7 +9,7 @@ from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
-from math import isqrt
+from math import prod, isqrt
 
 from jax import eval_shape
 from jax.core import ShapedArray
@@ -18,7 +18,6 @@ from jax.core import ShapedArray
 # create the unshared EntanglePlaquettes.
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-from math import prod
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
@@ -57,6 +56,7 @@ class _EPSFirstLayer(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
+        N = self.hilbert.size
         d = self.hilbert.local_size
         bond_dim_in = 1
         bond_dim_out = self.bond_dim_out
@@ -89,12 +89,11 @@ class _EPSFirstLayer(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
+        if len(kernel_size) == 1:
+            inputs = jnp.expand_dims(qn_x, axis=-1)
         if len(kernel_size) == 2:  # 2D
-            N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            qn_x = qn_x.reshape(x_shape[0], L, L)
-
-        inputs = jnp.expand_dims(qn_x, axis=-1)
+            inputs = qn_x.reshape(x_shape[0], L, L, 1)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -190,8 +189,6 @@ def select_all_tensors_2d(all_tensors, indices):
 
 
 class _EPSMiddleLayer(nn.Module):
-    hilbert: HomogeneousHilbert
-    """Defines the Hilbert space."""
     bond_dim_out: int
     """Number of output features."""
     kernel_size: Sequence[int]
@@ -364,8 +361,6 @@ class EPSSharedMiddleLayer(_EPSMiddleLayer):
 
 
 class _EPSFinalLayer(nn.Module):
-    hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int]
     """EntanglePlaquettes size."""
     strides: Union[None, int, Sequence[int]] = 1
@@ -461,8 +456,6 @@ class _EPSFinalLayer(nn.Module):
         elif len(kernel_size) == 2:
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
 
-        # print("EPS.shape=", EPS.shape)
-        # print("patches.shape=", patches.shape)
 
         if self.shared_weights:
             if len(kernel_size) == 1:
