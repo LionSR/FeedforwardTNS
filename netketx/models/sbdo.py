@@ -67,13 +67,13 @@ class Lifted2DSBDO(nn.Module):
         x_horizontal = jnp.concatenate((xr, xc), axis=2)
         x_vertical = jnp.concatenate((xr_transposed, xc_transposed), axis=2)
 
-        ρ_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")(x_horizontal)
-        ρ_vertical = VmapSBDO_vertical(name="sbdo_vertical")(x_vertical)
+        ρs_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")(x_horizontal)
+        ρs_vertical = VmapSBDO_vertical(name="sbdo_vertical")(x_vertical)
         if self.log_mode:
-            log_ρ = jnp.sum(ρ_horizontal, axis=0) + jnp.sum(ρ_vertical, axis=0)
+            log_ρ = jnp.sum(ρs_horizontal, axis=0) + jnp.sum(ρs_vertical, axis=0)
             return log_ρ
         else:
-            ρ = jnp.prod(ρ_horizontal, axis=0) * jnp.prod(ρ_vertical, axis=0)
+            ρ = jnp.prod(ρs_horizontal, axis=0) * jnp.prod(ρs_vertical, axis=0)
             return ρ
 
 
@@ -232,7 +232,7 @@ class DiagSBDO_einsum(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
-    num_strings: int = 1
+    num_strings: int = 2
     """The number of strings"""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""

@@ -17,17 +17,17 @@ class EPSpDense_example1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    out_features: int = 2
-    kernel_size: Sequence[int] = (3,)
-    strides: Sequence[int] = (1,)
+    bond_dim_out: int = 2
+    kernel_size: Sequence[int]
+    strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = (1,)
-    kernel_dilation: Union[None, int, Sequence[int]] = (1,)
+    input_dilation: Union[None, int, Sequence[int]] = 1
+    kernel_dilation: Union[None, int, Sequence[int]] = 1
     features_dense: int = 10
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
 
@@ -36,9 +36,9 @@ class EPSpDense_example1d(nn.Module):
         ma_class_eps_first = EPSSharedFirstLayer if self.shared else EPSFirstLayer
         # ma_class_eps_middle = EPSSharedMiddleLayer if self.shared else EPSMiddleLayer
 
-        model_first1d = ma_class_eps_first(
+        model_first = ma_class_eps_first(
             self.hilbert,
-            self.out_features,
+            self.bond_dim_out,
             self.kernel_size,
             self.strides,
             self.padding,
@@ -47,7 +47,7 @@ class EPSpDense_example1d(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        x = model_first1d(x)
+        x = model_first(x)
         x = x.reshape((x.shape[0], -1))  # flatten
         x = nn.Dense(
             name="Dense",

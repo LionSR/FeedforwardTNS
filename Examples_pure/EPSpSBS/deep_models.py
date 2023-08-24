@@ -24,29 +24,29 @@ class EPSpSBS_example1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    out_features: int = 2
-    kernel_size: Sequence[int] = (3,)
-    strides: Sequence[int] = (1,)
+    bond_dim_out: int = 2
+    kernel_size: Sequence[int]
+    strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = (1,)
-    kernel_dilation: Union[None, int, Sequence[int]] = (1,)
+    input_dilation: Union[None, int, Sequence[int]] = 1
+    kernel_dilation: Union[None, int, Sequence[int]] = 1
     num_strings: int = 4
     """The number of strings"""
     bond_dim: int = 2
     """Bond dimension of the MPS tensors."""
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
     log_mode: bool = False
 
     @nn.compact
     def __call__(self, x: Array):
         ma_eps_class = EPSSharedFirstLayer if self.shared else EPSFirstLayer
 
-        model_first1d = ma_eps_class(
+        model_first = ma_eps_class(
             self.hilbert,
-            self.out_features,
+            self.bond_dim_out,
             self.kernel_size,
             self.strides,
             self.padding,
@@ -55,10 +55,10 @@ class EPSpSBS_example1d(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        model_final1d = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
+        model_final = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
 
-        x = model_first1d(x)
-        x = model_final1d(x)
+        x = model_first(x)
+        x = model_final(x)
         return x
 
 
@@ -66,7 +66,7 @@ class EPSpSBS_example2d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    out_features: int = 2
+    bond_dim_out: int = 2
     kernel_size: Sequence[int] = (3, 3)
     strides: Sequence[int] = (1, 1)
     padding: PaddingLike = "VALID"
@@ -76,10 +76,10 @@ class EPSpSBS_example2d(nn.Module):
     """The number of strings"""
     bond_dim: int = 2
     """Bond dimension of the MPS tensors."""
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
     log_mode: bool = False
 
     @nn.compact
@@ -88,7 +88,7 @@ class EPSpSBS_example2d(nn.Module):
 
         model_first = ma_eps_class(
             self.hilbert,
-            self.out_features,
+            self.bond_dim_out,
             self.kernel_size,
             self.strides,
             self.padding,

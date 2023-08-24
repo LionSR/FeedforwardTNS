@@ -9,9 +9,7 @@ from netket.jax import dtype_complex
 
 
 class DiagMPSLayer(nn.Module):
-    # num_strings: int = 2
-    """The number of strings"""
-    bond_dim: int = 3
+    bond_dim: int
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
@@ -30,7 +28,7 @@ class DiagMPSLayer(nn.Module):
         D = self.bond_dim
 
         DiagMPS_tensors_shape = (L, d, D)
-        
+
         # DiagMPS_tensors =  self.param("tensors", self.kernel_init, DiagMPS_tensors_shape, self.param_dtype)
         iden_tensors = jnp.ones(DiagMPS_tensors_shape, dtype=self.param_dtype)
         DiagMPS_tensors = self.param("tensors", self.kernel_init, DiagMPS_tensors_shape, self.param_dtype) + iden_tensors
@@ -49,7 +47,7 @@ class DiagMPSLayer(nn.Module):
 class DiagSBDOLayer(nn.Module):
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: int = 3
+    bond_dim: int = 2
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
@@ -70,7 +68,7 @@ class DiagSBDOLayer(nn.Module):
         d = x_shape[-1]
 
         DiagSBS_tensors_shape = (self.num_strings, L, d, self.bond_dim)
-        
+
         # print(f"DiagSBS_tensors_shape={DiagSBS_tensors_shape}")
         DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
         # iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype)
@@ -84,5 +82,5 @@ class DiagSBDOLayer(nn.Module):
             log_ρ = jnp.sum(jnp.log(ρs), axis=0)
             return log_ρ
         else:
-            ρ = jnp.prod(ρ, axis=0)
+            ρ = jnp.prod(ρs, axis=0)
             return ρ

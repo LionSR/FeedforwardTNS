@@ -1,3 +1,4 @@
+from typing import Sequence, Union
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
@@ -18,7 +19,7 @@ class EPS_1d(nn.Module):
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
     width: int = 3
-    strides: int = 1
+    strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
     log_mode: bool = False
 
@@ -81,7 +82,7 @@ class EPS_2d(nn.Module):
     """Initializer for the parameters."""
     width: int = 3
     height: int = 3
-    strides: int = 1
+    strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
     log_mode: bool = False
 

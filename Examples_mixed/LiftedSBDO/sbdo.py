@@ -162,15 +162,15 @@ class Lifted2DSBDO(nn.Module):
         # ma_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")
         # ma_vertical = VmapSBDO_vertical(name="sbdo_vertical")
 
-        # ρ_horizontal = ma_horizontal(x_horizontal)
-        # ρ_vertical = ma_vertical(x_vertical)
+        # ρs_horizontal = ma_horizontal(x_horizontal)
+        # ρs_vertical = ma_vertical(x_vertical)
 
-        ρ_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")(x_horizontal)
-        ρ_vertical = VmapSBDO_vertical(name="sbdo_vertical")(x_vertical)
+        ρs_horizontal = VmapSBDO_horizontal(name="sbdo_horizontal")(x_horizontal)
+        ρs_vertical = VmapSBDO_vertical(name="sbdo_vertical")(x_vertical)
 
         if self.log_mode:
-            log_ρ = jnp.sum(ρ_horizontal, axis=0) + jnp.sum(ρ_vertical, axis=0)
+            log_ρ = jnp.sum(ρs_horizontal, axis=0) + jnp.sum(ρs_vertical, axis=0)
             return log_ρ
         else:
-            ρ = jnp.prod(ρ_horizontal, axis=0) * jnp.prod(ρ_vertical, axis=0)
+            ρ = jnp.prod(ρs_horizontal, axis=0) * jnp.prod(ρs_vertical, axis=0)
             return ρ

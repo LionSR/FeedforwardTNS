@@ -12,7 +12,7 @@ from netket.jax import dtype_complex
 class DiagSBSLayer(nn.Module):
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: int = 3
+    bond_dim: int = 2
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""

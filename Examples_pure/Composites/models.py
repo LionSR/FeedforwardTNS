@@ -16,9 +16,9 @@ class SBSaEPS(nn.Module):
     hilbert: HomogeneousHilbert
     pbc: bool
     bond_dim: int
-    kernel_size: Sequence[int] = (3,)
+    kernel_size: Sequence[int]
     padding: PaddingLike = "VALID"
-    strides: int = 1
+    strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
     param_dtype: DType = jnp.float64
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -52,15 +52,15 @@ class SBSaEPS(nn.Module):
 class RBMaEPS(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int] = (3,)
+    kernel_size: Sequence[int]
     alpha: Union[float, int] = 1.0
     padding: PaddingLike = "VALID"
-    strides: int = 1
+    strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
 
     @nn.compact
     def __call__(self, x: Array):
@@ -89,15 +89,15 @@ class RBMaEPS(nn.Module):
 class EPS_longrange(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int] = (3,)
+    kernel_size: Sequence[int]
     padding: PaddingLike = "VALID"
-    strides: int = 1
+    strides: Union[None, int, Sequence[int]] = 1
     dilation1: int = 1
     dilation2: int = 1
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
+    param_dtype: DType = jnp.float64
+    """The dtype of the parameters."""
 
     @nn.compact
     def __call__(self, x: Array):

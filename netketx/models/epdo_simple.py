@@ -1,3 +1,5 @@
+from typing import Sequence, Union
+
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
@@ -13,7 +15,7 @@ class EPDO_1d(nn.Module):
     """Hilbert space on which the state is defined."""
     width: int = 3
     """The width of the EntangledPlaquette kernel."""
-    strides: int = 1
+    strides: Union[None, int, Sequence[int]] = 1
     """The stride of the EntangledPlaquettes."""
     dilation: int = 1
     """The dilation applied to the input."""

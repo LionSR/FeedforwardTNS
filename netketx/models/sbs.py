@@ -55,13 +55,13 @@ class Lifted2DSBS(nn.Module):
         x = x.reshape(x_shape[0], L, L)
         x_transposed = x.transpose((0, 2, 1))
 
-        ψ_horizontal = VmapSBS_horizontal(name="sbs_horizontal")(x)
-        ψ_vertical = VmapSBS_vertical(name="sbs_vertical")(x_transposed)
+        ψs_horizontal = VmapSBS_horizontal(name="sbs_horizontal")(x)
+        ψs_vertical = VmapSBS_vertical(name="sbs_vertical")(x_transposed)
         if self.log_mode:
-            log_ψ = jnp.sum(ψ_horizontal, axis=0) + jnp.sum(ψ_vertical, axis=0)
+            log_ψ = jnp.sum(ψs_horizontal, axis=0) + jnp.sum(ψs_vertical, axis=0)
             return log_ψ
         else:
-            ψ = jnp.prod(ψ_horizontal, axis=0) * jnp.prod(ψ_vertical, axis=0)
+            ψ = jnp.prod(ψs_horizontal, axis=0) * jnp.prod(ψs_vertical, axis=0)
             return ψ
 
 

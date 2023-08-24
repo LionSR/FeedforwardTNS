@@ -25,8 +25,8 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPDOFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int] = (3,)
-    strides: Sequence[int] = (1,)
+    kernel_size: Sequence[int]
+    strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
     kernel_dilation: Union[None, int, Sequence[int]] = 1
@@ -56,7 +56,7 @@ class _EPDOFirstLayer(nn.Module):
         Χ = self.kraus_dim
         N = self.hilbert.size
 
-        in_features = 1
+        bond_dim_in = 1
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -108,7 +108,7 @@ class _EPDOFirstLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
-        in_features = jnp.shape(qn_xr)[-1]
+        bond_dim_in = jnp.shape(qn_xr)[-1]
 
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
@@ -125,7 +125,7 @@ class _EPDOFirstLayer(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 qn_xr,
-                ShapedArray(kernel_size + (in_features, D), qn_xr.dtype),
+                ShapedArray(kernel_size + (bond_dim_in, D), qn_xr.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.

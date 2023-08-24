@@ -12,15 +12,15 @@ from netket.utils.types import DType, Array, NNInitFunc
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
-class deepEPpDiagMPDO_example1d(nn.Module):
+class deepEPpDiagMPDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    kernel_size: Sequence[int] = (3,)
-    strides: Sequence[int] = (1,)
+    kernel_size: Sequence[int]
+    strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = (1,)
-    kernel_dilation: Union[None, int, Sequence[int]] = (1,)
+    input_dilation: Union[None, int, Sequence[int]] = 1
+    kernel_dilation: Union[None, int, Sequence[int]] = 1
     bond_dim_out: int = 2
     kraus_dim: int = 2
     bond_dim: int = 2
@@ -64,11 +64,11 @@ class deepEPpDiagSBDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    kernel_size: Sequence[int] = (3,)
-    strides: Sequence[int] = (1,)
+    kernel_size: Sequence[int]
+    strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = (1,)
-    kernel_dilation: Union[None, int, Sequence[int]] = (1,)
+    input_dilation: Union[None, int, Sequence[int]] = 1
+    kernel_dilation: Union[None, int, Sequence[int]] = 1
     bond_dim_out: int = 2
     kraus_dim: int = 2
     num_strings: int = 2

@@ -29,9 +29,9 @@ class _EPDO(nn.Module):
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int] = (3,)
+    kernel_size: Sequence[int]
     """The size of the EntangledPlaquette kernel."""
-    strides: int = 1
+    strides: Union[None, int, Sequence[int]] = 1
     """The stride of the EntangledPlaquettes."""
     padding: PaddingLike = "VALID"
     """The padding used in the EntangledPlaquette transformation."""
@@ -66,8 +66,8 @@ class _EPDO(nn.Module):
         # D = self.kraus_dim
         Χ = self.kraus_dim
 
-        in_features = 1
-        out_features = 1
+        bond_dim_in = 1
+        bond_dim_out = 1
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -117,7 +117,7 @@ class _EPDO(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
-        in_features = jnp.shape(qn_xr)[-1]
+        bond_dim_in = jnp.shape(qn_xr)[-1]
 
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
@@ -134,7 +134,7 @@ class _EPDO(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 qn_xr,
-                ShapedArray(kernel_size + (in_features, out_features), qn_xr.dtype),
+                ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), qn_xr.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.

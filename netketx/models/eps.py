@@ -29,9 +29,9 @@ class _EPS(nn.Module):
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int] = (3,)
+    kernel_size: Sequence[int]
     """The size of the EntangledPlaquette kernel."""
-    strides: Sequence[int] = (1,)
+    strides: Union[None, int, Sequence[int]] = 1
     """The stride of the EntangledPlaquettes."""
     padding: PaddingLike = "VALID"
     """The padding used in the EntangledPlaquette transformation."""
@@ -62,9 +62,9 @@ class _EPS(nn.Module):
     def __call__(self, x: Array):
         d = self.hilbert.local_size
 
-        # in_features = jnp.shape(x)[-1]
-        in_features = 1
-        out_features = 1
+        # bond_dim_in = jnp.shape(x)[-1]
+        bond_dim_in = 1
+        bond_dim_out = 1
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -123,7 +123,7 @@ class _EPS(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 inputs,
-                ShapedArray(kernel_size + (in_features, out_features), inputs.dtype),
+                ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), inputs.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
@@ -151,22 +151,22 @@ class _EPS(nn.Module):
             return tensor[index]
 
         if self.shared_weights:
-            out = vmap(select_tensor, (None, 0))(EPS, patches)
+            ψs = vmap(select_tensor, (None, 0))(EPS, patches)
             if len(kernel_size) == 1:
                 if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                    ψs = ψs.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
                     return log_ψ
                 else:
-                    ψ = jnp.prod(out, axis=-1)
+                    ψ = jnp.prod(ψs, axis=-1)
                     return ψ
             elif len(kernel_size) == 2:
                 if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    ψs = ψs.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))
                     return log_ψ
                 else:
-                    ψ = jnp.prod(out, axis=(-1, -2))
+                    ψ = jnp.prod(ψs, axis=(-1, -2))
                     return ψ
         else:
             if len(kernel_size) == 1:
@@ -174,26 +174,26 @@ class _EPS(nn.Module):
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
-                out = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
+                ψs = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
                 if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=-1)
+                    ψs = ψs.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
                     return log_ψ
                 else:
-                    ψ = jnp.prod(out, axis=-1)
+                    ψ = jnp.prod(ψs, axis=-1)
                     return ψ
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
-                out = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
+                ψs = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
                 if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(out), axis=(-1, -2))
+                    ψs = ψs.astype(dtype_complex(self.param_dtype))
+                    log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))
                     return log_ψ
                 else:
-                    ψ = jnp.prod(out, axis=(-1, -2))
+                    ψ = jnp.prod(ψs, axis=(-1, -2))
                     return ψ
 
 

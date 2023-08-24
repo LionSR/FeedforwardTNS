@@ -22,7 +22,7 @@ class DiagSBDO_einsum(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
-    num_strings: int = 1
+    num_strings: int = 2
     """The number of strings"""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
@@ -113,7 +113,7 @@ class DiagSBDO_scan(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
-    num_strings: int = 1
+    num_strings: int = 2
     """The number of strings"""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""

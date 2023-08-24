@@ -24,8 +24,8 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int] = (3,)
-    strides: int = 1
+    kernel_size: Sequence[int]
+    strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
     kernel_dilation: Union[None, int, Sequence[int]] = 1
@@ -52,8 +52,8 @@ class _EPDO(nn.Module):
         d = self.hilbert.local_size
         Χ = self.kraus_dim
 
-        in_features = 1
-        out_features = 1
+        bond_dim_in = 1
+        bond_dim_out = 1
 
         if isinstance(self.kernel_size, int):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
@@ -103,10 +103,10 @@ class _EPDO(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
-        in_features = jnp.shape(qn_xr)[-1]
+        bond_dim_in = jnp.shape(qn_xr)[-1]
 
         if self.shared_weights:
-            # kernel_shape = kernel_size + (in_features, out_features)
+            # kernel_shape = kernel_size + (bond_dim_in, bond_dim_out)
             # One shared EPDO kernel for all spins in the output.
             EPDO_shape = (d ** (prod(kernel_size)),)
         else:
@@ -121,11 +121,11 @@ class _EPDO(nn.Module):
                     rhs_dilation=kernel_dilation,
                 ),
                 qn_xr,
-                ShapedArray(kernel_size + (in_features, out_features), qn_xr.dtype),
+                ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), qn_xr.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            # kernel_shape = conv_output_shape[1:-1] + (prod(kernel_size) * in_features, 1)
+            # kernel_shape = conv_output_shape[1:-1] + (prod(kernel_size) * bond_dim_in, 1)
             EPDO_shape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)), Χ)
 
         # initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
