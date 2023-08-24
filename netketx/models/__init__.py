@@ -18,8 +18,8 @@ from .sbdo import DiagSBDO, DiagSBDO_scan, DiagSBDO_einsum
 from .eps import EPS, EPS_shared
 from .epdo import EPDO, EPDO_shared
 
-from .eps_simple import EPS_1d, EPS_2d
-from .epdo_simple import EPDO_1d
+# from .eps_simple import EPS_1d, EPS_2d
+# from .epdo_simple import EPDO_1d
 
 from .deep_eps import EPSFirstLayer, EPSSharedFirstLayer
 from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer

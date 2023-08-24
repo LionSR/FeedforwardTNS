@@ -26,7 +26,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 class _EPSFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    bond_dim_out: int = 1
+    bond_dim_out: int
     """Number of output features."""
     kernel_size: Sequence[int]
     """Size of the EntanglePlaquette kernel."""
@@ -80,8 +80,8 @@ class _EPSFirstLayer(nn.Module):
         input_dilation = maybe_broadcast(self.input_dilation)
         kernel_dilation = maybe_broadcast(self.kernel_dilation)
 
-        kernel_total = prod(kernel_size)
-        EPS_features = d**kernel_total
+        kernel_total_size = prod(kernel_size)
+        EPS_dim = d**kernel_total_size
 
         x_shape = x.shape
         if jnp.ndim(x) != 2:
@@ -108,7 +108,7 @@ class _EPSFirstLayer(nn.Module):
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (EPS_features, bond_dim_out)
+            EPS_shape = (EPS_dim, bond_dim_out)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -125,15 +125,15 @@ class _EPSFirstLayer(nn.Module):
             ).shape
 
             # One (unshared) EntanglePlaquette kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (EPS_features, bond_dim_out)
+            EPS_shape = conv_output_shape[1:-1] + (EPS_dim, bond_dim_out)
 
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
-        initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
+        initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
+        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
 
-        # EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
+        # EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape)
-        EPS = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
+        EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -145,16 +145,16 @@ class _EPSFirstLayer(nn.Module):
             dimension_numbers,
         )
 
-        d_powered = d ** jnp.arange(prod(kernel_size))[::-1]
-        patches = patches.dot(d_powered)
+        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
+        idx_patches = patches.dot(d_powered)
 
         if self.shared_weights:
-            out = vmap(select_tensor, (None, 0))(EPS, patches)
+            out = vmap(select_tensor, (None, 0))(EPS_tensors, idx_patches)
         else:
             if len(kernel_size) == 1:
-                out = vmap(select_all_tensors_1d, (None, 0))(EPS, patches)
+                out = vmap(select_all_tensors_1d, (None, 0))(EPS_tensors, idx_patches)
             elif len(kernel_size) == 2:
-                out = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
+                out = vmap(select_all_tensors_2d, (None, 0))(EPS_tensors, idx_patches)
         return out
 
 
@@ -192,7 +192,7 @@ def select_all_tensors_2d(all_tensors, indices):
 class _EPSMiddleLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Defines the Hilbert space."""
-    bond_dim_out: int = 1
+    bond_dim_out: int
     """Number of output features."""
     kernel_size: Sequence[int]
     """Size of the EntanglePlaquette kernel."""
@@ -255,8 +255,8 @@ class _EPSMiddleLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        kernel_total = prod(kernel_size)
-        EPS_features = bond_dim_in**kernel_total
+        kernel_total_size = prod(kernel_size)
+        EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(
             lambda lhs, rhs: lax.conv_general_dilated(
@@ -274,14 +274,14 @@ class _EPSMiddleLayer(nn.Module):
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (bond_dim_out, EPS_features)
+            EPS_shape = (bond_dim_out, EPS_dim)
         else:
             # One (unshared) EntanglePlaquette kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (self.bond_dim_out, EPS_features)
+            EPS_shape = conv_output_shape[1:-1] + (self.bond_dim_out, EPS_dim)
 
-        initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
-        EPS = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
+        initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
+        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
+        EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -301,14 +301,14 @@ class _EPSMiddleLayer(nn.Module):
 
         if self.shared_weights:
             if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS, patches)
+                out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
             elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS, patches)
+                out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
         else:
             if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_1d, (None, 0))(EPS, patches)
+                out = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
             elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_2d, (None, 0))(EPS, patches)
+                out = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
 
         return out
 
@@ -416,8 +416,8 @@ class _EPSFinalLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        kernel_total = prod(kernel_size)
-        EPS_features = bond_dim_in**kernel_total
+        kernel_total_size = prod(kernel_size)
+        EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(
             lambda lhs, rhs: lax.conv_general_dilated(
@@ -435,17 +435,17 @@ class _EPSFinalLayer(nn.Module):
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (EPS_features,)
+            EPS_shape = (EPS_dim,)
         else:
             # One (unshared) EntanglePlaquette kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (EPS_features,)
+            EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
 
-        initializer = normal(stddev=1 / jnp.sqrt(EPS_features))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_features))
+        initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
+        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
 
-        # EPS = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
+        # EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape)
-        EPS = self.param("EPS_final", initializer, EPS_shape, self.param_dtype) + iden_EPS
+        EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -460,12 +460,13 @@ class _EPSFinalLayer(nn.Module):
             patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_in))
         elif len(kernel_size) == 2:
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
+
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 
         if self.shared_weights:
             if len(kernel_size) == 1:
-                ψs = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS, patches)
+                ψs = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
                 if self.log_mode:
                     ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
@@ -474,7 +475,7 @@ class _EPSFinalLayer(nn.Module):
                     ψ = jnp.prod(ψs, axis=-1)
                     return ψ
             elif len(kernel_size) == 2:
-                ψs = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS, patches)
+                ψs = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
                 if self.log_mode:
                     ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))
@@ -485,7 +486,7 @@ class _EPSFinalLayer(nn.Module):
 
         else:
             if len(kernel_size) == 1:
-                ψs = vmap(contract_all_tensors_1d, (None, 0))(EPS, patches)
+                ψs = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
                 if self.log_mode:
                     ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
@@ -494,7 +495,7 @@ class _EPSFinalLayer(nn.Module):
                     ψ = jnp.prod(ψs, axis=-1)
                     return ψ
             elif len(kernel_size) == 2:
-                ψs = vmap(contract_all_tensors_2d, (None, 0))(EPS, patches)
+                ψs = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
                 if self.log_mode:
                     ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))

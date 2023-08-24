@@ -13,7 +13,7 @@ plt.rcParams.update(
     }
 )
 
-FIG_SIZE_13 = (10, 3)
+FIG_SIZE_13 = (10, 3.75)
 
 
 def plot_logger_energy(logs, labels, title=None, Egs=None, N=None, ylim=None, filename=None, dir_name="Figs"):

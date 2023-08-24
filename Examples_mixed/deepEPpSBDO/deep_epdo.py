@@ -77,8 +77,8 @@ class _EPDOFirstLayer(nn.Module):
         input_dilation = maybe_broadcast(self.input_dilation)
         kernel_dilation = maybe_broadcast(self.kernel_dilation)
 
-        kernel_total = prod(kernel_size)
-        EPDO_features = d**kernel_total
+        kernel_total_size = prod(kernel_size)
+        EPDO_dim = d**kernel_total_size
 
         x_shape = x.shape
         if jnp.ndim(x) != 2:
@@ -112,7 +112,7 @@ class _EPDOFirstLayer(nn.Module):
 
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
-            EPDO_shape = (EPDO_features, Χ, D)
+            EPDO_shape = (EPDO_dim, Χ, D)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -129,13 +129,13 @@ class _EPDOFirstLayer(nn.Module):
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPDO_shape = conv_output_shape[1:-1] + (EPDO_features, Χ, D)
+            EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, Χ, D)
 
         # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
-        # initializer = normal(stddev=1 / jnp.sqrt(EPDO_features))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPDO_features))
+        # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
+        # initializer = kernel_init(stddev=1/jnp.sqrt(EPDO_dim))
 
-        EPDO = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype)
+        EPDO_tensors = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype)
 
         patches_r = lax.conv_general_dilated_patches(
             qn_xr,
@@ -157,22 +157,22 @@ class _EPDOFirstLayer(nn.Module):
             dimension_numbers,
         )
 
-        d_powered = d ** jnp.arange(prod(kernel_size))[::-1]
-        patches_r = patches_r.dot(d_powered)
-        patches_c = patches_c.dot(d_powered)
+        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
+        idx_patches_r = patches_r.dot(d_powered)
+        idx_patches_c = patches_c.dot(d_powered)
 
         if self.shared_weights:
-            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO, patches_r)
-            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO, patches_c)
+            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_r)
+            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_c)
             out = jnp.einsum("ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c))
         else:
             if len(kernel_size) == 1:
-                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_c)
+                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_r)
+                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_c)
                 out = jnp.einsum("ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c))
             elif len(kernel_size) == 2:
-                selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(EPDO, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(EPDO, patches_c)
+                selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(EPDO_tensors, idx_patches_r)
+                selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(EPDO_tensors, idx_patches_c)
                 out = jnp.einsum(
                     "ipqkm,ipqkn->ipqmn",
                     selected_tensors_r,

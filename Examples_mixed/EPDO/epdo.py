@@ -104,11 +104,13 @@ class _EPDO(nn.Module):
 
         dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
         bond_dim_in = jnp.shape(qn_xr)[-1]
+        kernel_total_size = prod(kernel_size)
+        EPDO_dim = d**kernel_total_size
 
         if self.shared_weights:
             # kernel_shape = kernel_size + (bond_dim_in, bond_dim_out)
             # One shared EPDO kernel for all spins in the output.
-            EPDO_shape = (d ** (prod(kernel_size)),)
+            EPDO_shape = (EPDO_dim,)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -125,11 +127,11 @@ class _EPDO(nn.Module):
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            # kernel_shape = conv_output_shape[1:-1] + (prod(kernel_size) * bond_dim_in, 1)
-            EPDO_shape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)), Χ)
+            # kernel_shape = conv_output_shape[1:-1] + (kernel_total_size * bond_dim_in, 1)
+            EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, Χ)
 
-        # initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
-        EPDO = self.param("EPDO", self.kernel_init, EPDO_shape, self.param_dtype)
+        # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
+        EPDO_tensors = self.param("EPDO", self.kernel_init, EPDO_shape, self.param_dtype)
 
         patches_r = lax.conv_general_dilated_patches(
             qn_xr,
@@ -151,28 +153,35 @@ class _EPDO(nn.Module):
             dimension_numbers,
         )
 
-        # maybe do the \sigma to indice conversion after the convolution
-
-        d_powered = d ** jnp.arange(prod(kernel_size))[::-1]
-        patches_r = patches_r.dot(d_powered)
-        patches_c = patches_c.dot(d_powered)
+        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
+        idx_patches_r = patches_r.dot(d_powered)
+        idx_patches_c = patches_c.dot(d_powered)
 
         def select_tensor(tensor, index):
             return tensor[index, :]
 
         if self.shared_weights:
-            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO, patches_r)
-            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO, patches_c)
+            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_r)
+            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_c)
             # print(selected_tensors_r.shape)
             # print(selected_tensors_c.shape)
             if len(kernel_size) == 1:
-                out = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+                ρs = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
                 if self.log_mode:
-                    out = out.astype(dtype_complex(self.param_dtype))
-                    log_ρ = jnp.sum(jnp.log(out), axis=-1)
+                    ρs = ρs.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(ρs), axis=-1)
                     return log_ρ
                 else:
-                    ρ = jnp.prod(out, axis=-1)
+                    ρ = jnp.prod(ρs, axis=-1)
+                    return ρ
+            elif len(kernel_size) == 2:
+                ρs = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    ρs = ρs.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(ρs), axis=(-1, -2))
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(ρs, axis=(-1, -2))
                     return ρ
         else:
             if len(kernel_size) == 1:
@@ -180,23 +189,35 @@ class _EPDO(nn.Module):
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
-                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO, patches_c)
+                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_r)
+                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_c)
                 # print(selected_tensors_r.shape)
                 # print(selected_tensors_c.shape)
-                y = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+                ρs = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    ρs = ρs.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(ρs), axis=-1)
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(ρs, axis=-1)
+                    return ρ
 
-                logrho = jnp.sum(jnp.log(y), axis=-1)
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
-                selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(EPDO, patches_r)
-                selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(EPDO, patches_c)
-                y = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
-                logrho = jnp.sum(jnp.log(y), axis=(-1, -2))
-        return logrho
+                selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO_tensors, idx_patches_r)
+                selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO_tensors, idx_patches_c)
+
+                ρs = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
+                if self.log_mode:
+                    ρs = ρs.astype(dtype_complex(self.param_dtype))
+                    log_ρ = jnp.sum(jnp.log(ρs), axis=(-1, -2))
+                    return log_ρ
+                else:
+                    ρ = jnp.prod(ρs, axis=(-1, -2))
+                    return ρ
 
 
 class EPDO(_EPDO):

@@ -52,7 +52,6 @@ class _EPS(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
-        # bond_dim_in = jnp.shape(x)[-1]
         bond_dim_in = 1
         bond_dim_out = 1
 
@@ -76,12 +75,12 @@ class _EPS(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
-        if len(kernel_size) == 2:  # 2D
+        if len(kernel_size) == 1:  # 1D
+            inputs = jnp.expand_dims(qn_x, axis=-1)
+        elif len(kernel_size) == 2:  # 2D
             N = self.hilbert.size
             L = isqrt(N)  # currently only support square lattice
-            qn_x = qn_x.reshape(x_shape[0], L, L)
-
-        inputs = jnp.expand_dims(qn_x, axis=-1)
+            inputs = qn_x.reshape(x_shape[0], L, L, 1)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides)
@@ -97,10 +96,12 @@ class _EPS(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
+        kernel_total_size = prod(kernel_size)
+        EPS_dim = d**kernel_total_size
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (d ** (prod(kernel_size)),)
+            EPS_shape = (EPS_dim,)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -117,11 +118,11 @@ class _EPS(nn.Module):
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (d ** (prod(kernel_size)),)
+            EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
 
-        initializer = normal(stddev=1 / jnp.sqrt(d ** (prod(kernel_size))))
+        initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         iden_EPS = jnp.ones(EPS_shape)
-        EPS = self.param("EPS", initializer, EPS_shape, self.param_dtype) + iden_EPS
+        EPS_tensors = self.param("EPS", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -133,15 +134,15 @@ class _EPS(nn.Module):
             dimension_numbers,
         )
 
-        d_powered = d ** jnp.arange(prod(kernel_size))[::-1]
-        patches = patches.dot(d_powered)
+        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
+        idx_patches = patches.dot(d_powered)(d_powered)
 
         def select_tensor(tensor, index):
             return tensor[index]
 
         if self.shared_weights:
             if len(kernel_size) == 1:
-                ψs = vmap(select_tensor, (None, 0))(EPS, patches)
+                ψs = vmap(select_tensor, (None, 0))(EPS_tensors, idx_patches)
                 if self.log_mode:
                     ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
@@ -150,7 +151,7 @@ class _EPS(nn.Module):
                     ψ = jnp.prod(ψs, axis=-1)
                     return ψ
             elif len(kernel_size) == 2:
-                ψs = vmap(select_tensor, (None, 0))(EPS, patches)
+                ψs = vmap(select_tensor, (None, 0))(EPS_tensors, idx_patches)
                 if self.log_mode:
                     ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))
@@ -165,18 +166,18 @@ class _EPS(nn.Module):
                     return vmap(select_tensor)(all_tensors, indices)
 
                 if self.log_mode:
-                    ψs = out.astype(dtype_complex(self.param_dtype))
+                    ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
                     return log_ψ
                 else:
-                    ψ = jnp.prod(out, axis=-1)
+                    ψ = jnp.prod(ψs, axis=-1)
                     return ψ
             elif len(kernel_size) == 2:
 
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor, (0, 0)), (0, 0))(all_tensors, indices)
 
-                ψs = vmap(select_all_tensors_2d, (None, 0))(EPS, patches)
+                ψs = vmap(select_all_tensors_2d, (None, 0))(EPS_tensors, idx_patches)
                 if self.log_mode:
                     ψs = ψs.astype(dtype_complex(self.param_dtype))
                     log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))
