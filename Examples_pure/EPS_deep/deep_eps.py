@@ -126,10 +126,11 @@ class _EPSFirstLayer(nn.Module):
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim, bond_dim_out)
 
-        # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
+        
+        # EPS_tensors = self.param("EPS_first", kernel_init, EPS_shape, self.param_dtype)
         initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
-        EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
+        iden_EPS = jnp.ones(EPS_shape)
+        EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -258,7 +259,6 @@ class _EPSMiddleLayer(nn.Module):
             EPS_shape = conv_output_shape[1:-1] + (bond_dim_out, EPS_dim)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
         EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
 
         patches = lax.conv_general_dilated_patches(
@@ -344,8 +344,6 @@ def contract_all_tensors_shared_2d(all_tensors, vecs):
 
 
 class _EPSFinalLayer(nn.Module):
-    hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
     kernel_size: Sequence[int]
     """EntanglePlaquettes size."""
     strides: Union[None, int, Sequence[int]] = 1
@@ -416,7 +414,7 @@ class _EPSFinalLayer(nn.Module):
 
         # EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape)
-        EPS_tensors = self.param("EPS", initializer, EPS_shape, self.param_dtype) + iden_EPS
+        EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -455,8 +453,6 @@ class _EPSFinalLayer(nn.Module):
         else:
             ψ = jnp.prod(ψs, axis=axis)
             return ψ
-
-        return log_ψ
 
 
 class EPSFinalLayer(_EPSFinalLayer):

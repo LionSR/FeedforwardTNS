@@ -83,4 +83,10 @@ class MPSPeriodicLayer(nn.Module):
             return jnp.trace(edge)
 
         ψ = vmap(contract_mps)(x)
-        return jnp.log(ψ)
+
+        if self.log_mode:
+            ψ = ψ.astype(dtype_complex(self.param_dtype))
+            return jnp.log(ψ)
+        else:
+            return ψ
+

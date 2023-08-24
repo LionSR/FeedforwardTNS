@@ -32,17 +32,18 @@ class DiagSBSLayer(nn.Module):
 
         # DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
 
-        iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype)
+        iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype) / self.bond_dim
         DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype) + iden_tensors
 
         def contract_tensor_diagonal(vec, tensor):
             return vec @ tensor
 
         out = vmap(vmap(vmap(contract_tensor_diagonal), (0, None)), (None, 0))(x, DiagSBS_tensors)
-        ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
+        ψs = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
         if self.log_mode:
-            ψ = ψ.astype(dtype_complex(self.param_dtype))
-            log_ψ = jnp.sum(jnp.log(ψ), axis=0)
+            ψs = ψs.astype(dtype_complex(self.param_dtype))
+            log_ψ = jnp.sum(jnp.log(ψs), axis=0)
             return log_ψ
         else:
-            return jnp.prod(ψ, axis=0)
+            ψ = jnp.prod(ψs, axis=0)
+            return ψ

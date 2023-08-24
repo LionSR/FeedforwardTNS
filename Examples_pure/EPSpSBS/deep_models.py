@@ -25,7 +25,7 @@ class EPSpSBS_example1d(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
-    kernel_size: Sequence[int]
+    kernel_size: Sequence[int] = 1
     strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
@@ -55,7 +55,12 @@ class EPSpSBS_example1d(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        model_final = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
+        model_final = DiagSBSLayer(
+            self.num_strings, 
+            self.bond_dim, 
+            param_dtype=self.param_dtype, 
+            log_mode=self.log_mode
+        )
 
         x = model_first(x)
         x = model_final(x)
@@ -94,12 +99,19 @@ class EPSpSBS_example2d(nn.Module):
             self.padding,
             self.input_dilation,
             self.kernel_dilation,
+            param_dtype=self.param_dtype,
         )
 
-        model_final = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
+        model_final = DiagSBSLayer(
+            self.num_strings, 
+            self.bond_dim, 
+            param_dtype=self.param_dtype, 
+            log_mode=self.log_mode
+        )
 
         x_shape = x.shape
         x = model_first(x)
+
         x = x.reshape(x_shape[0], -1, self.bond_dim)
         # print(x.shape)
         x = model_final(x)

@@ -436,9 +436,6 @@ class _EPSFinalLayer(nn.Module):
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
-
-        # EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape)
         EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
@@ -452,52 +449,31 @@ class _EPSFinalLayer(nn.Module):
             dimension_numbers,
         )
         if len(kernel_size) == 1:
+            axis = -1
             patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_in))
         elif len(kernel_size) == 2:
+            axis = (-1, -2)
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
 
 
         if self.shared_weights:
             if len(kernel_size) == 1:
                 ψs = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    ψs = ψs.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(ψs, axis=-1)
-                    return ψ
             elif len(kernel_size) == 2:
                 ψs = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    ψs = ψs.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(ψs, axis=(-1, -2))
-                    return ψ
-
         else:
             if len(kernel_size) == 1:
                 ψs = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    ψs = ψs.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(ψs, axis=-1)
-                    return ψ
             elif len(kernel_size) == 2:
                 ψs = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
-                if self.log_mode:
-                    ψs = ψs.astype(dtype_complex(self.param_dtype))
-                    log_ψ = jnp.sum(jnp.log(ψs), axis=(-1, -2))
-                    return log_ψ
-                else:
-                    ψ = jnp.prod(ψs, axis=(-1, -2))
-                    return ψ
 
-        return log_ψ
+        if self.log_mode:
+            ψs = ψs.astype(dtype_complex(self.param_dtype))
+            log_ψ = jnp.sum(jnp.log(ψs), axis=axis)
+            return log_ψ
+        else:
+            ψ = jnp.prod(ψs, axis=axis)
+            return ψ
 
 
 class EPSFinalLayer(_EPSFinalLayer):
