@@ -155,13 +155,10 @@ class MPSOpen(nn.Module):
         self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
     def __call__(self, x):
-        # print("x.shape=", x.shape)
-        # print("x = jnp.atleast_2d(x)")
         x = jnp.atleast_2d(x)
         x_shape = x.shape
         if x.ndim > 2:
             x = jax.lax.collapse(x, 0, 2)
-        # print("x.shape=", x.shape)
         qn_x = self.hilbert.states_to_local_indices(x)
 
         ψ = jax.vmap(self.trace_mps)(qn_x)

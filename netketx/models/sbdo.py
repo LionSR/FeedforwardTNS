@@ -274,15 +274,15 @@ class DiagSBDO_einsum(nn.Module):
 
         contracted_tensors = jnp.einsum("sbnik,sbnlk->sbnil", selected_tensors_r, jnp.conj(selected_tensors_c))
 
-        out = jnp.sum(jnp.prod(contracted_tensors, axis=-3), axis=(-2, -1))
+        ρs = jnp.sum(jnp.prod(contracted_tensors, axis=-3), axis=(-2, -1))
 
         if self.log_mode:
-            out = out.astype(self.param_dtype_cplx)
-            log_ρ = jnp.sum(jnp.log(out), axis=-1)
+            ρs = ρs.astype(self.param_dtype_cplx)
+            log_ρ = jnp.sum(jnp.log(ρs), axis=-1)
             log_ρ = log_ρ.reshape(x_shape[:-1])
             return log_ρ
         else:
-            ρ = jnp.prod(out, axis=-1)
+            ρ = jnp.prod(ρs, axis=-1)
             ρ = ρ.reshape(x_shape[:-1])
             # print(f"ρ.shape = {ρ.shape}")
             return ρ
@@ -355,12 +355,12 @@ class DiagSBDO_scan(nn.Module):
             edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
             return jnp.sum(edge)
 
-        out = vmap(vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
+        ρs = vmap(vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
         if self.log_mode:
-            log_ρ = jnp.sum(jnp.log(out.astype(self.param_dtype_cplx)), axis=0)
+            log_ρ = jnp.sum(jnp.log(ρs.astype(self.param_dtype_cplx)), axis=0)
             return log_ρ
         else:
-            ρ = jnp.prod(out, axis=0)
+            ρ = jnp.prod(ρs, axis=0)
             return ρ
 
 

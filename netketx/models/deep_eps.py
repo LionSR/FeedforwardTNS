@@ -126,11 +126,7 @@ class _EPSFirstLayer(nn.Module):
             # One (unshared) EntanglePlaquette kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim, bond_dim_out)
 
-        # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
-
-        # EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape)
         EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
@@ -147,13 +143,15 @@ class _EPSFirstLayer(nn.Module):
         d_powered = d ** jnp.arange(kernel_total_size)[::-1]
         idx_patches = patches.dot(d_powered)
 
-        if self.shared_weights:
-            out = vmap(select_tensor, (None, 0))(EPS_tensors, idx_patches)
-        else:
-            if len(kernel_size) == 1:
-                out = vmap(select_all_tensors_1d, (None, 0))(EPS_tensors, idx_patches)
-            elif len(kernel_size) == 2:
-                out = vmap(select_all_tensors_2d, (None, 0))(EPS_tensors, idx_patches)
+        if len(kernel_size) == 1:
+            select_all_tensors = select_all_tensors_1d
+        elif len(kernel_size) == 2:
+            select_all_tensors = select_all_tensors_2d
+
+        select_tensors = select_tensor if self.shared_weights else select_all_tensors
+
+        out = vmap(select_tensors, (None, 0))(EPS_tensors, idx_patches)
+
         return out
 
 
@@ -278,7 +276,8 @@ class _EPSMiddleLayer(nn.Module):
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
-        EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
+        iden_EPS = jnp.ones(EPS_shape)
+        EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -289,24 +288,19 @@ class _EPSMiddleLayer(nn.Module):
             kernel_dilation,
             dimension_numbers,
         )
+
         if len(kernel_size) == 1:
             patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_out))
+            contract_all_tensors = contract_all_tensors_1d
+            contract_all_tensors_shared = contract_all_tensors_shared_1d
         elif len(kernel_size) == 2:
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_out))
-        # print("EPS.shape=", EPS.shape)
-        # print("patches.shape=", patches.shape)
+            contract_all_tensors = contract_all_tensors_2d
+            contract_all_tensors_shared = contract_all_tensors_shared_2d
 
-        if self.shared_weights:
-            if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
-        else:
-            if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
+        contract_tensors = contract_all_tensors_shared if self.shared_weights else contract_all_tensors
 
+        out = vmap(contract_tensors, (None, 0))(EPS_tensors, patches)
         return out
 
 
@@ -448,24 +442,21 @@ class _EPSFinalLayer(nn.Module):
             kernel_dilation,
             dimension_numbers,
         )
-        
+
         if len(kernel_size) == 1:
             axis = -1
             patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_in))
+            contract_all_tensors = contract_all_tensors_1d
+            contract_all_tensors_shared = contract_all_tensors_shared_1d
         elif len(kernel_size) == 2:
             axis = (-1, -2)
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
+            contract_all_tensors = contract_all_tensors_2d
+            contract_all_tensors_shared = contract_all_tensors_shared_2d
 
-        if self.shared_weights:
-            if len(kernel_size) == 1:
-                ψs = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                ψs = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
-        else:
-            if len(kernel_size) == 1:
-                ψs = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                ψs = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
+        contract_tensors = contract_all_tensors_shared if self.shared_weights else contract_all_tensors
+
+        ψs = vmap(contract_tensors, (None, 0))(EPS_tensors, patches)
 
         if self.log_mode:
             ψs = ψs.astype(dtype_complex(self.param_dtype))

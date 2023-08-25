@@ -147,29 +147,25 @@ class _EPS(nn.Module):
         d_powered = d ** jnp.arange(kernel_total_size)[::-1]
         idx_patches = patches.dot(d_powered)
 
-        if len(kernel_size) == 1:
-            axis = -1
-        elif len(kernel_size) == 2:
-            axis = (-1, -2)
-
         def select_tensor(tensor, index):
             return tensor[index]
 
-        if self.shared_weights:
-            ψs = vmap(select_tensor, (None, 0))(EPS_tensors, idx_patches)
-        else:
-            if len(kernel_size) == 1:
+        def select_all_tensors_1d(all_tensors, indices):
+            return vmap(select_tensor)(all_tensors, indices)
 
-                def select_all_tensors_1d(all_tensors, indices):
-                    return vmap(select_tensor)(all_tensors, indices)
+        def select_all_tensors_2d(all_tensors, indices):
+            return vmap(vmap(select_tensor))(all_tensors, indices)
 
-                ψs = vmap(select_all_tensors_1d, (None, 0))(EPS_tensors, idx_patches)
-            elif len(kernel_size) == 2:
+        if len(kernel_size) == 1:
+            select_all_tensors = select_all_tensors_1d
+            axis = -1
+        elif len(kernel_size) == 2:
+            select_all_tensors = select_all_tensors_2d
+            axis = (-1, -2)
 
-                def select_all_tensors_2d(all_tensors, indices):
-                    return vmap(vmap(select_tensor))(all_tensors, indices)
+        select_tensors = select_tensor if self.shared_weights else select_all_tensors
 
-                ψs = vmap(select_all_tensors_2d, (None, 0))(EPS_tensors, idx_patches)
+        ψs = vmap(select_tensors, (None, 0))(EPS_tensors, idx_patches)
 
         if self.log_mode:
             ψs = ψs.astype(dtype_complex(self.param_dtype))

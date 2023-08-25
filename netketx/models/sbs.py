@@ -235,14 +235,14 @@ class DiagSBS(nn.Module):
             return vmap(select_tensor)(all_tensors, indices)
 
         selected_tensors = vmap(vmap(select_all_tensors, (0, None)), (None, 0))(self.all_tensors, qn_x)
-        out = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
+        ψs = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
 
         if self.log_mode:
-            out = out.astype(self.param_dtype_cplx)
-            log_ψ = jnp.sum(jnp.log(out), axis=-1)
+            ψs = ψs.astype(self.param_dtype_cplx)
+            log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
             return log_ψ
         else:
-            ψ = jnp.prod(out, axis=-1)
+            ψ = jnp.prod(ψs, axis=-1)
             return ψ
 
 
@@ -283,12 +283,12 @@ class DiagSBS_take(nn.Module):
 
         selected_tensors = vmap(select_tensor, (1, 1), 2)(self.all_tensors, qn_x)
 
-        out = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
+        ψs = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
 
         if self.log_mode:
-            out = out.astype(self.param_dtype_cplx)
-            log_ψ = jnp.sum(jnp.log(out), axis=0)
+            ψs = ψs.astype(self.param_dtype_cplx)
+            log_ψ = jnp.sum(jnp.log(ψs), axis=0)
             return log_ψ
         else:
-            ψ = jnp.prod(out, axis=0)
+            ψ = jnp.prod(ψs, axis=0)
             return ψ

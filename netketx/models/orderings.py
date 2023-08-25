@@ -12,7 +12,7 @@ def mixed_ordering(a, N):
 
 
 def get_orderings_2d_mixed(N):
-    L = int(np.sqrt(N))
+    L = isqrt(N)
     arr = np.arange(N).reshape((L, L))
 
     ordering1 = mixed_ordering(snake_ordering(arr.copy()).flatten(), N)
@@ -24,7 +24,7 @@ def get_orderings_2d_mixed(N):
 
 
 def get_orderings_2d_pure(N):
-    L = int(np.sqrt(N))
+    L = isqrt(N)
     arr = np.arange(N).reshape((L, L))
 
     ordering1 = snake_ordering(arr.copy()).flatten()

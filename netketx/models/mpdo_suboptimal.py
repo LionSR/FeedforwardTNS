@@ -226,6 +226,7 @@ class MPDOOpen_suboptimal(nn.Module):
             return edge
 
         ρ = jax.vmap(trace_mpdo)(qn_x)
+
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:

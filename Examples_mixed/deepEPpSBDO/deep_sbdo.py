@@ -36,6 +36,7 @@ class DiagMPSLayer(nn.Module):
         out = jnp.einsum("ijkl,jkm,jln->ijmn", x, DiagMPS_tensors, jnp.conj(DiagMPS_tensors))
         out_prod = jnp.prod(out, axis=-3)
         ρ = jnp.sum(out_prod, axis=(-1, -2))
+
         if self.log_mode:
             ρ = ρ.astype(dtype_complex(self.param_dtype))
             log_ρ = jnp.log(ρ)
@@ -52,8 +53,9 @@ class DiagSBDOLayer(nn.Module):
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
-    """complex or float, whether the variational parameters of the MPS are real or complex."""
+    """complex or float."""
     log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     @nn.compact
     def __call__(self, x):
@@ -77,6 +79,7 @@ class DiagSBDOLayer(nn.Module):
         out = jnp.einsum("ijkl,sjkm,sjln->sijmn", x, DiagSBS_tensors, jnp.conj(DiagSBS_tensors))
         out_prod = jnp.prod(out, axis=-3)
         ρs = jnp.sum(out_prod, axis=(-1, -2))
+
         if self.log_mode:
             ρs = ρs.astype(dtype_complex(self.param_dtype))
             log_ρ = jnp.sum(jnp.log(ρs), axis=0)

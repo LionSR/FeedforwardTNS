@@ -176,6 +176,7 @@ class MPDOOpen(nn.Module):
         qn_x = self.hilbert.states_to_local_indices(x)
 
         ρ = jax.vmap(self.trace_mpdo)(qn_x)
+
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:

@@ -16,7 +16,7 @@ class deepEPpDiagMPDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    kernel_size: Sequence[int]
+    kernel_size: Sequence[int] = 1
     strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
@@ -35,21 +35,20 @@ class deepEPpDiagMPDO(nn.Module):
         ma_class_epdo_first = EPDOSharedFirstLayer if self.shared else EPDOFirstLayer
 
         ma_first = ma_class_epdo_first(
-            self.hilbert,
-            self.kernel_size,
-            self.strides,
-            self.padding,
-            self.input_dilation,
-            self.kernel_dilation,
-            self.bond_dim,
-            self.kraus_dim,
+            hilbert=self.hilbert,
+            kernel_size=self.kernel_size,
+            strides=self.strides,
+            padding=self.padding,
+            input_dilation=self.input_dilation,
+            kernel_dilation=self.kernel_dilation,
+            bond_dim_out=self.bond_dim_out,
+            kraus_dim=self.kraus_dim,
             kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
         )
 
         ma_final = DiagMPSLayer(
-            self.bond_dim,
-            self.kernel_init,
+            bond_dim=self.bond_dim,
             kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
             log_mode=self.log_mode,
@@ -64,7 +63,7 @@ class deepEPpDiagSBDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    kernel_size: Sequence[int]
+    kernel_size: Sequence[int] = 1
     strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
@@ -84,22 +83,21 @@ class deepEPpDiagSBDO(nn.Module):
         ma_class_epdo_first = EPDOSharedFirstLayer if self.shared else EPDOFirstLayer
 
         ma_first = ma_class_epdo_first(
-            self.hilbert,
-            self.kernel_size,
-            self.strides,
-            self.padding,
-            self.input_dilation,
-            self.kernel_dilation,
-            self.bond_dim,
-            self.kraus_dim,
+            hilbert=self.hilbert,
+            kernel_size=self.kernel_size,
+            strides=self.strides,
+            padding=self.padding,
+            input_dilation=self.input_dilation,
+            kernel_dilation=self.kernel_dilation,
+            bond_dim_out=self.bond_dim,
+            kraus_dim=self.kraus_dim,
             kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
         )
 
         ma_final = DiagSBDOLayer(
-            self.num_strings,
-            self.bond_dim,
-            self.kernel_init,
+            num_strings=self.num_strings,
+            bond_dim=self.bond_dim,
             param_dtype=self.param_dtype,
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,

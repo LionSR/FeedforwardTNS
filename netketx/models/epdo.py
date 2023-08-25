@@ -190,7 +190,7 @@ class _EPDO(nn.Module):
 
         selected_tensors_r = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_r)
         selected_tensors_c = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_c)
-        
+
         ρs = jnp.einsum(einsum_pattern, selected_tensors_r, jnp.conj(selected_tensors_c))
 
         if self.log_mode:

@@ -161,23 +161,20 @@ class _EPDOFirstLayer(nn.Module):
         idx_patches_r = patches_r.dot(d_powered)
         idx_patches_c = patches_c.dot(d_powered)
 
-        if self.shared_weights:
-            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_r)
-            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_c)
-            out = jnp.einsum("ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c))
-        else:
-            if len(kernel_size) == 1:
-                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_r)
-                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_c)
-                out = jnp.einsum("ijkm,ijkn->ijmn", selected_tensors_r, jnp.conj(selected_tensors_c))
-            elif len(kernel_size) == 2:
-                selected_tensors_r = vmap(select_all_tensors_2d, (None, 0))(EPDO_tensors, idx_patches_r)
-                selected_tensors_c = vmap(select_all_tensors_2d, (None, 0))(EPDO_tensors, idx_patches_c)
-                out = jnp.einsum(
-                    "ipqkm,ipqkn->ipqmn",
-                    selected_tensors_r,
-                    jnp.conj(selected_tensors_c),
-                )
+        if len(kernel_size) == 1:
+            select_all_tensors = select_all_tensors_1d
+            einsum_pattern = "ijkm,ijkn->ijmn"
+        elif len(kernel_size) == 2:
+            select_all_tensors = select_all_tensors_2d
+            einsum_pattern = "ipqkm,ipqkn->ipqmn"
+
+        select_tensors = select_tensor if self.shared_weights else select_all_tensors
+
+        selected_tensors_r = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_r)
+        selected_tensors_c = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_c)
+
+        out = jnp.einsum(einsum_pattern, selected_tensors_r, jnp.conj(selected_tensors_c))
+
         return out
 
 
