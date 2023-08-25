@@ -108,11 +108,10 @@ class _EPDOFirstLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
-        bond_dim_in = jnp.shape(qn_xr)[-1]
 
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
-            EPDO_shape = (EPDO_dim, Χ, D)
+            EPDO_shape = (EPDO_dim, D, Χ)
         else:
             conv_output_shape = eval_shape(
                 lambda lhs, rhs: lax.conv_general_dilated(
@@ -129,13 +128,14 @@ class _EPDOFirstLayer(nn.Module):
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, Χ, D)
+            EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, D, Χ)
+        
+            
 
-        # initializer = normal(stddev=1/jnp.sqrt(d**(prod(kernel_size))))
         # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPDO_dim))
 
-        EPDO_tensors = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype)
+        iden_EPDO = jnp.ones(EPDO_shape)
+        EPDO_tensors = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype) + iden_EPDO
 
         patches_r = lax.conv_general_dilated_patches(
             qn_xr,
@@ -163,10 +163,10 @@ class _EPDOFirstLayer(nn.Module):
 
         if len(kernel_size) == 1:
             select_all_tensors = select_all_tensors_1d
-            einsum_pattern = "ijkm,ijkn->ijmn"
+            einsum_pattern = "ijmk,ijnk->ijmn"
         elif len(kernel_size) == 2:
             select_all_tensors = select_all_tensors_2d
-            einsum_pattern = "ipqkm,ipqkn->ipqmn"
+            einsum_pattern = "ipqmk,ipqnk->ipqmn"
 
         select_tensors = select_tensor if self.shared_weights else select_all_tensors
 

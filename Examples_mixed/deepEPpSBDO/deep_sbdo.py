@@ -72,9 +72,9 @@ class DiagSBDOLayer(nn.Module):
         DiagSBS_tensors_shape = (self.num_strings, L, d, self.bond_dim)
 
         # print(f"DiagSBS_tensors_shape={DiagSBS_tensors_shape}")
-        DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
-        # iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype)
-        # DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype) + iden_tensors
+        # DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype)
+        iden_tensors = jnp.ones(DiagSBS_tensors_shape, dtype=self.param_dtype)
+        DiagSBS_tensors = self.param("tensors", self.kernel_init, DiagSBS_tensors_shape, self.param_dtype) + iden_tensors
 
         out = jnp.einsum("ijkl,sjkm,sjln->sijmn", x, DiagSBS_tensors, jnp.conj(DiagSBS_tensors))
         out_prod = jnp.prod(out, axis=-3)
