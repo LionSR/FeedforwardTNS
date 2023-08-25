@@ -88,6 +88,7 @@ class _EPDO(nn.Module):
         input_dilation = maybe_broadcast(self.input_dilation)
         kernel_dilation = maybe_broadcast(self.kernel_dilation)
 
+        x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         xr, xc = jnp.split(x, 2, axis=-1)
@@ -97,7 +98,7 @@ class _EPDO(nn.Module):
 
         qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
         qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
-        
+
         if len(kernel_size) == 1:
             qn_xr = jnp.expand_dims(qn_xr, axis=-1)
             qn_xc = jnp.expand_dims(qn_xc, axis=-1)
@@ -116,10 +117,9 @@ class _EPDO(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
-        bond_dim_in = 1
         kernel_total_size = prod(kernel_size)
         EPDO_dim = d**kernel_total_size
-        
+
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
             EPDO_shape = (EPDO_dim, Χ)
@@ -142,7 +142,7 @@ class _EPDO(nn.Module):
             EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, Χ)
 
         # initializer = normal(stddev=0.1 / jnp.sqrt(EPDO_dim * Χ))
-        EPDO_tensors = self.param("EPDO", self.kernel_init, EPDO_shape, self.param_dtype)
+        EPDO_tensors = self.param("EPDO_tensors", self.kernel_init, EPDO_shape, self.param_dtype)
 
         patches_r = lax.conv_general_dilated_patches(
             qn_xr,
@@ -168,39 +168,30 @@ class _EPDO(nn.Module):
         idx_patches_r = patches_r.dot(d_powered)
         idx_patches_c = patches_c.dot(d_powered)
 
-        if len(kernel_size) == 1:
-            axis = -1
-        elif len(kernel_size) == 2:
-            axis = (-1, -2)
-
         def select_tensor(tensor, index):
             return tensor[index, :]
 
-        if self.shared_weights:
-            selected_tensors_r = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_r)
-            selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_c)
-            
-            if len(kernel_size) == 1:
-                ρs = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
-            elif len(kernel_size) == 2:
-                ρs = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
-        else:
-            if len(kernel_size) == 1:
-                def select_all_tensors_1d(all_tensors, indices):
-                    return vmap(select_tensor)(all_tensors, indices)
+        def select_all_tensors_1d(all_tensors, indices):
+            return vmap(select_tensor)(all_tensors, indices)
 
-                selected_tensors_r = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_r)
-                selected_tensors_c = vmap(select_all_tensors_1d, (None, 0))(EPDO_tensors, idx_patches_c)
-                ρs = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
+        def select_all_tensors_2d(all_tensors, indices):
+            return vmap(vmap(select_tensor))(all_tensors, indices)
 
-            elif len(kernel_size) == 2:
-                def select_all_tensors_2d(all_tensors, indices):
-                    return vmap(vmap(select_tensor))(all_tensors, indices)
+        if len(kernel_size) == 1:
+            select_all_tensors = select_all_tensors_1d
+            axis = -1
+            einsum_pattern = "ijk,ijk->ij"
+        elif len(kernel_size) == 2:
+            select_all_tensors = select_all_tensors_2d
+            axis = (-1, -2)
+            einsum_pattern = "ijkl,ijkl->ijk"
 
-                selected_tensors_r = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO_tensors, idx_patches_r)
-                selected_tensors_c = vmap(select_all_tensors_2d, in_axes=(None, 0))(EPDO_tensors, idx_patches_c)
+        select_tensors = select_tensor if self.shared_weights else select_all_tensors
 
-                ρs = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
+        selected_tensors_r = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_r)
+        selected_tensors_c = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_c)
+        
+        ρs = jnp.einsum(einsum_pattern, selected_tensors_r, jnp.conj(selected_tensors_c))
 
         if self.log_mode:
             ρs = ρs.astype(dtype_complex(self.param_dtype))

@@ -236,7 +236,7 @@ class _EPSMiddleLayer(nn.Module):
                 # broadcast 1
                 x = 1
             if isinstance(x, int):
-                return (x,) * len(kernel_size)  # BUG
+                return (x,) * len(kernel_size)
             return tuple(x)
 
         strides = maybe_broadcast(self.strides)
@@ -394,7 +394,7 @@ class _EPSFinalLayer(nn.Module):
                 # broadcast 1
                 x = 1
             if isinstance(x, int):
-                return (x,) * len(kernel_size)  # BUG
+                return (x,) * len(kernel_size)
             return tuple(x)
 
         # self.strides or (1,) * (inputs.ndim - 2)
@@ -448,13 +448,13 @@ class _EPSFinalLayer(nn.Module):
             kernel_dilation,
             dimension_numbers,
         )
+        
         if len(kernel_size) == 1:
             axis = -1
             patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_in))
         elif len(kernel_size) == 2:
             axis = (-1, -2)
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
-
 
         if self.shared_weights:
             if len(kernel_size) == 1:

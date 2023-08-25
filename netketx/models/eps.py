@@ -154,16 +154,18 @@ class _EPS(nn.Module):
 
         def select_tensor(tensor, index):
             return tensor[index]
-        
+
         if self.shared_weights:
             ψs = vmap(select_tensor, (None, 0))(EPS_tensors, idx_patches)
         else:
             if len(kernel_size) == 1:
+
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
                 ψs = vmap(select_all_tensors_1d, (None, 0))(EPS_tensors, idx_patches)
             elif len(kernel_size) == 2:
+
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor))(all_tensors, indices)
 

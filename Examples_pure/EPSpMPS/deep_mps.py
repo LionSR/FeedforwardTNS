@@ -89,4 +89,3 @@ class MPSPeriodicLayer(nn.Module):
             return jnp.log(ψ)
         else:
             return ψ
-

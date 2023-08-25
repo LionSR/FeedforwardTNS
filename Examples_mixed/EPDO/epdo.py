@@ -87,7 +87,7 @@ class _EPDO(nn.Module):
 
         qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
         qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
-        
+
         if len(kernel_size) == 1:
             qn_xr = jnp.expand_dims(qn_xr, axis=-1)
             qn_xc = jnp.expand_dims(qn_xc, axis=-1)
@@ -132,7 +132,7 @@ class _EPDO(nn.Module):
             EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, Χ)
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
-        EPDO_tensors = self.param("EPDO", self.kernel_init, EPDO_shape, self.param_dtype)
+        EPDO_tensors = self.param("EPDO_tensors", self.kernel_init, EPDO_shape, self.param_dtype)
 
         patches_r = lax.conv_general_dilated_patches(
             qn_xr,
@@ -171,13 +171,14 @@ class _EPDO(nn.Module):
             selected_tensors_c = vmap(select_tensor, (None, 0))(EPDO_tensors, idx_patches_c)
             # print(selected_tensors_r.shape)
             # print(selected_tensors_c.shape)
-            
+
             if len(kernel_size) == 1:
                 ρs = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
             elif len(kernel_size) == 2:
                 ρs = jnp.einsum("ijkl,ijkl->ijk", selected_tensors_r, jnp.conj(selected_tensors_c))
         else:
             if len(kernel_size) == 1:
+
                 def select_all_tensors_1d(all_tensors, indices):
                     return vmap(select_tensor)(all_tensors, indices)
 
@@ -188,6 +189,7 @@ class _EPDO(nn.Module):
                 ρs = jnp.einsum("ijk,ijk->ij", selected_tensors_r, jnp.conj(selected_tensors_c))
 
             elif len(kernel_size) == 2:
+
                 def select_all_tensors_2d(all_tensors, indices):
                     return vmap(vmap(select_tensor))(all_tensors, indices)
 

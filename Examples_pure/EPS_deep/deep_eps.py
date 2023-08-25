@@ -126,7 +126,6 @@ class _EPSFirstLayer(nn.Module):
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim, bond_dim_out)
 
-        
         # EPS_tensors = self.param("EPS_first", kernel_init, EPS_shape, self.param_dtype)
         initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         iden_EPS = jnp.ones(EPS_shape)
@@ -290,6 +289,7 @@ class _EPSMiddleLayer(nn.Module):
 
         return out
 
+
 class EPSMiddleLayer(_EPSMiddleLayer):
     """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
 
@@ -338,9 +338,6 @@ def contract_all_tensors_shared_1d(all_tensors, vecs):
 @jax.jit
 def contract_all_tensors_shared_2d(all_tensors, vecs):
     return vmap(vmap(contract_tensor, (None, 0)), (None, 0))(all_tensors, vecs)
-
-
-
 
 
 class _EPSFinalLayer(nn.Module):
@@ -431,7 +428,7 @@ class _EPSFinalLayer(nn.Module):
         elif len(kernel_size) == 2:
             axis = (-1, -2)
             patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
-                
+
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 

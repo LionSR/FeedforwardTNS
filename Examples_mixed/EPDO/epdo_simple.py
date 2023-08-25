@@ -50,7 +50,7 @@ class EPDO_1d(nn.Module):
         EPDO_shape = (N - w + self.strides, d**w, Χ)
 
         initializer = normal(stddev=1 / jnp.sqrt(d**w))
-        EPDO_tensors = self.param("EPDO", initializer, EPDO_shape, self.param_dtype)
+        EPDO_tensors = self.param("EPDO_tensors", initializer, EPDO_shape, self.param_dtype)
 
         dn = lax.conv_dimension_numbers(qn_xr.shape, (w, 1, 1), ("NWC", "WIO", "NWC"))
 

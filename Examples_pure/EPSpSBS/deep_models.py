@@ -55,12 +55,7 @@ class EPSpSBS_example1d(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        model_final = DiagSBSLayer(
-            self.num_strings, 
-            self.bond_dim, 
-            param_dtype=self.param_dtype, 
-            log_mode=self.log_mode
-        )
+        model_final = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
 
         x = model_first(x)
         x = model_final(x)
@@ -102,12 +97,7 @@ class EPSpSBS_example2d(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        model_final = DiagSBSLayer(
-            self.num_strings, 
-            self.bond_dim, 
-            param_dtype=self.param_dtype, 
-            log_mode=self.log_mode
-        )
+        model_final = DiagSBSLayer(self.num_strings, self.bond_dim, param_dtype=self.param_dtype, log_mode=self.log_mode)
 
         x_shape = x.shape
         x = model_first(x)
