@@ -89,7 +89,7 @@ class deepEPpDiagSBDO(nn.Module):
             padding=self.padding,
             input_dilation=self.input_dilation,
             kernel_dilation=self.kernel_dilation,
-            bond_dim_out=self.bond_dim,
+            bond_dim_out=self.bond_dim_out,
             kraus_dim=self.kraus_dim,
             kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,
@@ -98,8 +98,8 @@ class deepEPpDiagSBDO(nn.Module):
         ma_final = DiagSBDOLayer(
             num_strings=self.num_strings,
             bond_dim=self.bond_dim,
-            param_dtype=self.param_dtype,
             kernel_init=self.kernel_init,
+            param_dtype=self.param_dtype,
             log_mode=self.log_mode,
         )
 
