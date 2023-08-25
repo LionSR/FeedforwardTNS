@@ -82,7 +82,7 @@ class _EPS(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
-        qn_x = qn_x.astype(jnp.int32)
+        # qn_x = qn_x.astype(jnp.int8)
 
         if len(kernel_size) == 1:  # 1D
             inputs = jnp.expand_dims(qn_x, axis=-1)
@@ -105,6 +105,7 @@ class _EPS(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
+        # print(dimension_numbers)
         kernel_total_size = prod(kernel_size)
         EPS_dim = d**kernel_total_size
 
@@ -121,10 +122,12 @@ class _EPS(nn.Module):
                     dimension_numbers=dimension_numbers,
                     lhs_dilation=input_dilation,
                     rhs_dilation=kernel_dilation,
+                    preferred_element_type=jnp.float32,
                 ),
                 inputs,
                 ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), inputs.dtype),
             ).shape
+            
 
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
@@ -136,7 +139,10 @@ class _EPS(nn.Module):
 
         kernel_shared_shape = kernel_size + (bond_dim_in, bond_dim_out)
         d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
+        # print(d_powered.dtype)
+        # print(f"inputs.dtype={inputs.dtype}")
         kernel_shared = d_powered.reshape(kernel_shared_shape)
+        # print(f"kernel_shared.dtype={kernel_shared.dtype}")
 
         idx_patches = lax.conv_general_dilated(
             lhs=inputs,
@@ -146,9 +152,10 @@ class _EPS(nn.Module):
             dimension_numbers=dimension_numbers,
             lhs_dilation=input_dilation,
             rhs_dilation=kernel_dilation,
+            preferred_element_type=jnp.float32,
         )
-        # idx_patches = lax.collape(idx_patches, -2, -1)
         idx_patches = jnp.squeeze(idx_patches, axis=-1)
+        idx_patches = idx_patches.astype(jnp.int32)
 
         def select_tensor(tensor, index):
             return tensor[index]
