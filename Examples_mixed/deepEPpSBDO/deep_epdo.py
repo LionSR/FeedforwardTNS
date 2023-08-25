@@ -129,8 +129,6 @@ class _EPDOFirstLayer(nn.Module):
 
             # One (unshared) convolutional kernel per each pixel in the output.
             EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, D, Χ)
-        
-            
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
 
