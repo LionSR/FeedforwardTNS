@@ -101,7 +101,8 @@ def _free_energy_and_grad_nochunking(
     )
     new_model_state = new_model_state[0] if is_mutable else None
     # Compute average of vjp_fun_diag
-    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(ρσ_σ) / n_samples_diag)[0]
+    # der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
 
     # Compute local values and gradients of the operator
     O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
@@ -118,7 +119,8 @@ def _free_energy_and_grad_nochunking(
     )
     new_model_state = new_model_state[0] if is_mutable else None
     # Compute average of vjp_fun
-    der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
+    der_logs_ave = vjp_fun(jnp.ones_like(_)/n_samples)[0]
+    # der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
     # Combine two parts of the gradients (energy, entropy) together
     grads = tree_map(

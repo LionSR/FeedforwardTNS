@@ -6,7 +6,7 @@ import numpy as np
 import jax.numpy as jnp
 
 
-def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True):
+def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True, dtype=jnp.float64):
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=totsz)
     L = isqrt(N) if "2D" in problem else N
     n_dim = 2 if "2D" in problem else 1
@@ -18,11 +18,11 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True):
     if "Ising" in problem:
         J, h = params
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
-        ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=J, h=h)
+        ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=J, h=h, dtype=dtype)
     elif "Heis" in problem:
         J = params[0]
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=sign_rule, J=J)
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=sign_rule, J=J, dtype=dtype)
     elif "J1J2" in problem:
         J1, J2 = params
         lattice = nk.graph.Square(L, max_neighbor_order=2)

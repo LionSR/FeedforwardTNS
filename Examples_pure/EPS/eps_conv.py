@@ -133,7 +133,7 @@ class _EPS(nn.Module):
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         # EPS_tensors = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
-        iden_EPS = jnp.ones(EPS_shape)
+        iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
         EPS_tensors = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
         kernel_shared_shape = kernel_size + (bond_dim_in, bond_dim_out)
