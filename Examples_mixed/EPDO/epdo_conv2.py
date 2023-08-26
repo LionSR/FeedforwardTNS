@@ -156,12 +156,12 @@ class _EPDO(nn.Module):
             rhs_dilation=kernel_dilation,
             dimension_numbers=dimension_numbers,
             feature_group_count=2,
-            # preferred_element_type=jnp.float32,
-            preferred_element_type=jnp.int32,
+            preferred_element_type=jnp.float32,
+            # preferred_element_type=jnp.int32,
         )
 
         # idx_patches = jnp.squeeze(idx_patches, axis=-1)
-        # idx_patches = idx_patches.astype(jnp.int32)
+        idx_patches = idx_patches.astype(jnp.int32)
 
         idx_patches_r = idx_patches[..., 0]
         idx_patches_c = idx_patches[..., 1]

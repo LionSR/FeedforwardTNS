@@ -156,18 +156,22 @@ class _EPDO(nn.Module):
             rhs_dilation=kernel_dilation,
             dimension_numbers=dimension_numbers,
             feature_group_count=2,
-            # preferred_element_type=jnp.float32,
-            preferred_element_type=jnp.int32,
+            preferred_element_type=jnp.float32,
+            # preferred_element_type=jnp.int32,
         )
 
         # idx_patches = jnp.squeeze(idx_patches, axis=-1)
-        # idx_patches = idx_patches.astype(jnp.int32)
+        idx_patches = idx_patches.astype(jnp.int32)
 
         idx_patches_r = idx_patches[..., 0]
         idx_patches_c = idx_patches[..., 1]
 
+        # def select_tensor(tensor, index):
+        #     return tensor[index, :]
+
         def select_tensor(tensor, index):
-            return tensor[index, :]
+            index1, index2 = index
+            return tensor[index1, :], tensor[index2, :]
 
         def select_all_tensors_1d(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
@@ -186,9 +190,12 @@ class _EPDO(nn.Module):
 
         select_tensors = select_tensor if self.shared_weights else select_all_tensors
 
-        selected_tensors_rc = vmap(select_tensors, (None, 0))(EPDO_tensors, (idx_patches_r, idx_patches_c))
-        selected_tensors_r = selected_tensors_rc[..., 0, :]
-        selected_tensors_c = selected_tensors_rc[..., 1, :]
+        selected_tensors_r, selected_tensors_c = vmap(select_tensors, (None, 0))(EPDO_tensors, (idx_patches_r, idx_patches_c))
+
+        # selected_tensors_rc = vmap(select_tensors, (None, 0))(EPDO_tensors, (idx_patches_r, idx_patches_c))
+        # selected_tensors_rc = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches)
+        # selected_tensors_r = selected_tensors_rc[..., 0, :]
+        # selected_tensors_c = selected_tensors_rc[..., 1, :]
 
         ρs = jnp.einsum(einsum_pattern, selected_tensors_r, jnp.conj(selected_tensors_c))
 
