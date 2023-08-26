@@ -127,7 +127,6 @@ class _EPS(nn.Module):
                 inputs,
                 ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), inputs.dtype),
             ).shape
-            
 
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
