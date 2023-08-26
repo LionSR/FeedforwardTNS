@@ -154,9 +154,9 @@ class _EPDO(nn.Module):
             rhs=kernel_shared,
             window_strides=strides,
             padding=padding_lax,
-            dimension_numbers=dimension_numbers,
             lhs_dilation=input_dilation,
             rhs_dilation=kernel_dilation,
+            dimension_numbers=dimension_numbers,
             preferred_element_type=jnp.float32,
             # preferred_element_type=jnp.int32,
         )
@@ -166,9 +166,9 @@ class _EPDO(nn.Module):
             rhs=kernel_shared,
             window_strides=strides,
             padding=padding_lax,
-            dimension_numbers=dimension_numbers,
             lhs_dilation=input_dilation,
             rhs_dilation=kernel_dilation,
+            dimension_numbers=dimension_numbers,
             preferred_element_type=jnp.float32,
             # preferred_element_type=jnp.int32,
         )
