@@ -38,6 +38,7 @@ class DiagMPSLayer(nn.Module):
 
         out = vmap(vmap(contract_tensor_diagonal), (0, None))(x, DiagMPS_tensors)
         ψ = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
+
         if self.log_mode:
             ψ = ψ.astype(dtype_complex(self.param_dtype))
             return jnp.log(ψ)

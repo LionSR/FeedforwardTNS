@@ -31,6 +31,55 @@ def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tupl
     return tuple(x)
 
 
+@jax.jit
+def select_tensor(tensor, index):
+    return tensor[index, :]
+
+
+@jax.jit
+def select_all_tensors_1d(all_tensors, indices):
+    return vmap(select_tensor)(all_tensors, indices)
+
+
+@jax.jit
+def select_all_tensors_2d(all_tensors, indices):
+    return vmap(vmap(select_tensor))(all_tensors, indices)
+
+
+@jax.jit
+def multi_kron(*vecs):
+    result = 1
+    for i, vec in enumerate(vecs[::-1]):
+        result = result * jnp.expand_dims(vec, range(1, 1 + i))
+    return result.ravel()
+
+
+@jax.jit
+def contract_tensor(tensor, vec):
+    kron_vecs = multi_kron(*vec)
+    return tensor.dot(kron_vecs)
+
+
+@jax.jit
+def contract_all_tensors_1d(all_tensors, vecs):
+    return vmap(contract_tensor)(all_tensors, vecs)
+
+
+@jax.jit
+def contract_all_tensors_2d(all_tensors, vecs):
+    return vmap(vmap(contract_tensor))(all_tensors, vecs)
+
+
+@jax.jit
+def contract_all_tensors_shared_1d(all_tensors, vecs):
+    return vmap(contract_tensor, (None, 0))(all_tensors, vecs)
+
+
+@jax.jit
+def contract_all_tensors_shared_2d(all_tensors, vecs):
+    return vmap(vmap(contract_tensor, (None, 0)), (None, 0))(all_tensors, vecs)
+
+
 class _EPSFirstLayer(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
@@ -74,24 +123,22 @@ class _EPSFirstLayer(nn.Module):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
+        ndim_kernel = len(kernel_size)
+        kernel_total_size = prod(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides, self.kernel_size)
         input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
         kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
-        kernel_total_size = prod(kernel_size)
-        EPS_dim = d**kernel_total_size
-
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
-        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             inputs = jnp.expand_dims(qn_x, axis=-1)
-        if len(kernel_size) == 2:  # 2D
+        elif ndim_kernel == 2:  # 2D
             L = isqrt(N)  # currently only support square lattice
             inputs = qn_x.reshape(x_shape[0], L, L, 1)
 
@@ -104,6 +151,7 @@ class _EPSFirstLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
+        EPS_dim = d**kernel_total_size
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
@@ -115,42 +163,49 @@ class _EPSFirstLayer(nn.Module):
                     rhs=rhs,
                     window_strides=strides,
                     padding=padding_lax,
-                    dimension_numbers=dimension_numbers,
                     lhs_dilation=input_dilation,
                     rhs_dilation=kernel_dilation,
+                    dimension_numbers=dimension_numbers,
                 ),
                 inputs,
-                ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), inputs.dtype),
+                ShapedArray(kernel_size + (bond_dim_in, 1), inputs.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim, bond_dim_out)
 
-        # EPS_tensors = self.param("EPS_first", kernel_init, EPS_shape, self.param_dtype)
-        initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        iden_EPS = jnp.ones(EPS_shape)
-        EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
+        # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
+        # EPS_tensors = self.param("EPS_first", initializer, EPS_shape, self.param_dtype) + iden_EPS
+        iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
+        EPS_tensors = self.param("EPS_first", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
-        patches = lax.conv_general_dilated_patches(
-            inputs,
-            kernel_size,
-            strides,
-            padding_lax,
-            input_dilation,
-            kernel_dilation,
-            dimension_numbers,
+        kernel_shared_shape = kernel_size + (bond_dim_in, 1)
+        d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
+        kernel_shared = d_powered.reshape(kernel_shared_shape)
+
+        idx_patches = lax.conv_general_dilated(
+            lhs=inputs,
+            rhs=kernel_shared,
+            window_strides=strides,
+            padding=padding_lax,
+            lhs_dilation=input_dilation,
+            rhs_dilation=kernel_dilation,
+            dimension_numbers=dimension_numbers,
+            # preferred_element_type=jnp.float32,
+            preferred_element_type=jnp.int32,
         )
+        idx_patches = jnp.squeeze(idx_patches, axis=-1)
+        idx_patches = idx_patches.astype(jnp.int32)
 
-        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
-        idx_patches = patches.dot(d_powered)
+        if ndim_kernel == 1:
+            select_all_tensors = select_all_tensors_1d
+        elif ndim_kernel == 2:
+            select_all_tensors = select_all_tensors_2d
 
-        if self.shared_weights:
-            out = vmap(select_tensor, (None, 0))(EPS_tensors, idx_patches)
-        else:
-            if len(kernel_size) == 1:
-                out = vmap(select_all_tensors_1d, (None, 0))(EPS_tensors, idx_patches)
-            elif len(kernel_size) == 2:
-                out = vmap(select_all_tensors_2d, (None, 0))(EPS_tensors, idx_patches)
+        select_tensors = select_tensor if self.shared_weights else select_all_tensors
+
+        out = vmap(select_tensors, (None, 0))(EPS_tensors, idx_patches)
+
         return out
 
 
@@ -168,21 +223,6 @@ class EPSSharedFirstLayer(_EPSFirstLayer):
     @property
     def shared_weights(self) -> bool:
         return True
-
-
-@jax.jit
-def select_tensor(tensor, index):
-    return tensor[index, :]
-
-
-@jax.jit
-def select_all_tensors_1d(all_tensors, indices):
-    return vmap(select_tensor)(all_tensors, indices)
-
-
-@jax.jit
-def select_all_tensors_2d(all_tensors, indices):
-    return vmap(vmap(select_tensor))(all_tensors, indices)
 
 
 class _EPSMiddleLayer(nn.Module):
@@ -218,6 +258,7 @@ class _EPSMiddleLayer(nn.Module):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
+        ndim_kernel = len(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides, self.kernel_size)
@@ -257,8 +298,10 @@ class _EPSMiddleLayer(nn.Module):
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (bond_dim_out, EPS_dim)
 
-        initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
+        # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
+        # EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
+        iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
+        EPS_tensors = self.param("EPS_middle", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -269,23 +312,21 @@ class _EPSMiddleLayer(nn.Module):
             kernel_dilation,
             dimension_numbers,
         )
-        if len(kernel_size) == 1:
-            patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_out))
-        elif len(kernel_size) == 2:
-            patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_out))
+
+        patches = patches.reshape(conv_output_shape[: (ndim_kernel + 1)] + (prod(kernel_size), bond_dim_out))
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 
-        if self.shared_weights:
-            if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
-        else:
-            if len(kernel_size) == 1:
-                out = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                out = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
+        if ndim_kernel == 1:
+            contract_all_tensors = contract_all_tensors_1d
+            contract_all_tensors_shared = contract_all_tensors_shared_1d
+        elif ndim_kernel == 2:
+            contract_all_tensors = contract_all_tensors_2d
+            contract_all_tensors_shared = contract_all_tensors_shared_2d
+
+        contract_tensors = contract_all_tensors_shared if self.shared_weights else contract_all_tensors
+
+        out = vmap(contract_tensors, (None, 0))(EPS_tensors, patches)
 
         return out
 
@@ -304,40 +345,6 @@ class EPSSharedMiddleLayer(_EPSMiddleLayer):
     @property
     def shared_weights(self) -> bool:
         return True
-
-
-@jax.jit
-def multi_kron(*vecs):
-    result = 1
-    for i, vec in enumerate(vecs[::-1]):
-        result = result * jnp.expand_dims(vec, range(1, 1 + i))
-    return result.ravel()
-
-
-@jax.jit
-def contract_tensor(tensor, vec):
-    kron_vecs = multi_kron(*vec)
-    return tensor.dot(kron_vecs)
-
-
-@jax.jit
-def contract_all_tensors_1d(all_tensors, vecs):
-    return vmap(contract_tensor)(all_tensors, vecs)
-
-
-@jax.jit
-def contract_all_tensors_2d(all_tensors, vecs):
-    return vmap(vmap(contract_tensor))(all_tensors, vecs)
-
-
-@jax.jit
-def contract_all_tensors_shared_1d(all_tensors, vecs):
-    return vmap(contract_tensor, (None, 0))(all_tensors, vecs)
-
-
-@jax.jit
-def contract_all_tensors_shared_2d(all_tensors, vecs):
-    return vmap(vmap(contract_tensor, (None, 0)), (None, 0))(all_tensors, vecs)
 
 
 class _EPSFinalLayer(nn.Module):
@@ -367,6 +374,7 @@ class _EPSFinalLayer(nn.Module):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
+        ndim_kernel = len(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides, self.kernel_size)
@@ -406,12 +414,10 @@ class _EPSFinalLayer(nn.Module):
             # One (unshared) convolutional kernel per each pixel in the output.
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
 
-        initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        # initializer = kernel_init(stddev=1/jnp.sqrt(EPS_dim))
-
+        # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         # EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)
-        iden_EPS = jnp.ones(EPS_shape)
-        EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype) + iden_EPS
+        iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
+        EPS_tensors = self.param("EPS_final", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -422,26 +428,24 @@ class _EPSFinalLayer(nn.Module):
             kernel_dilation,
             dimension_numbers,
         )
-        if len(kernel_size) == 1:
-            axis = -1
-            patches = patches.reshape(conv_output_shape[:2] + (prod(kernel_size), bond_dim_in))
-        elif len(kernel_size) == 2:
-            axis = (-1, -2)
-            patches = patches.reshape(conv_output_shape[:3] + (prod(kernel_size), bond_dim_in))
+
+        patches = patches.reshape(conv_output_shape[: (ndim_kernel + 1)] + (prod(kernel_size), bond_dim_in))
 
         # print("EPS.shape=", EPS.shape)
         # print("patches.shape=", patches.shape)
 
-        if self.shared_weights:
-            if len(kernel_size) == 1:
-                ψs = vmap(contract_all_tensors_shared_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                ψs = vmap(contract_all_tensors_shared_2d, (None, 0))(EPS_tensors, patches)
-        else:
-            if len(kernel_size) == 1:
-                ψs = vmap(contract_all_tensors_1d, (None, 0))(EPS_tensors, patches)
-            elif len(kernel_size) == 2:
-                ψs = vmap(contract_all_tensors_2d, (None, 0))(EPS_tensors, patches)
+        if ndim_kernel == 1:
+            axis = -1
+            contract_all_tensors = contract_all_tensors_1d
+            contract_all_tensors_shared = contract_all_tensors_shared_1d
+        elif ndim_kernel == 2:
+            axis = (-1, -2)
+            contract_all_tensors = contract_all_tensors_2d
+            contract_all_tensors_shared = contract_all_tensors_shared_2d
+
+        contract_tensors = contract_all_tensors_shared if self.shared_weights else contract_all_tensors
+
+        ψs = vmap(contract_tensors, (None, 0))(EPS_tensors, patches)
 
         if self.log_mode:
             ψs = ψs.astype(dtype_complex(self.param_dtype))

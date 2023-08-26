@@ -1,6 +1,7 @@
 import jax.numpy as jnp
 
-from deep_epdo import EPDOFirstLayer, EPDOSharedFirstLayer
+# from deep_epdo import EPDOFirstLayer, EPDOSharedFirstLayer
+from deep_epdo_conv import EPDOFirstLayer, EPDOSharedFirstLayer
 from deep_sbdo import DiagMPSLayer, DiagSBDOLayer
 
 from typing import Sequence, Tuple, Union

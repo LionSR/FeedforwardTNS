@@ -72,6 +72,7 @@ class _EPDO(nn.Module):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
+        ndim_kernel = len(kernel_size)
 
         def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
@@ -97,10 +98,10 @@ class _EPDO(nn.Module):
 
         # qn_x = jnp.asarray(qn_x, dtype=jnp.int32)
 
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             pass
             # qn_x = jnp.expand_dims(qn_x, axis=-1)
-        elif len(kernel_size) == 2:
+        elif ndim_kernel == 2:
             L = isqrt(N)  # currently only support square lattice
             qn_x = qn_x.reshape(x_shape[0], L, L, 2)
 
@@ -132,8 +133,7 @@ class _EPDO(nn.Module):
                     feature_group_count=2,
                 ),
                 qn_x,
-                # ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), qn_x.dtype),
-                ShapedArray(kernel_size + (1, 2), qn_x.dtype),
+                ShapedArray(kernel_size + (bond_dim_in, 2), qn_x.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
@@ -144,7 +144,6 @@ class _EPDO(nn.Module):
 
         kernel_shared_shape = kernel_size + (bond_dim_in, bond_dim_out)
         d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
-        # kernel_shared = d_powered.reshape(kernel_shared_shape)
         kernel_shared = jnp.tile(d_powered, 2).reshape(kernel_shared_shape, order="F")
 
         idx_patches = lax.conv_general_dilated(
@@ -160,7 +159,6 @@ class _EPDO(nn.Module):
             # preferred_element_type=jnp.int32,
         )
 
-        # idx_patches = jnp.squeeze(idx_patches, axis=-1)
         idx_patches = idx_patches.astype(jnp.int32)
 
         idx_patches_r = idx_patches[..., 0]
@@ -179,11 +177,11 @@ class _EPDO(nn.Module):
         def select_all_tensors_2d(all_tensors, indices):
             return vmap(vmap(select_tensor))(all_tensors, indices)
 
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             select_all_tensors = select_all_tensors_1d
             axis = -1
             einsum_pattern = "ijk,ijk->ij"
-        elif len(kernel_size) == 2:
+        elif ndim_kernel == 2:
             select_all_tensors = select_all_tensors_2d
             axis = (-1, -2)
             einsum_pattern = "ijkl,ijkl->ijk"

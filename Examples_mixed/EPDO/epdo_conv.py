@@ -72,6 +72,7 @@ class _EPDO(nn.Module):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
+        ndim_kernel = len(kernel_size)
 
         def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
@@ -100,10 +101,10 @@ class _EPDO(nn.Module):
         # qn_xr = jnp.asarray(qn_xr, dtype=jnp.int32)
         # qn_xc = jnp.asarray(qn_xc, dtype=jnp.int32)
 
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             qn_xr = jnp.expand_dims(qn_xr, axis=-1)
             qn_xc = jnp.expand_dims(qn_xc, axis=-1)
-        elif len(kernel_size) == 2:
+        elif ndim_kernel == 2:
             L = isqrt(N)  # currently only support square lattice
             qn_xr = qn_xr.reshape(x_shape[0], L, L, 1)
             qn_xc = qn_xc.reshape(x_shape[0], L, L, 1)
@@ -131,9 +132,9 @@ class _EPDO(nn.Module):
                     rhs=rhs,
                     window_strides=strides,
                     padding=padding_lax,
-                    dimension_numbers=dimension_numbers,
                     lhs_dilation=input_dilation,
                     rhs_dilation=kernel_dilation,
+                    dimension_numbers=dimension_numbers,
                 ),
                 qn_xr,
                 ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), qn_xr.dtype),
@@ -187,11 +188,11 @@ class _EPDO(nn.Module):
         def select_all_tensors_2d(all_tensors, indices):
             return vmap(vmap(select_tensor))(all_tensors, indices)
 
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             select_all_tensors = select_all_tensors_1d
             axis = -1
             einsum_pattern = "ijk,ijk->ij"
-        elif len(kernel_size) == 2:
+        elif ndim_kernel == 2:
             select_all_tensors = select_all_tensors_2d
             axis = (-1, -2)
             einsum_pattern = "ijkl,ijkl->ijk"

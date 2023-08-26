@@ -62,6 +62,7 @@ class _EPDOFirstLayer(nn.Module):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
+        ndim_kernel = len(kernel_size)
 
         def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
@@ -87,10 +88,10 @@ class _EPDOFirstLayer(nn.Module):
 
         qn_xr = self.hilbert.states_to_local_indices(xr)
         qn_xc = self.hilbert.states_to_local_indices(xc)
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             qn_xr = jnp.expand_dims(qn_xr, axis=-1)
             qn_xc = jnp.expand_dims(qn_xc, axis=-1)
-        elif len(kernel_size) == 2:
+        elif ndim_kernel == 2:
             L = isqrt(N)  # currently only support square lattice
             qn_xr = qn_xr.reshape(x_shape[0], L, L, 1)
             qn_xc = qn_xc.reshape(x_shape[0], L, L, 1)
@@ -119,9 +120,9 @@ class _EPDOFirstLayer(nn.Module):
                     rhs=rhs,
                     window_strides=strides,
                     padding=padding_lax,
-                    dimension_numbers=dimension_numbers,
                     lhs_dilation=input_dilation,
                     rhs_dilation=kernel_dilation,
+                    dimension_numbers=dimension_numbers,
                 ),
                 qn_xr,
                 ShapedArray(kernel_size + (bond_dim_in, D), qn_xr.dtype),
@@ -132,7 +133,7 @@ class _EPDOFirstLayer(nn.Module):
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
 
-        iden_EPDO = jnp.ones(EPDO_shape)
+        iden_EPDO = jnp.ones(EPDO_shape, dtype=self.param_dtype)
         EPDO_tensors = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype) + iden_EPDO
 
         patches_r = lax.conv_general_dilated_patches(
@@ -159,10 +160,10 @@ class _EPDOFirstLayer(nn.Module):
         idx_patches_r = patches_r.dot(d_powered)
         idx_patches_c = patches_c.dot(d_powered)
 
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             select_all_tensors = select_all_tensors_1d
             einsum_pattern = "ijmk,ijnk->ijmn"
-        elif len(kernel_size) == 2:
+        elif ndim_kernel == 2:
             select_all_tensors = select_all_tensors_2d
             einsum_pattern = "ipqmk,ipqnk->ipqmn"
 

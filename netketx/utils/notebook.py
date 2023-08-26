@@ -22,7 +22,7 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True, dtype=
     elif "Heis" in problem:
         J = params[0]
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=sign_rule, J=J, dtype=dtype)
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=sign_rule, J=J)
     elif "J1J2" in problem:
         J1, J2 = params
         lattice = nk.graph.Square(L, max_neighbor_order=2)

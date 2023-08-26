@@ -51,6 +51,7 @@ class _EPS(nn.Module):
 
     @nn.compact
     def __call__(self, x: Array):
+        N = self.hilbert.size
         d = self.hilbert.local_size
         bond_dim_in = 1
         bond_dim_out = 1
@@ -59,6 +60,7 @@ class _EPS(nn.Module):
             raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
         else:
             kernel_size = tuple(self.kernel_size)
+        ndim_kernel = len(kernel_size)
 
         def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
             if x is None:
@@ -69,23 +71,22 @@ class _EPS(nn.Module):
                 return (x,) * len(kernel_size)
             return tuple(x)
 
+        # self.strides or (1,) * (inputs.ndim - 2)
+        strides = maybe_broadcast(self.strides)
+        input_dilation = maybe_broadcast(self.input_dilation)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation)
+
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
-        if len(kernel_size) == 1:  # 1D
+        if ndim_kernel == 1:  # 1D
             inputs = jnp.expand_dims(qn_x, axis=-1)
-        elif len(kernel_size) == 2:  # 2D
-            N = self.hilbert.size
+        elif ndim_kernel == 2:  # 2D
             L = isqrt(N)  # currently only support square lattice
             inputs = qn_x.reshape(x_shape[0], L, L, 1)
-
-        # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -109,9 +110,9 @@ class _EPS(nn.Module):
                     rhs=rhs,
                     window_strides=strides,
                     padding=padding_lax,
-                    dimension_numbers=dimension_numbers,
                     lhs_dilation=input_dilation,
                     rhs_dilation=kernel_dilation,
+                    dimension_numbers=dimension_numbers,
                 ),
                 inputs,
                 ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), inputs.dtype),
@@ -121,7 +122,7 @@ class _EPS(nn.Module):
             EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
 
         initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        iden_EPS = jnp.ones(EPS_shape)
+        iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
         EPS_tensors = self.param("EPS", initializer, EPS_shape, self.param_dtype) + iden_EPS
 
         patches = lax.conv_general_dilated_patches(
@@ -146,10 +147,10 @@ class _EPS(nn.Module):
         def select_all_tensors_2d(all_tensors, indices):
             return vmap(vmap(select_tensor))(all_tensors, indices)
 
-        if len(kernel_size) == 1:
+        if ndim_kernel == 1:
             select_all_tensors = select_all_tensors_1d
             axis = -1
-        elif len(kernel_size) == 2:
+        elif ndim_kernel == 2:
             select_all_tensors = select_all_tensors_2d
             axis = (-1, -2)
 

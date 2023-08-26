@@ -40,6 +40,7 @@ class DiagSBSLayer(nn.Module):
 
         out = vmap(vmap(vmap(contract_tensor_diagonal), (0, None)), (None, 0))(x, DiagSBS_tensors)
         ψs = jnp.sum(jnp.prod(out, axis=-2), axis=-1)
+
         if self.log_mode:
             ψs = ψs.astype(dtype_complex(self.param_dtype))
             log_ψ = jnp.sum(jnp.log(ψs), axis=0)
