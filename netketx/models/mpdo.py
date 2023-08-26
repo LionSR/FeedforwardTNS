@@ -173,6 +173,7 @@ class MPDOOpen(nn.Module):
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
+        # print(f"mpdo x.shape = {x.shape}")
         qn_x = self.hilbert.states_to_local_indices(x)
 
         ρ = jax.vmap(self.trace_mpdo)(qn_x)
