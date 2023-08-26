@@ -94,9 +94,11 @@ class _EPDO(nn.Module):
 
         qn_xr = self.hilbert.states_to_local_indices(xr)
         qn_xc = self.hilbert.states_to_local_indices(xc)
+        # print(qn_xr.dtype) # int32
+        # print(qn_xc.dtype) # int32
 
-        qn_xr = jnp.asarray(qn_xr, dtype=jnp.int32)
-        qn_xc = jnp.asarray(qn_xc, dtype=jnp.int32)
+        # qn_xr = jnp.asarray(qn_xr, dtype=jnp.int32)
+        # qn_xc = jnp.asarray(qn_xc, dtype=jnp.int32)
 
         if len(kernel_size) == 1:
             qn_xr = jnp.expand_dims(qn_xr, axis=-1)
@@ -155,8 +157,8 @@ class _EPDO(nn.Module):
             dimension_numbers=dimension_numbers,
             lhs_dilation=input_dilation,
             rhs_dilation=kernel_dilation,
-            # preferred_element_type=jnp.float32,
-            preferred_element_type=jnp.int32,
+            preferred_element_type=jnp.float32,
+            # preferred_element_type=jnp.int32,
         )
 
         idx_patches_c = lax.conv_general_dilated(
@@ -167,14 +169,14 @@ class _EPDO(nn.Module):
             dimension_numbers=dimension_numbers,
             lhs_dilation=input_dilation,
             rhs_dilation=kernel_dilation,
-            # preferred_element_type=jnp.float32,
-            preferred_element_type=jnp.int32,
+            preferred_element_type=jnp.float32,
+            # preferred_element_type=jnp.int32,
         )
 
         idx_patches_r = jnp.squeeze(idx_patches_r, axis=-1)
         idx_patches_c = jnp.squeeze(idx_patches_c, axis=-1)
-        # idx_patches_r = idx_patches_r.astype(jnp.int32)
-        # idx_patches_c = idx_patches_c.astype(jnp.int32)
+        idx_patches_r = idx_patches_r.astype(jnp.int32)
+        idx_patches_c = idx_patches_c.astype(jnp.int32)
 
         def select_tensor(tensor, index):
             return tensor[index, :]
