@@ -19,7 +19,24 @@ from jax.core import ShapedArray
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 
+from netketx.models import maybe_broadcast
+
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
+
+
+@jax.jit
+def select_tensor(tensor, index):
+    return tensor[index, :, :]
+
+
+@jax.jit
+def select_all_tensors_1d(all_tensors, indices):
+    return vmap(select_tensor)(all_tensors, indices)
+
+
+@jax.jit
+def select_all_tensors_2d(all_tensors, indices):
+    return vmap(vmap(select_tensor))(all_tensors, indices)
 
 
 class _EPDOFirstLayer(nn.Module):
@@ -63,23 +80,12 @@ class _EPDOFirstLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
         ndim_kernel = len(kernel_size)
-
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
-            if x is None:
-                # backward compatibility with using None as sentinel for
-                # broadcast 1
-                x = 1
-            if isinstance(x, int):
-                return (x,) * len(self.kernel_size)
-            return tuple(x)
+        kernel_total_size = prod(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
-
-        kernel_total_size = prod(kernel_size)
-        EPDO_dim = d**kernel_total_size
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         x_shape = x.shape
         x = x.reshape([-1, N, 2], order="F")
@@ -100,6 +106,7 @@ class _EPDOFirstLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(qn_x.shape)
+        EPDO_dim = d**kernel_total_size
 
         if self.shared_weights:
             # One shared EPDO kernel for all spins in the output.
@@ -124,7 +131,7 @@ class _EPDOFirstLayer(nn.Module):
             EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, D, Χ)
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
-
+        # EPDO_tensors = self.param("EPDO_first", initializer, EPDO_shape, self.param_dtype)
         iden_EPDO = jnp.ones(EPDO_shape, dtype=self.param_dtype)
         EPDO_tensors = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype) + iden_EPDO
 
@@ -145,7 +152,7 @@ class _EPDOFirstLayer(nn.Module):
             # preferred_element_type=jnp.int32,
         )
 
-        # faster when running on cpu
+        # using int32 is faster when running on cpu
         idx_patches = idx_patches.astype(jnp.int32)
 
         idx_patches_r = idx_patches[..., 0]
@@ -182,18 +189,3 @@ class EPDOSharedFirstLayer(_EPDOFirstLayer):
     @property
     def shared_weights(self) -> bool:
         return True
-
-
-@jax.jit
-def select_tensor(tensor, index):
-    return tensor[index, :, :]
-
-
-@jax.jit
-def select_all_tensors_1d(all_tensors, indices):
-    return vmap(select_tensor)(all_tensors, indices)
-
-
-@jax.jit
-def select_all_tensors_2d(all_tensors, indices):
-    return vmap(vmap(select_tensor))(all_tensors, indices)

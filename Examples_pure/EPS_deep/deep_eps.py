@@ -16,19 +16,11 @@ from jax.core import ShapedArray
 # create the unshared EntanglePlaquettes kernel.
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-from math import prod, isqrt
+from math import isqrt, prod
+
+from netketx.models import maybe_broadcast
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
-
-
-def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tuple[int, ...]:
-    if x is None:
-        # backward compatibility with using None as sentinel for
-        # broadcast 1
-        x = 1
-    if isinstance(x, int):
-        return (x,) * len(kernel_size)
-    return tuple(x)
 
 
 @jax.jit
@@ -259,6 +251,7 @@ class _EPSMiddleLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
         ndim_kernel = len(kernel_size)
+        kernel_total_size = prod(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides, self.kernel_size)
@@ -274,7 +267,6 @@ class _EPSMiddleLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        kernel_total_size = prod(kernel_size)
         EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(
@@ -375,6 +367,7 @@ class _EPSFinalLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
         ndim_kernel = len(kernel_size)
+        kernel_total_size = prod(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
         strides = maybe_broadcast(self.strides, self.kernel_size)
@@ -390,7 +383,6 @@ class _EPSFinalLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        kernel_total_size = prod(kernel_size)
         EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(

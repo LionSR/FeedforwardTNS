@@ -15,7 +15,7 @@ from math import isqrt
 
 from .mpdo import MPDOOpen, MPDOPeriodic
 
-from .orderings import get_orderings_2d_mixed
+from .utils import get_orderings_2d_mixed
 
 
 class Lifted2DSBDO(nn.Module):

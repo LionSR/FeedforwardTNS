@@ -18,17 +18,18 @@ from .sbdo import DiagSBDO, DiagSBDO_scan, DiagSBDO_einsum
 from .eps import EPS, EPS_shared
 from .epdo import EPDO, EPDO_shared
 
-# from .eps_simple import EPS_1d, EPS_2d
-# from .epdo_simple import EPDO_1d
-
 from .deep_eps import EPSFirstLayer, EPSSharedFirstLayer
 from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
 from .deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
+from .deep_epdo import EPDOFirstLayer, EPDOSharedFirstLayer
+from .deep_sbdo import DiagSBDOLayer, DiagMPDOLayer
+
 from .rbm import RBM, RBMModPhase, RBMSymm
 from .ndm import NDM, NDMSym, NDMComplex
 
-from .orderings import get_orderings_2d_pure, get_orderings_2d_mixed
+from .utils import get_orderings_2d_pure, get_orderings_2d_mixed
+from .utils import maybe_broadcast
 
 from netket.utils import _hide_submodules
 

@@ -1,5 +1,17 @@
+from typing import Union, Optional, Sequence, Tuple
+
 from math import isqrt
 import numpy as np
+
+
+def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tuple[int, ...]:
+    if x is None:
+        # backward compatibility with using None as sentinel for
+        # broadcast 1
+        x = 1
+    if isinstance(x, int):
+        return (x,) * len(kernel_size)
+    return tuple(x)
 
 
 def snake_ordering(a):

@@ -8,7 +8,7 @@ from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
 
-class DiagMPSLayer(nn.Module):
+class DiagMPDOLayer(nn.Module):
     bond_dim: int
     """Bond dimension of the MPS tensors."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -16,6 +16,7 @@ class DiagMPSLayer(nn.Module):
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
     log_mode: bool = False
+    """whether to return the log of the density matrix."""
 
     @nn.compact
     def __call__(self, x):

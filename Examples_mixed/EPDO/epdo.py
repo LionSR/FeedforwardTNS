@@ -18,6 +18,8 @@ from jax.core import ShapedArray
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 
+from netketx.models import maybe_broadcast
+
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
@@ -74,19 +76,10 @@ class _EPDO(nn.Module):
             kernel_size = tuple(self.kernel_size)
         ndim_kernel = len(kernel_size)
 
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
-            if x is None:
-                # backward compatibility with using None as sentinel for
-                # broadcast 1
-                x = 1
-            if isinstance(x, int):
-                return (x,) * len(kernel_size)
-            return tuple(x)
-
         # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         x_shape = x.shape
         if jnp.ndim(x) != 2:

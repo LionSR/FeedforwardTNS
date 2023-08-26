@@ -12,7 +12,7 @@ from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
 from .mps import MPSPeriodic, MPSOpen
-from .orderings import get_orderings_2d_pure
+from .utils import get_orderings_2d_pure
 
 from math import isqrt
 

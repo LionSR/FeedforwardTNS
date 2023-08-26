@@ -1,8 +1,9 @@
 import jax.numpy as jnp
 
 from deep_epdo import EPDOFirstLayer, EPDOSharedFirstLayer
+
 # from deep_epdo_conv import EPDOFirstLayer, EPDOSharedFirstLayer
-from deep_sbdo import DiagMPSLayer, DiagSBDOLayer
+from deep_sbdo import DiagMPDOLayer, DiagSBDOLayer
 
 from typing import Sequence, Tuple, Union
 from jax.nn.initializers import normal
@@ -48,7 +49,7 @@ class deepEPpDiagMPDO(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        ma_final = DiagMPSLayer(
+        ma_final = DiagMPDOLayer(
             bond_dim=self.bond_dim,
             kernel_init=self.kernel_init,
             param_dtype=self.param_dtype,

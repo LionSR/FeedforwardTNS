@@ -9,7 +9,7 @@ from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
 
-from math import prod, isqrt
+from math import isqrt, prod
 
 from jax import eval_shape
 from jax.core import ShapedArray
@@ -18,6 +18,8 @@ from jax.core import ShapedArray
 # create the unshared EntanglePlaquettes.
 
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
+
+from .utils import maybe_broadcast
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
@@ -115,29 +117,17 @@ class _EPSFirstLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
         ndim_kernel = len(kernel_size)
-
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
-            if x is None:
-                # backward compatibility with using None as sentinel for
-                # broadcast 1
-                x = 1
-            if isinstance(x, int):
-                return (x,) * len(kernel_size)
-            return tuple(x)
+        kernel_total_size = prod(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
-
-        kernel_total_size = prod(kernel_size)
-        EPS_dim = d**kernel_total_size
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
-        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
         if ndim_kernel == 1:
             inputs = jnp.expand_dims(qn_x, axis=-1)
@@ -154,6 +144,7 @@ class _EPSFirstLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
+        EPS_dim = d**kernel_total_size
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
@@ -181,18 +172,23 @@ class _EPSFirstLayer(nn.Module):
         iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
         EPS_tensors = self.param("EPS_first", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
-        patches = lax.conv_general_dilated_patches(
-            inputs,
-            kernel_size,
-            strides,
-            padding_lax,
-            input_dilation,
-            kernel_dilation,
-            dimension_numbers,
-        )
+        kernel_shared_shape = kernel_size + (bond_dim_in, 1)
+        d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
+        kernel_shared = d_powered.reshape(kernel_shared_shape)
 
-        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
-        idx_patches = patches.dot(d_powered)
+        idx_patches = lax.conv_general_dilated(
+            lhs=inputs,
+            rhs=kernel_shared,
+            window_strides=strides,
+            padding=padding_lax,
+            lhs_dilation=input_dilation,
+            rhs_dilation=kernel_dilation,
+            dimension_numbers=dimension_numbers,
+            preferred_element_type=jnp.float32,
+            # preferred_element_type=jnp.int32,
+        )
+        idx_patches = jnp.squeeze(idx_patches, axis=-1)
+        idx_patches = idx_patches.astype(jnp.int32)
 
         if ndim_kernel == 1:
             select_all_tensors = select_all_tensors_1d
@@ -262,21 +258,12 @@ class _EPSMiddleLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
         ndim_kernel = len(kernel_size)
+        kernel_total_size = prod(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
-
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
-            if x is None:
-                # backward compatibility with using None as sentinel for
-                # broadcast 1
-                x = 1
-            if isinstance(x, int):
-                return (x,) * len(kernel_size)
-            return tuple(x)
-
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -287,7 +274,6 @@ class _EPSMiddleLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        kernel_total_size = prod(kernel_size)
         EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(
@@ -385,20 +371,12 @@ class _EPSFinalLayer(nn.Module):
         else:
             kernel_size = tuple(self.kernel_size)
         ndim_kernel = len(kernel_size)
-
-        def maybe_broadcast(x: Optional[Union[int, Sequence[int]]]) -> Tuple[int, ...]:
-            if x is None:
-                # backward compatibility with using None as sentinel for
-                # broadcast 1
-                x = 1
-            if isinstance(x, int):
-                return (x,) * len(kernel_size)
-            return tuple(x)
+        kernel_total_size = prod(kernel_size)
 
         # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides)
-        input_dilation = maybe_broadcast(self.input_dilation)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation)
+        strides = maybe_broadcast(self.strides, self.kernel_size)
+        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
+        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
 
         padding_lax = canonicalize_padding(self.padding, len(kernel_size))
         if padding_lax == "CIRCULAR":
@@ -409,7 +387,6 @@ class _EPSFinalLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        kernel_total_size = prod(kernel_size)
         EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(
