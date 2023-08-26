@@ -1,10 +1,10 @@
-from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
-from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
-from netketx.models import EPSFinalLayer, EPSSharedFinalLayer
+# from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
+# from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
+# from netketx.models import EPSFinalLayer, EPSSharedFinalLayer
 
-# from deep_eps import EPSFirstLayer, EPSSharedFirstLayer
-# from deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
-# from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
+from deep_eps import EPSFirstLayer, EPSSharedFirstLayer
+from deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
+from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
 from deep_sbs import DiagSBSLayer
 

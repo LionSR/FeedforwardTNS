@@ -146,7 +146,7 @@ class _EPDOFirstLayer(nn.Module):
         )
 
         # faster when running on cpu
-        # idx_patches = idx_patches.astype(jnp.int32)
+        idx_patches = idx_patches.astype(jnp.int32)
 
         idx_patches_r = idx_patches[..., 0]
         idx_patches_c = idx_patches[..., 1]

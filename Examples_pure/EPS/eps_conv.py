@@ -121,6 +121,7 @@ class _EPS(nn.Module):
                     lhs_dilation=input_dilation,
                     rhs_dilation=kernel_dilation,
                     dimension_numbers=dimension_numbers,
+                    # preferred_element_type=jnp.int32,
                     preferred_element_type=jnp.float32,
                 ),
                 inputs,
@@ -149,6 +150,7 @@ class _EPS(nn.Module):
             lhs_dilation=input_dilation,
             rhs_dilation=kernel_dilation,
             dimension_numbers=dimension_numbers,
+            # preferred_element_type=jnp.int32,
             preferred_element_type=jnp.float32,
         )
         idx_patches = jnp.squeeze(idx_patches, axis=-1)

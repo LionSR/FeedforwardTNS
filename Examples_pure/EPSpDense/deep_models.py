@@ -3,6 +3,10 @@ import jax.numpy as jnp
 from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
 from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
 
+# from deep_eps import EPSFirstLayer, EPSSharedFirstLayer
+# from deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
+# from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
+
 from typing import Any, Sequence, Tuple, Union
 from jax.nn.initializers import normal
 from flax import linen as nn
@@ -18,7 +22,7 @@ class EPSpDense_example1d(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
-    kernel_size: Sequence[int]
+    kernel_size: Sequence[int] = 1
     strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
     input_dilation: Union[None, int, Sequence[int]] = 1
