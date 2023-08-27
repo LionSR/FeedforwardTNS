@@ -9,8 +9,6 @@ from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
-# from nested_checkpoint_scan import nested_checkpoint_scan
-
 
 class MPDOOpen(nn.Module):
     # class MPDOOpen(eqx.Module):
@@ -123,8 +121,6 @@ class MPDOOpen(nn.Module):
         )
 
         # edge, _ = jax.lax.scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), unroll=self.unroll)
-
-        # edge, _ = nested_checkpoint_scan(scan_func, left_edge, (self.middle_tensors, qn_r[1:-1], qn_c[1:-1]), nested_lengths=[2, 2, 2, 2, 2, 2, 2])
 
         ρ = jnp.einsum("ij,ij->", edge, right_edge)
         return ρ

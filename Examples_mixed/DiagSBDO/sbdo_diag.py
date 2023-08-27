@@ -59,7 +59,6 @@ class DiagSBDO_einsum(nn.Module):
         def select_tensor(tensor, index):
             return tensor[index, :]
 
-        @jax.checkpoint
         def select_all_tensors(all_tensors, indices):
             return vmap(select_tensor)(all_tensors, indices)
 
