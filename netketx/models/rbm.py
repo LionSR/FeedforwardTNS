@@ -33,7 +33,7 @@ class RBM(nn.Module):
     nonlinear activation function in between.
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
@@ -110,7 +110,7 @@ class RBMModPhase(nn.Module):
     for arbitrary local quantum numbers :math:`s_i`.
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
@@ -171,7 +171,7 @@ class RBMSymm(nn.Module):
     """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant.
     Numpy/Jax arrays must be wrapped into an :class:`netket.utils.HashableArray`.
     """
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """The dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""

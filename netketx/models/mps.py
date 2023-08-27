@@ -39,7 +39,7 @@ class MPSPeriodic(nn.Module):
     """the number of scan iterations to unroll within a single iteration of a loop."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPS are real or complex."""
     log_mode: bool = False
     """Whether to compute the log of the wavefunction."""

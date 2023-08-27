@@ -20,7 +20,7 @@ class PureRBM(nn.Module):
     indices with the same RBM.
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
@@ -75,7 +75,7 @@ class MixedRBM(nn.Module):
     indices with the same RBM.
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
@@ -126,7 +126,7 @@ class complexNDM(nn.Module):
     given in Vicentini et Al, PRL 122, 250503 (2019).
     """
 
-    param_dtype: Any = np.float64
+    param_dtype: Any = jnp.float64
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""

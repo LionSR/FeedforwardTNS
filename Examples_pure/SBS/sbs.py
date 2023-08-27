@@ -147,6 +147,8 @@ class SnakeSBS_vmap(nn.Module):
     def __call__(self, x):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         orderings = get_orderings_2d_pure(N)
+        # print(f"orderings.shape = {orderings.shape}")
+        # print(f"orderings_selected.shape = {orderings[:self.num_strings, :].shape}")
 
         ma_class = partial(
             MPSPeriodic if self.pbc else MPSOpen,
@@ -160,13 +162,18 @@ class SnakeSBS_vmap(nn.Module):
 
         x = jnp.atleast_2d(x)
         # print(f"x.shape = {x.shape}")
+
         xs = jnp.array([x[:, orderings[idx]] for idx in range(self.num_strings)])
         # print(f"xs.shape = {xs.shape}")
         xs = xs.transpose(1, 0, 2)
         # print(f"xs.shape = {xs.shape}")
 
+        # xs = jnp.take(x, orderings[:self.num_strings], axis=1)
+        # print(f"xs.shape = {xs.shape}")
+        # xs = xs.transpose(1, 0, 2)
+        # print(f"xs.shape = {xs.shape}")
+
         VmapSnakeSBS = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
-        # ψs = VmapSnakeSBS(name="sbs_snake")(xs)
         ψs = VmapSnakeSBS(name="sbs_snake")(xs)
 
         if self.log_mode:

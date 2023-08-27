@@ -6,6 +6,11 @@ import numpy as np
 import jax.numpy as jnp
 
 
+def generate_powers_of_2(N):
+    powers_list = [2**i for i in range(2, int(N.bit_length()))]
+    return powers_list if powers_list[-1] == N else powers_list + [N]
+
+
 def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True, dtype=jnp.float64):
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=totsz)
     L = isqrt(N) if "2D" in problem else N
