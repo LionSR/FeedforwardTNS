@@ -37,7 +37,7 @@ class DiagSBDO(nn.Module):
 
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self.num_strings, self._L, self._d, self._D, self._Χ)
-        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype) / (self._D**2)
+        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
         self.all_tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
         # encountered numerical instability with the following initialization
@@ -118,8 +118,8 @@ class DiagSBDO_take(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # define diagonal tensors with correct unit cell shape
-        unit_cell_shape = (self.num_strings, self._L, self._d, self._D, self._Χ)
-        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype) / (self._D**2)
+        unit_cell_shape = (self._L, self._d, self.num_strings, self._D, self._Χ)
+        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
         self.all_tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
         # encountered numerical instability with the following initialization
@@ -138,25 +138,38 @@ class DiagSBDO_take(nn.Module):
         # print(f"qn_r.shape = {qn_r.shape}")
         # print(f"qn_c.shape = {qn_c.shape}")
 
-        def select_tensor(tensor, indices):
-            return jnp.take(tensor, indices, axis=1)
+        qn_r = qn_r.swapaxes(0, 1)
+        qn_c = qn_c.swapaxes(0, 1)
 
-        selected_tensors_r = jax.vmap(select_tensor, (1, 1), 2)(self.all_tensors, qn_r)
-        selected_tensors_c = jax.vmap(select_tensor, (1, 1), 2)(self.all_tensors, qn_c)
+        # def select_tensor(tensor, indices):
+        #     return jnp.take(tensor, indices, axis=0)
+
+        def select_tensor(tensor, index):
+            # print(f"tensor.shape = {tensor.shape}")
+            # print(f"index.shape = {index.shape}")
+            # print(f"tensor[index, :].shape = {tensor[index, :].shape}")
+            return tensor[index, :]
+
+        # selected_tensors_r = jax.vmap(select_tensor, (0, 1), 1)(self.all_tensors, qn_r)
+        # selected_tensors_c = jax.vmap(select_tensor, (0, 1), 1)(self.all_tensors, qn_c)
+        
+        selected_tensors_r = jax.vmap(select_tensor, (0, 0), 1)(self.all_tensors, qn_r)
+        selected_tensors_c = jax.vmap(select_tensor, (0, 0), 1)(self.all_tensors, qn_c)
 
         # print(f"selected_tensors_r.shape = {selected_tensors_r.shape}")
         # print(f"selected_tensors_c.shape = {selected_tensors_c.shape}")
 
         # einsum_patten = "sbnik,sbnlk->sbnil"
         # einsum_patten = "bsnik,bsnlk->bsnil"
-        contracted_tensors = jnp.einsum("sbnik,sbnlk->sbnil", selected_tensors_r, jnp.conj(selected_tensors_c))
+        contracted_tensors = jnp.einsum("bnsik,bnslk->bnsil", selected_tensors_r, jnp.conj(selected_tensors_c))
         # print(f"contracted_tensors.shape = {contracted_tensors.shape}")
 
-        ρs = jnp.sum(jnp.prod(contracted_tensors, axis=-3), axis=(-2, -1))
+        ρs = jnp.sum(jnp.prod(contracted_tensors, axis=1), axis=(-2, -1))
+        # ρs = jnp.sum(jnp.prod(contracted_tensors, axis=2), axis=(-2, -1))
         # print(f"ρs.shape = {ρs.shape}")
 
-        axis = 0
-        # axis = -1
+        # axis = 0
+        axis = -1
         if self.log_mode:
             ρs = ρs.astype(self.param_dtype_cplx)
             log_ρ = jnp.sum(jnp.log(ρs), axis=axis)
@@ -215,8 +228,8 @@ class DiagSBDO_take2(nn.Module):
         def select_tensor(tensor, indices):
             return jnp.take(tensor, indices, axis=0)
 
-        selected_tensors_r = jax.vmap(select_tensor, (0, 1), 2)(self.all_tensors, qn_r)
-        selected_tensors_c = jax.vmap(select_tensor, (0, 1), 2)(self.all_tensors, qn_c)
+        selected_tensors_r = jax.vmap(select_tensor, (0, 1), 1)(self.all_tensors, qn_r)
+        selected_tensors_c = jax.vmap(select_tensor, (0, 1), 1)(self.all_tensors, qn_c)
 
         # print(f"selected_tensors_r.shape = {selected_tensors_r.shape}")
         # print(f"selected_tensors_c.shape = {selected_tensors_c.shape}")
@@ -224,8 +237,8 @@ class DiagSBDO_take2(nn.Module):
         contracted_tensors = jnp.einsum("bsnik,bsnlk->bsnil", selected_tensors_r, jnp.conj(selected_tensors_c))
         # print(f"contracted_tensors.shape = {contracted_tensors.shape}")
 
-        ρs = jnp.sum(jnp.prod(contracted_tensors, axis=2), axis=(2, 3))
-        # ρs = jnp.sum(jnp.prod(contracted_tensors, axis=-3), axis=(-2, -1))
+        # ρs = jnp.sum(jnp.prod(contracted_tensors, axis=1), axis=(2, 3))
+        ρs = jnp.sum(jnp.prod(contracted_tensors, axis=1), axis=(-2, -1))
         # print(f"ρs.shape = {ρs.shape}")
 
         # axis = 0
