@@ -156,10 +156,7 @@ class MPSOpen(nn.Module):
     """whether to return the log of the wavefunction."""
 
     def setup(self):
-        L = self.hilbert.size
-        d = self.hilbert.local_size
-        D = self.bond_dim
-
+        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self._L, self._d, self._D = L, d, D
 
         # self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype)

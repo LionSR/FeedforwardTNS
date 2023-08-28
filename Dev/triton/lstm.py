@@ -24,7 +24,6 @@ from jax import random
 import jax
 from jax import lax
 from jax._src.lax.control_flow import for_loop
-import jax.numpy as jnp
 import numpy as np
 
 import jax_triton as jt

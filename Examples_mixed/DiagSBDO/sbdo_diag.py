@@ -152,7 +152,7 @@ class DiagSBDO_take(nn.Module):
 
         # selected_tensors_r = jax.vmap(select_tensor, (0, 1), 1)(self.all_tensors, qn_r)
         # selected_tensors_c = jax.vmap(select_tensor, (0, 1), 1)(self.all_tensors, qn_c)
-        
+
         selected_tensors_r = jax.vmap(select_tensor, (0, 0), 1)(self.all_tensors, qn_r)
         selected_tensors_c = jax.vmap(select_tensor, (0, 0), 1)(self.all_tensors, qn_c)
 
@@ -251,6 +251,3 @@ class DiagSBDO_take2(nn.Module):
             ρ = jnp.prod(ρs, axis=axis)
             # print(f"ρ.shape = {ρ.shape}")
             return ρ
-
-
-

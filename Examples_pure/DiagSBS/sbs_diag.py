@@ -36,7 +36,7 @@ class DiagSBS_onehot(nn.Module):
 
         iden_tensors = jnp.ones((self._N, self._d, self.num_strings, self._D), dtype=self.param_dtype)
         self.all_tensors = self.param("tensors", self.kernel_init, (self._N, self._d, self.num_strings, self._D), self.param_dtype) + iden_tensors
-        
+
         # self.all_tensors = self.param("tensors", self.kernel_init, (self._N, self._d, self.num_strings, self._D), self.param_dtype)
 
     def __call__(self, x: Array):
@@ -83,7 +83,7 @@ class DiagSBS_take2(nn.Module):
 
         iden_tensors = jnp.ones((self._N, self._d, self.num_strings, self._D), dtype=self.param_dtype)
         self.all_tensors = self.param("tensors", self.kernel_init, (self._N, self._d, self.num_strings, self._D), self.param_dtype) + iden_tensors
-        
+
         # self.all_tensors = self.param("tensors", self.kernel_init, (self._N, self._d, self.num_strings, self._D), self.param_dtype)
 
     def __call__(self, x: Array):
@@ -104,7 +104,6 @@ class DiagSBS_take2(nn.Module):
         else:
             ψ = jnp.prod(ψs, axis=axis)
             return ψ
-
 
 
 class DiagSBS_take(nn.Module):
@@ -132,7 +131,7 @@ class DiagSBS_take(nn.Module):
 
         iden_tensors = jnp.ones((self.num_strings, self._N, self._d, self._D), dtype=self.param_dtype)
         self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype) + iden_tensors
-        
+
         # self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype)
 
     def __call__(self, x: Array):
@@ -245,7 +244,7 @@ class DiagSBS_vmap2(nn.Module):
 
         out = select_and_reduce(self.all_tensors, qn_x)
         ψs = jnp.sum(out, axis=-1)
-            
+
         # selected_tensors = vmap(select_tensor, (0, 1), 2)(self.all_tensors, qn_x)
         # ψs = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
 
