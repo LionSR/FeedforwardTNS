@@ -279,7 +279,7 @@ class DiagSBDO_scan(nn.Module):
 
         # define diagonal tensors with correct unit cell shape
         unit_cell_shape = (self._L, self._d, self.num_strings, self._D, self._Χ)
-        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype) / (self._D**2)
+        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype) / (self._D)
         self.all_tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
 
         # encountered numerical instability with the following initialization
@@ -307,11 +307,10 @@ class DiagSBDO_scan(nn.Module):
             return log_ρ
         else:
             ρ = jnp.prod(ρs, axis=axis)
-            # print(f"ρ.shape = {ρ.shape}")
             return ρ
 
     def trace_diag_sbdo(self, qn_r, qn_c):
-        edge = jnp.ones((self.num_strings, self._D, self._D), dtype=jnp.float64)
+        edge = jnp.ones((self.num_strings, self._D, self._D), dtype=self.param_dtype)
 
         @jax.checkpoint
         def scan_func(edge, pair):
