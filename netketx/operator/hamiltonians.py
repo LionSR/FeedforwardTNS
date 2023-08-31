@@ -109,7 +109,7 @@ class XY(GraphOperator):
                 [0, 2, 0, 0],
                 [0, 0, 0, 0],
             ],
-            dtype=self.dtype
+            dtype=self.dtype,
         )
 
         if isinstance(J, Sequence):
