@@ -52,7 +52,7 @@ n_discard_per_chain_diag = None if cpu else 0
 n_chains = 16 if cpu else n_samples
 n_chains_diag = 16 if cpu else n_samples_diag
 
-sa, sa_diag, MCMixedState = nkx.utils.get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, log_mode)
+sa, sa_diag, MCMixedState, optimizer = nkx.utils.get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, log_mode)
 
 
 niters = 100

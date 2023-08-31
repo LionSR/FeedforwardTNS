@@ -20,7 +20,7 @@ def compute_clusters(graph, d_max):
     distances = np.asarray(graph.distances())
     size = distances.shape[0]
     clusters = [(i, j) for i in range(size) for j in range(i + 1, size) if distances[i, j] <= d_max]
-    res_clusters = np.empty((len(clusters), 2), dtype=np.int64)
+    res_clusters = np.empty((len(clusters), 2), dtype=np.int32)
 
     for i, cluster in enumerate(clusters):
         res_clusters[i] = np.asarray(cluster)

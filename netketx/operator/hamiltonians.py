@@ -4,6 +4,7 @@ import numpy as np
 
 # XY model
 from typing import List, Sequence, Union
+from netket.utils.types import DType
 
 from netket.graph import AbstractGraph
 from netket.operator._graph_operator import GraphOperator
@@ -64,6 +65,7 @@ class XY(GraphOperator):
         hilbert: DiscreteHilbert,
         graph: AbstractGraph,
         J: Union[float, Sequence[float]] = -1.0,
+        dtype: DType = None,
         *,
         acting_on_subspace: Union[List[int], int] = None,
     ):
@@ -77,6 +79,7 @@ class XY(GraphOperator):
             J: The strength of the coupling. Default is 1.
                Can pass a sequence of coupling strengths with coloured graphs:
                edges of colour n will have coupling strength J[n]
+            dtype: Data type of the matrix elements.
             acting_on_subspace: Specifies the mapping between nodes of the graph and
                 Hilbert space sites, so that graph node :code:`i ∈ [0, ..., graph.n_nodes - 1]`,
                 corresponds to :code:`acting_on_subspace[i] ∈ [0, ..., hilbert.n_sites]`.
@@ -105,7 +108,8 @@ class XY(GraphOperator):
                 [0, 0, 2, 0],
                 [0, 2, 0, 0],
                 [0, 0, 0, 0],
-            ]
+            ],
+            dtype=self.dtype
         )
 
         if isinstance(J, Sequence):
@@ -120,6 +124,7 @@ class XY(GraphOperator):
             graph,
             bond_ops=bond_ops,
             bond_ops_colors=bond_ops_colors,
+            dtype=dtype,
             acting_on_subspace=acting_on_subspace,
         )
 

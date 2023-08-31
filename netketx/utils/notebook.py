@@ -51,23 +51,23 @@ def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, l
     if log_mode:
         from netket.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netketx.vqs import MCMixedState
-        from netket.optimizer import SR
+        from netket import optimizer
     else:
         from netketx.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netketx.vqs import MCMixedStateRho as MCMixedState
-        from netketx.optimizer import SR
+        from netketx import optimizer
 
     if "Ising" in problem:
         sa = MetropolisSampler(hi_hi, CustomLocalRule(), n_chains=n_chains, dtype=np.int8)
         sa_diag = MetropolisLocal(hi, n_chains=n_chains_diag, dtype=np.int8)
-    elif "Heis" in problem:
+    elif any(x in problem for x in ["Heis", "XY", "J1J2", "CSL2D"]):
         sa_graph = nkx.sampler.rules.DoubledGraphSym(g)
         sa = MetropolisSampler(hi_hi, CustomLocalExchangeRule(graph=sa_graph, d_max=2), n_chains=n_chains, dtype=np.int8)
         sa_diag = MetropolisSampler(hi, LocalExchangeRule(graph=g, d_max=2), n_chains=n_chains_diag, dtype=np.int8)
     else:
         raise ValueError(f"Unknown problem type: {problem}")
 
-    return sa, sa_diag, MCMixedState
+    return sa, sa_diag, MCMixedState, optimizer
 
 
 def get_sampler_pure_notebook(problem, hi, g, n_chains, log_mode=False, total_sz=None):
@@ -76,19 +76,19 @@ def get_sampler_pure_notebook(problem, hi, g, n_chains, log_mode=False, total_sz
     if log_mode:
         from netket.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netket.vqs import MCState
-        from netket.optimizer import SR
+        from netket import optimizer
 
         # from netket.optimizer.qgt import QGTJacobianPyTree, QGTJacobianDense
     else:
         from netketx.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netketx.vqs import MCStatePsi as MCState
-        from netketx.optimizer import SR
+        from netketx import optimizer
 
         # from netketx.optimizer.qgt import QGTJacobianPyTree, QGTJacobianDense
 
     if "Ising" in problem:
         sa = MetropolisLocal(hi, n_chains=n_chains, dtype=np.int8)
-    elif "heis" or "XY" in problem:
+    elif any(x in problem for x in ["Heis", "XY", "J1J2", "CSL2D"]):
         if total_sz is None:
             sa = MetropolisSampler(hi, LocalExchangeRule(graph=g, d_max=2), n_chains=n_chains, dtype=np.int8)
         elif total_sz == 0:
@@ -98,4 +98,4 @@ def get_sampler_pure_notebook(problem, hi, g, n_chains, log_mode=False, total_sz
     else:
         raise ValueError(f"Unknown problem type: {problem}")
 
-    return sa, MCState
+    return sa, MCState, optimizer
