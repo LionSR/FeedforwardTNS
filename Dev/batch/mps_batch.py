@@ -74,13 +74,13 @@ class MPSPeriodic(nn.Module):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
 
-        ψ = self.trace_mps(qn_x, all_tensors)
+        ψ = self.contract_mps(qn_x, all_tensors)
         if self.log_mode:
             return jnp.log(ψ.astype(self.param_dtype_cplx))
         else:
             return ψ
 
-    def trace_mps(self, qn, all_tensors):
+    def contract_mps(self, qn, all_tensors):
         edge = jnp.repeat(jnp.eye(self._D)[jnp.newaxis, :, :], (qn.shape[0]), axis=0)
         qn = qn.swapaxes(0, 1)
 
@@ -140,13 +140,13 @@ class MPSOpen(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ψ = self.trace_mps(qn_x)
+        ψ = self.contract_mps(qn_x)
         if self.log_mode:
             return jnp.log(ψ.astype(self.param_dtype_cplx))
         else:
             return ψ
 
-    def trace_mps(self, qn):
+    def contract_mps(self, qn):
         left_edge = jnp.take(self.left_tensors, qn[:, 0], axis=0)
         right_edge = jnp.take(self.right_tensors, qn[:, -1], axis=0)
 

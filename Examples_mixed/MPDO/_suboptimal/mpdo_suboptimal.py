@@ -88,7 +88,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        def trace_mpdo(qn):
+        def contract_mpdo(qn):
             edge = jnp.eye(self._D**2, dtype=self.param_dtype)
             edge = edge.reshape([self._D**2, self._D, self._D])
 
@@ -107,8 +107,8 @@ class MPDOPeriodic_suboptimal(nn.Module):
             edge = edge.reshape([self._D**2, self._D**2])
             return jnp.trace(edge)
 
-        # ρ = jax.vmap(trace_mpdo, (None, 0))(all_tensors, qn)
-        ρ = jax.vmap(trace_mpdo)(qn_x)
+        # ρ = jax.vmap(contract_mpdo, (None, 0))(all_tensors, qn)
+        ρ = jax.vmap(contract_mpdo)(qn_x)
 
         return jnp.log(ρ)
 
@@ -188,8 +188,8 @@ class MPDOOpen_suboptimal(nn.Module):
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        # def trace_mpdo(tensors, qn):
-        def trace_mpdo(qn):
+        # def contract_mpdo(tensors, qn):
+        def contract_mpdo(qn):
             # left_tensors, middle_tensors, right_tensors = tensors
             qn_r, qn_c = jax.numpy.split(qn, 2, axis=-1)
 
@@ -216,7 +216,7 @@ class MPDOOpen_suboptimal(nn.Module):
             edge = jnp.dot(edge, right_edge)
             return edge
 
-        # ρ = jax.vmap(trace_mpdo, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
-        ρ = jax.vmap(trace_mpdo)(qn_x)
+        # ρ = jax.vmap(contract_mpdo, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
+        ρ = jax.vmap(contract_mpdo)(qn_x)
 
         return jnp.log(ρ)

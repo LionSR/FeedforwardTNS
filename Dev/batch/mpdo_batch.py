@@ -62,7 +62,7 @@ class MPDOOpen(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
-        ρ = self.trace_mpdo(qn_x)
+        ρ = self.contract_mpdo(qn_x)
 
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
@@ -71,7 +71,7 @@ class MPDOOpen(nn.Module):
 
         return ρ
 
-    def trace_mpdo(self, qn):
+    def contract_mpdo(self, qn):
         qn = qn.swapaxes(0, 1)
         qn_r, qn_c = jnp.split(qn, 2, axis=0)
 
@@ -181,13 +181,13 @@ class MPDOPeriodic(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ρ = self.trace_mpdo(qn_x)
+        ρ = self.contract_mpdo(qn_x)
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:
             return ρ
 
-    def trace_mpdo(self, qn):
+    def contract_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
 
         edge = jnp.repeat(jnp.eye(self._D**2)[jnp.newaxis, :, :], (qn.shape[0]), axis=0)

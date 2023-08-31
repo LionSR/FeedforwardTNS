@@ -191,7 +191,7 @@ class DiagMPDO_select_scan(nn.Module):
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ρ = vmap(self.trace_mpdo)(qn_x)
+        ρ = vmap(self.contract_mpdo)(qn_x)
 
         if self.log_mode:
             log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))
@@ -199,7 +199,7 @@ class DiagMPDO_select_scan(nn.Module):
         else:
             return ρ
 
-    def trace_mpdo(self, qn):
+    def contract_mpdo(self, qn):
         edge = jnp.ones((self._D, self._D), dtype=self.param_dtype)
 
         def scan_func(edge, pair):
@@ -277,14 +277,14 @@ class DiagMPDO_select_scan2(nn.Module):
             axis=0,
         )
 
-        def trace_mpdo(tensors, edge):
+        def contract_mpdo(tensors, edge):
             def multiply_tensors(left_tensor, right_tensor):
                 return jnp.multiply(left_tensor, right_tensor), None
 
             edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
             return jnp.sum(edge)
 
-        ρ = vmap(trace_mpdo)(contracted_tensors, edges)
+        ρ = vmap(contract_mpdo)(contracted_tensors, edges)
 
         if self.log_mode:
             log_ρ = jnp.log(ρ.astype(self.param_dtype_cplx))

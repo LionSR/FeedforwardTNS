@@ -147,7 +147,7 @@ class MPSPeriodicNK(nn.Module):
             axis=0,
         )
 
-        def trace_mps(tensors, edge):
+        def contract_mps(tensors, edge):
             def multiply_tensors(left_tensor, right_tensor):
                 return jnp.einsum("ij,jk->ik", left_tensor, right_tensor), None
 
@@ -156,6 +156,6 @@ class MPSPeriodicNK(nn.Module):
             return jnp.trace(edge)
 
         # trace the matrix multiplication
-        ψ = jax.vmap(trace_mps)(selected_tensors, edges)
+        ψ = jax.vmap(contract_mps)(selected_tensors, edges)
         ψ = ψ.astype(dtype_complex(self.param_dtype))
         return jnp.log(ψ)

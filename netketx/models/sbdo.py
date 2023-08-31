@@ -348,14 +348,14 @@ class DiagSBDO_scan(nn.Module):
             axis=0,
         )
 
-        def trace_diagonal_mpdo(tensors, edge):
+        def contract_diagonal_mpdo(tensors, edge):
             def multiply_tensors(left_tensor, right_tensor):
                 return jnp.multiply(left_tensor, right_tensor), None
 
             edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
             return jnp.sum(edge)
 
-        ρs = vmap(vmap(trace_diagonal_mpdo), (0, None))(contracted_tensors, edges)
+        ρs = vmap(vmap(contract_diagonal_mpdo), (0, None))(contracted_tensors, edges)
         if self.log_mode:
             log_ρ = jnp.sum(jnp.log(ρs.astype(self.param_dtype_cplx)), axis=0)
             return log_ρ

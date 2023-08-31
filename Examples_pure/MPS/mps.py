@@ -98,7 +98,7 @@ class MPSPeriodic(nn.Module):
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        #         def trace_mps(tensors, qn):
+        #         def contract_mps(tensors, qn):
         #             edge = jnp.eye(self._D, dtype=tensors.dtype)
         #             def scan_func(edge, pair):
         #                 tensor, qn = pair
@@ -109,9 +109,9 @@ class MPSPeriodic(nn.Module):
 
         #             return jnp.trace(edge)
 
-        #         ψ = jax.vmap(trace_mps, (None, 0))(all_tensors, qn_x)
+        #         ψ = jax.vmap(contract_mps, (None, 0))(all_tensors, qn_x)
 
-        def trace_mps(qn):
+        def contract_mps(qn):
             edge = jnp.eye(self._D, dtype=self.param_dtype)
 
             def scan_func(edge, pair):
@@ -123,7 +123,7 @@ class MPSPeriodic(nn.Module):
 
             return jnp.trace(edge)
 
-        ψ = jax.vmap(trace_mps)(qn_x)
+        ψ = jax.vmap(contract_mps)(qn_x)
 
         if self.log_mode:
             ψ = ψ.astype(self.param_dtype_cplx)
@@ -209,7 +209,7 @@ class MPSOpen(nn.Module):
 
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        #         def trace_mps(tensors, qn):
+        #         def contract_mps(tensors, qn):
         #             left_tensors, middle_tensors, right_tensors = tensors
         #             edge = left_tensors[qn[1], :]
         #             def scan_func(edge, pair):
@@ -221,9 +221,9 @@ class MPSOpen(nn.Module):
         #             edge = right_tensors[qn[-1], :] @ edge
         #             return edge
 
-        #         ψ = jax.vmap(trace_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
+        #         ψ = jax.vmap(contract_mps, (None, 0))((left_tensors, middle_tensors, right_tensors), qn_x)
 
-        def trace_mps(qn):
+        def contract_mps(qn):
             edge = left_tensors[qn[1], :]
 
             def scan_func(edge, pair):
@@ -237,7 +237,7 @@ class MPSOpen(nn.Module):
             # edge = edge @ right_tensors[qn[-1], :]
             return psi
 
-        ψ = jax.vmap(trace_mps)(qn_x)
+        ψ = jax.vmap(contract_mps)(qn_x)
 
         if self.log_mode:
             return jnp.log(ψ.astype(self.param_dtype_cplx))

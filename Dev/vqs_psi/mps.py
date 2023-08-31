@@ -61,10 +61,10 @@ class MPSOpen(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ψ = jax.vmap(self.trace_mps)(qn_x)
+        ψ = jax.vmap(self.contract_mps)(qn_x)
         return ψ
 
-    def trace_mps(self, qn):
+    def contract_mps(self, qn):
         edge = self.left_tensors[qn[0], :]
 
         @jax.checkpoint
@@ -145,12 +145,12 @@ class MPSPeriodic(nn.Module):
         # create all tensors in mps from unit cell
         all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
 
-        ψ = jax.vmap(self.trace_mps, in_axes=(0, None))(qn_x, all_tensors)
+        ψ = jax.vmap(self.contract_mps, in_axes=(0, None))(qn_x, all_tensors)
         return jnp.log(ψ.astype(self.param_dtype_cplx))
         # ψ = ψ.astype(dtype_complex(self.param_dtype))
         # return jnp.log(ψ)
 
-    def trace_mps(self, qn, all_tensors):
+    def contract_mps(self, qn, all_tensors):
         edge = jnp.eye(self._D, dtype=self.param_dtype)
 
         @jax.checkpoint

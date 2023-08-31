@@ -82,11 +82,11 @@ class MPDOPeriodic(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x, all_tensors)
+        ρ = jax.vmap(self.contract_mpdo, in_axes=(0, None))(qn_x, all_tensors)
         return ρ
 
     # @jax.checkpoint
-    def trace_mpdo(self, qn, all_tensors):
+    def contract_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
 
         def scan_func(edge, pair):
@@ -158,13 +158,13 @@ class MPDOOpen(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
-        ρ = jax.vmap(trace_mpdo, in_axes=(0, None, None, None))(qn_x, self.left_tensors, self.right_tensors, self.middle_tensors)
+        ρ = jax.vmap(contract_mpdo, in_axes=(0, None, None, None))(qn_x, self.left_tensors, self.right_tensors, self.middle_tensors)
         return ρ
 
 
 # @partial(jax.checkpoint, policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable)
 @partial(jax.checkpoint, policy=jax.checkpoint_policies.nothing_saveable)
-def trace_mpdo(qn, left_tensors, right_tensors, middle_tensors):
+def contract_mpdo(qn, left_tensors, right_tensors, middle_tensors):
     qn_r, qn_c = jnp.split(qn, 2, axis=-1)
     left_edge = left_tensors[qn_r[0], :] @ jnp.conj(left_tensors[qn_c[0], :]).T
     right_edge = right_tensors[qn_r[-1], :] @ jnp.conj(right_tensors[qn_c[-1], :]).T
@@ -237,13 +237,13 @@ class MPDOOpen_loop(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
-        ρ = jax.vmap(self.trace_mpdo)(qn_x)
+        ρ = jax.vmap(self.contract_mpdo)(qn_x)
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:
             return ρ
 
-    def trace_mpdo(self, qn):
+    def contract_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T

@@ -90,13 +90,13 @@ class MPDOPeriodic(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ρ = jax.vmap(self.trace_mpdo, in_axes=(0, None))(qn_x, all_tensors)
+        ρ = jax.vmap(self.contract_mpdo, in_axes=(0, None))(qn_x, all_tensors)
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:
             return ρ
 
-    def trace_mpdo(self, qn, all_tensors):
+    def contract_mpdo(self, qn, all_tensors):
         edge = jnp.eye(self._D**2, dtype=self.param_dtype)
 
         def scan_func(edge, pair):
@@ -176,14 +176,14 @@ class MPDOOpen(nn.Module):
         # print(f"mpdo x.shape = {x.shape}")
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ρ = jax.vmap(self.trace_mpdo)(qn_x)
+        ρ = jax.vmap(self.contract_mpdo)(qn_x)
 
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:
             return ρ
 
-    def trace_mpdo(self, qn):
+    def contract_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T
         right_edge = self.right_tensors[qn_r[-1], :] @ jnp.conj(self.right_tensors[qn_c[-1], :]).T
@@ -300,13 +300,13 @@ class DiagMPDO_scan(nn.Module):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
 
-        ρ = jax.vmap(self.trace_mpdo)(qn_x)
+        ρ = jax.vmap(self.contract_mpdo)(qn_x)
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:
             return ρ
 
-    def trace_mpdo(self, qn):
+    def contract_mpdo(self, qn):
         edge = jnp.ones((self._D, self._D), dtype=self.param_dtype)
 
         def scan_func(edge, pair):

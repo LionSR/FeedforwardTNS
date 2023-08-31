@@ -115,7 +115,7 @@ class MPDOPeriodic(nn.Module):
             axis=0,
         )
 
-        def trace_mpdo(tensors, edge):
+        def contract_mpdo(tensors, edge):
             def multiply_tensors(left_tensor, right_tensor):
                 return jnp.einsum("ij,jk->ik", left_tensor, right_tensor), None
 
@@ -123,5 +123,5 @@ class MPDOPeriodic(nn.Module):
 
             return jnp.trace(edge)
 
-        ρ = jax.vmap(trace_mpdo)(contracted_tensors, edges)
+        ρ = jax.vmap(contract_mpdo)(contracted_tensors, edges)
         return jnp.log(ρ)

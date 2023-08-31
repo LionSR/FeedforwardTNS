@@ -56,10 +56,10 @@ class MPDOOpen(nn.Module):
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         qn_x = self.hilbert.states_to_local_indices(x)
-        ρ = jax.vmap(self.trace_mpdo)(qn_x)
+        ρ = jax.vmap(self.contract_mpdo)(qn_x)
         return ρ
 
-    def trace_mpdo(self, qn):
+    def contract_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
 
         left_edge = self.left_tensors[qn_r[0], :] @ jnp.conj(self.left_tensors[qn_c[0], :]).T

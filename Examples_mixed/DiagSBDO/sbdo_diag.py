@@ -298,7 +298,7 @@ class DiagSBDO_scan(nn.Module):
         # print(f"qn_r.shape = {qn_r.shape}")
         # print(f"qn_c.shape = {qn_c.shape}")
 
-        ρs = jax.vmap(self.trace_diag_sbdo)(qn_r, qn_c)
+        ρs = jax.vmap(self.contract_diag_sbdo)(qn_r, qn_c)
 
         axis = -1
         if self.log_mode:
@@ -309,7 +309,7 @@ class DiagSBDO_scan(nn.Module):
             ρ = jnp.prod(ρs, axis=axis)
             return ρ
 
-    def trace_diag_sbdo(self, qn_r, qn_c):
+    def contract_diag_sbdo(self, qn_r, qn_c):
         edge = jnp.ones((self.num_strings, self._D, self._D), dtype=self.param_dtype)
 
         @jax.checkpoint
