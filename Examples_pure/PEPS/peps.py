@@ -78,6 +78,9 @@ class PEPSOpen(nn.Module):
         else:
             return ψ
 
+    def contract_peps(self, qn):
+        return 0
+
     def contract_mps(left_tensors, right_tensors, middle_tensors, qn):
         edge = left_tensors[qn[0], :]
 
@@ -92,5 +95,19 @@ class PEPSOpen(nn.Module):
 
         return psi
 
-    def contract_peps(self, qn):
-        return 0
+    def contract_mpdo(left_tensors, right_tensors, middle_tensors, qn):
+        qn_r, qn_c = jnp.split(qn, 2, axis=-1)
+        left_edge = left_tensors[qn_r[0], :] @ jnp.conj(left_tensors[qn_c[0], :]).T
+        right_edge = right_tensors[qn_r[-1], :] @ jnp.conj(right_tensors[qn_c[-1], :]).T
+
+        @jax.checkpoint
+        def scan_func(edge, pair):
+            tensor, qn_r, qn_c = pair
+            triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
+            edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
+            return edge, None
+
+        edge, _ = jax.lax.scan(scan_func, left_edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1]))
+
+        rho = jnp.einsum("ij,ij->", edge, right_edge)
+        return rho
