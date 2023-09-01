@@ -79,8 +79,8 @@ class PEPDOOpen(nn.Module):
 
         qn_r, qn_c = jax.numpy.split(qn_x, 2, axis=-1)
 
-        qn_r = qn_r.reshape(x_shape[0], self._L, self._L)
-        qn_c = qn_c.reshape(x_shape[0], self._L, self._L)
+        qn_r = qn_r.reshape(-1, self._L, self._L)
+        qn_c = qn_c.reshape(-1, self._L, self._L)
 
         ρ = jax.vmap(self.contract_pepdo)(qn_r, qn_c)
         ρ = ρ.reshape(x_shape[:-1])
@@ -93,11 +93,11 @@ class PEPDOOpen(nn.Module):
     def contract_pepdo(self, qn_r, qn_c):
         D = self._D
 
-        left_up_corner_selected = jnp.einsum("ijl,abl->ijab", self.left_up_corner[qn_r[0, 0], ...], self.left_up_corner[qn_c[0, 0], ...])
-        right_up_corner_selected = jnp.einsum("ijl,abl->ijab", self.right_up_corner[qn_r[0, -1], ...], self.right_up_corner[qn_c[0, -1], ...])
+        left_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_up_corner[qn_r[0, 0], ...], self.left_up_corner[qn_c[0, 0], ...])
+        right_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.right_up_corner[qn_r[0, -1], ...], self.right_up_corner[qn_c[0, -1], ...])
 
-        left_down_corner_selected = jnp.einsum("ijl,abl->ijab", self.left_down_corner[qn_r[-1, 0], ...], self.left_down_corner[qn_c[-1, 0], ...])
-        right_down_corner_selected = jnp.einsum("ijl,abl->ijab", self.right_down_corner[qn_r[-1, -1], ...], self.right_down_corner[qn_c[-1, -1], ...])
+        left_down_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_down_corner[qn_r[-1, 0], ...], self.left_down_corner[qn_c[-1, 0], ...])
+        right_down_corner_selected = jnp.einsum("ijl,abl->iajb", self.right_down_corner[qn_r[-1, -1], ...], self.right_down_corner[qn_c[-1, -1], ...])
 
         left_up_corner_selected = left_up_corner_selected.reshape((D**2, D**2))
         right_up_corner_selected = right_up_corner_selected.reshape((D**2, D**2))
