@@ -124,6 +124,7 @@ class PEPSOpen(nn.Module):
         left_edge = jnp.einsum("il,jl->ij", boundary_left_up, boundary_left_down)
         right_edge = jnp.einsum("il,jl->ij", boundary_right_up, boundary_right_down)
 
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor_up, tensor_down = pair
             triangle_tensor = jnp.einsum("ij,ikl->jkl", edge, tensor_up)
