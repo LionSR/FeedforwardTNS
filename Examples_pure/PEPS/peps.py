@@ -91,9 +91,7 @@ class PEPSOpen(nn.Module):
         boundary_left_down = jnp.einsum("ijl,im->jml", self.left_border[-1, σ[-2, 0], :, :, :], self.left_down_corner[σ[-1, 0], :, :])
 
         boundary_right_up = jnp.einsum("ijl,im->jml", self.right_border[-1, σ[1, -1], :, :, :], self.right_up_corner[σ[0, -1], :, :])
-        boundary_right_down = jnp.einsum(
-            "ijl,im->jml", self.right_border[0, σ[-2, -1], :, :, :], self.right_down_corner[σ[-1, -1], :, :]
-        )
+        boundary_right_down = jnp.einsum("ijl,im->jml", self.right_border[0, σ[-2, -1], :, :, :], self.right_down_corner[σ[-1, -1], :, :])
 
         boundary_left_up = boundary_left_up.reshape([self._D**2, self._D])
         boundary_left_down = boundary_left_down.reshape([self._D**2, self._D])
@@ -101,8 +99,8 @@ class PEPSOpen(nn.Module):
         boundary_right_up = boundary_right_up.reshape([self._D**2, self._D])
         boundary_right_down = boundary_right_down.reshape([self._D**2, self._D])
 
-        def select_tensor(tenosr, index):
-            return tenosr[index, ...]
+        def select_tensor(tensor, index):
+            return tensor[index, ...]
 
         up_border_selected = jax.vmap(select_tensor)(self.up_border, σ[0, 1:-1])
         down_border_selected = jax.vmap(select_tensor)(self.down_border, σ[-1, 1:-1])
