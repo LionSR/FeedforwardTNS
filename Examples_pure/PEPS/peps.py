@@ -3,7 +3,7 @@ from typing import Any, Optional
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
-import numpy as np
+
 from jax.nn.initializers import normal
 
 from netket.hilbert import HomogeneousHilbert
@@ -37,31 +37,31 @@ class PEPSOpen(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # Left up corner
-        self.left_up_corner_tensor = self.param("left_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
+        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
 
         # Up border
-        self.up_border_tensors = self.param("up_border", self.kernel_init, (Lx - 2, d, D, D, D), self.param_dtype)
+        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
 
         # Right up corner
-        self.right_up_corner_tensor = self.param("right_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
+        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
 
         # Left border
-        self.left_border_tensors = self.param("left_border", self.kernel_init, (Ly - 2, d, D, D, D), self.param_dtype)
+        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
 
         # Right border
-        self.right_border_tensors = self.param("right_border", self.kernel_init, (Ly - 2, d, D, D, D), self.param_dtype)
+        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
 
         # Left down corner
-        self.left_down_corner_tensor = self.param("left_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
+        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
 
         # Down border
-        self.down_border_tensors = self.param("down_border", self.kernel_init, (Lx - 2, d, D, D, D), self.param_dtype)
+        self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
 
         # Right down corner
-        self.right_down_corner_tensor = self.param("right_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
 
         # Grid
-        self.grid_tensors = self.param("grid", self.kernel_init, (Lx - 2, Ly - 2, d, D, D, D, D), self.param_dtype)
+        self.grid_tensors = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D), self.param_dtype)
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -79,35 +79,58 @@ class PEPSOpen(nn.Module):
             return ψ
 
     def contract_peps(self, qn):
-        return 0
+        σ = qn.reshape((self._L, self._L))
 
-    def contract_mps(left_tensors, right_tensors, middle_tensors, qn):
-        edge = left_tensors[qn[0], :]
+        # left_up_corner_selected = self.left_up_corner[σ[0, 0], :, :]
+        # right_up_corner_selected = self.right_up_corner[σ[0, -1], :, :]
 
-        @jax.checkpoint
+        # left_down_corner_selected = self.left_down_corner[σ[-1, 0], :, :]
+        # right_down_corner_selected = self.right_down_corner[σ[-1, -1], :, :]
+
+        boundary_left_up = jnp.einsum("ijl,im->jml", self.left_border[0, σ[1, 0], :, :, :], self.left_up_corner[σ[0, 0], :, :])
+        boundary_left_down = jnp.einsum("ijl,im->jml", self.left_border[-1, σ[-2, 0], :, :, :], self.left_down_corner[σ[-1, 0], :, :])
+
+        boundary_right_up = jnp.einsum("ijl,im->jml", self.right_border[-1, σ[1, -1], :, :, :], self.right_up_corner[σ[0, -1], :, :])
+        boundary_right_down = jnp.einsum(
+            "ijl,im->jml", self.right_border[0, σ[-2, -1], :, :, :], self.right_down_corner[σ[-1, -1], :, :]
+        )
+
+        boundary_left_up = boundary_left_up.reshape([self._D**2, self._D])
+        boundary_left_down = boundary_left_down.reshape([self._D**2, self._D])
+
+        boundary_right_up = boundary_right_up.reshape([self._D**2, self._D])
+        boundary_right_down = boundary_right_down.reshape([self._D**2, self._D])
+
+        def select_tensor(tenosr, index):
+            return tenosr[index, ...]
+
+        up_border_selected = jax.vmap(select_tensor)(self.up_border, σ[0, 1:-1])
+        down_border_selected = jax.vmap(select_tensor)(self.down_border, σ[-1, 1:-1])
+
+        grid_middle_up1st_selected = jax.vmap(select_tensor)(self.grid_tensors[0, :], σ[1, 1:-1])
+        grid_middle_down1st_selected = jax.vmap(select_tensor)(self.grid_tensors[-1, :], σ[-2, 1:-1])
+
+        def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
+            return jnp.einsum("ijkl,imn->jmknl", mpo_tensor, mps_tensor)
+
+        boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up1st_selected, up_border_selected)
+        boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_down1st_selected, down_border_selected)
+
+        boundary_middle_up = boundary_middle_up.reshape([self._L - 2, self._D**2, self._D**2, self._D])
+        boundary_middle_down = boundary_middle_down.reshape([self._L - 2, self._D**2, self._D**2, self._D])
+
+        # for L=4
+
+        left_edge = jnp.einsum("il,jl->ij", boundary_left_up, boundary_left_down)
+        right_edge = jnp.einsum("il,jl->ij", boundary_right_up, boundary_right_down)
+
         def scan_func(edge, pair):
-            tensor, qn = pair
-            edge = edge @ tensor[qn, :]
+            tensor_up, tensor_down = pair
+            triangle_tensor = jnp.einsum("ij,ikl->jkl", edge, tensor_up)
+            edge = jnp.einsum("jkl,jml->km", triangle_tensor, tensor_down)
             return edge, None
 
-        edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn[1:-1]))
-        psi = right_tensors[qn[-1], :] @ edge
+        edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_down))
 
+        psi = jnp.einsum("ij,ij->", edge, right_edge)
         return psi
-
-    def contract_mpdo(left_tensors, right_tensors, middle_tensors, qn):
-        qn_r, qn_c = jnp.split(qn, 2, axis=-1)
-        left_edge = left_tensors[qn_r[0], :] @ jnp.conj(left_tensors[qn_c[0], :]).T
-        right_edge = right_tensors[qn_r[-1], :] @ jnp.conj(right_tensors[qn_c[-1], :]).T
-
-        @jax.checkpoint
-        def scan_func(edge, pair):
-            tensor, qn_r, qn_c = pair
-            triangle_tensor = jnp.einsum("ijk,il->jkl", tensor[qn_r, :], edge)
-            edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor[qn_c, :]))
-            return edge, None
-
-        edge, _ = jax.lax.scan(scan_func, left_edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1]))
-
-        rho = jnp.einsum("ij,ij->", edge, right_edge)
-        return rho
