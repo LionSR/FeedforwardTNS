@@ -93,21 +93,21 @@ class PEPDOOpen(nn.Module):
         D = self._D
 
         left_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_up_corner[qn_r[0, 0], ...], jnp.conj(self.left_up_corner[qn_c[0, 0], ...]))
-        right_up_corner_selected = jnp.einsum(
-            "ijl,abl->iajb", self.right_up_corner[qn_r[0, -1], ...], jnp.conj(self.right_up_corner[qn_c[0, -1], ...])
-        )
-
         left_down_corner_selected = jnp.einsum(
             "ijl,abl->iajb", self.left_down_corner[qn_r[-1, 0], ...], jnp.conj(self.left_down_corner[qn_c[-1, 0], ...])
+        )
+
+        right_up_corner_selected = jnp.einsum(
+            "ijl,abl->iajb", self.right_up_corner[qn_r[0, -1], ...], jnp.conj(self.right_up_corner[qn_c[0, -1], ...])
         )
         right_down_corner_selected = jnp.einsum(
             "ijl,abl->iajb", self.right_down_corner[qn_r[-1, -1], ...], jnp.conj(self.right_down_corner[qn_c[-1, -1], ...])
         )
 
         left_up_corner_selected = left_up_corner_selected.reshape((D**2, D**2))
-        right_up_corner_selected = right_up_corner_selected.reshape((D**2, D**2))
-
         left_down_corner_selected = left_down_corner_selected.reshape((D**2, D**2))
+
+        right_up_corner_selected = right_up_corner_selected.reshape((D**2, D**2))
         right_down_corner_selected = right_down_corner_selected.reshape((D**2, D**2))
 
         left_border_up1st_selected = jnp.einsum(
@@ -131,12 +131,12 @@ class PEPDOOpen(nn.Module):
 
         # boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up1st_selected, left_up_corner_selected)
         # boundary_right_up = jnp.einsum("ijl,im->jml", right_border_up1st_selected, right_up_corner_selected)
-        boundary_left_up = jnp.einsum("ijl,im->mjl", left_border_up1st_selected, left_up_corner_selected)
+        boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up1st_selected, left_up_corner_selected)
         boundary_right_up = jnp.einsum("ijl,lm->mji", right_border_up1st_selected, right_up_corner_selected)
-        
+
         # boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down1st_selected, left_down_corner_selected)
         # boundary_right_down = jnp.einsum("ijl,im->jml", right_border_down1st_selected, right_down_corner_selected)
-        boundary_left_down = jnp.einsum("ijl,im->mjl", left_border_down1st_selected, left_down_corner_selected)
+        boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down1st_selected, left_down_corner_selected)
         boundary_right_down = jnp.einsum("ijl,lm->mji", right_border_down1st_selected, right_down_corner_selected)
 
         boundary_left_up = boundary_left_up.reshape([D**4, D**2])
@@ -173,7 +173,7 @@ class PEPDOOpen(nn.Module):
         @jax.checkpoint
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,imn->jmknl", mpo_tensor, mps_tensor)
-        
+
         @jax.checkpoint
         def contract_middle_mpo_mps_tensor_down(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,lmn->mjnki", mpo_tensor, mps_tensor)
@@ -198,7 +198,7 @@ class PEPDOOpen(nn.Module):
 
         rho = jnp.einsum("ij,ij->", edge, right_edge)
         return rho
-    
+
 
 class PEPDOOpen1(nn.Module):
     hilbert: HomogeneousHilbert

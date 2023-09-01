@@ -126,6 +126,20 @@ class MCMixedStateRho(MCMixedStateNK):
             An estimation of the the purity.
         """
         return purity(self, self.chunk_size_entropy)
+    
+        # override to use chunks
+    def expect(self, Ô: DiscreteOperator) -> Stats:
+        r"""Estimates the quantum expectation value for a given operator O.
+            In the case of a pure state $\psi$, this is $<O>= <Psi|O|Psi>/<Psi|Psi>$
+            otherwise for a mixed state $\rho$, this is $<O> = \Tr[\rho \hat{O}/\Tr[\rho]$.
+
+        Args:
+            Ô: the operator O.
+
+        Returns:
+            An estimation of the quantum expectation value <O>.
+        """
+        return expect(self, Ô, self.chunk_size)
 
     def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
         """Estimates the quantum expectation value and its gradient for a given operator O.
