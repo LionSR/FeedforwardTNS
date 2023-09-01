@@ -40,7 +40,7 @@ class PEPDOOpen(nn.Module):
         iden_boundary_tensor = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
         iden_boundary_tensor = iden_boundary_tensor.reshape(d, D, D, Χ)
 
-        # Left up corner        
+        # Left up corner
         self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # Up border
@@ -67,7 +67,7 @@ class PEPDOOpen(nn.Module):
         # Grid
         iden_tensor = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d * Χ, axis=0)
         iden_tensor = iden_tensor.reshape(L - 2, L - 2, d, D, D, D, D, Χ)
-        
+
         self.grid_tensors = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D, Χ), self.param_dtype)
 
     def __call__(self, x):
@@ -93,11 +93,17 @@ class PEPDOOpen(nn.Module):
     def contract_pepdo(self, qn_r, qn_c):
         D = self._D
 
-        left_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_up_corner[qn_r[0, 0], ...], self.left_up_corner[qn_c[0, 0], ...])
-        right_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.right_up_corner[qn_r[0, -1], ...], self.right_up_corner[qn_c[0, -1], ...])
+        left_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_up_corner[qn_r[0, 0], ...], jnp.conj(self.left_up_corner[qn_c[0, 0], ...]))
+        right_up_corner_selected = jnp.einsum(
+            "ijl,abl->iajb", self.right_up_corner[qn_r[0, -1], ...], jnp.conj(self.right_up_corner[qn_c[0, -1], ...])
+        )
 
-        left_down_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_down_corner[qn_r[-1, 0], ...], self.left_down_corner[qn_c[-1, 0], ...])
-        right_down_corner_selected = jnp.einsum("ijl,abl->iajb", self.right_down_corner[qn_r[-1, -1], ...], self.right_down_corner[qn_c[-1, -1], ...])
+        left_down_corner_selected = jnp.einsum(
+            "ijl,abl->iajb", self.left_down_corner[qn_r[-1, 0], ...], jnp.conj(self.left_down_corner[qn_c[-1, 0], ...])
+        )
+        right_down_corner_selected = jnp.einsum(
+            "ijl,abl->iajb", self.right_down_corner[qn_r[-1, -1], ...], jnp.conj(self.right_down_corner[qn_c[-1, -1], ...])
+        )
 
         left_up_corner_selected = left_up_corner_selected.reshape((D**2, D**2))
         right_up_corner_selected = right_up_corner_selected.reshape((D**2, D**2))
