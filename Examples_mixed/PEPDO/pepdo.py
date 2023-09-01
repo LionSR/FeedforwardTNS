@@ -37,14 +37,17 @@ class PEPDOOpen(nn.Module):
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        # Left up corner
-        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype)
+        iden_boundary_tensor = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
+        iden_boundary_tensor = iden_boundary_tensor.reshape(d, D, D, Χ)
+
+        # Left up corner        
+        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # Up border
         self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
 
         # Right up corner
-        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype)
+        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # Left border
         self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
@@ -53,15 +56,18 @@ class PEPDOOpen(nn.Module):
         self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
 
         # Left down corner
-        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype)
+        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # Down border
         self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
 
         # Right down corner
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype)
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
 
         # Grid
+        iden_tensor = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d * Χ, axis=0)
+        iden_tensor = iden_tensor.reshape(L - 2, L - 2, d, D, D, D, D, Χ)
+        
         self.grid_tensors = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D, Χ), self.param_dtype)
 
     def __call__(self, x):
@@ -100,17 +106,17 @@ class PEPDOOpen(nn.Module):
         right_down_corner_selected = right_down_corner_selected.reshape((D**2, D**2))
 
         left_border_up1st_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], :, :, :, :], self.left_border[0, qn_c[1, 0], :, :, :, :]
+            "ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], :, :, :, :], jnp.conj(self.left_border[0, qn_c[1, 0], :, :, :, :])
         )
         left_border_down1st_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.left_border[-1, qn_r[-2, 0], :, :, :, :], self.left_border[-1, qn_c[-2, 0], :, :, :, :]
+            "ijkl,abcl->iajbkc", self.left_border[-1, qn_r[-2, 0], :, :, :, :], jnp.conj(self.left_border[-1, qn_c[-2, 0], :, :, :, :])
         )
 
         right_border_up1st_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.right_border[0, qn_r[1, -1], :, :, :, :], self.right_border[0, qn_c[1, -1], :, :, :, :]
+            "ijkl,abcl->iajbkc", self.right_border[0, qn_r[1, -1], :, :, :, :], jnp.conj(self.right_border[0, qn_c[1, -1], :, :, :, :])
         )
         right_border_down1st_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.right_border[-1, qn_r[-2, -1], :, :, :, :], self.right_border[-1, qn_c[-2, -1], :, :, :, :]
+            "ijkl,abcl->iajbkc", self.right_border[-1, qn_r[-2, -1], :, :, :, :], jnp.conj(self.right_border[-1, qn_c[-2, -1], :, :, :, :])
         )
 
         left_border_up1st_selected = left_border_up1st_selected.reshape((D**2, D**2, D**2))
@@ -128,10 +134,11 @@ class PEPDOOpen(nn.Module):
         boundary_right_up = boundary_right_up.reshape([D**4, D**2])
         boundary_right_down = boundary_right_down.reshape([D**4, D**2])
 
+        @jax.checkpoint
         def select_and_contract_border_tensor(tensor, index):
             index_r, index_c = index
             tensor_r = tensor[index_r, ...]
-            tensor_c = tensor[index_c, ...]
+            tensor_c = jnp.conj(tensor[index_c, ...])
             return jnp.einsum("ijml,abcl->iajbmc", tensor_r, tensor_c)
 
         up_border_selected = jax.vmap(select_and_contract_border_tensor)(self.up_border, (qn_r[0, 1:-1], qn_c[0, 1:-1]))
@@ -140,10 +147,11 @@ class PEPDOOpen(nn.Module):
         up_border_selected = up_border_selected.reshape([-1, D**2, D**2, D**2])
         down_border_selected = down_border_selected.reshape([-1, D**2, D**2, D**2])
 
+        @jax.checkpoint
         def select_and_contract_grid_tensor(tensor, index):
             index_r, index_c = index
             tensor_r = tensor[index_r, ...]
-            tensor_c = tensor[index_c, ...]
+            tensor_c = jnp.conj(tensor[index_c, ...])
             return jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor_r, tensor_c)
 
         grid_middle_up1st_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[0, :], (qn_r[0, 1:-1], qn_c[0, 1:-1]))
@@ -152,6 +160,7 @@ class PEPDOOpen(nn.Module):
         grid_middle_up1st_selected = grid_middle_up1st_selected.reshape([-1, D**2, D**2, D**2, D**2])
         grid_middle_down1st_selected = grid_middle_down1st_selected.reshape([-1, D**2, D**2, D**2, D**2])
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,imn->jmknl", mpo_tensor, mps_tensor)
 
@@ -164,6 +173,7 @@ class PEPDOOpen(nn.Module):
         left_edge = jnp.einsum("il,jl->ij", boundary_left_up, boundary_left_down)
         right_edge = jnp.einsum("il,jl->ij", boundary_right_up, boundary_right_down)
 
+        @jax.checkpoint
         def scan_func(edge, pair):
             tensor_up, tensor_down = pair
             triangle_tensor = jnp.einsum("ij,ikl->jkl", edge, tensor_up)
