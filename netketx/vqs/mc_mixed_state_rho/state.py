@@ -126,8 +126,9 @@ class MCMixedStateRho(MCMixedStateNK):
             An estimation of the the purity.
         """
         return purity(self, self.chunk_size_entropy)
-    
+
         # override to use chunks
+
     def expect(self, Ô: DiscreteOperator) -> Stats:
         r"""Estimates the quantum expectation value for a given operator O.
             In the case of a pure state $\psi$, this is $<O>= <Psi|O|Psi>/<Psi|Psi>$

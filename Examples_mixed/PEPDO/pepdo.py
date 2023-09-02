@@ -110,34 +110,34 @@ class PEPDOOpen(nn.Module):
         right_up_corner_selected = right_up_corner_selected.reshape((D**2, D**2))
         right_down_corner_selected = right_down_corner_selected.reshape((D**2, D**2))
 
-        left_border_up1st_selected = jnp.einsum(
+        left_border_up_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], :, :, :, :], jnp.conj(self.left_border[0, qn_c[1, 0], :, :, :, :])
         )
-        left_border_down1st_selected = jnp.einsum(
+        left_border_down_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.left_border[-1, qn_r[-2, 0], :, :, :, :], jnp.conj(self.left_border[-1, qn_c[-2, 0], :, :, :, :])
         )
 
-        right_border_up1st_selected = jnp.einsum(
+        right_border_up_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.right_border[0, qn_r[1, -1], :, :, :, :], jnp.conj(self.right_border[0, qn_c[1, -1], :, :, :, :])
         )
-        right_border_down1st_selected = jnp.einsum(
+        right_border_down_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.right_border[-1, qn_r[-2, -1], :, :, :, :], jnp.conj(self.right_border[-1, qn_c[-2, -1], :, :, :, :])
         )
 
-        left_border_up1st_selected = left_border_up1st_selected.reshape((D**2, D**2, D**2))
-        left_border_down1st_selected = left_border_down1st_selected.reshape((D**2, D**2, D**2))
-        right_border_up1st_selected = right_border_up1st_selected.reshape((D**2, D**2, D**2))
-        right_border_down1st_selected = right_border_down1st_selected.reshape((D**2, D**2, D**2))
+        left_border_up_selected = left_border_up_selected.reshape((D**2, D**2, D**2))
+        left_border_down_selected = left_border_down_selected.reshape((D**2, D**2, D**2))
+        right_border_up_selected = right_border_up_selected.reshape((D**2, D**2, D**2))
+        right_border_down_selected = right_border_down_selected.reshape((D**2, D**2, D**2))
 
-        # boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up1st_selected, left_up_corner_selected)
-        # boundary_right_up = jnp.einsum("ijl,im->jml", right_border_up1st_selected, right_up_corner_selected)
-        boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up1st_selected, left_up_corner_selected)
-        boundary_right_up = jnp.einsum("ijl,lm->mji", right_border_up1st_selected, right_up_corner_selected)
+        # boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up_selected, left_up_corner_selected)
+        # boundary_right_up = jnp.einsum("ijl,im->jml", right_border_up_selected, right_up_corner_selected)
+        boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up_selected, left_up_corner_selected)
+        boundary_right_up = jnp.einsum("ijl,lm->mji", right_border_up_selected, right_up_corner_selected)
 
-        # boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down1st_selected, left_down_corner_selected)
-        # boundary_right_down = jnp.einsum("ijl,im->jml", right_border_down1st_selected, right_down_corner_selected)
-        boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down1st_selected, left_down_corner_selected)
-        boundary_right_down = jnp.einsum("ijl,lm->mji", right_border_down1st_selected, right_down_corner_selected)
+        # boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down_selected, left_down_corner_selected)
+        # boundary_right_down = jnp.einsum("ijl,im->jml", right_border_down_selected, right_down_corner_selected)
+        boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down_selected, left_down_corner_selected)
+        boundary_right_down = jnp.einsum("ijl,lm->mji", right_border_down_selected, right_down_corner_selected)
 
         boundary_left_up = boundary_left_up.reshape([D**4, D**2])
         boundary_left_down = boundary_left_down.reshape([D**4, D**2])
@@ -164,11 +164,11 @@ class PEPDOOpen(nn.Module):
             tensor_c = jnp.conj(tensor[index_c, ...])
             return jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor_r, tensor_c)
 
-        grid_middle_up1st_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[0, :], (qn_r[0, 1:-1], qn_c[0, 1:-1]))
-        grid_middle_down1st_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[-1, :], (qn_r[-1, 1:-1], qn_c[-1, 1:-1]))
+        grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[0, :], (qn_r[0, 1:-1], qn_c[0, 1:-1]))
+        grid_middle_down_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[-1, :], (qn_r[-1, 1:-1], qn_c[-1, 1:-1]))
 
-        grid_middle_up1st_selected = grid_middle_up1st_selected.reshape([-1, D**2, D**2, D**2, D**2])
-        grid_middle_down1st_selected = grid_middle_down1st_selected.reshape([-1, D**2, D**2, D**2, D**2])
+        grid_middle_up_selected = grid_middle_up_selected.reshape([-1, D**2, D**2, D**2, D**2])
+        grid_middle_down_selected = grid_middle_down_selected.reshape([-1, D**2, D**2, D**2, D**2])
 
         @jax.checkpoint
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
@@ -178,8 +178,8 @@ class PEPDOOpen(nn.Module):
         def contract_middle_mpo_mps_tensor_down(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,lmn->mjnki", mpo_tensor, mps_tensor)
 
-        boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up1st_selected, up_border_selected)
-        boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor_down)(grid_middle_down1st_selected, down_border_selected)
+        boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up_selected, up_border_selected)
+        boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor_down)(grid_middle_down_selected, down_border_selected)
 
         boundary_middle_up = boundary_middle_up.reshape([self._L - 2, D**4, D**4, D**2])
         boundary_middle_down = boundary_middle_down.reshape([self._L - 2, D**4, D**4, D**2])
@@ -297,29 +297,29 @@ class PEPDOOpen1(nn.Module):
         left_down_corner_selected = left_down_corner_selected.reshape((D**2, D**2))
         right_down_corner_selected = right_down_corner_selected.reshape((D**2, D**2))
 
-        left_border_up1st_selected = jnp.einsum(
+        left_border_up_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], :, :, :, :], jnp.conj(self.left_border[0, qn_c[1, 0], :, :, :, :])
         )
-        left_border_down1st_selected = jnp.einsum(
+        left_border_down_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.left_border[-1, qn_r[-2, 0], :, :, :, :], jnp.conj(self.left_border[-1, qn_c[-2, 0], :, :, :, :])
         )
 
-        right_border_up1st_selected = jnp.einsum(
+        right_border_up_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.right_border[0, qn_r[1, -1], :, :, :, :], jnp.conj(self.right_border[0, qn_c[1, -1], :, :, :, :])
         )
-        right_border_down1st_selected = jnp.einsum(
+        right_border_down_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.right_border[-1, qn_r[-2, -1], :, :, :, :], jnp.conj(self.right_border[-1, qn_c[-2, -1], :, :, :, :])
         )
 
-        left_border_up1st_selected = left_border_up1st_selected.reshape((D**2, D**2, D**2))
-        left_border_down1st_selected = left_border_down1st_selected.reshape((D**2, D**2, D**2))
-        right_border_up1st_selected = right_border_up1st_selected.reshape((D**2, D**2, D**2))
-        right_border_down1st_selected = right_border_down1st_selected.reshape((D**2, D**2, D**2))
+        left_border_up_selected = left_border_up_selected.reshape((D**2, D**2, D**2))
+        left_border_down_selected = left_border_down_selected.reshape((D**2, D**2, D**2))
+        right_border_up_selected = right_border_up_selected.reshape((D**2, D**2, D**2))
+        right_border_down_selected = right_border_down_selected.reshape((D**2, D**2, D**2))
 
-        boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up1st_selected, left_up_corner_selected)
-        boundary_right_up = jnp.einsum("ijl,im->jml", right_border_up1st_selected, right_up_corner_selected)
-        boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down1st_selected, left_down_corner_selected)
-        boundary_right_down = jnp.einsum("ijl,im->jml", right_border_down1st_selected, right_down_corner_selected)
+        boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up_selected, left_up_corner_selected)
+        boundary_right_up = jnp.einsum("ijl,im->jml", right_border_up_selected, right_up_corner_selected)
+        boundary_left_down = jnp.einsum("ijl,im->jml", left_border_down_selected, left_down_corner_selected)
+        boundary_right_down = jnp.einsum("ijl,im->jml", right_border_down_selected, right_down_corner_selected)
 
         boundary_left_up = boundary_left_up.reshape([D**4, D**2])
         boundary_left_down = boundary_left_down.reshape([D**4, D**2])
@@ -346,18 +346,18 @@ class PEPDOOpen1(nn.Module):
             tensor_c = jnp.conj(tensor[index_c, ...])
             return jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor_r, tensor_c)
 
-        grid_middle_up1st_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[0, :], (qn_r[0, 1:-1], qn_c[0, 1:-1]))
-        grid_middle_down1st_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[-1, :], (qn_r[-1, 1:-1], qn_c[-1, 1:-1]))
+        grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[0, :], (qn_r[0, 1:-1], qn_c[0, 1:-1]))
+        grid_middle_down_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[-1, :], (qn_r[-1, 1:-1], qn_c[-1, 1:-1]))
 
-        grid_middle_up1st_selected = grid_middle_up1st_selected.reshape([-1, D**2, D**2, D**2, D**2])
-        grid_middle_down1st_selected = grid_middle_down1st_selected.reshape([-1, D**2, D**2, D**2, D**2])
+        grid_middle_up_selected = grid_middle_up_selected.reshape([-1, D**2, D**2, D**2, D**2])
+        grid_middle_down_selected = grid_middle_down_selected.reshape([-1, D**2, D**2, D**2, D**2])
 
         @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,imn->jmknl", mpo_tensor, mps_tensor)
 
-        boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up1st_selected, up_border_selected)
-        boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_down1st_selected, down_border_selected)
+        boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, up_border_selected)
+        boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_down_selected, down_border_selected)
 
         boundary_middle_up = boundary_middle_up.reshape([self._L - 2, D**4, D**4, D**2])
         boundary_middle_down = boundary_middle_down.reshape([self._L - 2, D**4, D**4, D**2])
