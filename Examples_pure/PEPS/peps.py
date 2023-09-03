@@ -144,7 +144,6 @@ class PEPSOpenExactL4(nn.Module):
         return psi
 
 
-
 class PEPSOpenExact(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
