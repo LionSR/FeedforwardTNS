@@ -93,11 +93,11 @@ class PEPSOpenExactL4(nn.Module):
         right_border_up_selected = self.right_border[0, σ[1, -1], :, :, :]
         right_border_down_selected = self.right_border[-1, σ[-2, -1], :, :, :]
 
-        boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up_selected, left_up_corner_selected)
-        boundary_left_down = jnp.einsum("ijl,lm->mji", left_border_down_selected, left_down_corner_selected)
+        boundary_left_up = jnp.einsum("ijl,mi->jml", left_border_up_selected, left_up_corner_selected)
+        boundary_left_down = jnp.einsum("ijl,ml->mji", left_border_down_selected, left_down_corner_selected)
 
-        boundary_right_up = jnp.einsum("ijl,im->jml", right_border_up_selected, right_up_corner_selected)
-        boundary_right_down = jnp.einsum("ijl,lm->mji", right_border_down_selected, right_down_corner_selected)
+        boundary_right_up = jnp.einsum("ijl,mi->jml", right_border_up_selected, right_up_corner_selected)
+        boundary_right_down = jnp.einsum("ijl,ml->mji", right_border_down_selected, right_down_corner_selected)
 
         boundary_left_up = boundary_left_up.reshape([self._D**2, self._D])
         boundary_left_down = boundary_left_down.reshape([self._D**2, self._D])
@@ -115,10 +115,10 @@ class PEPSOpenExactL4(nn.Module):
         grid_middle_down_selected = jax.vmap(select_tensor)(self.grid_tensors[-1, :], σ[-2, 1:-1])
 
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
-            return jnp.einsum("ijkl,imn->jmknl", mpo_tensor, mps_tensor)
+            return jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
 
         def contract_middle_mpo_mps_tensor_down(mpo_tensor, mps_tensor):
-            return jnp.einsum("ijkl,lmn->mjnki", mpo_tensor, mps_tensor)
+            return jnp.einsum("ijkl,mnl->mjnki", mpo_tensor, mps_tensor)
 
         boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up_selected, up_border_selected)
         boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor_down)(grid_middle_down_selected, down_border_selected)
@@ -142,6 +142,7 @@ class PEPSOpenExactL4(nn.Module):
 
         psi = jnp.einsum("ij,ij->", edge, right_edge)
         return psi
+
 
 
 class PEPSOpenExact(nn.Module):
@@ -265,8 +266,8 @@ class PEPSOpenExact(nn.Module):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"boundary_right_down.shape = {boundary_right_down.shape}")
 
-            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid_tensors[idx, :], σ[idx, 1:-1])
-            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid_tensors[-idx - 1, :], σ[-idx - 1, 1:-1])
+            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid_tensors[idx, :], σ[idx + 1, 1:-1])
+            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid_tensors[-idx - 1, :], σ[-idx - 2, 1:-1])
 
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_down_selected.shape = {grid_middle_down_selected.shape}")
