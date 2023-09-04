@@ -40,20 +40,9 @@ def expect_nochunking(vstate: MCMixedStateRho, operator: AbstractOperator, chunk
     return expect(vstate, operator)
 
 
-# if no implementation exists for batched, fall back to unbatched methods.
-@expect.dispatch
-def expect_fallback(vstate: MCMixedStateRho, operator: AbstractOperator, chunk_size):  # noqa: F811
-    warnings.warn(
-        f"Ignoring chunk_size={chunk_size} for expect_and_grad method with signature "
-        f"({type(vstate)}, {type(operator)}) because no implementation supporting "
-        f"chunking for this signature exists."
-    )
-
-    return expect(vstate, operator)
-
-
 @expect.dispatch
 def expect_MCMixedStateRho_operator_chunked(vstate: MCMixedStateRho, Ô: AbstractOperator, chunk_size: int) -> Stats:  # noqa: F811
+    print("Using chunked expect")
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
     local_estimator_fun = get_local_kernel(vstate, Ô, chunk_size)
@@ -68,6 +57,18 @@ def expect_MCMixedStateRho_operator_chunked(vstate: MCMixedStateRho, Ô: Abstra
         σ,
         args,
     )
+
+
+# if no implementation exists for batched, fall back to unbatched methods.
+@expect.dispatch
+def expect_fallback(vstate: MCMixedStateRho, operator: AbstractOperator, chunk_size):  # noqa: F811
+    warnings.warn(
+        f"Ignoring chunk_size={chunk_size} for expect_and_grad method with signature "
+        f"({type(vstate)}, {type(operator)}) because no implementation supporting "
+        f"chunking for this signature exists."
+    )
+
+    return expect(vstate, operator)
 
 
 # I have doubts about this function,
