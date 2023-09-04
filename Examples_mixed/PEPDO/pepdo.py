@@ -163,11 +163,11 @@ class PEPDOOpenExact(nn.Module):
                     border[idx, idx_c, ...],
                 )
 
-            left_border_up_selected = self.select_border(self.left_border, idx, qn_r[idx + 1, 0], qn_c[idx + 1, 0])
-            left_border_down_selected = self.select_border(self.left_border, -idx - 1, qn_r[-idx - 2, 0], qn_c[-idx - 2, 0])
+            left_border_up_selected = select_border(self.left_border, idx, qn_r[idx + 1, 0], qn_c[idx + 1, 0])
+            left_border_down_selected = select_border(self.left_border, -idx - 1, qn_r[-idx - 2, 0], qn_c[-idx - 2, 0])
 
-            right_border_up_selected = self.select_border(self.right_border, idx, qn_r[idx + 1, -1], qn_c[idx + 1, -1])
-            right_border_down_selected = self.select_border(self.right_border, -idx - 1, qn_r[-idx - 2, -1], qn_c[-idx - 2, -1])
+            right_border_up_selected = select_border(self.right_border, idx, qn_r[idx + 1, -1], qn_c[idx + 1, -1])
+            right_border_down_selected = select_border(self.right_border, -idx - 1, qn_r[-idx - 2, -1], qn_c[-idx - 2, -1])
 
             # left_border_up_selected = jnp.einsum(
             #     "ijkl,abcl->iajbkc",
