@@ -280,8 +280,6 @@ class PEPSOpenExactL4(nn.Module):
         boundary_middle_up = boundary_middle_up.reshape([self._L - 2, self._D**2, self._D**2, self._D])
         boundary_middle_down = boundary_middle_down.reshape([self._L - 2, self._D**2, self._D**2, self._D])
 
-        # for L=4
-
         left_edge = jnp.einsum("il,jl->ji", boundary_left_up, boundary_left_down)
         right_edge = jnp.einsum("il,jl->ji", boundary_right_up, boundary_right_down)
 
