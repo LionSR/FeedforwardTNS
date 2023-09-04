@@ -55,11 +55,11 @@ def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, l
     from netketx.sampler.rules import CustomLocalRule, LocalExchangeRule, CustomLocalExchangeRule
 
     if log_mode:
-        from netket.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
+        from netket.sampler import MetropolisSampler, MetropolisLocal
         from netketx.vqs import MCMixedState
         from netket import optimizer
     else:
-        from netketx.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
+        from netketx.sampler import MetropolisSampler, MetropolisLocal
         from netketx.vqs import MCMixedStateRho as MCMixedState
         from netketx import optimizer
 
@@ -77,14 +77,12 @@ def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, l
 
 
 def get_sampler_pure_notebook(problem, hi, g, n_chains, log_mode=False, total_sz=None):
-    from netketx.sampler.rules import CustomLocalRule, LocalExchangeRule, CustomLocalExchangeRule
+    from netketx.sampler.rules import LocalExchangeRule
 
     if log_mode:
         from netket.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netket.vqs import MCState
         from netket import optimizer
-
-        # from netket.optimizer.qgt import QGTJacobianPyTree, QGTJacobianDense
     else:
         from netketx.sampler import MetropolisSampler, MetropolisLocal, MetropolisExchange
         from netketx.vqs import MCStatePsi as MCState

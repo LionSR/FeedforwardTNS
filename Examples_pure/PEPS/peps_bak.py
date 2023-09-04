@@ -81,17 +81,17 @@ class PEPSOpenExactL4(nn.Module):
     def contract_peps(self, qn):
         σ = qn.reshape((self._L, self._L))
 
-        left_up_corner_selected = self.left_up_corner[σ[0, 0], :, :]
-        left_down_corner_selected = self.left_down_corner[σ[-1, 0], :, :]
+        left_up_corner_selected = self.left_up_corner[σ[0, 0], ...]
+        left_down_corner_selected = self.left_down_corner[σ[-1, 0], ...]
 
-        right_up_corner_selected = self.right_up_corner[σ[0, -1], :, :]
-        right_down_corner_selected = self.right_down_corner[σ[-1, -1], :, :]
+        right_up_corner_selected = self.right_up_corner[σ[0, -1], ...]
+        right_down_corner_selected = self.right_down_corner[σ[-1, -1], ...]
 
-        left_border_up_selected = self.left_border[0, σ[1, 0], :, :, :]
-        left_border_down_selected = self.left_border[-1, σ[-2, 0], :, :, :]
+        left_border_up_selected = self.left_border[0, σ[1, 0], ...]
+        left_border_down_selected = self.left_border[-1, σ[-2, 0], ...]
 
-        right_border_up_selected = self.right_border[0, σ[1, -1], :, :, :]
-        right_border_down_selected = self.right_border[-1, σ[-2, -1], :, :, :]
+        right_border_up_selected = self.right_border[0, σ[1, -1], ...]
+        right_border_down_selected = self.right_border[-1, σ[-2, -1], ...]
 
         boundary_left_up = jnp.einsum("ijl,im->jml", left_border_up_selected, left_up_corner_selected)
         boundary_left_down = jnp.einsum("ijl,lm->mji", left_border_down_selected, left_down_corner_selected)
@@ -212,17 +212,17 @@ class PEPSOpenExact1(nn.Module):
     def contract_peps(self, qn):
         σ = qn.reshape((self._L, self._L))
 
-        # left_up_corner_selected = self.left_up_corner[σ[0, 0], :, :]
-        # right_up_corner_selected = self.right_up_corner[σ[0, -1], :, :]
+        # left_up_corner_selected = self.left_up_corner[σ[0, 0], ...]
+        # right_up_corner_selected = self.right_up_corner[σ[0, -1], ...]
 
-        # left_down_corner_selected = self.left_down_corner[σ[-1, 0], :, :]
-        # right_down_corner_selected = self.right_down_corner[σ[-1, -1], :, :]
+        # left_down_corner_selected = self.left_down_corner[σ[-1, 0], ...]
+        # right_down_corner_selected = self.right_down_corner[σ[-1, -1], ...]
 
-        boundary_left_up = jnp.einsum("ijl,im->jml", self.left_border[0, σ[1, 0], :, :, :], self.left_up_corner[σ[0, 0], :, :])
-        boundary_left_down = jnp.einsum("ijl,im->jml", self.left_border[-1, σ[-2, 0], :, :, :], self.left_down_corner[σ[-1, 0], :, :])
+        boundary_left_up = jnp.einsum("ijl,im->jml", self.left_border[0, σ[1, 0], ...], self.left_up_corner[σ[0, 0], ...])
+        boundary_left_down = jnp.einsum("ijl,im->jml", self.left_border[-1, σ[-2, 0], ...], self.left_down_corner[σ[-1, 0], ...])
 
-        boundary_right_up = jnp.einsum("ijl,im->jml", self.right_border[-1, σ[1, -1], :, :, :], self.right_up_corner[σ[0, -1], :, :])
-        boundary_right_down = jnp.einsum("ijl,im->jml", self.right_border[0, σ[-2, -1], :, :, :], self.right_down_corner[σ[-1, -1], :, :])
+        boundary_right_up = jnp.einsum("ijl,im->jml", self.right_border[-1, σ[1, -1], ...], self.right_up_corner[σ[0, -1], ...])
+        boundary_right_down = jnp.einsum("ijl,im->jml", self.right_border[0, σ[-2, -1], ...], self.right_down_corner[σ[-1, -1], ...])
 
         boundary_left_up = boundary_left_up.reshape([self._D**2, self._D])
         boundary_left_down = boundary_left_down.reshape([self._D**2, self._D])

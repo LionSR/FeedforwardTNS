@@ -156,31 +156,44 @@ class PEPDOOpenExact(nn.Module):
             # Dp0 = D ** ((idx + 2))
             Dp = D ** (2 * (idx + 2))
 
-            left_border_up_selected = jnp.einsum(
-                "ijkl,abcl->iajbkc",
-                self.left_border[idx, qn_r[idx + 1, 0], :, :, :, :],
-                self.left_border[idx, qn_c[idx + 1, 0], :, :, :, :],
-            )
-            left_border_down_selected = jnp.einsum(
-                "ijkl,abcl->iajbkc",
-                self.left_border[-idx - 1, qn_r[-idx - 2, 0], :, :, :, :],
-                self.left_border[-idx - 1, qn_c[-idx - 2, 0], :, :, :, :],
-            )
-            # print(f"left_border_up_selected.shape = {left_border_up_selected.shape}")
-            # print(f"left_border_down_selected.shape = {left_border_down_selected.shape}")
+            def select_border(border, idx, idx_r, idx_c):
+                return jnp.einsum(
+                    "ijkl,abcl->iajbkc",
+                    border[idx, idx_r, ...],
+                    border[idx, idx_c, ...],
+                )
 
-            right_border_up_selected = jnp.einsum(
-                "ijkl,abcl->iajbkc",
-                self.right_border[idx, qn_r[idx + 1, -1], :, :, :, :],
-                self.right_border[idx, qn_c[idx + 1, -1], :, :, :, :],
-            )
-            right_border_down_selected = jnp.einsum(
-                "ijkl,abcl->iajbkc",
-                self.right_border[-idx - 1, qn_r[-idx - 2, -1], :, :, :, :],
-                self.right_border[-idx - 1, qn_c[-idx - 2, -1], :, :, :, :],
-            )
-            # print(f"right_border_up_selected.shape = {right_border_up_selected.shape}")
-            # print(f"right_border_down_selected.shape = {right_border_down_selected.shape}")
+            left_border_up_selected = self.select_border(self.left_border, idx, qn_r[idx + 1, 0], qn_c[idx + 1, 0])
+            left_border_down_selected = self.select_border(self.left_border, -idx - 1, qn_r[-idx - 2, 0], qn_c[-idx - 2, 0])
+
+            right_border_up_selected = self.select_border(self.right_border, idx, qn_r[idx + 1, -1], qn_c[idx + 1, -1])
+            right_border_down_selected = self.select_border(self.right_border, -idx - 1, qn_r[-idx - 2, -1], qn_c[-idx - 2, -1])
+
+            # left_border_up_selected = jnp.einsum(
+            #     "ijkl,abcl->iajbkc",
+            #     self.left_border[idx, qn_r[idx + 1, 0], ...],
+            #     self.left_border[idx, qn_c[idx + 1, 0], ...],
+            # )
+            # left_border_down_selected = jnp.einsum(
+            #     "ijkl,abcl->iajbkc",
+            #     self.left_border[-idx - 1, qn_r[-idx - 2, 0], ...],
+            #     self.left_border[-idx - 1, qn_c[-idx - 2, 0], ...],
+            # )
+            # # print(f"left_border_up_selected.shape = {left_border_up_selected.shape}")
+            # # print(f"left_border_down_selected.shape = {left_border_down_selected.shape}")
+
+            # right_border_up_selected = jnp.einsum(
+            #     "ijkl,abcl->iajbkc",
+            #     self.right_border[idx, qn_r[idx + 1, -1], ...],
+            #     self.right_border[idx, qn_c[idx + 1, -1], ...],
+            # )
+            # right_border_down_selected = jnp.einsum(
+            #     "ijkl,abcl->iajbkc",
+            #     self.right_border[-idx - 1, qn_r[-idx - 2, -1], ...],
+            #     self.right_border[-idx - 1, qn_c[-idx - 2, -1], ...],
+            # )
+            # # print(f"right_border_up_selected.shape = {right_border_up_selected.shape}")
+            # # print(f"right_border_down_selected.shape = {right_border_down_selected.shape}")
 
             left_border_up_selected = left_border_up_selected.reshape((Dp0, Dp0, Dp0))
             left_border_down_selected = left_border_down_selected.reshape((Dp0, Dp0, Dp0))
@@ -345,17 +358,17 @@ class PEPDOOpenExactL4(nn.Module):
         right_down_corner_selected = right_down_corner_selected.reshape((D**2, D**2))
 
         left_border_up_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], :, :, :, :], jnp.conj(self.left_border[0, qn_c[1, 0], :, :, :, :])
+            "ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], ...], jnp.conj(self.left_border[0, qn_c[1, 0], ...])
         )
         left_border_down_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.left_border[-1, qn_r[-2, 0], :, :, :, :], jnp.conj(self.left_border[-1, qn_c[-2, 0], :, :, :, :])
+            "ijkl,abcl->iajbkc", self.left_border[-1, qn_r[-2, 0], ...], jnp.conj(self.left_border[-1, qn_c[-2, 0], ...])
         )
 
         right_border_up_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.right_border[0, qn_r[1, -1], :, :, :, :], jnp.conj(self.right_border[0, qn_c[1, -1], :, :, :, :])
+            "ijkl,abcl->iajbkc", self.right_border[0, qn_r[1, -1], ...], jnp.conj(self.right_border[0, qn_c[1, -1], ...])
         )
         right_border_down_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.right_border[-1, qn_r[-2, -1], :, :, :, :], jnp.conj(self.right_border[-1, qn_c[-2, -1], :, :, :, :])
+            "ijkl,abcl->iajbkc", self.right_border[-1, qn_r[-2, -1], ...], jnp.conj(self.right_border[-1, qn_c[-2, -1], ...])
         )
 
         left_border_up_selected = left_border_up_selected.reshape((D**2, D**2, D**2))

@@ -26,7 +26,7 @@ PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 @jax.jit
 def select_tensor(tensor, index):
-    return tensor[index, :, :]
+    return tensor[index, ...]
 
 
 @jax.jit
