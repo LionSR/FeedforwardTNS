@@ -14,49 +14,46 @@ def get_ham(args):
     problem = args.problem
     # hi = nk.hilbert.Spin(s=1 / 2, N=N)
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.totsz)
+    L = isqrt(N) if "2D" in problem else N
+    n_dim = 2 if "2D" in problem else 1
 
     if problem == "niIsing1D":
-        lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham, hi = nkx.operator.quantum_ising(N, hx=args.hx, hz=args.hz, J=args.J, pbc=args.pbc)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
     elif problem == "Ising1D":
-        lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Ising2D":
-        L = isqrt(N)
-        lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Heis1D":
-        lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
         ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.totsz}J{args.J}N{args.N}"
     elif problem == "Heis2D":
-        L = isqrt(N)
-        lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
         ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.totsz}J{args.J}N{args.N}"
-    elif problem == "J1J21D":
-        lattice = nk.graph.Square(N, max_neighbor_order=2)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
-    elif problem == "J1J22D":
-        L = isqrt(N)
-        lattice = nk.graph.Square(L, max_neighbor_order=2)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "XY1D":
-        lattice = nk.graph.Hypercube(length=N, n_dim=1, pbc=args.pbc)
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}N{args.N}"
     elif problem == "XY2D":
-        L = isqrt(N)
-        lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=args.pbc)
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=args.J)  # more interesting for -1.0
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}N{args.N}"
+    elif problem == "J1J21D":
+        lattice = nk.graph.Square(length=L, max_neighbor_order=2)
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
+    elif problem == "J1J22D":
+        lattice = nk.graph.Square(length=L, max_neighbor_order=2)
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
+        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
     elif problem == "CSL2D":
-        L = isqrt(N)
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, J=args.J, Jc=args.Jc, total_sz=args.totsz)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}Jc{args.Jc}N{args.N}"
 

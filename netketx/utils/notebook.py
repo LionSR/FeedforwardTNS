@@ -20,29 +20,35 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True, dtype=
         J, hx, hz = params
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham, hi = nkx.operator.quantum_ising(N, J=J, hx=hx, hz=hz, pbc=pbc)
+        ham_name = f"{problem}pbc{pbc}J{J}hx{hx}hz{hz}N{N}"
     if "Ising" in problem:
         J, h = params
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=J, h=h, dtype=dtype)
+        ham_name = f"{problem}pbc{pbc}J{J}h{h}N{N}"
     elif "Heis" in problem:
         J = params[0]
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=sign_rule, J=J)
-    elif "J1J2" in problem:
-        J1, J2 = params
-        lattice = nk.graph.Square(L, max_neighbor_order=2)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[J1, J2], sign_rule=sign_rule)
+        ham_name = f"{problem}pbc{pbc}sign{sign_rule}totsz{totsz}J{J}N{N}"
     elif "XY" in problem:
         J = params[0]
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=J)
+        ham_name = f"{problem}pbc{pbc}totsz{totsz}J{J}N{N}"
+    elif "J1J2" in problem:
+        J1, J2 = params
+        lattice = nk.graph.Square(L, max_neighbor_order=2)
+        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[J1, J2], sign_rule=sign_rule)
+        ham_name = f"{problem}pbc{pbc}sign{sign_rule}totsz{totsz}J1{J1}J2{J2}N{N}"
     elif "CSL2D" in problem:
         J, Jc = params
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, J=J, Jc=Jc, total_sz=totsz)
+        ham_name = f"{problem}pbc{pbc}totsz{totsz}J{J}Jc{Jc}N{N}"
     else:
         raise ValueError(f"Unknown problem type: {problem}")
 
-    return ham, hi, lattice
+    return ham, hi, lattice, ham_name
 
 
 def get_sampler_mixed_notebook(problem, hi, hi_hi, g, n_chains, n_chains_diag, log_mode=False, total_sz=None):

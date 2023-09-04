@@ -326,9 +326,7 @@ class PEPDOOpenExactL4(nn.Module):
     def contract_pepdo(self, qn_r, qn_c):
         D = self._D
 
-        left_up_corner_selected = jnp.einsum(
-            "ijl,abl->iajb", self.left_up_corner[qn_r[0, 0], ...], jnp.conj(self.left_up_corner[qn_c[0, 0], ...])
-        )
+        left_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_up_corner[qn_r[0, 0], ...], jnp.conj(self.left_up_corner[qn_c[0, 0], ...]))
         left_down_corner_selected = jnp.einsum(
             "ijl,abl->iajb", self.left_down_corner[qn_r[-1, 0], ...], jnp.conj(self.left_down_corner[qn_c[-1, 0], ...])
         )
