@@ -42,7 +42,6 @@ def expect_nochunking(vstate: MCMixedStateRho, operator: AbstractOperator, chunk
 
 @expect.dispatch
 def expect_MCMixedStateRho_operator_chunked(vstate: MCMixedStateRho, Ô: AbstractOperator, chunk_size: int) -> Stats:  # noqa: F811
-    print("Using chunked expect")
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
     local_estimator_fun = get_local_kernel(vstate, Ô, chunk_size)

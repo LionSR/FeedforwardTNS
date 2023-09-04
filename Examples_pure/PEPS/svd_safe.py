@@ -17,7 +17,7 @@ from np_array_ops import Hc, T, Cc
 from math import prod
 
 DEFAULT_EPS = 1e-12
-DEFAULT_CUTOFF = 0.  # TODO changed this fpr custom jvp tracing.
+DEFAULT_CUTOFF = 0.0  # TODO changed this fpr custom jvp tracing.
 
 
 # TODO extensive testing
@@ -71,8 +71,7 @@ def svd_reduced(A, tolerance=1e-12, epsilon=DEFAULT_EPS, return_norm_change=Fals
     """
     U, S, Vh = svd(A, epsilon)
 
-    if tolerance > 0.:
-
+    if tolerance > 0.0:
         if return_norm_change:
             old_S_norm = np.linalg.norm(S)
 
@@ -96,7 +95,7 @@ def svd_reduced(A, tolerance=1e-12, epsilon=DEFAULT_EPS, return_norm_change=Fals
 
     else:
         if return_norm_change:
-            return U, S, Vh, 1.
+            return U, S, Vh, 1.0
         else:
             return U, S, Vh
 
@@ -195,7 +194,7 @@ def tensor_svd_reduced(A, u_legs, vh_legs, tolerance=1e-12, epsilon=DEFAULT_EPS)
     m = prod(u_leg_dims)
     vh_leg_dims = [A.shape[vh_leg] for vh_leg in vh_legs]
     n = prod(vh_leg_dims)
-    
+
     A_mat = np.reshape(np.transpose(A, u_legs + vh_legs), [m, n])
     U_mat, S, Vh_mat = svd_reduced(A_mat, tolerance, epsilon)
     k = len(S)
@@ -218,7 +217,7 @@ def tensor_svd_truncated(A, u_legs, vh_legs, chi_max=None, cutoff=DEFAULT_CUTOFF
     m = prod(u_leg_dims)
     vh_leg_dims = [A.shape[vh_leg] for vh_leg in vh_legs]
     n = prod(vh_leg_dims)
-    
+
     A_mat = np.reshape(np.transpose(A, u_legs + vh_legs), [m, n])
     U_mat, S, Vh_mat = svd_truncated(A_mat, chi_max, cutoff, epsilon)
     k = len(S)
@@ -229,7 +228,7 @@ def tensor_svd_truncated(A, u_legs, vh_legs, chi_max=None, cutoff=DEFAULT_CUTOFF
 
 
 def _safe_inverse(x, eps):
-    return x / (x ** 2 + eps)
+    return x / (x**2 + eps)
 
 
 def _svd_fwd(A, epsilon):
@@ -251,7 +250,7 @@ def _svd_bwd(epsilon, res, g):
     Ut = T(U)
     Vt = Cc(Vh)
     Vt_dV = np.dot(Vt, Hc(dVh))
-    S_squared = S ** 2
+    S_squared = S**2
     S_inv = _safe_inverse(S, epsilon)
 
     # matrices in the AD formula
@@ -268,14 +267,16 @@ def _svd_bwd(epsilon, res, g):
     Pc_V_perp = np.eye(n) - np.dot(T(Vh), Vt)
 
     # AD formula
-    dA = np.dot(Uc * dS, Vt) \
-         + multi_dot([Uc, (J + Hc(J)) * S, Vt]) \
-         + multi_dot([Uc * S, K + Hc(K), Vt]) \
-         + .5 * multi_dot([Uc * S_inv, L - Hc(L), Vt]) \
-         + multi_dot([Pc_U_perp, dU * S_inv, Vt]) \
-         + multi_dot([Uc * S_inv, dVh, Pc_V_perp])
+    dA = (
+        np.dot(Uc * dS, Vt)
+        + multi_dot([Uc, (J + Hc(J)) * S, Vt])
+        + multi_dot([Uc * S, K + Hc(K), Vt])
+        + 0.5 * multi_dot([Uc * S_inv, L - Hc(L), Vt])
+        + multi_dot([Pc_U_perp, dU * S_inv, Vt])
+        + multi_dot([Uc * S_inv, dVh, Pc_V_perp])
+    )
 
-    return dA,
+    return (dA,)
 
 
 svd.defvjp(_svd_fwd, _svd_bwd)
