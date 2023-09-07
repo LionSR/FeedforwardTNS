@@ -106,7 +106,7 @@ class PEPSOpenExact_svd(nn.Module):
             return boundary
 
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
-            contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+            contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
             contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], -1])
             return contracted
@@ -262,7 +262,6 @@ class PEPSOpenExact(nn.Module):
 
     def contract_peps(self, qn):
         D = self._D
-        L = self._L
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
         boundary_left_down = self.left_down_corner[qn[-1, 0], ...]
@@ -279,7 +278,8 @@ class PEPSOpenExact(nn.Module):
             return boundary
 
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
-            contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+            # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+            contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
             contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], -1])
             return contracted
