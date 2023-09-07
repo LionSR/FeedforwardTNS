@@ -273,19 +273,22 @@ class PEPSOpenExact(nn.Module):
         def select_tensor(tensor, index):
             return tensor[index, ...]
 
-        def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
-            return jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+        def contract_boundary_tensors(border_selected, boundary):
+            boundary = jnp.einsum("lio,mi->mio", border_selected, boundary)
+            boundary = boundary.reshape([-1, D])
+            return boundary
 
-        def contract_middle_mpo_mps_tensor_down(mpo_tensor, mps_tensor):
-            return jnp.einsum("ijkl,mnl->mjnki", mpo_tensor, mps_tensor)
+        def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
+            contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+            contracted_shape = contracted.shape
+            contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], -1])
+            return contracted
 
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_down = jax.vmap(select_tensor)(self.down_border, qn[-1, 1:-1])
 
         for idx in range(self._L // 2 - 1):
             # print(f"\nidx = {idx}")
-            Dp = D ** (idx + 2)
-
             left_border_up_selected = self.left_border[idx, qn[idx + 1, 0], ...]
             left_border_down_selected = self.left_border[-idx - 1, qn[-idx - 2, 0], ...]
             # print(f"left_border_up_selected.shape = {left_border_up_selected.shape}")
@@ -295,11 +298,6 @@ class PEPSOpenExact(nn.Module):
             right_border_down_selected = self.right_border[-idx - 1, qn[-idx - 2, -1], ...]
             # print(f"right_border_up_selected.shape = {right_border_up_selected.shape}")
             # print(f"right_border_down_selected.shape = {right_border_down_selected.shape}")
-
-            def contract_boundary_tensors(border_selected, boundary):
-                boundary = jnp.einsum("lio,mi->mio", border_selected, boundary)
-                boundary = boundary.reshape([-1, D])
-                return boundary
 
             boundary_left_up = contract_boundary_tensors(left_border_up_selected, boundary_left_up)
             boundary_left_down = contract_boundary_tensors(left_border_down_selected, boundary_left_down)
@@ -316,15 +314,8 @@ class PEPSOpenExact(nn.Module):
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_down_selected.shape = {grid_middle_down_selected.shape}")
 
-            boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up_selected, boundary_middle_up)
-            boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor_down)(grid_middle_down_selected, boundary_middle_down)
-
-            # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
-            # print(f"boundary_middle_down.shape = {boundary_middle_down.shape}")
-
-            boundary_middle_up = boundary_middle_up.reshape([L - 2, Dp, Dp, D])
-            boundary_middle_down = boundary_middle_down.reshape([L - 2, Dp, Dp, D])
-
+            boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, boundary_middle_up)
+            boundary_middle_down = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_down_selected, boundary_middle_down)
             # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
             # print(f"boundary_middle_down.shape = {boundary_middle_down.shape}")
 
