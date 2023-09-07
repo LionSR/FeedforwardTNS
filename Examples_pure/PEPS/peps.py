@@ -294,3 +294,72 @@ class PEPSOpenExactL4(nn.Module):
 
         psi = jnp.einsum("ij,ij->", edge, right_edge)
         return psi
+
+
+class PEPSOpen_dummy(nn.Module):
+    hilbert: HomogeneousHilbert
+    """Hilbert space on which the state is defined."""
+    bond_dim: int
+    Lx: Optional[int] = None
+    Ly: Optional[int] = None
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    param_dtype: Any = jnp.float64
+    log_mode: bool = False
+
+    def setup(self):
+        N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
+        self._N, self._d, self._D = N, d, D
+        if self.Lx is None and self.Ly is None:
+            L = isqrt(N)
+            Lx = L
+            Ly = L
+            self._L = L
+            self._Lx = Lx
+            self._Ly = Ly
+
+        self.param_dtype_cplx = dtype_complex(self.param_dtype)
+
+        # Left up corner
+        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
+
+        # Up border
+        self.up_border = self.param("up_border", self.kernel_init, (Ly - 2, d, D, D, D), self.param_dtype)
+
+        # Right up corner
+        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
+
+        # Left border
+        self.left_border = self.param("left_border", self.kernel_init, (Lx - 2, d, D, D, D), self.param_dtype)
+
+        # Right border
+        self.right_border = self.param("right_border", self.kernel_init, (Lx - 2, d, D, D, D), self.param_dtype)
+
+        # Left down corner
+        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
+
+        # Down border
+        self.down_border = self.param("down_border", self.kernel_init, (Ly - 2, d, D, D, D), self.param_dtype)
+
+        # Right down corner
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
+
+        # Grid
+        self.grid_tensors = self.param("grid", self.kernel_init, (Lx - 2, Ly - 2, d, D, D, D, D), self.param_dtype)
+
+    def __call__(self, x):
+        x = jnp.atleast_2d(x)
+        x_shape = x.shape
+        if x.ndim > 2:
+            x = jax.lax.collapse(x, 0, 2)
+        qn_x = self.hilbert.states_to_local_indices(x)
+
+        ψ = jax.vmap(self.contract_peps)(qn_x)
+        ψ = ψ.reshape(x_shape[:-1])
+
+        if self.log_mode:
+            return jnp.log(ψ.astype(self.param_dtype_cplx))
+        else:
+            return ψ
+
+    def contract_peps(self, qn):
+        return 0
