@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 from flax import linen as nn
 import jax
@@ -17,41 +17,36 @@ class PEPDOOpenExact(nn.Module):
     hilbert: HomogeneousHilbert
     bond_dim: int
     kraus_dim: int
-    Lx: Optional[int] = None
-    Ly: Optional[int] = None
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
 
     def setup(self):
         N, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        L = isqrt(N)
         self._N, self._d, self._D, self._Χ = N, d, D, Χ
-        if self.Lx is None and self.Ly is None:
-            L = isqrt(N)
-            Lx = L
-            Ly = L
-            self._L = L
-            self._Lx = Lx
-            self._Ly = Ly
+        self._L = L
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        iden_boundary_tensor = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
-        iden_boundary_tensor = iden_boundary_tensor.reshape(d, D, D, Χ)
+        corner_shape = (d, D, D, Χ)
+        iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
+        iden_corner = iden_corner.reshape(corner_shape)
+        self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.left_down_corner = self.param("left_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
 
-        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-        self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
+        border_shape = (L - 2, d, D, D, D, Χ)
+        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype)
+        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype)
+        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype)
+        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype)
 
+        grid_shape = (L - 2, L - 2, d, D, D, D, D, Χ)
         iden_tensor = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d * Χ, axis=0)
-        iden_tensor = iden_tensor.reshape(L - 2, L - 2, d, D, D, D, D, Χ)
-
-        self.grid_tensors = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D, Χ), self.param_dtype)
+        iden_tensor = iden_tensor.reshape(grid_shape)
+        self.grid = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D, Χ), self.param_dtype) + iden_tensor
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -114,11 +109,11 @@ class PEPDOOpenExact(nn.Module):
 
         def select_and_contract_grid_tensor(tensor, index):
             index_r, index_c = index
-            tensor_r = tensor[index_r, ...]
-            tensor_c = tensor[index_c, ...]
+            # tensor_r = tensor[index_r, ...]
+            # tensor_c = tensor[index_c, ...]
             # print(f"tensor_r.shape = {tensor_r.shape}")
             # print(f"tensor_c.shape = {tensor_c.shape}")
-            return jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor_r, tensor_c)
+            return jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor[index_r, ...], tensor[index_c, ...])
 
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
             # print(f"mpo_tensor.shape = {mpo_tensor.shape}")
@@ -200,9 +195,9 @@ class PEPDOOpenExact(nn.Module):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"boundary_right_down.shape = {boundary_right_down.shape}")
 
-            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid_tensors[idx, :], (qn_r[idx + 1, 1:-1], qn_c[idx + 1, 1:-1]))
+            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx, :], (qn_r[idx + 1, 1:-1], qn_c[idx + 1, 1:-1]))
             grid_middle_down_selected = jax.vmap(select_and_contract_grid_tensor)(
-                self.grid_tensors[-idx - 1, :], (qn_r[-idx - 2, 1:-1], qn_c[-idx - 2, 1:-1])
+                self.grid[-idx - 1, :], (qn_r[-idx - 2, 1:-1], qn_c[-idx - 2, 1:-1])
             )
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_down_selected.shape = {grid_middle_down_selected.shape}")

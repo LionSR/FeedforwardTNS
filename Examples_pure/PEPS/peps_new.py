@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 from flax import linen as nn
 import jax
@@ -31,17 +31,23 @@ class PEPSOpenExact_svd(nn.Module):
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
+        corner_shape = (d, D, D)
+        iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], d, axis=0)
+        iden_corner = iden_corner.reshape(corner_shape)
 
-        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
+        self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.left_down_corner = self.param("left_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
 
-        self.grid_tensors = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D), self.param_dtype)
+        border_shape = (L - 2, d, D, D, D)
+        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype)
+        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype)
+        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype)
+        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype)
+
+        grid_shape = (L - 2, L - 2, d, D, D, D, D)
+        self.grid = self.param("grid", self.kernel_init, grid_shape, self.param_dtype)
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -113,10 +119,10 @@ class PEPSOpenExact_svd(nn.Module):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"boundary_right_down.shape = {boundary_right_down.shape}")
 
-            left_border_up2_selected = select_tensor(self.grid_tensors[idx, 0, ...], qn[idx + 1, 1])
-            left_border_down2_selected = select_tensor(self.grid_tensors[-idx - 1, 0, ...], qn[-idx - 2, 1])
-            right_border_up2_selected = select_tensor(self.grid_tensors[idx, -1, ...], qn[idx + 1, -2])
-            right_border_down2_selected = select_tensor(self.grid_tensors[-idx - 1, -1, ...], qn[-idx - 2, -2])
+            left_border_up2_selected = select_tensor(self.grid[idx, 0, ...], qn[idx + 1, 1])
+            left_border_down2_selected = select_tensor(self.grid[-idx - 1, 0, ...], qn[-idx - 2, 1])
+            right_border_up2_selected = select_tensor(self.grid[idx, -1, ...], qn[idx + 1, -2])
+            right_border_down2_selected = select_tensor(self.grid[-idx - 1, -1, ...], qn[-idx - 2, -2])
 
             boundary_left_up2 = contract_middle_mpo_mps_tensor(left_border_up2_selected, boundary_left_up2)
             boundary_left_down2 = contract_middle_mpo_mps_tensor(left_border_down2_selected, boundary_left_down2)
@@ -141,8 +147,8 @@ class PEPSOpenExact_svd(nn.Module):
             boundary_right_down = jnp.einsum("om,m->mo", U_right_down, S_right_down)
             boundary_right_down2 = V_right_down.transpose([1, 0, 2])
 
-            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid_tensors[idx, 1:-1], qn[idx + 1, 2:-2])
-            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid_tensors[-idx - 1, 1:-1], qn[-idx - 2, 2:-2])
+            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx, 1:-1], qn[idx + 1, 2:-2])
+            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid[-idx - 1, 1:-1], qn[-idx - 2, 2:-2])
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_down_selected.shape = {grid_middle_down_selected.shape}")
 
@@ -189,17 +195,23 @@ class PEPSOpenExact_two(nn.Module):
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
+        corner_shape = (d, D, D)
+        iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], d, axis=0)
+        iden_corner = iden_corner.reshape(corner_shape)
 
-        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
+        self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.left_down_corner = self.param("left_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
 
-        self.grid_tensors = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D), self.param_dtype)
+        border_shape = (L - 2, d, D, D, D)
+        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype)
+        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype)
+        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype)
+        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype)
+
+        grid_shape = (L - 2, L - 2, d, D, D, D, D)
+        self.grid = self.param("grid", self.kernel_init, grid_shape, self.param_dtype)
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -271,18 +283,18 @@ class PEPSOpenExact_two(nn.Module):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"boundary_right_down.shape = {boundary_right_down.shape}")
 
-            left_border_up2_selected = select_tensor(self.grid_tensors[idx, 0, ...], qn[idx + 1, 1])
-            left_border_down2_selected = select_tensor(self.grid_tensors[-idx - 1, 0, ...], qn[-idx - 2, 1])
-            right_border_up2_selected = select_tensor(self.grid_tensors[idx, -1, ...], qn[idx + 1, -2])
-            right_border_down2_selected = select_tensor(self.grid_tensors[-idx - 1, -1, ...], qn[-idx - 2, -2])
+            left_border_up2_selected = select_tensor(self.grid[idx, 0, ...], qn[idx + 1, 1])
+            left_border_down2_selected = select_tensor(self.grid[-idx - 1, 0, ...], qn[-idx - 2, 1])
+            right_border_up2_selected = select_tensor(self.grid[idx, -1, ...], qn[idx + 1, -2])
+            right_border_down2_selected = select_tensor(self.grid[-idx - 1, -1, ...], qn[-idx - 2, -2])
 
             boundary_left_up2 = contract_middle_mpo_mps_tensor(left_border_up2_selected, boundary_left_up2)
             boundary_left_down2 = contract_middle_mpo_mps_tensor(left_border_down2_selected, boundary_left_down2)
             boundary_right_up2 = contract_middle_mpo_mps_tensor(right_border_up2_selected, boundary_right_up2)
             boundary_right_down2 = contract_middle_mpo_mps_tensor(right_border_down2_selected, boundary_right_down2)
 
-            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid_tensors[idx, 1:-1], qn[idx + 1, 2:-2])
-            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid_tensors[-idx - 1, 1:-1], qn[-idx - 2, 2:-2])
+            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx, 1:-1], qn[idx + 1, 2:-2])
+            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid[-idx - 1, 1:-1], qn[-idx - 2, 2:-2])
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_down_selected.shape = {grid_middle_down_selected.shape}")
 
@@ -328,17 +340,23 @@ class PEPSOpenExact(nn.Module):
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
-        self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D), self.param_dtype)
+        corner_shape = (d, D, D)
+        iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], d, axis=0)
+        iden_corner = iden_corner.reshape(corner_shape)
 
-        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
-        self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D), self.param_dtype)
+        self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.left_down_corner = self.param("left_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
 
-        self.grid_tensors = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D), self.param_dtype)
+        border_shape = (L - 2, d, D, D, D)
+        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype)
+        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype)
+        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype)
+        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype)
+
+        grid_shape = (L - 2, L - 2, d, D, D, D, D)
+        self.grid = self.param("grid", self.kernel_init, grid_shape, self.param_dtype)
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
@@ -405,8 +423,8 @@ class PEPSOpenExact(nn.Module):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"boundary_right_down.shape = {boundary_right_down.shape}")
 
-            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid_tensors[idx, :], qn[idx + 1, 1:-1])
-            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid_tensors[-idx - 1, :], qn[-idx - 2, 1:-1])
+            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx, :], qn[idx + 1, 1:-1])
+            grid_middle_down_selected = jax.vmap(select_tensor)(self.grid[-idx - 1, :], qn[-idx - 2, 1:-1])
 
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_down_selected.shape = {grid_middle_down_selected.shape}")
