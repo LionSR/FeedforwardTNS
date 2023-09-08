@@ -83,7 +83,6 @@ class PEPSOpenExact_svd(nn.Module):
 
     def contract_peps(self, qn):
         D = self._D
-        L = self._L
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
         boundary_left_down = self.left_down_corner[qn[-1, 0], ...]
@@ -145,23 +144,23 @@ class PEPSOpenExact_svd(nn.Module):
             boundary_right_up2 = contract_middle_mpo_mps_tensor(right_border_up2_selected, boundary_right_up2)
             boundary_right_down2 = contract_middle_mpo_mps_tensor(right_border_down2_selected, boundary_right_down2)
 
-            # boundary_left_up_two = jnp.einsum("mo,mnk->onk", boundary_left_up, boundary_left_up2)
-            # U_left_up, S_left_up, boundary_left_up2 = tensor_svd(boundary_left_up_two, [0], [1, 2])
-            # boundary_left_up = jnp.einsum("om,m->mo", U_left_up, S_left_up)
+            boundary_left_up_two = jnp.einsum("mo,mnk->onk", boundary_left_up, boundary_left_up2)
+            U_left_up, S_left_up, boundary_left_up2 = tensor_svd(boundary_left_up_two, [0], [1, 2])
+            boundary_left_up = jnp.einsum("om,m->mo", U_left_up, S_left_up)
 
-            # boundary_left_down_two = jnp.einsum("mo,mnk->onk", boundary_left_down, boundary_left_down2)
-            # U_left_down, S_left_down, boundary_left_down2 = tensor_svd(boundary_left_down_two, [0], [1, 2])
-            # boundary_left_down = jnp.einsum("om,m->mo", U_left_down, S_left_down)
+            boundary_left_down_two = jnp.einsum("mo,mnk->onk", boundary_left_down, boundary_left_down2)
+            U_left_down, S_left_down, boundary_left_down2 = tensor_svd(boundary_left_down_two, [0], [1, 2])
+            boundary_left_down = jnp.einsum("om,m->mo", U_left_down, S_left_down)
 
-            # boundary_right_up_two = jnp.einsum("mo,nmk->onk", boundary_right_up, boundary_right_up2)
-            # U_right_up, S_right_up, V_right_up = tensor_svd(boundary_right_up_two, [0], [1, 2])
-            # boundary_right_up = jnp.einsum("om,m->mo", U_right_up, S_right_up)
-            # boundary_right_up2 = V_right_up.transpose([1, 0, 2])
+            boundary_right_up_two = jnp.einsum("mo,nmk->onk", boundary_right_up, boundary_right_up2)
+            U_right_up, S_right_up, V_right_up = tensor_svd(boundary_right_up_two, [0], [1, 2])
+            boundary_right_up = jnp.einsum("om,m->mo", U_right_up, S_right_up)
+            boundary_right_up2 = V_right_up.transpose([1, 0, 2])
 
-            # boundary_right_down_two = jnp.einsum("mo,nmk->onk", boundary_right_down, boundary_right_down2)
-            # U_right_down, S_right_down, V_right_down = tensor_svd(boundary_right_down_two, [0], [1, 2])
-            # boundary_right_down = jnp.einsum("om,m->mo", U_right_down, S_right_down)
-            # boundary_right_down2 = V_right_down.transpose([1, 0, 2])
+            boundary_right_down_two = jnp.einsum("mo,nmk->onk", boundary_right_down, boundary_right_down2)
+            U_right_down, S_right_down, V_right_down = tensor_svd(boundary_right_down_two, [0], [1, 2])
+            boundary_right_down = jnp.einsum("om,m->mo", U_right_down, S_right_down)
+            boundary_right_down2 = V_right_down.transpose([1, 0, 2])
 
             grid_middle_up_selected = jax.vmap(select_tensor)(self.grid_tensors[idx, 1:-1], qn[idx + 1, 2:-2])
             grid_middle_down_selected = jax.vmap(select_tensor)(self.grid_tensors[-idx - 1, 1:-1], qn[-idx - 2, 2:-2])
