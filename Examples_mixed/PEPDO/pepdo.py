@@ -39,31 +39,15 @@ class PEPDOOpenExact(nn.Module):
         iden_boundary_tensor = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
         iden_boundary_tensor = iden_boundary_tensor.reshape(d, D, D, Χ)
 
-        # Left up corner
         self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Up border
-        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-
-        # Right up corner
         self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Left border
-        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-
-        # Right border
-        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-
-        # Left down corner
         self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Down border
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
+        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
+        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
+        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
         self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
 
-        # Right down corner
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Grid
         iden_tensor = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d * Χ, axis=0)
         iden_tensor = iden_tensor.reshape(L - 2, L - 2, d, D, D, D, D, Χ)
 
@@ -286,31 +270,15 @@ class PEPDOOpenExactL4(nn.Module):
         iden_boundary_tensor = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
         iden_boundary_tensor = iden_boundary_tensor.reshape(d, D, D, Χ)
 
-        # Left up corner
         self.left_up_corner = self.param("left_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Up border
-        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-
-        # Right up corner
         self.right_up_corner = self.param("right_up_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Left border
-        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-
-        # Right border
-        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
-
-        # Left down corner
         self.left_down_corner = self.param("left_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Down border
+        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
+        self.up_border = self.param("up_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
+        self.left_border = self.param("left_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
+        self.right_border = self.param("right_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
         self.down_border = self.param("down_border", self.kernel_init, (L - 2, d, D, D, D, Χ), self.param_dtype)
 
-        # Right down corner
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, (d, D, D, Χ), self.param_dtype) + iden_boundary_tensor
-
-        # Grid
         iden_tensor = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d * Χ, axis=0)
         iden_tensor = iden_tensor.reshape(L - 2, L - 2, d, D, D, D, D, Χ)
 

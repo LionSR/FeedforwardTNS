@@ -19,8 +19,6 @@ class PEPSOpenExact_svd(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    Lx: Optional[int] = None
-    Ly: Optional[int] = None
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -28,13 +26,8 @@ class PEPSOpenExact_svd(nn.Module):
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self._N, self._d, self._D = N, d, D
-        if self.Lx is None and self.Ly is None:
-            L = isqrt(N)
-            Lx = L
-            Ly = L
-            self._L = L
-            self._Lx = Lx
-            self._Ly = Ly
+        L = isqrt(N)
+        self._L = L
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -158,8 +151,8 @@ class PEPSOpenExact_svd(nn.Module):
             # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
             # print(f"boundary_middle_down.shape = {boundary_middle_down.shape}")
 
-        left_edge = jnp.einsum("il,ml->mi", boundary_left_up, boundary_left_down)
-        right_edge = jnp.einsum("il,ml->mi", boundary_right_up, boundary_right_down)
+        left_edge = jnp.einsum("ml,il->mi", boundary_left_down, boundary_left_up)
+        right_edge = jnp.einsum("ml,il->mi", boundary_right_down, boundary_right_up)
 
         triangle_tensor_left = jnp.einsum("mi,ijl->mjl", left_edge, boundary_left_up2)
         left_edge = jnp.einsum("mjl,mnl->nj", triangle_tensor_left, boundary_left_down2)
@@ -183,8 +176,6 @@ class PEPSOpenExact_two(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    Lx: Optional[int] = None
-    Ly: Optional[int] = None
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -194,11 +185,7 @@ class PEPSOpenExact_two(nn.Module):
         self._N, self._d, self._D = N, d, D
         if self.Lx is None and self.Ly is None:
             L = isqrt(N)
-            Lx = L
-            Ly = L
             self._L = L
-            self._Lx = Lx
-            self._Ly = Ly
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -304,8 +291,8 @@ class PEPSOpenExact_two(nn.Module):
             # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
             # print(f"boundary_middle_down.shape = {boundary_middle_down.shape}")
 
-        left_edge = jnp.einsum("il,ml->mi", boundary_left_up, boundary_left_down)
-        right_edge = jnp.einsum("il,ml->mi", boundary_right_up, boundary_right_down)
+        left_edge = jnp.einsum("ml,il->mi", boundary_left_down, boundary_left_up)
+        right_edge = jnp.einsum("ml,il->mi", boundary_right_down, boundary_right_up)
 
         triangle_tensor_left = jnp.einsum("mi,ijl->mjl", left_edge, boundary_left_up2)
         left_edge = jnp.einsum("mjl,mnl->nj", triangle_tensor_left, boundary_left_down2)
@@ -329,8 +316,6 @@ class PEPSOpenExact(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
-    Lx: Optional[int] = None
-    Ly: Optional[int] = None
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -338,13 +323,8 @@ class PEPSOpenExact(nn.Module):
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self._N, self._d, self._D = N, d, D
-        if self.Lx is None and self.Ly is None:
-            L = isqrt(N)
-            Lx = L
-            Ly = L
-            self._L = L
-            self._Lx = Lx
-            self._Ly = Ly
+        L = isqrt(N)
+        self._L = L
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -436,8 +416,8 @@ class PEPSOpenExact(nn.Module):
             # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
             # print(f"boundary_middle_down.shape = {boundary_middle_down.shape}")
 
-        left_edge = jnp.einsum("il,ml->mi", boundary_left_up, boundary_left_down)
-        right_edge = jnp.einsum("il,ml->mi", boundary_right_up, boundary_right_down)
+        left_edge = jnp.einsum("ml,il->mi", boundary_left_down, boundary_left_up)
+        right_edge = jnp.einsum("ml,il->mi", boundary_right_down, boundary_right_up)
 
         @jax.checkpoint
         def scan_func(edge, pair):
