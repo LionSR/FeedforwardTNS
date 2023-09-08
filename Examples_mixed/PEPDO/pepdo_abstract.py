@@ -34,22 +34,22 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         corner_shape = (d, D, D, Χ)
         iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
         iden_corner = iden_corner.reshape(corner_shape)
-
         self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
         self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
         self.left_down_corner = self.param("left_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
         self.right_down_corner = self.param("right_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
 
         border_shape = (L - 2, d, D, D, D, Χ)
-        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype)
-        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype)
-        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype)
-        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype)
+        iden_border = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * d * D * Χ, axis=0)
+        iden_border = iden_border.reshape(border_shape)
+        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
 
         grid_shape = (L - 2, L - 2, d, D, D, D, D, Χ)
         iden_grid = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d * Χ, axis=0)
         iden_grid = iden_grid.reshape(grid_shape)
-
         self.grid = self.param("grid", self.kernel_init, (L - 2, L - 2, d, D, D, D, D, Χ), self.param_dtype) + iden_grid
 
     def __call__(self, x):

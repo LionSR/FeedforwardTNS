@@ -41,13 +41,17 @@ class AbstractPEPSOpen(nn.Module, ABC):
         self.right_down_corner = self.param("right_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
 
         border_shape = (L - 2, d, D, D, D)
-        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype)
-        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype)
-        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype)
-        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype)
+        iden_border = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], (L - 2) * d * D, axis=0)
+        iden_border = iden_border.reshape(border_shape)
+        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
 
         grid_shape = (L - 2, L - 2, d, D, D, D, D)
-        self.grid = self.param("grid", self.kernel_init, grid_shape, self.param_dtype)
+        iden_grid = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d, axis=0)
+        iden_grid = iden_grid.reshape(grid_shape)
+        self.grid = self.param("grid", self.kernel_init, grid_shape, self.param_dtype) + iden_grid
 
     def __call__(self, x):
         x = jnp.atleast_2d(x)
