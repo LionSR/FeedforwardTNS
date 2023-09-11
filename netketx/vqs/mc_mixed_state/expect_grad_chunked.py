@@ -3,7 +3,7 @@ from netket.operator import DiscreteOperator
 
 import jax
 from jax import numpy as jnp
-from flax.core.scope import CollectionFilter
+from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
 from netket.stats import Stats
 from netket.utils.types import PyTree

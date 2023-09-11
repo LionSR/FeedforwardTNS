@@ -5,7 +5,7 @@ import jax
 import jax.numpy as jnp
 from jax import tree_map
 
-from flax.core.scope import CollectionFilter
+from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
 from netketx import jax as nkjax_real
 

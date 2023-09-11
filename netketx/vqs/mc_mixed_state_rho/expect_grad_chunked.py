@@ -2,7 +2,7 @@ from typing import Tuple
 
 import jax
 from jax import numpy as jnp
-from flax.core.scope import CollectionFilter
+from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
