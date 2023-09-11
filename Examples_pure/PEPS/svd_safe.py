@@ -120,11 +120,31 @@ def svd_truncated(A, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS, r
 
         if chi_max is not None:
             k = jnp.minimum(chi_max, len(S))
-            U = dynamic_slice_in_dim(U, 0, k, 1)
-            S = dynamic_slice_in_dim(S, 0, k, 0)
-            Vh = dynamic_slice_in_dim(Vh, 0, k, 0)
+            U = U[:, :k]
+            S = S[:k]
+            Vh = Vh[:k, :]
+            # U = dynamic_slice_in_dim(U, 0, k, 1)
+            # S = dynamic_slice_in_dim(S, 0, k, 0)
+            # Vh = dynamic_slice_in_dim(Vh, 0, k, 0)
 
         return U, S, Vh
+
+
+def svd_truncated_static(A, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS):
+    """
+    Like `svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff`
+    """
+    U, S, Vh = svd_reduced(A, tolerance=cutoff, epsilon=epsilon, return_norm_change=False)
+
+    if chi_max is not None:
+        U = U[:, :chi_max]
+        S = S[:chi_max]
+        Vh = Vh[:chi_max, :]
+        # U = dynamic_slice_in_dim(U, 0, chi_max, 1)
+        # S = dynamic_slice_in_dim(S, 0, chi_max, 0)
+        # Vh = dynamic_slice_in_dim(Vh, 0, chi_max, 0)
+
+    return U, S, Vh
 
 
 def tensor_svd(A, u_legs, vh_legs, epsilon=DEFAULT_EPS):
@@ -204,6 +224,25 @@ def tensor_svd_truncated(A, u_legs, vh_legs, chi_max=None, cutoff=DEFAULT_CUTOFF
 
     A_mat = jnp.reshape(jnp.transpose(A, u_legs + vh_legs), [m, n])
     U_mat, S, Vh_mat = svd_truncated(A_mat, chi_max, cutoff, epsilon)
+    k = len(S)
+    U = jnp.reshape(U_mat, u_leg_dims + [k])
+    Vh = jnp.reshape(Vh_mat, [k] + vh_leg_dims)
+
+    return U, S, Vh
+
+
+def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS):
+    """
+    Like `tensor_svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff
+    """
+
+    u_leg_dims = [A.shape[u_leg] for u_leg in u_legs]
+    m = prod(u_leg_dims)
+    vh_leg_dims = [A.shape[vh_leg] for vh_leg in vh_legs]
+    n = prod(vh_leg_dims)
+
+    A_mat = jnp.reshape(jnp.transpose(A, u_legs + vh_legs), [m, n])
+    U_mat, S, Vh_mat = svd_truncated_static(A_mat, chi_max, cutoff, epsilon)
     k = len(S)
     U = jnp.reshape(U_mat, u_leg_dims + [k])
     Vh = jnp.reshape(Vh_mat, [k] + vh_leg_dims)

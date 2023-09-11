@@ -26,7 +26,7 @@ class PEPSOpenExact_svd(AbstractPEPSOpen):
         boundary_right_up2 = self.up_border[-1, qn[0, -2], ...]
         boundary_right_down2 = self.down_border[-1, qn[-1, -2], ...]
 
-        def contract_boundary_tensors(border_selected, boundary):
+        def contract_corner_tensors(border_selected, boundary):
             # boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
@@ -53,10 +53,10 @@ class PEPSOpenExact_svd(AbstractPEPSOpen):
             # print(f"right_border_up_selected.shape = {right_border_up_selected.shape}")
             # print(f"right_border_down_selected.shape = {right_border_down_selected.shape}")
 
-            boundary_left_up = contract_boundary_tensors(left_border_up_selected, boundary_left_up)
-            boundary_left_down = contract_boundary_tensors(left_border_down_selected, boundary_left_down)
-            boundary_right_up = contract_boundary_tensors(right_border_up_selected, boundary_right_up)
-            boundary_right_down = contract_boundary_tensors(right_border_down_selected, boundary_right_down)
+            boundary_left_up = contract_corner_tensors(left_border_up_selected, boundary_left_up)
+            boundary_left_down = contract_corner_tensors(left_border_down_selected, boundary_left_down)
+            boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
+            boundary_right_down = contract_corner_tensors(right_border_down_selected, boundary_right_down)
             # print(f"boundary_left_up.shape = {boundary_left_up.shape}")
             # print(f"boundary_left_down.shape = {boundary_left_down.shape}")
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
@@ -82,14 +82,14 @@ class PEPSOpenExact_svd(AbstractPEPSOpen):
             boundary_left_down = jnp.einsum("om,m->mo", U_left_down, S_left_down)
 
             boundary_right_up_two = jnp.einsum("mo,nmk->onk", boundary_right_up, boundary_right_up2)
-            U_right_up, S_right_up, V_right_up = tensor_svd(boundary_right_up_two, [0], [1, 2])
+            U_right_up, S_right_up, Vh_right_up = tensor_svd(boundary_right_up_two, [0], [1, 2])
             boundary_right_up = jnp.einsum("om,m->mo", U_right_up, S_right_up)
-            boundary_right_up2 = V_right_up.transpose([1, 0, 2])
+            boundary_right_up2 = Vh_right_up.transpose([1, 0, 2])
 
             boundary_right_down_two = jnp.einsum("mo,nmk->onk", boundary_right_down, boundary_right_down2)
-            U_right_down, S_right_down, V_right_down = tensor_svd(boundary_right_down_two, [0], [1, 2])
+            U_right_down, S_right_down, Vh_right_down = tensor_svd(boundary_right_down_two, [0], [1, 2])
             boundary_right_down = jnp.einsum("om,m->mo", U_right_down, S_right_down)
-            boundary_right_down2 = V_right_down.transpose([1, 0, 2])
+            boundary_right_down2 = Vh_right_down.transpose([1, 0, 2])
 
             # Grid
             grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx, 1:-1], qn[idx + 1, 2:-2])
@@ -139,7 +139,7 @@ class PEPSOpenExact_two(AbstractPEPSOpen):
         boundary_right_up2 = self.up_border[-1, qn[0, -2], ...]
         boundary_right_down2 = self.down_border[-1, qn[-1, -2], ...]
 
-        def contract_boundary_tensors(border_selected, boundary):
+        def contract_corner_tensors(border_selected, boundary):
             # boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
@@ -166,10 +166,10 @@ class PEPSOpenExact_two(AbstractPEPSOpen):
             # print(f"right_border_up_selected.shape = {right_border_up_selected.shape}")
             # print(f"right_border_down_selected.shape = {right_border_down_selected.shape}")
 
-            boundary_left_up = contract_boundary_tensors(left_border_up_selected, boundary_left_up)
-            boundary_left_down = contract_boundary_tensors(left_border_down_selected, boundary_left_down)
-            boundary_right_up = contract_boundary_tensors(right_border_up_selected, boundary_right_up)
-            boundary_right_down = contract_boundary_tensors(right_border_down_selected, boundary_right_down)
+            boundary_left_up = contract_corner_tensors(left_border_up_selected, boundary_left_up)
+            boundary_left_down = contract_corner_tensors(left_border_down_selected, boundary_left_down)
+            boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
+            boundary_right_down = contract_corner_tensors(right_border_down_selected, boundary_right_down)
             # print(f"boundary_left_up.shape = {boundary_left_up.shape}")
             # print(f"boundary_left_down.shape = {boundary_left_down.shape}")
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
@@ -229,7 +229,7 @@ class PEPSOpenExact(AbstractPEPSOpen):
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_down = jax.vmap(select_tensor)(self.down_border, qn[-1, 1:-1])
 
-        def contract_boundary_tensors(border_selected, boundary):
+        def contract_corner_tensors(border_selected, boundary):
             # boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
@@ -254,10 +254,10 @@ class PEPSOpenExact(AbstractPEPSOpen):
             # print(f"right_border_up_selected.shape = {right_border_up_selected.shape}")
             # print(f"right_border_down_selected.shape = {right_border_down_selected.shape}")
 
-            boundary_left_up = contract_boundary_tensors(left_border_up_selected, boundary_left_up)
-            boundary_left_down = contract_boundary_tensors(left_border_down_selected, boundary_left_down)
-            boundary_right_up = contract_boundary_tensors(right_border_up_selected, boundary_right_up)
-            boundary_right_down = contract_boundary_tensors(right_border_down_selected, boundary_right_down)
+            boundary_left_up = contract_corner_tensors(left_border_up_selected, boundary_left_up)
+            boundary_left_down = contract_corner_tensors(left_border_down_selected, boundary_left_down)
+            boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
+            boundary_right_down = contract_corner_tensors(right_border_down_selected, boundary_right_down)
             # print(f"boundary_left_up.shape = {boundary_left_up.shape}")
             # print(f"boundary_left_down.shape = {boundary_left_down.shape}")
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
