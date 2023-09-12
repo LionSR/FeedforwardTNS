@@ -1,7 +1,7 @@
 import jax
 from jax import numpy as jnp
 
-from svd_safe import tensor_svd, tensor_svd_reduced, tensor_svd_truncated, tensor_svd_truncated_static
+from svd_safe import tensor_svd, tensor_svd_truncated_static
 
 from peps_abstract import AbstractPEPSOpen
 
@@ -10,7 +10,7 @@ def select_tensor(tensor, index):
     return tensor[index, ...]
 
 
-class PEPSOpenSVD_Dmax(AbstractPEPSOpen):
+class PEPSOpenSVD(AbstractPEPSOpen):
     Dmax: int = 4
 
     def contract_peps(self, qn):
@@ -121,7 +121,6 @@ class PEPSOpenSVD_Dmax(AbstractPEPSOpen):
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_down))
-        # print(f"edge.shape = {edge.shape}")
 
         psi = jnp.einsum("mi,mi->", edge, right_edge)
         return psi
