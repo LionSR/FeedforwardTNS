@@ -8,6 +8,7 @@ with various convenience wrappers
 from functools import partial
 
 import jax.numpy as jnp
+import jax.scipy as jsp
 from jax import custom_vjp
 from jax.lax import dynamic_slice_in_dim
 
@@ -56,6 +57,8 @@ def svd(A, epsilon=DEFAULT_EPS):
     """
     assert epsilon > 0
     return jnp.linalg.svd(A, full_matrices=False)
+    # return jsp.linalg.svd(A, full_matrices=False)
+    # return jsp.linalg.svd(A, full_matrices=False, lapack_driver='gesvd')
 
 
 def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
