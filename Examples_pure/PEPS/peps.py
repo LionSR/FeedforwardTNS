@@ -27,10 +27,17 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             boundary = boundary.reshape([-1, D])
             return boundary
 
-        def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
-            contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+        # def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
+        #     contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+        #     contracted_shape = contracted.shape
+        #     contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], -1])
+        #     return contracted
+
+        def contract_middle_mpo_mps_naive(mpo_middle, mps_middle):
+            contracted = jnp.einsum("bijkl,bmni->bjmknl", mpo_middle, mps_middle)
             contracted_shape = contracted.shape
-            contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], -1])
+            D = contracted_shape[-1]
+            contracted = contracted.reshape([-1, contracted_shape[1] * contracted_shape[2], contracted_shape[3] * contracted_shape[4], D])
             return contracted
 
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
@@ -51,8 +58,10 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx, ...], qn[idx + 1, 1:-1])
             grid_middle_down_selected = jax.vmap(select_tensor)(self.grid[-idx - 1, ...], qn[-idx - 2, 1:-1])
 
-            boundary_middle_up_naive = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, boundary_middle_up)
-            boundary_middle_down_naive = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_down_selected, boundary_middle_down)
+            # boundary_middle_up_naive = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, boundary_middle_up)
+            # boundary_middle_down_naive = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_down_selected, boundary_middle_down)
+            boundary_middle_up_naive = contract_middle_mpo_mps_naive(grid_middle_up_selected, boundary_middle_up)
+            boundary_middle_down_naive = contract_middle_mpo_mps_naive(grid_middle_down_selected, boundary_middle_down)
 
             boundary_left_up2 = boundary_middle_up_naive[0, ...]
             boundary_left_down2 = boundary_middle_down_naive[0, ...]
