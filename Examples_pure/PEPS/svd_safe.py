@@ -98,43 +98,77 @@ def svd_reduced(A, tolerance=1e-12, epsilon=DEFAULT_EPS, return_norm_change=Fals
             return U, S, Vh
 
 
-def svd_truncated(A, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS, return_norm_change=False):
+# def svd_truncated(A, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS, return_norm_change=False):
+#     """
+#     Like `svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff`
+#     """
+#     if return_norm_change:
+#         U, S, Vh, norm_change = svd_reduced(A, tolerance=cutoff, epsilon=epsilon, return_norm_change=True)
+
+#         if chi_max is not None:
+#             k = jnp.minimum(chi_max, len(S))
+#             old_S_norm = jnp.linalg.norm(S)
+#             U = dynamic_slice_in_dim(U, 0, k, 1)
+#             S = dynamic_slice_in_dim(S, 0, k, 0)
+#             Vh = dynamic_slice_in_dim(Vh, 0, k, 0)
+#             norm_change *= jnp.linalg.norm(S) / old_S_norm  # FIXME is this correct?
+
+#         return U, S, Vh, norm_change
+
+#     else:
+#         U, S, Vh = svd_reduced(A, tolerance=cutoff, epsilon=epsilon, return_norm_change=False)
+
+#         if chi_max is not None:
+#             k = jnp.minimum(chi_max, len(S))
+#             U = U[:, :k]
+#             S = S[:k]
+#             Vh = Vh[:k, :]
+#             # U = dynamic_slice_in_dim(U, 0, k, 1)
+#             # S = dynamic_slice_in_dim(S, 0, k, 0)
+#             # Vh = dynamic_slice_in_dim(Vh, 0, k, 0)
+
+#         return U, S, Vh
+
+
+def svd_truncated(A, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS):
     """
-    Like `svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff`
-    """
-    if return_norm_change:
-        U, S, Vh, norm_change = svd_reduced(A, tolerance=cutoff, epsilon=epsilon, return_norm_change=True)
-
-        if chi_max is not None:
-            k = jnp.minimum(chi_max, len(S))
-            old_S_norm = jnp.linalg.norm(S)
-            U = dynamic_slice_in_dim(U, 0, k, 1)
-            S = dynamic_slice_in_dim(S, 0, k, 0)
-            Vh = dynamic_slice_in_dim(Vh, 0, k, 0)
-            norm_change *= jnp.linalg.norm(S) / old_S_norm  # FIXME is this correct?
-
-        return U, S, Vh, norm_change
-
-    else:
-        U, S, Vh = svd_reduced(A, tolerance=cutoff, epsilon=epsilon, return_norm_change=False)
-
-        if chi_max is not None:
-            k = jnp.minimum(chi_max, len(S))
-            U = U[:, :k]
-            S = S[:k]
-            Vh = Vh[:k, :]
-            # U = dynamic_slice_in_dim(U, 0, k, 1)
-            # S = dynamic_slice_in_dim(S, 0, k, 0)
-            # Vh = dynamic_slice_in_dim(Vh, 0, k, 0)
-
-        return U, S, Vh
-
-
-def svd_truncated_static(A, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS):
-    """
-    Like `svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff`
-    """
+    Like `svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff`"""
     U, S, Vh = svd_reduced(A, tolerance=cutoff, epsilon=epsilon, return_norm_change=False)
+
+    if chi_max is not None:
+        k = jnp.minimum(chi_max, len(S))
+        U = U[:, :k]
+        S = S[:k]
+        Vh = Vh[:k, :]
+        # U = dynamic_slice_in_dim(U, 0, k, 1)
+        # S = dynamic_slice_in_dim(S, 0, k, 0)
+        # Vh = dynamic_slice_in_dim(Vh, 0, k, 0)
+
+    return U, S, Vh
+
+
+# def svd_truncated_static(A, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS):
+#     """
+#     Like `svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff`
+#     """
+#     U, S, Vh = svd_reduced(A, tolerance=cutoff, epsilon=epsilon, return_norm_change=False)
+
+#     if chi_max is not None:
+#         U = U[:, :chi_max]
+#         S = S[:chi_max]
+#         Vh = Vh[:chi_max, :]
+#         # U = dynamic_slice_in_dim(U, 0, chi_max, 1)
+#         # S = dynamic_slice_in_dim(S, 0, chi_max, 0)
+#         # Vh = dynamic_slice_in_dim(Vh, 0, chi_max, 0)
+
+#     return U, S, Vh
+
+
+def svd_truncated_static(A, chi_max=None, epsilon=DEFAULT_EPS):
+    """
+    Like `svd`, but keeps at most `chi_max` many singular values`
+    """
+    U, S, Vh = svd(A, epsilon=epsilon)
 
     if chi_max is not None:
         U = U[:, :chi_max]
@@ -231,7 +265,7 @@ def tensor_svd_truncated(A, u_legs, vh_legs, chi_max=None, cutoff=DEFAULT_CUTOFF
     return U, S, Vh
 
 
-def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, cutoff=DEFAULT_CUTOFF, epsilon=DEFAULT_EPS):
+def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAULT_EPS):
     """
     Like `tensor_svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff
     """
@@ -242,7 +276,7 @@ def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, cutoff=DEFAULT
     n = prod(vh_leg_dims)
 
     A_mat = jnp.reshape(jnp.transpose(A, u_legs + vh_legs), [m, n])
-    U_mat, S, Vh_mat = svd_truncated_static(A_mat, chi_max, cutoff, epsilon)
+    U_mat, S, Vh_mat = svd_truncated_static(A_mat, chi_max, epsilon)
     k = len(S)
     U = jnp.reshape(U_mat, u_leg_dims + [k])
     Vh = jnp.reshape(Vh_mat, [k] + vh_leg_dims)
