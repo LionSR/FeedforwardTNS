@@ -153,6 +153,7 @@ def _svd_fwd(A, epsilon):
     return (U, S, Vh), res
 
 
+# potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
 def _svd_bwd(epsilon, res, g):
     # FIXME double check
 

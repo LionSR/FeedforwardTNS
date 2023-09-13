@@ -37,6 +37,14 @@ class PEPSOpenSVD(AbstractPEPSOpen):
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_down = jax.vmap(select_tensor)(self.down_border, qn[-1, 1:-1])
 
+        def scan_fn(carry, inputs):
+            carry_next = inputs
+            carry_two = jnp.einsum("mio,ijk->mojk", carry, carry_next)
+            U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static(carry_two, [0, 1], [2, 3], Dmax)
+            carry_truncated = jnp.einsum("moi,i->mio", U_carry, S_carry)
+            # print(f"carry_truncated.shape = {carry_truncated.shape}")
+            return carry_next_truncated, carry_truncated
+
         def contract_and_pad_left_corner(boundary_tensor1, boundary_tensor2):
             Dp = boundary_tensor2.shape[1]
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
@@ -73,14 +81,6 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             boundary_left_up, boundary_left_up2_padded = contract_and_pad_left_corner(boundary_left_up, boundary_left_up2)
             boundary_left_down, boundary_left_down2_padded = contract_and_pad_left_corner(boundary_left_down, boundary_left_down2)
 
-            def scan_fn(carry, inputs):
-                carry_next = inputs
-                carry_two = jnp.einsum("mio,ijk->mojk", carry, carry_next)
-                U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static(carry_two, [0, 1], [2, 3], Dmax)
-                carry_truncated = jnp.einsum("moi,i->mio", U_carry, S_carry)
-                # print(f"carry_truncated.shape = {carry_truncated.shape}")
-                return carry_next_truncated, carry_truncated
-
             carry_end_up, boundary_middle_up_shifted = jax.lax.scan(scan_fn, boundary_left_up2_padded, boundary_middle_up_naive[1:, ...])
             carry_end_down, boundary_middle_down_shifted = jax.lax.scan(scan_fn, boundary_left_down2_padded, boundary_middle_down_naive[1:, ...])
 
@@ -101,12 +101,14 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             # boundary_right_up, boundary_right_up2_padded = contract_and_pad_right_corner(carry_end_up, boundary_right_up)
             # boundary_right_down, boundary_right_down2_padded = contract_and_pad_right_corner(carry_end_down, boundary_right_down)
 
+            # actually S should be merged with boundary_right_up2_padded/boundary_right_down2_padded
             boundary_right_up_two = jnp.einsum("mo,nmk->onk", boundary_right_up, carry_end_up)
             U_right_up, S_right_up, Vh_right_up = tensor_svd(boundary_right_up_two, [0], [1, 2])
             boundary_right_up_nopad = jnp.einsum("om,m->mo", U_right_up, S_right_up)
             boundary_right_up = jnp.zeros((Dmax, D), dtype=self.param_dtype)
             boundary_right_up = jax.lax.dynamic_update_slice(boundary_right_up, boundary_right_up_nopad, (0, 0))
-            boundary_right_up2 = Vh_right_up.transpose([1, 0, 2])
+            # boundary_right_up2 = Vh_right_up.transpose([1, 0, 2])
+            boundary_right_up2 = jnp.swapaxes(Vh_right_up, 0, 1)
             boundary_right_up2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
             boundary_right_up2_padded = jax.lax.dynamic_update_slice(boundary_right_up2_padded, boundary_right_up2, (0, 0, 0))
 
@@ -115,7 +117,9 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             boundary_right_down_nopad = jnp.einsum("om,m->mo", U_right_down, S_right_down)
             boundary_right_down = jnp.zeros((Dmax, D), dtype=self.param_dtype)
             boundary_right_down = jax.lax.dynamic_update_slice(boundary_right_down, boundary_right_down_nopad, (0, 0))
-            boundary_right_down2 = Vh_right_down.transpose([1, 0, 2])
+            # boundary_right_down2 = Vh_right_down.transpose([1, 0, 2])
+            boundary_right_down2 = jnp.swapaxes(Vh_right_down, 0, 1)
+
             boundary_right_down2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
             boundary_right_down2_padded = jax.lax.dynamic_update_slice(boundary_right_down2_padded, boundary_right_down2, (0, 0, 0))
 
