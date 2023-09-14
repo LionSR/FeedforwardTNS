@@ -18,17 +18,17 @@ class PEPSOpenSVD(AbstractPEPSOpen):
         Dmax = self.Dmax
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
-        boundary_left_down = self.left_down_corner[qn[0, -1], ...]
-        boundary_right_up = self.right_up_corner[qn[-1, 0], ...]
+        boundary_left_down = self.left_down_corner[qn[-1, 0], ...]
+        boundary_right_up = self.right_up_corner[qn[0, -1], ...]
         boundary_right_down = self.right_down_corner[qn[-1, -1], ...]
 
         def contract_corner_tensors(border_selected, boundary):
-            boundary = jnp.einsum("lio,mi->mio", border_selected, boundary)
+            boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = boundary.reshape([-1, D])
             return boundary
 
         def contract_middle_mpo_mps_naive(mpo_middle, mps_middle):
-            contracted = jnp.einsum("bijkl,bmni->bjmknl", mpo_middle, mps_middle)
+            contracted = jnp.einsum("blijk,bmnl->bminjk", mpo_middle, mps_middle)
             contracted_shape = contracted.shape
             D = contracted_shape[-1]
             contracted = contracted.reshape([-1, contracted_shape[1] * contracted_shape[2], contracted_shape[3] * contracted_shape[4], D])

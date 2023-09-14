@@ -12,7 +12,6 @@ import netket as nk
 import netketx as nkx
 
 import jax.numpy as jnp
-import numpy as np
 
 from netketx.utils import report_time
 
@@ -46,7 +45,6 @@ log_mode = False
 
 n_samples = 2048
 n_chains = 16 if cpu else n_samples
-# n_chains = 16 if cpu else n_samples // 4
 n_discard_per_chain = None if cpu else 0
 
 sa, MCState, optimizer = nkx.utils.get_sampler_pure_notebook(problem, hi, g, n_chains, log_mode, total_sz)
@@ -74,7 +72,7 @@ D_list = [3]
 # D_list = [4]
 
 c = 2
-Dmax_list = [c*D for D in D_list]
+Dmax_list = [c * D for D in D_list]
 
 param_dtype = jnp.float64
 
@@ -98,9 +96,8 @@ for idx in range(len(D_list)):
     for i in range(2):
         with report_time("vs.expect_and_grad(ha)"):
             _, F = vs_models[idx].expect_and_grad(ha)
-    
+
 niters = 500
 log_models = [nk.logging.RuntimeLog() for _ in gs_models]
 for gs, log in zip(gs_models, log_models):
     gs.run(n_iter=niters, out=log)
-    
