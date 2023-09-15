@@ -19,11 +19,13 @@ from np_array_ops import Hc, T, Cc
 from math import prod
 
 DEFAULT_EPS = 1e-12
-DEFAULT_CUTOFF = 0.0  # TODO changed this fpr custom jvp tracing.
+# DEFAULT_EPS = 1e-10
 
 
-@jit
+# @jit
 def svd_eigh(matrix):
+    assert matrix.shape[0] <= matrix.shape[1]
+
     # Compute the eigenvalues and eigenvectors of AA^T
     E, U = jnp.linalg.eigh(matrix @ matrix.T)
 
@@ -31,15 +33,15 @@ def svd_eigh(matrix):
     # idx = jnp.argsort(E)[::-1]
     # S = jnp.sqrt(E[idx])
     # U = U[:, idx]
+    # Vh = (matrix.T @ U) / S
+    # return U, S, Vh.T
+
+    # Compute Vt using the relation AV = UΣ
     S = jnp.sqrt(E[::-1])
     U = U[:, ::-1]
 
-    # Compute Vt using the relation AV = UΣ
-    # Vt = (matrix.T @ U) / S
-    # return U, S, Vt.T
-
-    Vt = (U / S).T @ matrix
-    return U, S, Vt
+    Vh = (U / S).T @ matrix
+    return U, S, Vh
 
 
 @partial(custom_vjp, nondiff_argnums=(1,))
@@ -167,7 +169,6 @@ def _safe_inverse(x, eps):
 
 def _svd_fwd(A, epsilon):
     assert epsilon > 0
-    # U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
     U, S, Vh = svd_eigh(A)
     res = (U, S, Vh, A)
     return (U, S, Vh), res
