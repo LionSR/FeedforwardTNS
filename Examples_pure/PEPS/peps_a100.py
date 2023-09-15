@@ -18,7 +18,7 @@ from netketx.utils import report_time
 
 # Problem
 dim = 2
-N = 36
+N = 64
 # N = 16
 # pbc = True
 pbc = False
@@ -43,7 +43,7 @@ print(f"N={N}, Egs={Egs}")
 # VMC
 log_mode = False
 
-n_samples = 2048
+n_samples = 256
 n_chains = 16 if cpu else n_samples
 n_discard_per_chain = None if cpu else 0
 
@@ -68,7 +68,7 @@ from peps import PEPSOpenExact, PEPSOpenExactSVD, PEPSOpenSVD
 ma_class, ma_name = PEPSOpenSVD, "PEPSOpenSVD"
 
 D_list = [2]
-D_list = [3]
+# D_list = [3]
 # D_list = [4]
 
 c = 2
