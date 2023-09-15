@@ -1,7 +1,8 @@
 import jax
 from jax import numpy as jnp
 
-from svd_safe import tensor_svd, tensor_svd_truncated_static
+# from svd_safe import tensor_svd, tensor_svd_truncated_static
+from svd_safe_eigh import tensor_svd, tensor_svd_truncated_static
 
 from peps_abstract import AbstractPEPSOpen
 
