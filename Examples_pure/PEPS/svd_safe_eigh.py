@@ -20,7 +20,7 @@ from math import prod
 
 DEFAULT_EPS = 1e-12
 DEFAULT_EPS = 1e-6
-DEFAULT_EPS = 1e-3
+# DEFAULT_EPS = 1e-3
 
 
 # @jit
@@ -179,43 +179,84 @@ def _svd_fwd(A, epsilon):
 
 
 # potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
-def _svd_bwd(epsilon, res, g):
-    # FIXME double check
+# def _svd_bwd(epsilon, res, g):
+#     # FIXME double check
 
-    assert epsilon > 0
-    dU, dS, dVh = g
+#     assert epsilon > 0
+#     dU, dS, dVh = g
+#     U, S, Vh, A = res
+
+#     # avoid re-computation of the following in multiple steps
+#     Uc = Cc(U)
+#     Ut = T(U)
+#     Vt = Cc(Vh)
+#     Vt_dV = jnp.dot(Vt, Hc(dVh))
+#     S_squared = S**2
+#     S_inv = _safe_inverse(S, epsilon)
+
+#     # matrices in the AD formula
+#     I = jnp.eye(len(S))
+#     F = _safe_inverse(S_squared[None, :] - S_squared[:, None], epsilon)
+#     F = F - I * F  # zeroes on the diagonal
+#     J = F * (jnp.dot(Ut, dU))
+#     K = F * Vt_dV
+#     L = I * Vt_dV
+
+#     # cc of projectors onto orthogonal complement of U (V)
+#     m, n = A.shape
+#     Pc_U_perp = jnp.eye(m) - jnp.dot(Uc, Ut)
+#     Pc_V_perp = jnp.eye(n) - jnp.dot(T(Vh), Vt)
+
+#     # AD formula
+#     dA = (
+#         jnp.dot(Uc * dS, Vt)
+#         + multi_dot([Uc, (J + Hc(J)) * S, Vt])
+#         + multi_dot([Uc * S, K + Hc(K), Vt])
+#         + 0.5 * multi_dot([Uc * S_inv, L - Hc(L), Vt])
+#         + multi_dot([Pc_U_perp, dU * S_inv, Vt])
+#         + multi_dot([Uc * S_inv, dVh, Pc_V_perp])
+#     )
+
+#     return (dA,)
+
+
+def fill_diagonal(a, val):
+    assert a.ndim >= 2
+    i, j = jnp.diag_indices(min(a.shape[-2:]))
+    return a.at[..., i, j].set(val)
+
+
+def _svd_bwd(epsilon, res, grads):
+    dU, dS, dV = grads
     U, S, Vh, A = res
 
-    # avoid re-computation of the following in multiple steps
-    Uc = Cc(U)
-    Ut = T(U)
-    Vt = Cc(Vh)
-    Vt_dV = jnp.dot(Vt, Hc(dVh))
-    S_squared = S**2
-    S_inv = _safe_inverse(S, epsilon)
+    # Vh = jnp.conj(V).T
+    V = Vh.conj().T
+    Ut = jnp.conj(U).T
 
-    # matrices in the AD formula
-    I = jnp.eye(len(S))
-    F = _safe_inverse(S_squared[None, :] - S_squared[:, None], epsilon)
-    F = F - I * F  # zeroes on the diagonal
-    J = F * (jnp.dot(Ut, dU))
-    K = F * Vt_dV
-    L = I * Vt_dV
+    M = U.shape[0]
+    N = Vh.shape[1]
+    NS = len(S)
 
-    # cc of projectors onto orthogonal complement of U (V)
-    m, n = A.shape
-    Pc_U_perp = jnp.eye(m) - jnp.dot(Uc, Ut)
-    Pc_V_perp = jnp.eye(n) - jnp.dot(T(Vh), Vt)
+    F = S - S[:, None]
+    F = _safe_inverse(F, epsilon)
+    F = fill_diagonal(F, 0)
 
-    # AD formula
-    dA = (
-        jnp.dot(Uc * dS, Vt)
-        + multi_dot([Uc, (J + Hc(J)) * S, Vt])
-        + multi_dot([Uc * S, K + Hc(K), Vt])
-        + 0.5 * multi_dot([Uc * S_inv, L - Hc(L), Vt])
-        + multi_dot([Pc_U_perp, dU * S_inv, Vt])
-        + multi_dot([Uc * S_inv, dVh, Pc_V_perp])
-    )
+    G = S + S[:, None]
+    G = fill_diagonal(G, jnp.inf)
+    G = 1 / G
+
+    UdU = Ut @ dU
+    VdV = Vh @ dV.T
+
+    Su = (F + G) * (UdU - UdU.T) / 2
+    Sv = (F - G) * (VdV - VdV.T) / 2
+
+    dA = U @ (Su + Sv + jnp.diag(dS)) @ Vh
+    if M > NS:
+        dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU / S) @ Vh
+    if N > NS:
+        dA = dA + U / S @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
 
     return (dA,)
 

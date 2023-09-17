@@ -196,4 +196,45 @@ def _svd_bwd(epsilon, res, g):
     return (dA,)
 
 
+# def fill_diagonal(a, val):
+#     assert a.ndim >= 2
+#     i, j = jnp.diag_indices(min(a.shape[-2:]))
+#     return a.at[..., i, j].set(val)
+
+
+# def _svd_bwd(epsilon, res, grads):
+#     dU, dS, dV = grads
+#     U, S, Vh, A = res
+
+#     # Vh = jnp.conj(V).T
+#     V = Vh.conj().T
+#     Ut = jnp.conj(U).T
+
+#     M = U.shape[0]
+#     N = Vh.shape[1]
+#     NS = len(S)
+
+#     F = (S - S[:, None])
+#     F = _safe_inverse(F, epsilon)
+#     F = fill_diagonal(F, 0)
+
+#     G = (S + S[:, None])
+#     G = fill_diagonal(G, jnp.inf)
+#     G = 1 / G
+
+#     UdU = Ut @ dU
+#     VdV = Vh @ dV.T
+
+#     Su = (F + G) * (UdU - UdU.T) / 2
+#     Sv = (F - G) * (VdV - VdV.T) / 2
+
+#     dA = U @ (Su + Sv + jnp.diag(dS)) @ Vh
+#     if (M > NS):
+#         dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU / S) @ Vh
+#     if (N > NS):
+#         dA = dA + U / S @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
+
+#     return (dA,)
+
+
 svd.defvjp(_svd_fwd, _svd_bwd)

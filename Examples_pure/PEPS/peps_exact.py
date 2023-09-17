@@ -128,13 +128,11 @@ class PEPSOpenExactTwo(AbstractPEPSOpen):
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
         boundary_left_down = self.left_down_corner[qn[-1, 0], ...]
-
         boundary_right_up = self.right_up_corner[qn[0, -1], ...]
         boundary_right_down = self.right_down_corner[qn[-1, -1], ...]
 
         boundary_left_up2 = self.up_border[0, qn[0, 1], ...]
         boundary_left_down2 = self.down_border[0, qn[-1, 1], ...]
-
         boundary_right_up2 = self.up_border[-1, qn[0, -2], ...]
         boundary_right_down2 = self.down_border[-1, qn[-1, -2], ...]
 
