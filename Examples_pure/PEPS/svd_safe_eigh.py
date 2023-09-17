@@ -8,6 +8,7 @@ with various convenience wrappers
 from functools import partial
 
 import jax.numpy as jnp
+
 # from jax import jit
 from jax import custom_vjp
 from jax.lax import dynamic_slice_in_dim
@@ -18,7 +19,8 @@ from np_array_ops import Hc, T, Cc
 from math import prod
 
 DEFAULT_EPS = 1e-12
-# DEFAULT_EPS = 1e-10
+DEFAULT_EPS = 1e-6
+DEFAULT_EPS = 1e-3
 
 
 # @jit
@@ -39,8 +41,11 @@ def svd_eigh(matrix):
     S = jnp.sqrt(E[::-1])
     U = U[:, ::-1]
 
-    Vh = (U / S).T @ matrix
-    return U, S, Vh
+    Vh = (matrix.T @ U) / S
+    return U, S, Vh.T
+
+    # Vh = (U / S).T @ matrix
+    # return U, S, Vh
 
 
 @partial(custom_vjp, nondiff_argnums=(1,))

@@ -8,7 +8,8 @@ with various convenience wrappers
 from functools import partial
 
 import jax.numpy as jnp
-import jax.scipy as jsp
+
+# import jax.scipy as jsp
 from jax import custom_vjp
 from jax.lax import dynamic_slice_in_dim
 
