@@ -209,7 +209,6 @@ def fill_diagonal(a, val):
 
 def _svd_bwd_cas(epsilon, res, grads):
     dU, dS, dV = grads
-    # U, S, Vh, A = res
     U, S, Vh = res
 
     # Vh = jnp.conj(V).T
