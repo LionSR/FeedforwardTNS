@@ -48,7 +48,7 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
             return contracted
 
         def contract_middle_mpo_mps(mpo_middle, mps_middle):
-            contracted = jnp.einsum("bijkl,bmni->bjmknl", mpo_middle, mps_middle)
+            contracted = jnp.einsum("blijk,bmnl->bminjk", mpo_middle, mps_middle)
             contracted_shape = contracted.shape
             D = contracted_shape[-1]
             contracted = contracted.reshape([-1, contracted_shape[1] * contracted_shape[2], contracted_shape[3] * contracted_shape[4], D])
@@ -57,12 +57,14 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
         def contract_left_corner(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
             U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
+            # U, S, Vh = tensor_svd(boundary_two, [0], [1, 2])
             boundary1 = jnp.einsum("om,m->mo", U, S)
             return boundary1, Vh
 
         def contract_right_corner(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("mo,nmk->onk", boundary_tensor1, boundary_tensor2)
             U, S, boundary2 = tensor_svd_eigh(boundary_two, [0], [1, 2])
+            # U, S, boundary2 = tensor_svd(boundary_two, [0], [1, 2])
             boundary1 = jnp.einsum("om,m->mo", U, S)
             boundary2 = jnp.swapaxes(boundary2, 0, 1)
             return boundary1, boundary2
@@ -108,6 +110,7 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
 
             grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx_up, 1:-1], qn[idx_up + 1, 2:-2])
             grid_middle_down_selected = jax.vmap(select_tensor)(self.grid[idx_down, 1:-1], qn[idx_down - 1, 2:-2])
+
             boundary_middle_up_tensors = contract_middle_mpo_mps(grid_middle_up_selected, boundary_middle_up)
             boundary_middle_down_tensors = contract_middle_mpo_mps(grid_middle_down_selected, boundary_middle_down)
             # print(f"\ngrid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
@@ -137,16 +140,7 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
             # print(f"boundary_left_down2.shape = {boundary_left_down2.shape}")
             # print(f"boundary_left_down3.shape = {boundary_left_down3.shape}")
 
-            boundary_right_up, boundary_right_up2 = contract_right_corner(boundary_right_up, boundary_right_up2)
-            boundary_right_down, boundary_right_down2 = contract_right_corner(boundary_right_down, boundary_right_down2)
-
-            # print(f"\nboundary_right_up.shape = {boundary_right_up.shape}")
-            # print(f"boundary_right_up2.shape = {boundary_right_up2.shape}")
-            # print(f"boundary_right_down.shape = {boundary_right_down.shape}")
-            # print(f"boundary_right_down2.shape = {boundary_right_down2.shape}")
-
             def scan_fn(carry, inputs):
-                # carry_next = inputs
                 carry_two = jnp.einsum("mio,ijk->mojk", carry, inputs)
                 # U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static_eigh(carry_two, [0, 1], [2, 3], Dmax)
                 U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static(carry_two, [0, 1], [2, 3], Dmax)
@@ -164,12 +158,24 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
                 boundary_two = jnp.einsum("ijk,mio->jkmo", boundary_tensor1, boundary_tensor2)
                 U, S, boundary2_truncated = tensor_svd_truncated_static(boundary_two, [0, 1], [2, 3], Dmax)
                 # U, S, boundary2_truncated = tensor_svd_truncated_static(boundary_two, [2, 3], [0, 1], Dmax)
-                boundary1_truncated = jnp.einsum("jki,i->ijk", U, S)
-                boundary2_truncated = jnp.swapaxes(boundary2_truncated, 0, 1)
+
+                boundary1_truncated = jnp.einsum("jki->ijk", U)
+                boundary2_truncated = jnp.einsum("imo,i->mio", boundary2_truncated, S)
+                # boundary1_truncated = jnp.einsum("jki,i->ijk", U, S)
+                # boundary1_truncated = jnp.einsum("jki,i->ijk", U, S)
+                # boundary2_truncated = jnp.swapaxes(boundary2_truncated, 0, 1)
                 return boundary1_truncated, boundary2_truncated
 
             boundary_right_up2, boundary_right_up3 = contract_and_truncate_right_corner_two(boundary_right_up2, carry_end_up)
             boundary_right_down2, boundary_right_down3 = contract_and_truncate_right_corner_two(boundary_right_down2, carry_end_down)
+
+            boundary_right_up, boundary_right_up2 = contract_right_corner(boundary_right_up, boundary_right_up2)
+            boundary_right_down, boundary_right_down2 = contract_right_corner(boundary_right_down, boundary_right_down2)
+
+            # print(f"\nboundary_right_up.shape = {boundary_right_up.shape}")
+            # print(f"boundary_right_up2.shape = {boundary_right_up2.shape}")
+            # print(f"boundary_right_down.shape = {boundary_right_down.shape}")
+            # print(f"boundary_right_down2.shape = {boundary_right_down2.shape}")
 
             # print(f"\nboundary_right_up2.shape = {boundary_right_up2.shape}")
             # print(f"boundary_right_up3.shape = {boundary_right_up3.shape}")
