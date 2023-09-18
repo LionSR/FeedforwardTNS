@@ -19,7 +19,7 @@ from np_array_ops import Hc, T, Cc
 from math import prod
 
 DEFAULT_EPS = 1e-12
-DEFAULT_CUTOFF = 0.0  # TODO changed this fpr custom jvp tracing.
+DEFAULT_CUTOFF = 0.0
 
 
 @partial(custom_vjp, nondiff_argnums=(1,))
@@ -226,7 +226,7 @@ def _svd_bwd_cas(epsilon, res, grads):
     F = fill_diagonal(F, 0)
 
     G = S + S[:, None]
-    G = 1 / G
+    G = _safe_inverse(G, epsilon)
     G = fill_diagonal(G, 0)
 
     S_inv = _safe_inverse(S, epsilon)
@@ -247,6 +247,5 @@ def _svd_bwd_cas(epsilon, res, grads):
     return (dA,)
 
 
-# svd.defvjp(_svd_fwd, _svd_bwd)
-svd.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
-# svd.defvjp(_svd_fwd_cas, _svd_bwd_cas)
+# svd.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
+svd.defvjp(_svd_fwd_cas, _svd_bwd_cas)

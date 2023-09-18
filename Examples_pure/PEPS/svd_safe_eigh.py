@@ -19,11 +19,9 @@ from np_array_ops import Hc, T, Cc
 from math import prod
 
 DEFAULT_EPS = 1e-12
-DEFAULT_EPS = 1e-6
-# DEFAULT_EPS = 1e-3
+# DEFAULT_EPS = 1e-6
 
 
-# @jit
 def svd_eigh(matrix):
     assert matrix.shape[0] <= matrix.shape[1]
 
@@ -173,7 +171,7 @@ def _safe_inverse(x, eps):
 
 def _svd_fwd_jakob(A, epsilon):
     assert epsilon > 0
-    U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
+    U, S, Vh = svd_eigh(A)
     res = (U, S, Vh, A)
     return (U, S, Vh), res
 
@@ -220,7 +218,8 @@ def _svd_bwd_jakob(epsilon, res, g):
 
 def _svd_fwd_cas(A, epsilon):
     assert epsilon > 0
-    U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
+    # U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
+    U, S, Vh = svd_eigh(A)
     res = (U, S, Vh)
     return (U, S, Vh), res
 
@@ -250,7 +249,7 @@ def _svd_bwd_cas(epsilon, res, grads):
     F = fill_diagonal(F, 0)
 
     G = S + S[:, None]
-    G = 1 / G
+    G = _safe_inverse(G, epsilon)
     G = fill_diagonal(G, 0)
 
     S_inv = _safe_inverse(S, epsilon)
@@ -271,6 +270,5 @@ def _svd_bwd_cas(epsilon, res, grads):
     return (dA,)
 
 
-# svd.defvjp(_svd_fwd, _svd_bwd)
 svd.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
 # svd.defvjp(_svd_fwd_cas, _svd_bwd_cas)
