@@ -171,53 +171,58 @@ def _safe_inverse(x, eps):
     return x / (x**2 + eps)
 
 
-def _svd_fwd(A, epsilon):
+def _svd_fwd_jakob(A, epsilon):
     assert epsilon > 0
-    U, S, Vh = svd_eigh(A)
+    U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
     res = (U, S, Vh, A)
     return (U, S, Vh), res
 
 
-# potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
-# def _svd_bwd(epsilon, res, g):
-#     # FIXME double check
+# # potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
+def _svd_bwd_jakob(epsilon, res, g):
+    assert epsilon > 0
+    dU, dS, dVh = g
+    U, S, Vh, A = res
 
-#     assert epsilon > 0
-#     dU, dS, dVh = g
-#     U, S, Vh, A = res
+    # avoid re-computation of the following in multiple steps
+    Uc = Cc(U)
+    Ut = T(U)
+    Vt = Cc(Vh)
+    Vt_dV = jnp.dot(Vt, Hc(dVh))
+    S_squared = S**2
+    S_inv = _safe_inverse(S, epsilon)
 
-#     # avoid re-computation of the following in multiple steps
-#     Uc = Cc(U)
-#     Ut = T(U)
-#     Vt = Cc(Vh)
-#     Vt_dV = jnp.dot(Vt, Hc(dVh))
-#     S_squared = S**2
-#     S_inv = _safe_inverse(S, epsilon)
+    # matrices in the AD formula
+    I = jnp.eye(len(S))
+    F = _safe_inverse(S_squared[None, :] - S_squared[:, None], epsilon)
+    F = F - I * F  # zeroes on the diagonal
+    J = F * (jnp.dot(Ut, dU))
+    K = F * Vt_dV
+    L = I * Vt_dV
 
-#     # matrices in the AD formula
-#     I = jnp.eye(len(S))
-#     F = _safe_inverse(S_squared[None, :] - S_squared[:, None], epsilon)
-#     F = F - I * F  # zeroes on the diagonal
-#     J = F * (jnp.dot(Ut, dU))
-#     K = F * Vt_dV
-#     L = I * Vt_dV
+    # cc of projectors onto orthogonal complement of U (V)
+    m, n = A.shape
+    Pc_U_perp = jnp.eye(m) - jnp.dot(Uc, Ut)
+    Pc_V_perp = jnp.eye(n) - jnp.dot(T(Vh), Vt)
 
-#     # cc of projectors onto orthogonal complement of U (V)
-#     m, n = A.shape
-#     Pc_U_perp = jnp.eye(m) - jnp.dot(Uc, Ut)
-#     Pc_V_perp = jnp.eye(n) - jnp.dot(T(Vh), Vt)
+    # AD formula
+    dA = (
+        jnp.dot(Uc * dS, Vt)
+        + multi_dot([Uc, (J + Hc(J)) * S, Vt])
+        + multi_dot([Uc * S, K + Hc(K), Vt])
+        + 0.5 * multi_dot([Uc * S_inv, L - Hc(L), Vt])
+        + multi_dot([Pc_U_perp, dU * S_inv, Vt])
+        + multi_dot([Uc * S_inv, dVh, Pc_V_perp])
+    )
 
-#     # AD formula
-#     dA = (
-#         jnp.dot(Uc * dS, Vt)
-#         + multi_dot([Uc, (J + Hc(J)) * S, Vt])
-#         + multi_dot([Uc * S, K + Hc(K), Vt])
-#         + 0.5 * multi_dot([Uc * S_inv, L - Hc(L), Vt])
-#         + multi_dot([Pc_U_perp, dU * S_inv, Vt])
-#         + multi_dot([Uc * S_inv, dVh, Pc_V_perp])
-#     )
+    return (dA,)
 
-#     return (dA,)
+
+def _svd_fwd_cas(A, epsilon):
+    assert epsilon > 0
+    U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
+    res = (U, S, Vh)
+    return (U, S, Vh), res
 
 
 def fill_diagonal(a, val):
@@ -226,16 +231,18 @@ def fill_diagonal(a, val):
     return a.at[..., i, j].set(val)
 
 
-def _svd_bwd(epsilon, res, grads):
+def _svd_bwd_cas(epsilon, res, grads):
     dU, dS, dV = grads
-    U, S, Vh, A = res
+    # U, S, Vh, A = res
+    U, S, Vh = res
 
     # Vh = jnp.conj(V).T
     V = Vh.conj().T
-    Ut = jnp.conj(U).T
+    # Ut = jnp.conj(U).T
+    Ut = U.T
 
     M = U.shape[0]
-    N = Vh.shape[1]
+    N = V.shape[0]
     NS = len(S)
 
     F = S - S[:, None]
@@ -243,8 +250,10 @@ def _svd_bwd(epsilon, res, grads):
     F = fill_diagonal(F, 0)
 
     G = S + S[:, None]
-    G = fill_diagonal(G, jnp.inf)
     G = 1 / G
+    G = fill_diagonal(G, 0)
+
+    S_inv = _safe_inverse(S, epsilon)
 
     UdU = Ut @ dU
     VdV = Vh @ dV.T
@@ -254,11 +263,14 @@ def _svd_bwd(epsilon, res, grads):
 
     dA = U @ (Su + Sv + jnp.diag(dS)) @ Vh
     if M > NS:
-        dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU / S) @ Vh
+        # dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU / S) @ Vh
+        dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU * S_inv) @ Vh
     if N > NS:
-        dA = dA + U / S @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
-
+        # dA = dA + U / S @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
+        dA = dA + U * S_inv @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
     return (dA,)
 
 
-svd.defvjp(_svd_fwd, _svd_bwd)
+# svd.defvjp(_svd_fwd, _svd_bwd)
+svd.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
+# svd.defvjp(_svd_fwd_cas, _svd_bwd_cas)

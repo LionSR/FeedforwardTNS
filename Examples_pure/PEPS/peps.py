@@ -64,7 +64,7 @@ class PEPSOpenSVDTwoEigh(AbstractPEPSOpen):
             boundary1 = jnp.einsum("om,m->mo", U, S)
             return boundary1, Vh
 
-        def contract_left_corner2(boundary_tensor1, boundary_tensor2):
+        def contract_and_truncate_left_corner_two(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("mio,ijk->mojk", boundary_tensor1, boundary_tensor2)
             U, S, Vh = tensor_svd_truncated_static_eigh(boundary_two, [0, 1], [2, 3], Dmax)
             boundary1_truncated = jnp.einsum("mon,n->mno", U, S)
@@ -112,29 +112,30 @@ class PEPSOpenSVDTwoEigh(AbstractPEPSOpen):
             print(f"\nboundary_middle_up_naive.shape = {boundary_middle_up_naive.shape}")
             print(f"boundary_middle_down_naive.shape = {boundary_middle_down_naive.shape}")
 
-            def contract_left_corner(boundary_tensor1, boundary_tensor2):
-                boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
-                U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
-                boundary1 = jnp.einsum("om,m->mo", U, S)
-                return boundary1, Vh
-
-            boundary_left_up, boundary_left_up2 = contract_left_corner(boundary_left_up, boundary_left_up2)
-            boundary_left_down, boundary_left_down2 = contract_left_corner(boundary_left_down, boundary_left_down2)
+            boundary_left_up3 = boundary_middle_up_naive[0, ...]
+            boundary_left_down3 = boundary_middle_down_naive[0, ...]
 
             print(f"\nboundary_left_up.shape = {boundary_left_up.shape}")
             print(f"boundary_left_up2.shape = {boundary_left_up2.shape}")
+            print(f"boundary_left_up3.shape = {boundary_left_up3.shape}")
             print(f"boundary_left_down.shape = {boundary_left_down.shape}")
             print(f"boundary_left_down2.shape = {boundary_left_down2.shape}")
+            print(f"boundary_left_down3.shape = {boundary_left_down3.shape}")
 
-            def contract_right_corner(boundary_tensor1, boundary_tensor2):
-                boundary_two = jnp.einsum("mo,nmk->onk", boundary_tensor1, boundary_tensor2)
-                U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
-                boundary1 = jnp.einsum("om,m->mo", U, S)
-                return boundary1, Vh
+            boundary_left_up, boundary_left_up2 = contract_left_corner(boundary_left_up, boundary_left_up2)
+            boundary_left_down, boundary_left_down2 = contract_left_corner(boundary_left_down, boundary_left_down2)
+            boundary_left_up2, boundary_left_up3 = contract_and_truncate_left_corner_two(boundary_left_up2, boundary_left_up3)
+            boundary_left_down2, boundary_left_down3 = contract_and_truncate_left_corner_two(boundary_left_down2, boundary_left_down3)
+
+            print(f"\nboundary_left_up.shape = {boundary_left_up.shape}")
+            print(f"boundary_left_up2.shape = {boundary_left_up2.shape}")
+            print(f"boundary_left_up3.shape = {boundary_left_up3.shape}")
+            print(f"boundary_left_down.shape = {boundary_left_down.shape}")
+            print(f"boundary_left_down2.shape = {boundary_left_down2.shape}")
+            print(f"boundary_left_down3.shape = {boundary_left_down3.shape}")
 
             boundary_right_up, boundary_right_up2 = contract_right_corner(boundary_right_up, boundary_right_up2)
             boundary_right_down, boundary_right_down2 = contract_right_corner(boundary_right_down, boundary_right_down2)
-
             boundary_right_up2 = jnp.swapaxes(boundary_right_up2, 0, 1)
             boundary_right_down2 = jnp.swapaxes(boundary_right_down2, 0, 1)
 
@@ -143,21 +144,11 @@ class PEPSOpenSVDTwoEigh(AbstractPEPSOpen):
             print(f"boundary_right_down.shape = {boundary_right_down.shape}")
             print(f"boundary_right_down2.shape = {boundary_right_down2.shape}")
 
-            boundary_left_up3 = boundary_middle_up_naive[0, ...]
-            boundary_left_down3 = boundary_middle_down_naive[0, ...]
-
-            boundary_left_up2, boundary_left_up3 = contract_left_corner2(boundary_left_up2, boundary_left_up3)
-            boundary_left_down2, boundary_left_down3 = contract_left_corner2(boundary_left_down2, boundary_left_down3)
-
-            print(f"\nboundary_left_up2.shape = {boundary_left_up2.shape}")
-            print(f"boundary_left_up3.shape = {boundary_left_up3.shape}")
-            print(f"boundary_left_dow2.shape = {boundary_left_down2.shape}")
-            print(f"boundary_left_down3.shape = {boundary_left_down3.shape}")
-
             def scan_fn(carry, inputs):
                 carry_next = inputs
                 carry_two = jnp.einsum("mio,ijk->mojk", carry, carry_next)
-                U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static_eigh(carry_two, [0, 1], [2, 3], Dmax)
+                # U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static_eigh(carry_two, [0, 1], [2, 3], Dmax)
+                U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static(carry_two, [0, 1], [2, 3], Dmax)
                 carry_truncated = jnp.einsum("moi,i->mio", U_carry, S_carry)
                 print(f"carry_truncated.shape = {carry_truncated.shape}")
                 return carry_next_truncated, carry_truncated
@@ -168,15 +159,25 @@ class PEPSOpenSVDTwoEigh(AbstractPEPSOpen):
             print(f"carry_end_up.shape = {carry_end_up.shape}")
             print(f"boundary_middle_up_shifted.shape = {boundary_middle_up_shifted.shape}")
 
-            boundary_right_up23 = jnp.einsum("ijk,mio->mojk", boundary_right_up2, carry_end_up)
-            U_carry, S_carry, boundary_right_up3 = tensor_svd_truncated_static_eigh(boundary_right_up23, [2, 3], [0, 1], Dmax)
-            boundary_right_up2 = jnp.einsum("moi,i->mio", U_carry, S_carry)
-            boundary_right_up2 = jnp.swapaxes(boundary_right_up2, 0, 1)
+            def contract_and_truncate_right_corner_two(boundary_tensor1, boundary_tensor2):
+                boundary_two = jnp.einsum("ijk,mio->mojk", boundary_tensor1, boundary_tensor2)
+                U, S, Vh = tensor_svd_truncated_static_eigh(boundary_two, [2, 3], [0, 1], Dmax)
+                boundary1_truncated = jnp.einsum("moi,i->mio", U, S)
+                boundary1_truncated = jnp.swapaxes(boundary1_truncated, 0, 1)
+                return boundary1_truncated, Vh
 
-            boundary_right_down23 = jnp.einsum("ijk,mio->mojk", boundary_right_down2, carry_end_down)
-            U_carry, S_carry, boundary_right_down3 = tensor_svd_truncated_static_eigh(boundary_right_down23, [2, 3], [0, 1], Dmax)
-            boundary_right_down2 = jnp.einsum("moi,i->mio", U_carry, S_carry)
-            boundary_right_down2 = jnp.swapaxes(boundary_right_down2, 0, 1)
+            boundary_right_up2, boundary_right_up3 = contract_and_truncate_right_corner_two(boundary_right_up2, carry_end_up)
+            boundary_right_down2, boundary_right_down3 = contract_and_truncate_right_corner_two(boundary_right_down2, carry_end_down)
+
+            # boundary_right_up23 = jnp.einsum("ijk,mio->mojk", boundary_right_up2, carry_end_up)
+            # U_carry, S_carry, boundary_right_up3 = tensor_svd_truncated_static_eigh(boundary_right_up23, [2, 3], [0, 1], Dmax)
+            # boundary_right_up2 = jnp.einsum("moi,i->mio", U_carry, S_carry)
+            # boundary_right_up2 = jnp.swapaxes(boundary_right_up2, 0, 1)
+
+            # boundary_right_down23 = jnp.einsum("ijk,mio->mojk", boundary_right_down2, carry_end_down)
+            # U_carry, S_carry, boundary_right_down3 = tensor_svd_truncated_static_eigh(boundary_right_down23, [2, 3], [0, 1], Dmax)
+            # boundary_right_down2 = jnp.einsum("moi,i->mio", U_carry, S_carry)
+            # boundary_right_down2 = jnp.swapaxes(boundary_right_down2, 0, 1)
 
             print(f"\nboundary_right_up2.shape = {boundary_right_up2.shape}")
             print(f"boundary_right_up3.shape = {boundary_right_up3.shape}")
@@ -311,8 +312,8 @@ class PEPSOpenSVDEigh(AbstractPEPSOpen):
             boundary_right_up_two = jnp.einsum("mo,nmk->onk", boundary_right_up, carry_end_up)
             U_right_up, S_right_up, Vh_right_up = tensor_svd_eigh(boundary_right_up_two, [0], [1, 2])
             boundary_right_up_nopad = jnp.einsum("om,m->mo", U_right_up, S_right_up)
-            # boundary_right_up = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            boundary_right_up = DEFAULT_EPS * jnp.ones((Dmax, D), dtype=self.param_dtype)
+            boundary_right_up = jnp.zeros((Dmax, D), dtype=self.param_dtype)
+            # boundary_right_up = DEFAULT_EPS * jnp.ones((Dmax, D), dtype=self.param_dtype)
             boundary_right_up = jax.lax.dynamic_update_slice(boundary_right_up, boundary_right_up_nopad, (0, 0))
             # boundary_right_up2 = Vh_right_up.transpose([1, 0, 2])
             boundary_right_up2 = jnp.swapaxes(Vh_right_up, 0, 1)
