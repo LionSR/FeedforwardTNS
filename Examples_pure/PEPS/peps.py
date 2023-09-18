@@ -72,8 +72,8 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
 
         def contract_and_truncate_left_corner_two(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("mio,ijk->mojk", boundary_tensor1, boundary_tensor2)
-            # U, S, Vh = tensor_svd_truncated_static_eigh(boundary_two, [0, 1], [2, 3], Dmax)
-            U, S, Vh = tensor_svd_truncated_static(boundary_two, [0, 1], [2, 3], Dmax)
+            U, S, Vh = tensor_svd_truncated_static_eigh(boundary_two, [0, 1], [2, 3], Dmax)
+            # U, S, Vh = tensor_svd_truncated_static(boundary_two, [0, 1], [2, 3], Dmax)
             boundary1_truncated = jnp.einsum("moi,i->mio", U, S)
             return boundary1_truncated, Vh
 
@@ -247,7 +247,6 @@ class PEPSOpenSVDEigh(AbstractPEPSOpen):
             carry_next = inputs
             carry_two = jnp.einsum("mio,ijk->mojk", carry, carry_next)
             U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static_eigh(carry_two, [0, 1], [2, 3], Dmax)
-            # U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static(carry_two, [0, 1], [2, 3], Dmax)
             carry_truncated = jnp.einsum("moi,i->mio", U_carry, S_carry)
             # print(f"carry_truncated.shape = {carry_truncated.shape}")
             return carry_next_truncated, carry_truncated
