@@ -264,6 +264,17 @@ class PEPSOpenSVDEigh(AbstractPEPSOpen):
             boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
             return boundary1_padded, boundary2_padded
 
+        def contract_and_pad_right_corner(carry_end, boundary):
+            boundary_two = jnp.einsum("mo,nmk->onk", boundary, carry_end)
+            U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
+            boundary_nopad = jnp.einsum("om,m->mo", U, S)
+            boundary_padded = jnp.zeros((Dmax, D), dtype=self.param_dtype)
+            boundary_padded = jax.lax.dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
+            boundary2 = jnp.swapaxes(Vh, 0, 1)
+            boundary2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
+            boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, boundary2, (0, 0, 0))
+            return boundary_padded, boundary2_padded
+
         for idx in range(self._L // 2 - 1):
             # print(f"\nidx = {idx}")
             idx_up, idx_down = idx, -idx - 1
@@ -295,44 +306,10 @@ class PEPSOpenSVDEigh(AbstractPEPSOpen):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"carry_end_up.shape = {carry_end_up.shape}")
 
-            # def contract_and_pad_right_corner(carry_end, boundary):
-            #     boundary_two = jnp.einsum("mo,mnk->onk", boundary, carry_end)
-            #     U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
-            #     boundary_nopad = jnp.einsum("om,m->mo", U, S)
-            #     boundary_padded = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            #     boundary_padded = jax.lax.dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
-            #     boundary2 = Vh.transpose([1, 0, 2])
-            #     boundary2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
-            #     boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, boundary2, (0, 0, 0))
-            #     return boundary_padded, boundary2_padded
 
-            # boundary_right_up, boundary_right_up2_padded = contract_and_pad_right_corner(carry_end_up, boundary_right_up)
-            # boundary_right_down, boundary_right_down2_padded = contract_and_pad_right_corner(carry_end_down, boundary_right_down)
 
-            # actually S should be merged with boundary_right_up2_padded/boundary_right_down2_padded
-            boundary_right_up_two = jnp.einsum("mo,nmk->onk", boundary_right_up, carry_end_up)
-            U_right_up, S_right_up, Vh_right_up = tensor_svd_eigh(boundary_right_up_two, [0], [1, 2])
-            boundary_right_up_nopad = jnp.einsum("om,m->mo", U_right_up, S_right_up)
-            boundary_right_up = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            # boundary_right_up = DEFAULT_EPS * jnp.ones((Dmax, D), dtype=self.param_dtype)
-            boundary_right_up = jax.lax.dynamic_update_slice(boundary_right_up, boundary_right_up_nopad, (0, 0))
-            # boundary_right_up2 = Vh_right_up.transpose([1, 0, 2])
-            boundary_right_up2 = jnp.swapaxes(Vh_right_up, 0, 1)
-            boundary_right_up2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
-            # boundary_right_up2_padded = DEFAULT_EPS * jnp.ones((Dmax, Dmax, D), dtype=self.param_dtype)
-            boundary_right_up2_padded = jax.lax.dynamic_update_slice(boundary_right_up2_padded, boundary_right_up2, (0, 0, 0))
-
-            boundary_right_down_two = jnp.einsum("mo,nmk->onk", boundary_right_down, carry_end_down)
-            U_right_down, S_right_down, Vh_right_down = tensor_svd_eigh(boundary_right_down_two, [0], [1, 2])
-            boundary_right_down_nopad = jnp.einsum("om,m->mo", U_right_down, S_right_down)
-            boundary_right_down = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            # boundary_right_down = DEFAULT_EPS * jnp.ones((Dmax, D), dtype=self.param_dtype)
-            boundary_right_down = jax.lax.dynamic_update_slice(boundary_right_down, boundary_right_down_nopad, (0, 0))
-            # boundary_right_down2 = Vh_right_down.transpose([1, 0, 2])
-            boundary_right_down2 = jnp.swapaxes(Vh_right_down, 0, 1)
-            boundary_right_down2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
-            # boundary_right_down2_padded = DEFAULT_EPS * jnp.ones((Dmax, Dmax, D), dtype=self.param_dtype)
-            boundary_right_down2_padded = jax.lax.dynamic_update_slice(boundary_right_down2_padded, boundary_right_down2, (0, 0, 0))
+            boundary_right_up, boundary_right_up2_padded = contract_and_pad_right_corner(carry_end_up, boundary_right_up)
+            boundary_right_down, boundary_right_down2_padded = contract_and_pad_right_corner(carry_end_down, boundary_right_down)
 
             boundary_right_up2_padded = jnp.expand_dims(boundary_right_up2_padded, axis=0)
             boundary_right_down2_padded = jnp.expand_dims(boundary_right_down2_padded, axis=0)
@@ -401,6 +378,18 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
             return boundary1_padded, boundary2_padded
 
+        def contract_and_pad_right_corner(carry_end, boundary):
+            boundary_two = jnp.einsum("mo,nmk->onk", boundary, carry_end)
+            U, S, Vh = tensor_svd(boundary_two, [0], [1, 2])
+            boundary_nopad = jnp.einsum("om,m->mo", U, S)
+            boundary_padded = jnp.zeros((Dmax, D), dtype=self.param_dtype)
+            boundary_padded = jax.lax.dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
+            # boundary2 = Vh.transpose([1, 0, 2])
+            boundary2 = jnp.swapaxes(Vh, 0, 1)
+            boundary2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
+            boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, boundary2, (0, 0, 0))
+            return boundary_padded, boundary2_padded
+
         for idx in range(self._L // 2 - 1):
             # print(f"\nidx = {idx}")
             idx_up, idx_down = idx, -idx - 1
@@ -432,41 +421,8 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"carry_end_up.shape = {carry_end_up.shape}")
 
-            # def contract_and_pad_right_corner(carry_end, boundary):
-            #     boundary_two = jnp.einsum("mo,mnk->onk", boundary, carry_end)
-            #     U, S, Vh = tensor_svd(boundary_two, [0], [1, 2])
-            #     boundary_nopad = jnp.einsum("om,m->mo", U, S)
-            #     boundary_padded = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            #     boundary_padded = jax.lax.dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
-            #     boundary2 = Vh.transpose([1, 0, 2])
-            #     boundary2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
-            #     boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, boundary2, (0, 0, 0))
-            #     return boundary_padded, boundary2_padded
-
-            # boundary_right_up, boundary_right_up2_padded = contract_and_pad_right_corner(carry_end_up, boundary_right_up)
-            # boundary_right_down, boundary_right_down2_padded = contract_and_pad_right_corner(carry_end_down, boundary_right_down)
-
-            # actually S should be merged with boundary_right_up2_padded/boundary_right_down2_padded
-            boundary_right_up_two = jnp.einsum("mo,nmk->onk", boundary_right_up, carry_end_up)
-            U_right_up, S_right_up, Vh_right_up = tensor_svd(boundary_right_up_two, [0], [1, 2])
-            boundary_right_up_nopad = jnp.einsum("om,m->mo", U_right_up, S_right_up)
-            boundary_right_up = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            boundary_right_up = jax.lax.dynamic_update_slice(boundary_right_up, boundary_right_up_nopad, (0, 0))
-            # boundary_right_up2 = Vh_right_up.transpose([1, 0, 2])
-            boundary_right_up2 = jnp.swapaxes(Vh_right_up, 0, 1)
-            boundary_right_up2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
-            boundary_right_up2_padded = jax.lax.dynamic_update_slice(boundary_right_up2_padded, boundary_right_up2, (0, 0, 0))
-
-            boundary_right_down_two = jnp.einsum("mo,nmk->onk", boundary_right_down, carry_end_down)
-            U_right_down, S_right_down, Vh_right_down = tensor_svd(boundary_right_down_two, [0], [1, 2])
-            boundary_right_down_nopad = jnp.einsum("om,m->mo", U_right_down, S_right_down)
-            boundary_right_down = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            boundary_right_down = jax.lax.dynamic_update_slice(boundary_right_down, boundary_right_down_nopad, (0, 0))
-            # boundary_right_down2 = Vh_right_down.transpose([1, 0, 2])
-            boundary_right_down2 = jnp.swapaxes(Vh_right_down, 0, 1)
-
-            boundary_right_down2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
-            boundary_right_down2_padded = jax.lax.dynamic_update_slice(boundary_right_down2_padded, boundary_right_down2, (0, 0, 0))
+            boundary_right_up, boundary_right_up2_padded = contract_and_pad_right_corner(carry_end_up, boundary_right_up)
+            boundary_right_down, boundary_right_down2_padded = contract_and_pad_right_corner(carry_end_down, boundary_right_down)
 
             boundary_right_up2_padded = jnp.expand_dims(boundary_right_up2_padded, axis=0)
             boundary_right_down2_padded = jnp.expand_dims(boundary_right_down2_padded, axis=0)
