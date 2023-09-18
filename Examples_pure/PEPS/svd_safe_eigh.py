@@ -7,6 +7,7 @@ with various convenience wrappers
 
 from functools import partial
 
+import jax
 import jax.numpy as jnp
 
 # from jax import jit
@@ -22,8 +23,13 @@ DEFAULT_EPS = 1e-12
 # DEFAULT_EPS = 1e-6
 
 
-def svd_eigh(matrix):
+def _safe_inverse(x, eps):
+    return x / (x**2 + eps)
+
+
+def svd_eigh(matrix, epsilon=DEFAULT_EPS):
     assert matrix.shape[0] <= matrix.shape[1]
+    # print("svd_eigh!!!")
 
     # Compute the eigenvalues and eigenvectors of AA^T
     E, U = jnp.linalg.eigh(matrix @ matrix.T)
@@ -38,8 +44,13 @@ def svd_eigh(matrix):
     # Compute Vt using the relation AV = UΣ
     S = jnp.sqrt(E[::-1])
     U = U[:, ::-1]
-
-    Vh = (matrix.T @ U) / S
+    S_inv = 1 / S
+    # S_inv = _safe_inverse(S, DEFAULT_EPS)
+    S_inv = jnp.nan_to_num(S_inv)
+    S = jnp.nan_to_num(S)
+    U = jnp.nan_to_num(U)
+    Vh = (matrix.T @ U) * S_inv
+    # Vh = jnp.nan_to_num(Vh)
     return U, S, Vh.T
 
     # Vh = (U / S).T @ matrix
@@ -48,38 +59,6 @@ def svd_eigh(matrix):
 
 @partial(custom_vjp, nondiff_argnums=(1,))
 def svd(A, epsilon=DEFAULT_EPS):
-    """
-    SVD with VJP (backwards mode auto-diff) formula for complex matrices and safe inverse
-    (for stability when eigenvalues are degenerate or zero)
-
-    Computes `U`, `S`, `Vh` such that
-    1)
-        ```
-        A
-        == (U * S) @ Vh
-        == U @ jnp.diag(S) @ Vh
-        == U @ (S[:, None] * Vh)
-        ```
-    2) S is real, non-negative
-    3) U and Vh are isometric (`Hc(U) @ U == eye(k)` and `Vh @ Hc(Vh) == eye(k)`)
-
-    Parameters
-    ----------
-    A : jax.numpy.ndarray
-        The matrix to perform the SVD on. Shape (m,n)
-    epsilon : float
-        The control parameter for safe inverse. 1/x is replaced by x/(x**2 + epsilon)
-        Should be very small.
-
-    Returns
-    -------
-    U : jax.numpy.ndarray
-        2D array. shape (m,k) where k = min(m,n) and (m,n) = A.shape
-    S : jax.numpy.ndarray
-        1D array of real, non-negative singular values. shape (k,)  where k = min(m,n) and (m,n) = A.shape
-    Vh : jax.numpy.ndarray
-        2D array. shape (k,n) where k = min(m,n) and (m,n) = A.shape
-    """
     assert epsilon > 0
     return svd_eigh(A)
 
@@ -165,10 +144,6 @@ def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAUL
     return U, S, Vh
 
 
-def _safe_inverse(x, eps):
-    return x / (x**2 + eps)
-
-
 def _svd_fwd_jakob(A, epsilon):
     assert epsilon > 0
     U, S, Vh = svd_eigh(A)
@@ -218,7 +193,6 @@ def _svd_bwd_jakob(epsilon, res, g):
 
 def _svd_fwd_cas(A, epsilon):
     assert epsilon > 0
-    # U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
     U, S, Vh = svd_eigh(A)
     res = (U, S, Vh)
     return (U, S, Vh), res
@@ -232,7 +206,6 @@ def fill_diagonal(a, val):
 
 def _svd_bwd_cas(epsilon, res, grads):
     dU, dS, dV = grads
-    # U, S, Vh, A = res
     U, S, Vh = res
 
     # Vh = jnp.conj(V).T
@@ -243,14 +216,16 @@ def _svd_bwd_cas(epsilon, res, grads):
     M = U.shape[0]
     N = V.shape[0]
     NS = len(S)
-
+    # jax.debug.print("S={x}", x=S)
     F = S - S[:, None]
     F = _safe_inverse(F, epsilon)
     F = fill_diagonal(F, 0)
+    # jax.debug.print("F={x}", x=F)
 
     G = S + S[:, None]
     G = _safe_inverse(G, epsilon)
     G = fill_diagonal(G, 0)
+    # jax.debug.print("G={x}", x=G)
 
     S_inv = _safe_inverse(S, epsilon)
 
@@ -270,5 +245,5 @@ def _svd_bwd_cas(epsilon, res, grads):
     return (dA,)
 
 
-svd.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
-# svd.defvjp(_svd_fwd_cas, _svd_bwd_cas)
+# svd.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
+svd.defvjp(_svd_fwd_cas, _svd_bwd_cas)

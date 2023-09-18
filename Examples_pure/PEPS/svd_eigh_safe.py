@@ -30,6 +30,8 @@ def fill_diagonal(a, val):
 def _eigh_fwd(A, epsilon):
     assert epsilon > 0
     E, U = eigh(A, epsilon=epsilon)
+    E = jnp.nan_to_num(E)
+    U = jnp.nan_to_num(U)
     res = (E, U)
     return (E, U), res
 
@@ -54,38 +56,6 @@ eigh.defvjp(_eigh_fwd, _eigh_bwd)
 
 
 def svd(A, epsilon=DEFAULT_EPS):
-    """
-    SVD with VJP (backwards mode auto-diff) formula for complex matrices and safe inverse
-    (for stability when eigenvalues are degenerate or zero)
-
-    Computes `U`, `S`, `Vh` such that
-    1)
-        ```
-        A
-        == (U * S) @ Vh
-        == U @ jnp.diag(S) @ Vh
-        == U @ (S[:, None] * Vh)
-        ```
-    2) S is real, non-negative
-    3) U and Vh are isometric (`Hc(U) @ U == eye(k)` and `Vh @ Hc(Vh) == eye(k)`)
-
-    Parameters
-    ----------
-    A : jax.numpy.ndarray
-        The matrix to perform the SVD on. Shape (m,n)
-    epsilon : float
-        The control parameter for safe inverse. 1/x is replaced by x/(x**2 + epsilon)
-        Should be very small.
-
-    Returns
-    -------
-    U : jax.numpy.ndarray
-        2D array. shape (m,k) where k = min(m,n) and (m,n) = A.shape
-    S : jax.numpy.ndarray
-        1D array of real, non-negative singular values. shape (k,)  where k = min(m,n) and (m,n) = A.shape
-    Vh : jax.numpy.ndarray
-        2D array. shape (k,n) where k = min(m,n) and (m,n) = A.shape
-    """
     assert epsilon > 0
     return svd_eigh(A)
 
