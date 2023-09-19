@@ -10,6 +10,7 @@ from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
+from netketx.nn import custom_log
 
 from math import isqrt
 
@@ -366,18 +367,3 @@ class DiagSBDO_scan(nn.Module):
 
 
 DiagSBDO = DiagSBDO_einsum
-
-
-
-@jax.custom_vjp
-def custom_log(x):
-    return jnp.log(jnp.complex128(x))
-
-def custom_log_fwd(x):
-    return custom_log(x), x
-
-def custom_log_bwd(res, g):
-    x = res
-    return (g / x,)
-
-custom_log.defvjp(custom_log_fwd, custom_log_bwd)
