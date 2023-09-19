@@ -11,7 +11,6 @@ import netket as nk
 import netketx as nkx
 
 from jax import numpy as jnp
-import numpy as np
 
 multiplier = 0.4
 

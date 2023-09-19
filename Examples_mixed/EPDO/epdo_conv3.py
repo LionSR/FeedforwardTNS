@@ -1,4 +1,4 @@
-from typing import List, Optional, Sequence, Tuple, Union
+from typing import List, Sequence, Tuple, Union
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap

@@ -17,7 +17,6 @@ import netket as nk
 import netketx as nkx
 
 import jax.numpy as jnp
-import numpy as np
 import jax
 
 

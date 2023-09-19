@@ -8,7 +8,6 @@ from jax.nn.initializers import normal
 
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
-from netket.jax import dtype_complex
 
 from netketx.models import MPDOOpen, MPDOPeriodic
 
@@ -64,7 +63,6 @@ class SnakeSBDO(nn.Module):
 
         xs = jnp.array([x[:, orderings[idx]] for idx in range(self.num_strings)])
         xs = xs.transpose(1, 0, 2)
-        # print(f"xs.shape = {xs.shape}")
 
         ρs = VmapSnakeSBDO(name="sbdo_snake")(xs)
 

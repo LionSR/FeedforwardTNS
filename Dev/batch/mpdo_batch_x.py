@@ -69,8 +69,6 @@ class MPDOOpen(nn.Module):
         else:
             return ρ
 
-        return ρ
-
     def contract_mpdo(self, qn):
         qn_r, qn_c = jnp.split(qn, 2, axis=-1)
 
