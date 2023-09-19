@@ -179,7 +179,8 @@ class MPDOOpen(nn.Module):
         ρ = jax.vmap(self.contract_mpdo)(qn_x)
 
         if self.log_mode:
-            return jnp.log(ρ.astype(self.param_dtype_cplx))
+            # return jnp.log(ρ.astype(self.param_dtype_cplx))
+            return custom_log(ρ)
         else:
             return ρ
 
@@ -199,6 +200,21 @@ class MPDOOpen(nn.Module):
 
         rho = jnp.einsum("ij,ij->", edge, right_edge)
         return rho
+
+
+
+@jax.custom_vjp
+def custom_log(x):
+    return jnp.log(jnp.complex128(x))
+
+def custom_log_fwd(x):
+    return custom_log(x), x
+
+def custom_log_bwd(res, g):
+    x = res
+    return (g / x,)
+
+custom_log.defvjp(custom_log_fwd, custom_log_bwd)
 
 
 class DiagMPDO_take(nn.Module):

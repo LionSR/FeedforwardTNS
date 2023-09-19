@@ -357,7 +357,8 @@ class DiagSBDO_scan(nn.Module):
 
         ρs = vmap(vmap(contract_diagonal_mpdo), (0, None))(contracted_tensors, edges)
         if self.log_mode:
-            log_ρ = jnp.sum(jnp.log(ρs.astype(self.param_dtype_cplx)), axis=0)
+            # log_ρ = jnp.sum(jnp.log(ρs.astype(self.param_dtype_cplx)), axis=0)
+            log_ρ = jnp.sum(custom_log(ρs), axis=0)
             return log_ρ
         else:
             ρ = jnp.prod(ρs, axis=0)
@@ -365,3 +366,18 @@ class DiagSBDO_scan(nn.Module):
 
 
 DiagSBDO = DiagSBDO_einsum
+
+
+
+@jax.custom_vjp
+def custom_log(x):
+    return jnp.log(jnp.complex128(x))
+
+def custom_log_fwd(x):
+    return custom_log(x), x
+
+def custom_log_bwd(res, g):
+    x = res
+    return (g / x,)
+
+custom_log.defvjp(custom_log_fwd, custom_log_bwd)
