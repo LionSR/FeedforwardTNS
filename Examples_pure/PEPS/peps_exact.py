@@ -1,8 +1,8 @@
 import jax
 from jax import numpy as jnp
 
-from svd_safe import tensor_svd, tensor_svd_eigh
-
+from svd_safe import tensor_svd
+from svd_safe_eigh import tensor_svd as tensor_svd_eigh
 
 from peps_abstract import AbstractPEPSOpen
 
