@@ -26,7 +26,6 @@ class PEPSOpenExactSVDEigh(AbstractPEPSOpen):
         boundary_right_dn2 = self.down_border[-1, qn[-1, -2], ...]
 
         def contract_corner_tensors(border_selected, boundary):
-            # boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
@@ -125,7 +124,6 @@ class PEPSOpenExactSVD(AbstractPEPSOpen):
         boundary_right_dn2 = self.down_border[-1, qn[-1, -2], ...]
 
         def contract_corner_tensors(border_selected, boundary):
-            # boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
@@ -236,7 +234,6 @@ class PEPSOpenExactTwo(AbstractPEPSOpen):
         boundary_right_dn2 = self.down_border[-1, qn[-1, -2], ...]
 
         def contract_corner_tensors(border_selected, boundary):
-            # boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
@@ -326,7 +323,6 @@ class PEPSOpenExact(AbstractPEPSOpen):
         boundary_middle_dn = jax.vmap(select_tensor)(self.down_border, qn[-1, 1:-1])
 
         def contract_corner_tensors(border_selected, boundary):
-            # boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
@@ -393,18 +389,17 @@ class PEPSOpenExactUpDown(AbstractPEPSOpen):
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
         boundary_left_dn = self.left_dn_corner[qn[-1, 0], ...]
-
         boundary_right_up = self.right_up_corner[qn[0, -1], ...]
         boundary_right_dn = self.right_dn_corner[qn[-1, -1], ...]
+
+        boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
+        boundary_middle_dn = jax.vmap(select_tensor)(self.down_border, qn[-1, 1:-1])
 
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
 
         def contract_middle_mpo_mps_tensor_dn(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,mnl->mjnki", mpo_tensor, mps_tensor)
-
-        boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
-        boundary_middle_dn = jax.vmap(select_tensor)(self.down_border, qn[-1, 1:-1])
 
         for idx in range(self._L // 2 - 1):
             # print(f"\nidx = {idx}")
@@ -423,14 +418,8 @@ class PEPSOpenExactUpDown(AbstractPEPSOpen):
 
             boundary_left_up = jnp.einsum("ijl,mi->jml", left_border_up_selected, boundary_left_up)
             boundary_left_dn = jnp.einsum("ijl,ml->mji", left_border_dn_selected, boundary_left_dn)
-            # print(f"boundary_left_up.shape = {boundary_left_up.shape}")
-            # print(f"boundary_left_dn.shape = {boundary_left_dn.shape}")
-
             boundary_right_up = jnp.einsum("ijl,mi->jml", right_border_up_selected, boundary_right_up)
             boundary_right_dn = jnp.einsum("ijl,ml->mji", right_border_dn_selected, boundary_right_dn)
-            # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
-            # print(f"boundary_right_dn.shape = {boundary_right_dn.shape}")
-
             boundary_left_up = boundary_left_up.reshape([Dp, D])
             boundary_left_dn = boundary_left_dn.reshape([Dp, D])
             boundary_right_up = boundary_right_up.reshape([Dp, D])
@@ -447,11 +436,10 @@ class PEPSOpenExactUpDown(AbstractPEPSOpen):
 
             boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up_selected, boundary_middle_up)
             boundary_middle_dn = jax.vmap(contract_middle_mpo_mps_tensor_dn)(grid_middle_dn_selected, boundary_middle_dn)
-            # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
-            # print(f"boundary_middle_dn.shape = {boundary_middle_dn.shape}")
-
             boundary_middle_up = boundary_middle_up.reshape([L - 2, Dp, Dp, D])
             boundary_middle_dn = boundary_middle_dn.reshape([L - 2, Dp, Dp, D])
+            # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
+            # print(f"boundary_middle_dn.shape = {boundary_middle_dn.shape}")
             # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
             # print(f"boundary_middle_dn.shape = {boundary_middle_dn.shape}")
 
@@ -487,13 +475,10 @@ class PEPSOpenExactL4(AbstractPEPSOpen):
 
         boundary_left_up = jnp.einsum("ijl,mi->jml", left_border_up_selected, left_up_corner_selected)
         boundary_left_dn = jnp.einsum("ijl,ml->mji", left_border_dn_selected, left_dn_corner_selected)
-
         boundary_right_up = jnp.einsum("ijl,mi->jml", right_border_up_selected, right_up_corner_selected)
         boundary_right_dn = jnp.einsum("ijl,ml->mji", right_border_dn_selected, right_dn_corner_selected)
-
         boundary_left_up = boundary_left_up.reshape([self._D**2, self._D])
         boundary_left_dn = boundary_left_dn.reshape([self._D**2, self._D])
-
         boundary_right_up = boundary_right_up.reshape([self._D**2, self._D])
         boundary_right_dn = boundary_right_dn.reshape([self._D**2, self._D])
 
