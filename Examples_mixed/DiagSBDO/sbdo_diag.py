@@ -316,8 +316,8 @@ class DiagSBDO_scan(nn.Module):
         def scan_func(edge, pair):
             tensor, qn_r, qn_c = pair
             tensor_up = tensor[qn_r, :]
-            tensor_down = tensor[qn_c, :]
-            tensor_contracted = jnp.einsum("sik,slk->sil", tensor_up, jnp.conj(tensor_down))
+            tensor_dn = tensor[qn_c, :]
+            tensor_contracted = jnp.einsum("sik,slk->sil", tensor_up, jnp.conj(tensor_dn))
             edge = jnp.multiply(edge, tensor_contracted)
             return edge, None
 

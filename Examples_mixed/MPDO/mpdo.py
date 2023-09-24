@@ -97,8 +97,8 @@ class MPDOPeriodic(nn.Module):
             def scan_func(edge, pair):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
-                tensor_down = tensor[qn_c, :]
-                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_down))
+                tensor_dn = tensor[qn_c, :]
+                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_dn))
                 matrix = tensor_contracted.reshape(self._D**2, self._D**2)
                 edge = edge @ matrix
                 return edge, None
@@ -193,23 +193,23 @@ class MPDOOpen(nn.Module):
             qn_r, qn_c = jax.numpy.split(qn, 2, axis=-1)
 
             left_edge_up = left_tensors[qn_r[1], :]
-            left_edge_down = left_tensors[qn_c[1], :]
-            left_edge = jnp.einsum("ik,jk->ij", left_edge_up, jnp.conj(left_edge_down))
+            left_edge_dn = left_tensors[qn_c[1], :]
+            left_edge = jnp.einsum("ik,jk->ij", left_edge_up, jnp.conj(left_edge_dn))
             edge = left_edge
 
             def scan_func(edge, pair):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
-                tensor_down = tensor[qn_c, :]
+                tensor_dn = tensor[qn_c, :]
                 triangle_tensor = jnp.einsum("ijk,il->jkl", tensor_up, edge)
-                edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor_down))
+                edge = jnp.einsum("jkl,lmk->jm", triangle_tensor, jnp.conj(tensor_dn))
                 return edge, None
 
             edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1]))
 
             right_edge_up = right_tensors[qn_r[-1], :]
-            right_edge_down = right_tensors[qn_c[-1], :]
-            right_edge = jnp.einsum("ik,jk->ij", right_edge_up, jnp.conj(right_edge_down))
+            right_edge_dn = right_tensors[qn_c[-1], :]
+            right_edge = jnp.einsum("ik,jk->ij", right_edge_up, jnp.conj(right_edge_dn))
 
             # edge = edge.reshape([self._D**2])
             # right_edge = right_edge.reshape([self._D**2])

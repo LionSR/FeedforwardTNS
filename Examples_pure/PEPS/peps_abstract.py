@@ -37,8 +37,8 @@ class AbstractPEPSOpen(nn.Module, ABC):
 
         self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
         self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
-        self.left_down_corner = self.param("left_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
-        self.right_down_corner = self.param("right_down_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.left_dn_corner = self.param("left_dn_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        self.right_dn_corner = self.param("right_dn_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
 
         border_shape = (L - 2, d, D, D, D)
         iden_border = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], (L - 2) * d * D, axis=0)

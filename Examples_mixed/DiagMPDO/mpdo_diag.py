@@ -206,8 +206,8 @@ class DiagMPDO_select_scan(nn.Module):
             tensor, qn_r, qn_c = pair
             # tensor_contracted = tensor[qn_r, :] @ jnp.conj(tensor[qn_c, :]).T
             tensor_up = tensor[qn_r, :]
-            tensor_down = tensor[qn_c, :]
-            tensor_contracted = jnp.einsum("ik,lk->il", tensor_up, jnp.conj(tensor_down))
+            tensor_dn = tensor[qn_c, :]
+            tensor_contracted = jnp.einsum("ik,lk->il", tensor_up, jnp.conj(tensor_dn))
             # matrix = tensor_contracted.reshape(self._D, self._D)
             edge = jnp.multiply(edge, tensor_contracted)
             return edge, None
