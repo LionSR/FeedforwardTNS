@@ -30,12 +30,12 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
         boundary_right_dn = self.right_dn_corner[qn[-1, -1], ...]
 
         boundary_left_up2 = self.up_border[0, qn[0, 1], ...]
-        boundary_left_dn2 = self.down_border[0, qn[-1, 1], ...]
+        boundary_left_dn2 = self.dn_border[0, qn[-1, 1], ...]
         boundary_right_up2 = self.up_border[-1, qn[0, -2], ...]
-        boundary_right_dn2 = self.down_border[-1, qn[-1, -2], ...]
+        boundary_right_dn2 = self.dn_border[-1, qn[-1, -2], ...]
 
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border[1:-1, ...], qn[0, 2:-2])
-        boundary_middle_dn = jax.vmap(select_tensor)(self.down_border[1:-1, ...], qn[-1, 2:-2])
+        boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border[1:-1, ...], qn[-1, 2:-2])
 
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)

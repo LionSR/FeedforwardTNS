@@ -46,7 +46,7 @@ class AbstractPEPSOpen(nn.Module, ABC):
         self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
         self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
         self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
-        self.down_border = self.param("down_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.dn_border = self.param("dn_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
 
         grid_shape = (L - 2, L - 2, d, D, D, D, D)
         iden_grid = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d, axis=0)
