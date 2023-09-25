@@ -58,7 +58,9 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
             U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
             boundary1_nopad = jnp.einsum("om,m->mo", U, S)
+            print(f"boundary1_nopad.shape = {boundary1_nopad.shape}")
             boundary1_padded = jnp.zeros((Dmax, Dp0), dtype=self.param_dtype)
+            print(f"boundary1_padded.shape = {boundary1_padded.shape}")
             boundary1_padded = jax.lax.dynamic_update_slice(boundary1_padded, boundary1_nopad, (0, 0))
             boundary2_padded = jnp.zeros((Dmax, Dp, Dp0), dtype=self.param_dtype)
             boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
@@ -104,8 +106,6 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(
                 self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1])
             )
-            # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
-            # print(f"grid_middle_dn_selected.shape = {grid_middle_dn_selected.shape}")
 
             boundary_middle_up_tensors = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, boundary_middle_up)
             boundary_middle_dn_tensors = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_dn_selected, boundary_middle_dn)
@@ -126,22 +126,18 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             boundary_right_dn2_padded = jnp.expand_dims(boundary_right_dn2_padded, axis=0)
             boundary_middle_up = jnp.concatenate([boundary_middle_up_shifted, boundary_right_up2_padded], axis=0)
             boundary_middle_dn = jnp.concatenate([boundary_middle_dn_shifted, boundary_right_dn2_padded], axis=0)
-            # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
-            # print(f"boundary_middle_dn.shape = {boundary_middle_dn.shape}")
 
         left_edge = jnp.einsum("ml,il->mi", boundary_left_dn, boundary_left_up)
         right_edge = jnp.einsum("ml,il->mi", boundary_right_dn, boundary_right_up)
-        # print(f"left_edge.shape = {left_edge.shape}")
-        # print(f"right_edge.shape = {right_edge.shape}")
 
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor_up, tensor_dn = pair
-            triangle_tensor = jnp.einsum("ji,ikl->jkl", edge, tensor_up)
-            edge = jnp.einsum("jkl,jml->mk", triangle_tensor, tensor_dn)
+            triangle_tensor = jnp.einsum("mi,ijl->mjl", edge, tensor_up)
+            edge = jnp.einsum("mjl,mnl->nj", triangle_tensor, tensor_dn)
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        rho = jnp.einsum("ij,ij->", edge, right_edge)
+        rho = jnp.einsum("mi,mi->", edge, right_edge)
         return rho
