@@ -14,21 +14,16 @@ from jax import custom_vjp
 from jax.lax import dynamic_slice_in_dim
 
 from jax.numpy.linalg import multi_dot
-from np_array_ops import Hc, T, Cc
+from .linalg_ops import Hc, T, Cc
+from .linalg_ops import _safe_inverse, fill_diagonal
 
 from math import prod
 
 DEFAULT_EPS = 1e-12
-# DEFAULT_EPS = 1e-6
 
 
-def _safe_inverse(x, eps):
-    return x / (x**2 + eps)
-
-
-def svd_eigh(matrix, epsilon=DEFAULT_EPS):
+def svd_eigh_impl(matrix, epsilon=DEFAULT_EPS):
     assert matrix.shape[0] <= matrix.shape[1]
-    # print("svd_eigh!!!")
 
     # Compute the eigenvalues and eigenvectors of AA^T
     E, U = jnp.linalg.eigh(matrix @ matrix.T)
@@ -57,16 +52,16 @@ def svd_eigh(matrix, epsilon=DEFAULT_EPS):
 
 
 @partial(custom_vjp, nondiff_argnums=(1,))
-def svd(A, epsilon=DEFAULT_EPS):
+def svd_eigh(A, epsilon=DEFAULT_EPS):
     assert epsilon > 0
-    return svd_eigh(A)
+    return svd_eigh_impl(A)
 
 
-def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
+def svd_truncated_static_eigh(A, chi_max, epsilon=DEFAULT_EPS):
     """
     Like `svd`, but keeps at most `chi_max` many singular values`
     """
-    U, S, Vh = svd(A, epsilon=epsilon)
+    U, S, Vh = svd_eigh(A, epsilon=epsilon)
 
     # U = U[:, :chi_max]
     # S = S[:chi_max]
@@ -78,7 +73,7 @@ def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
     return U, S, Vh
 
 
-def tensor_svd(A, u_legs, vh_legs, epsilon=DEFAULT_EPS):
+def tensor_svd_eigh(A, u_legs, vh_legs, epsilon=DEFAULT_EPS):
     """
     SVD for tensors.
     (group legs, perform SVD, ungroup legs)
@@ -116,7 +111,7 @@ def tensor_svd(A, u_legs, vh_legs, epsilon=DEFAULT_EPS):
     n = prod(vh_leg_dims)
 
     A_mat = jnp.reshape(jnp.transpose(A, u_legs + vh_legs), [m, n])
-    U_mat, S, Vh_mat = svd(A_mat, epsilon)
+    U_mat, S, Vh_mat = svd_eigh(A_mat, epsilon)
     k = len(S)
     U = jnp.reshape(U_mat, u_leg_dims + [k])
     Vh = jnp.reshape(Vh_mat, [k] + vh_leg_dims)
@@ -124,7 +119,7 @@ def tensor_svd(A, u_legs, vh_legs, epsilon=DEFAULT_EPS):
     return U, S, Vh
 
 
-def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAULT_EPS):
+def tensor_svd_truncated_static_eigh(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAULT_EPS):
     """
     Like `tensor_svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff
     """
@@ -135,7 +130,7 @@ def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAUL
     n = prod(vh_leg_dims)
 
     A_mat = jnp.reshape(jnp.transpose(A, u_legs + vh_legs), [m, n])
-    U_mat, S, Vh_mat = svd_truncated_static(A_mat, chi_max, epsilon)
+    U_mat, S, Vh_mat = svd_truncated_static_eigh(A_mat, chi_max, epsilon)
     k = len(S)
     U = jnp.reshape(U_mat, u_leg_dims + [k])
     Vh = jnp.reshape(Vh_mat, [k] + vh_leg_dims)
@@ -150,7 +145,7 @@ def _svd_fwd_jakob(A, epsilon):
     return (U, S, Vh), res
 
 
-# # potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
+# potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
 def _svd_bwd_jakob(epsilon, res, g):
     assert epsilon > 0
     dU, dS, dVh = g
@@ -197,12 +192,6 @@ def _svd_fwd_cas(A, epsilon):
     return (U, S, Vh), res
 
 
-def fill_diagonal(a, val):
-    assert a.ndim >= 2
-    i, j = jnp.diag_indices(min(a.shape[-2:]))
-    return a.at[..., i, j].set(val)
-
-
 def _svd_bwd_cas(epsilon, res, grads):
     dU, dS, dV = grads
     U, S, Vh = res
@@ -244,5 +233,5 @@ def _svd_bwd_cas(epsilon, res, grads):
     return (dA,)
 
 
-# svd.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
-svd.defvjp(_svd_fwd_cas, _svd_bwd_cas)
+# svd_eigh.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
+svd_eigh.defvjp(_svd_fwd_cas, _svd_bwd_cas)

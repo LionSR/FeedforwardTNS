@@ -17,7 +17,6 @@ from np_array_ops import Hc, T, Cc
 from math import prod
 
 DEFAULT_EPS = 1e-12
-# DEFAULT_EPS = 1e-11
 DEFAULT_CUTOFF = 0.0  # TODO changed this fpr custom jvp tracing.
 
 
