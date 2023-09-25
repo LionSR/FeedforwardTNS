@@ -1,5 +1,6 @@
 import jax
 from jax import numpy as jnp
+from jax.lax import dynamic_update_slice
 
 from netketx.nn import tensor_svd, tensor_svd_truncated_static
 from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_static_eigh
@@ -58,12 +59,10 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
             U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
             boundary1_nopad = jnp.einsum("om,m->mo", U, S)
-            print(f"boundary1_nopad.shape = {boundary1_nopad.shape}")
             boundary1_padded = jnp.zeros((Dmax, Dp0), dtype=self.param_dtype)
-            print(f"boundary1_padded.shape = {boundary1_padded.shape}")
-            boundary1_padded = jax.lax.dynamic_update_slice(boundary1_padded, boundary1_nopad, (0, 0))
+            boundary1_padded = dynamic_update_slice(boundary1_padded, boundary1_nopad, (0, 0))
             boundary2_padded = jnp.zeros((Dmax, Dp, Dp0), dtype=self.param_dtype)
-            boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
+            boundary2_padded = dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
             return boundary1_padded, boundary2_padded
 
         def contract_and_pad_right_corner(carry_end, boundary):
@@ -71,10 +70,10 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
             boundary_nopad = jnp.einsum("om,m->mo", U, S)
             boundary_padded = jnp.zeros((Dmax, Dp0), dtype=self.param_dtype)
-            boundary_padded = jax.lax.dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
+            boundary_padded = dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
             boundary2 = jnp.swapaxes(Vh, 0, 1)
             boundary2_padded = jnp.zeros((Dmax, Dmax, Dp0), dtype=self.param_dtype)
-            boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, boundary2, (0, 0, 0))
+            boundary2_padded = dynamic_update_slice(boundary2_padded, boundary2, (0, 0, 0))
             return boundary_padded, boundary2_padded
 
         @jax.checkpoint
