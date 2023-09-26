@@ -23,9 +23,7 @@ class PEPDOOpenExactL4(AbstractPEPDOOpen):
         right_up_corner_selected = right_up_corner_selected.reshape((D**2, D**2))
         right_dn_corner_selected = right_dn_corner_selected.reshape((D**2, D**2))
 
-        left_border_up_selected = jnp.einsum(
-            "ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], ...], jnp.conj(self.left_border[0, qn_c[1, 0], ...])
-        )
+        left_border_up_selected = jnp.einsum("ijkl,abcl->iajbkc", self.left_border[0, qn_r[1, 0], ...], jnp.conj(self.left_border[0, qn_c[1, 0], ...]))
         left_border_dn_selected = jnp.einsum(
             "ijkl,abcl->iajbkc", self.left_border[-1, qn_r[-2, 0], ...], jnp.conj(self.left_border[-1, qn_c[-2, 0], ...])
         )
@@ -175,12 +173,8 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
             boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
             boundary_right_dn = contract_corner_tensors(right_border_dn_selected, boundary_right_dn)
 
-            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(
-                self.grid[idx_up, :], (qn_r[idx_up + 1, 1:-1], qn_c[idx_up + 1, 1:-1])
-            )
-            grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(
-                self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1])
-            )
+            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_up, :], (qn_r[idx_up + 1, 1:-1], qn_c[idx_up + 1, 1:-1]))
+            grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1]))
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_dn_selected.shape = {grid_middle_dn_selected.shape}")
 
@@ -282,12 +276,8 @@ class PEPDOOpenExactUpDown(AbstractPEPDOOpen):
             # print(f"boundary_right_up.shape = {boundary_right_up.shape}")
             # print(f"boundary_right_dn.shape = {boundary_right_dn.shape}")
 
-            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(
-                self.grid[idx_up, :], (qn_r[idx_up + 1, 1:-1], qn_c[idx_up + 1, 1:-1])
-            )
-            grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(
-                self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1])
-            )
+            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_up, :], (qn_r[idx_up + 1, 1:-1], qn_c[idx_up + 1, 1:-1]))
+            grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1]))
             # print(f"grid_middle_up_selected.shape = {grid_middle_up_selected.shape}")
             # print(f"grid_middle_dn_selected.shape = {grid_middle_dn_selected.shape}")
 

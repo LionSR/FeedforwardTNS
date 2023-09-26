@@ -1,7 +1,7 @@
 from .misc import get_filename, get_ham_name
 from .misc import get_dtype, get_dtype_reverse
 
-from .timer import report_time
+from .timer import report_time, report_time_notebook
 
 from .eigenvalues import ground_state_energy
 

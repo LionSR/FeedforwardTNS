@@ -109,12 +109,8 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
             boundary_right_dn = contract_corner_tensors(right_border_dn_selected, boundary_right_dn)
 
-            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(
-                self.grid[idx_up, :], (qn_r[idx_up + 1, 1:-1], qn_c[idx_up + 1, 1:-1])
-            )
-            grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(
-                self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1])
-            )
+            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_up, :], (qn_r[idx_up + 1, 1:-1], qn_c[idx_up + 1, 1:-1]))
+            grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1]))
 
             boundary_middle_up_tensors = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, boundary_middle_up)
             boundary_middle_dn_tensors = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_dn_selected, boundary_middle_dn)

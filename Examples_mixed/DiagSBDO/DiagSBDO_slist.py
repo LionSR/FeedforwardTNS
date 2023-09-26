@@ -70,8 +70,7 @@ D = 2
 num_strings_list = nkx.utils.generate_powers_of_2(2 * N)
 
 models = [
-    ma_class(hilbert=hi, bond_dim=D, kraus_dim=Χ, num_strings=num_strings, param_dtype=param_dtype, log_mode=False)
-    for num_strings in num_strings_list
+    ma_class(hilbert=hi, bond_dim=D, kraus_dim=Χ, num_strings=num_strings, param_dtype=param_dtype, log_mode=False) for num_strings in num_strings_list
 ]
 
 vs_models = [
@@ -89,8 +88,7 @@ vs_models = [
 ]
 
 gs_models = [
-    nkx.VMC_Renyi(ha, op, multiplier=multiplier, variational_state=vs, beta_mode=True, monitor_free_energy=True, preconditioner=sr)
-    for vs in vs_models
+    nkx.VMC_Renyi(ha, op, multiplier=multiplier, variational_state=vs, beta_mode=True, monitor_free_energy=True, preconditioner=sr) for vs in vs_models
 ]
 
 print(*[vs.n_parameters for vs in vs_models], sep="\n")

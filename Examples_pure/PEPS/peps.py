@@ -85,12 +85,8 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
         def contract_and_truncate_right_corner_two(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("ijk,mio->jkmo", boundary_tensor1, boundary_tensor2)
             U, S, boundary2_truncated = tensor_svd_truncated_func(boundary_two, [0, 1], [2, 3], Dmax)
-
             boundary1_truncated = jnp.einsum("jki->ijk", U)
             boundary2_truncated = jnp.einsum("imo,i->mio", boundary2_truncated, S)
-            # U, S, boundary2_truncated = tensor_svd_truncated(boundary_two, [2, 3], [0, 1], Dmax)
-            # boundary1_truncated = jnp.einsum("jki,i->ijk", U, S)
-            # boundary2_truncated = jnp.swapaxes(boundary2_truncated, 0, 1)
             return boundary1_truncated, boundary2_truncated
 
         @jax.checkpoint
@@ -101,7 +97,6 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
             return carry_next_truncated, carry_truncated
 
         for idx in range(self._L // 2 - 1):
-            # print(f"\nidx = {idx}")
             idx_up, idx_dn = idx, -idx - 1
 
             left_border_up_selected = self.left_border[idx_up, qn[idx_up + 1, 0], ...]
@@ -239,7 +234,6 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             carry_two = jnp.einsum("mio,ijk->mojk", carry, carry_next)
             U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_func(carry_two, [0, 1], [2, 3], Dmax)
             carry_truncated = jnp.einsum("moi,i->mio", U_carry, S_carry)
-            # print(f"carry_truncated.shape = {carry_truncated.shape}")
             return carry_next_truncated, carry_truncated
 
         for idx in range(self._L // 2 - 1):

@@ -76,9 +76,7 @@ def get_parser_mixed():
         dest="chunk_size_eval",
         help="Chunk size for expectation-value computation in the evaluation mode (default: None)",
     )
-    group.add_argument(
-        "--chunk_size_grad", type=int, default=None, dest="chunk_size_grad", help="Chunk size for gradient computation (default: None)"
-    )
+    group.add_argument("--chunk_size_grad", type=int, default=None, dest="chunk_size_grad", help="Chunk size for gradient computation (default: None)")
     group.add_argument(
         "--chunk_size_entropy", type=int, default=None, dest="chunk_size_entropy", help="Chunk size for entropy computation (default: None)"
     )
