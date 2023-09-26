@@ -125,7 +125,7 @@ def tensor_svd(A, u_legs, vh_legs, epsilon=DEFAULT_EPS):
     return U, S, Vh
 
 
-def tensor_svd_truncated_static(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAULT_EPS):
+def tensor_svd_truncated(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAULT_EPS):
     """
     Like `tensor_svd`, but keeps at most `chi_max` many singular values and ignores singular values below `cutoff
     """

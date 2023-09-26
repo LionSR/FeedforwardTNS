@@ -2,20 +2,31 @@ import jax
 from jax import numpy as jnp
 from jax.lax import dynamic_update_slice
 
-from netketx.nn import tensor_svd, tensor_svd_truncated_static
-from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_static_eigh
+from netketx.nn import tensor_svd, tensor_svd_truncated
+from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_eigh
 
 from pepdo_abstract import AbstractPEPDOOpen
 
 
 class PEPDOOpenSVD(AbstractPEPDOOpen):
     Dmax: int = 8
+    svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_pepdo(self, qn_r, qn_c):
         L = self._L
         D = self._D
         Dmax = self.Dmax
         Dp0 = D**2
+
+        # Choose the appropriate tensor_svd function based on svd_type
+        if self.svd_type == "eigh":
+            tensor_svd_func = tensor_svd_eigh
+            tensor_svd_truncated_func = tensor_svd_truncated_eigh
+        elif self.svd_type == "builtin":
+            tensor_svd_func = tensor_svd
+            tensor_svd_truncated_func = tensor_svd_truncated
+        else:
+            raise ValueError(f"Invalid svd_type: {self.svd_type}")
 
         def select_and_contract_corner(tensor, index_r, index_c):
             corner_boundary_tensor = jnp.einsum("ijl,abl->iajb", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
@@ -57,7 +68,7 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
         def contract_and_pad_left_corner(boundary_tensor1, boundary_tensor2):
             Dp = boundary_tensor2.shape[1]
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
-            U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
+            U, S, Vh = tensor_svd_func(boundary_two, [0], [1, 2])
             boundary1_nopad = jnp.einsum("om,m->mo", U, S)
             boundary1_padded = jnp.zeros((Dmax, Dp0), dtype=self.param_dtype)
             boundary1_padded = dynamic_update_slice(boundary1_padded, boundary1_nopad, (0, 0))
@@ -67,7 +78,7 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
 
         def contract_and_pad_right_corner(carry_end, boundary):
             boundary_two = jnp.einsum("mo,nmk->onk", boundary, carry_end)
-            U, S, Vh = tensor_svd_eigh(boundary_two, [0], [1, 2])
+            U, S, Vh = tensor_svd_func(boundary_two, [0], [1, 2])
             boundary_nopad = jnp.einsum("om,m->mo", U, S)
             boundary_padded = jnp.zeros((Dmax, Dp0), dtype=self.param_dtype)
             boundary_padded = dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
@@ -80,9 +91,8 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
         def scan_fn(carry, inputs):
             carry_next = inputs
             carry_two = jnp.einsum("mio,ijk->mojk", carry, carry_next)
-            U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_static_eigh(carry_two, [0, 1], [2, 3], Dmax)
+            U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_func(carry_two, [0, 1], [2, 3], Dmax)
             carry_truncated = jnp.einsum("moi,i->mio", U_carry, S_carry)
-            # print(f"carry_truncated.shape = {carry_truncated.shape}")
             return carry_next_truncated, carry_truncated
 
         for idx in range(L // 2 - 1):
