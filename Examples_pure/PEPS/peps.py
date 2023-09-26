@@ -251,6 +251,9 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx_up, ...], qn[idx_up + 1, 1:-1])
             grid_middle_dn_selected = jax.vmap(select_tensor)(self.grid[idx_dn, ...], qn[idx_dn - 1, 1:-1])
 
+            # boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up_selected, up_border_selected)
+            # boundary_middle_dn = jax.vmap(contract_middle_mpo_mps_tensor_dn)(grid_middle_dn_selected, dn_border_selected)
+
             boundary_middle_up_tensors = contract_middle_mpo_mps(grid_middle_up_selected, boundary_middle_up)
             boundary_middle_dn_tensors = contract_middle_mpo_mps(grid_middle_dn_selected, boundary_middle_dn)
 

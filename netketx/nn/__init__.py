@@ -11,3 +11,5 @@ from .activation import custom_log
 
 from .svd_safe_eigh import svd_eigh, svd_truncated_static_eigh, tensor_svd_eigh, tensor_svd_truncated_eigh
 from .svd_safe import svd, svd_truncated_static, tensor_svd, tensor_svd_truncated
+
+from .nested_scan import nested_checkpoint_scan
