@@ -85,12 +85,9 @@ def svd_truncated_static_eigh(A, chi_max, epsilon=DEFAULT_EPS):
     """
     U, S, Vh = svd_eigh(A, epsilon=epsilon)
 
-    # U = U[:, :chi_max]
-    # S = S[:chi_max]
-    # Vh = Vh[:chi_max, :]
-    U = dynamic_slice_in_dim(U, 0, chi_max, 1)
-    S = dynamic_slice_in_dim(S, 0, chi_max, 0)
-    Vh = dynamic_slice_in_dim(Vh, 0, chi_max, 0)
+    U = U[:, :chi_max]
+    S = S[:chi_max]
+    Vh = Vh[:chi_max, :]
 
     return U, S, Vh
 

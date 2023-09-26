@@ -20,7 +20,6 @@ from .linalg_ops import _safe_inverse, fill_diagonal
 from math import prod
 
 DEFAULT_EPS = 1e-12
-DEFAULT_CUTOFF = 0.0
 
 
 @partial(custom_vjp, nondiff_argnums=(1,))
@@ -59,8 +58,6 @@ def svd(A, epsilon=DEFAULT_EPS):
     """
     assert epsilon > 0
     return jnp.linalg.svd(A, full_matrices=False)
-    # return jsp.linalg.svd(A, full_matrices=False)
-    # return jsp.linalg.svd(A, full_matrices=False, lapack_driver='gesvd')
 
 
 def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
@@ -69,12 +66,9 @@ def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
     """
     U, S, Vh = svd(A, epsilon=epsilon)
 
-    # U = U[:, :chi_max]
-    # S = S[:chi_max]
-    # Vh = Vh[:chi_max, :]
-    U = dynamic_slice_in_dim(U, 0, chi_max, 1)
-    S = dynamic_slice_in_dim(S, 0, chi_max, 0)
-    Vh = dynamic_slice_in_dim(Vh, 0, chi_max, 0)
+    U = U[:, :chi_max]
+    S = S[:chi_max]
+    Vh = Vh[:chi_max, :]
 
     return U, S, Vh
 
@@ -151,7 +145,7 @@ def _svd_fwd_jakob(A, epsilon):
     return (U, S, Vh), res
 
 
-# # potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
+# potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
 def _svd_bwd_jakob(epsilon, res, g):
     assert epsilon > 0
     dU, dS, dVh = g
@@ -202,9 +196,7 @@ def _svd_bwd_cas(epsilon, res, grads):
     dU, dS, dV = grads
     U, S, Vh = res
 
-    # Vh = jnp.conj(V).T
     V = Vh.conj().T
-    # Ut = jnp.conj(U).T
     Ut = U.T
 
     M = U.shape[0]
@@ -229,10 +221,8 @@ def _svd_bwd_cas(epsilon, res, grads):
 
     dA = U @ (Su + Sv + jnp.diag(dS)) @ Vh
     if M > NS:
-        # dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU / S) @ Vh
         dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU * S_inv) @ Vh
     if N > NS:
-        # dA = dA + U / S @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
         dA = dA + U * S_inv @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
     return (dA,)
 
