@@ -21,7 +21,7 @@ def create_iden_tensors_mixed(D_old, D_new, Χ, shape, param_dtype):
 
 
 def identity_initializer(args, vs_parameters):
-    params = flax.core.unfreeze(vs_parameters)
+    params = flax.core.copy(vs_parameters, {})
     param_dtype = args.dtype
 
     if args.model == "NDM":
@@ -118,8 +118,8 @@ def identity_initializer(args, vs_parameters):
 
 
 def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
-    old_pars = flax.core.unfreeze(vs_parameters_old)
-    new_pars = flax.core.unfreeze(vs_parameters_new)
+    old_pars = flax.core.copy(vs_parameters_old, {})
+    new_pars = flax.core.copy(vs_parameters_new, {})
     param_dtype = args.dtype
     N = args.N
     d = 2
@@ -238,8 +238,8 @@ def load_from_smaller_model_pure(args, vs_parameters_old, vs_parameters_new):
 
 
 def load_from_smaller_model_mixed(args, vs_parameters_old, vs_parameters_new):
-    old_pars = flax.core.unfreeze(vs_parameters_old)
-    new_pars = flax.core.unfreeze(vs_parameters_new)
+    old_pars = flax.core.copy(vs_parameters_old, {})
+    new_pars = flax.core.copy(vs_parameters_new, {})
     param_dtype = args.dtype
     d = 2
     N = args.N

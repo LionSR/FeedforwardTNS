@@ -28,7 +28,7 @@ def report_time_notebook(func, name):
     warmup_time, warmup_unit = convert_time(warmup_time)
     actual_time, actual_unit = convert_time(actual_time)
 
-    print(f"{name}: Warmup time = {warmup_time:.2f}{warmup_unit}, Actual time = {actual_time:.2f}{actual_unit}")
+    print(f"{name}:\n Warmup time = {warmup_time:.2f}{warmup_unit}, Actual time = {actual_time:.2f}{actual_unit}")
 
 
 def convert_time(time_in_seconds):
