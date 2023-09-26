@@ -8,9 +8,13 @@ from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_eigh
 from pepdo_abstract import AbstractPEPDOOpen
 
 
+DEFAULT_EPS = 1e-12
+
+
 class PEPDOOpenSVD(AbstractPEPDOOpen):
     Dmax: int = 8
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
+    eps: float = DEFAULT_EPS
 
     def contract_pepdo(self, qn_r, qn_c):
         L = self._L
@@ -28,6 +32,7 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
         else:
             raise ValueError(f"Invalid svd_type: {self.svd_type}")
 
+        @jax.checkpoint
         def select_and_contract_corner(tensor, index_r, index_c):
             corner_boundary_tensor = jnp.einsum("ijl,abl->iajb", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
             return corner_boundary_tensor.reshape((Dp0, Dp0))
@@ -37,6 +42,7 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
         boundary_right_up = select_and_contract_corner(self.right_up_corner, qn_r[0, -1], qn_c[0, -1])
         boundary_right_dn = select_and_contract_corner(self.right_dn_corner, qn_r[-1, -1], qn_c[-1, -1])
 
+        @jax.checkpoint
         def select_and_contract_border_tensor(tensor, index):
             index_r, index_c = index
             boundary_middle = jnp.einsum("ijkl,abcl->iajbkc", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
@@ -46,17 +52,20 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
         boundary_middle_up = jax.vmap(select_and_contract_border_tensor)(self.up_border, (qn_r[0, 1:-1], qn_c[0, 1:-1]))
         boundary_middle_dn = jax.vmap(select_and_contract_border_tensor)(self.dn_border, (qn_r[-1, 1:-1], qn_c[-1, 1:-1]))
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, Dp0])
             return boundary
 
+        @jax.checkpoint
         def select_and_contract_grid_tensor(tensor, index):
             index_r, index_c = index
             contracted = jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
             contracted = contracted.reshape((Dp0, Dp0, Dp0, Dp0))
             return contracted
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
@@ -65,6 +74,7 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], Dp0])
             return contracted
 
+        @jax.checkpoint
         def contract_and_pad_left_corner(boundary_tensor1, boundary_tensor2):
             Dp = boundary_tensor2.shape[1]
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
@@ -76,6 +86,7 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             boundary2_padded = dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
             return boundary1_padded, boundary2_padded
 
+        @jax.checkpoint
         def contract_and_pad_right_corner(carry_end, boundary):
             boundary_two = jnp.einsum("mo,nmk->onk", boundary, carry_end)
             U, S, Vh = tensor_svd_func(boundary_two, [0], [1, 2])

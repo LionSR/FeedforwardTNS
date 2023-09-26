@@ -67,9 +67,7 @@ class PEPDOOpenExactL4(AbstractPEPDOOpen):
         @jax.checkpoint
         def select_and_contract_grid_tensor(tensor, index):
             index_r, index_c = index
-            tensor_r = tensor[index_r, ...]
-            tensor_c = jnp.conj(tensor[index_c, ...])
-            return jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor_r, tensor_c)
+            return jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
 
         grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[0, :], (qn_r[1, 1:-1], qn_c[1, 1:-1]))
         grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[-1, :], (qn_r[-2, 1:-1], qn_c[-2, 1:-1]))

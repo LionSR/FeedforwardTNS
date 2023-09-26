@@ -17,6 +17,7 @@ def select_tensor(tensor, index):
 class PEPSOpenSVDTwo(AbstractPEPSOpen):
     Dmax: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
+    eps: float = DEFAULT_EPS
 
     def contract_peps(self, qn):
         D = self._D
@@ -171,6 +172,7 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
 class PEPSOpenSVD(AbstractPEPSOpen):
     Dmax: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
+    eps: float = DEFAULT_EPS
 
     def contract_peps(self, qn):
         D = self._D
@@ -199,13 +201,16 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             boundary = boundary.reshape([-1, D])
             return boundary
 
-        def contract_middle_mpo_mps(mpo_middle, mps_middle):
-            contracted = jnp.einsum("blijk,bmnl->bminjk", mpo_middle, mps_middle)
+        @jax.checkpoint
+        def select_and_contract_middle_mpo_mps_tensor(grid_tensor, grid_index, boundary_tensor):
+            grid_tensor_selected = grid_tensor[grid_index, ...]
+            contracted = jnp.einsum("lijk,mnl->minjk", grid_tensor_selected, boundary_tensor)
             contracted_shape = contracted.shape
             D = contracted_shape[-1]
-            contracted = contracted.reshape([-1, contracted_shape[1] * contracted_shape[2], contracted_shape[3] * contracted_shape[4], D])
+            contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], D])
             return contracted
 
+        @jax.checkpoint
         def contract_and_pad_left_corner(boundary_tensor1, boundary_tensor2):
             Dp = boundary_tensor2.shape[1]
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
@@ -217,6 +222,7 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
             return boundary1_padded, boundary2_padded
 
+        @jax.checkpoint
         def contract_and_pad_right_corner(carry_end, boundary):
             boundary_two = jnp.einsum("mo,nmk->onk", boundary, carry_end)
             U, S, Vh = tensor_svd_func(boundary_two, [0], [1, 2])
@@ -248,14 +254,12 @@ class PEPSOpenSVD(AbstractPEPSOpen):
             boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
             boundary_right_dn = contract_corner_tensors(right_border_dn_selected, boundary_right_dn)
 
-            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx_up, ...], qn[idx_up + 1, 1:-1])
-            grid_middle_dn_selected = jax.vmap(select_tensor)(self.grid[idx_dn, ...], qn[idx_dn - 1, 1:-1])
-
-            # boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up_selected, up_border_selected)
-            # boundary_middle_dn = jax.vmap(contract_middle_mpo_mps_tensor_dn)(grid_middle_dn_selected, dn_border_selected)
-
-            boundary_middle_up_tensors = contract_middle_mpo_mps(grid_middle_up_selected, boundary_middle_up)
-            boundary_middle_dn_tensors = contract_middle_mpo_mps(grid_middle_dn_selected, boundary_middle_dn)
+            boundary_middle_up_tensors = jax.vmap(select_and_contract_middle_mpo_mps_tensor, in_axes=(0, 0, 0))(
+                self.grid[idx_up, ...], qn[idx_up + 1, 1:-1], boundary_middle_up
+            )
+            boundary_middle_dn_tensors = jax.vmap(select_and_contract_middle_mpo_mps_tensor, in_axes=(0, 0, 0))(
+                self.grid[idx_dn, ...], qn[idx_dn - 1, 1:-1], boundary_middle_dn
+            )
 
             boundary_left_up2 = boundary_middle_up_tensors[0, ...]
             boundary_left_dn2 = boundary_middle_dn_tensors[0, ...]
