@@ -9,13 +9,13 @@ from pepdo_abstract import AbstractPEPDOOpen
 
 
 class PEPDOOpen(AbstractPEPDOOpen):
-    Dmax: int = 8
+    bond_dim_max: int = 8
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_pepdo(self, qn_r, qn_c):
         L = self._L
         D = self._D
-        Dmax = self.Dmax
+        Dmax = self.bond_dim_max
         Dp0 = D**2
 
         # Choose the appropriate tensor_svd function based on svd_type

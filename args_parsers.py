@@ -163,6 +163,10 @@ def get_parser_mixed():
         help="Load number of strings for DiagSBDO from previous run",
     )
 
+    sp_pepdo = subparsers.add_parser("PEPDO", help="Parameters for Projected Entangled Pair Density Operator (PEPDO)")
+    sp_pepdo.add_argument("--bond_dim_pepdo", type=int, default=2, dest="bond_dim_pepdo", help="Bond dimension for PEPS")
+    sp_pepdo.add_argument("--c_pepdo", type=int, default=2, dest="c_pepdo", help="PEPDO c parameter for truncation")
+
     # Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
     group_mode.add_argument("--energy_mode", action="store_true", dest="energy_mode", help="Activate energy mode")
@@ -403,6 +407,10 @@ def get_parser_pure():
         dest="num_strings_diagsbs_load_from",
         help="Load DiagSBS number of strings from previous run",
     )
+
+    sp_peps = subparsers.add_parser("PEPS", help="Projected Entangled Pair States (PEPS)")
+    sp_peps.add_argument("--bond_dim_peps", type=int, default=4, dest="bond_dim_peps", help="PEPS bond dimension")
+    sp_peps.add_argument("--c_peps", type=int, default=2, dest="c_peps", help="PEPS c parameter for truncation")
 
     # Sampler parameters
     group = parser.add_argument_group("sampler parameters")

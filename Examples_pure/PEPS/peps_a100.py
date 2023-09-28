@@ -78,7 +78,7 @@ Dmax_list = [c * D for D in D_list]
 param_dtype = jnp.float64
 
 
-models = [ma_class(hilbert=hi, bond_dim=D, param_dtype=param_dtype, log_mode=log_mode, Dmax=Dmax) for D, Dmax in zip(D_list, Dmax_list)]
+models = [ma_class(hilbert=hi, bond_dim=D, param_dtype=param_dtype, log_mode=log_mode, bond_dim_max=Dmax) for D, Dmax in zip(D_list, Dmax_list)]
 vs_models = [MCState(sa, model, n_samples=n_samples, n_discard_per_chain=n_discard_per_chain) for model in models]
 
 gs_models = [nk.VMC(ha, op, variational_state=vs, preconditioner=sr) for vs in vs_models]

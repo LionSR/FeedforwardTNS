@@ -15,12 +15,12 @@ def select_tensor(tensor, index):
 
 
 class PEPSOpenSVDTwo(AbstractPEPSOpen):
-    Dmax: int = 4
+    bond_dim_max: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_peps(self, qn):
         D = self._D
-        Dmax = self.Dmax
+        Dmax = self.bond_dim_max
 
         # Choose the appropriate tensor_svd function based on svd_type
         if self.svd_type == "eigh":
@@ -176,12 +176,12 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
 
 
 class PEPSOpenSVD(AbstractPEPSOpen):
-    Dmax: int = 4
+    bond_dim_max: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_peps(self, qn):
         D = self._D
-        Dmax = self.Dmax
+        Dmax = self.bond_dim_max
 
         # Choose the appropriate tensor_svd function based on svd_type
         if self.svd_type == "eigh":
