@@ -7,9 +7,6 @@ from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_eigh
 from peps_abstract import AbstractPEPSOpen
 
 
-DEFAULT_EPS = 1e-12
-
-
 def select_tensor(tensor, index):
     return tensor[index, ...]
 
@@ -17,7 +14,6 @@ def select_tensor(tensor, index):
 class PEPSOpenSVDTwo(AbstractPEPSOpen):
     Dmax: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
-    eps: float = DEFAULT_EPS
 
     def contract_peps(self, qn):
         D = self._D
@@ -172,7 +168,6 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
 class PEPSOpenSVD(AbstractPEPSOpen):
     Dmax: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
-    eps: float = DEFAULT_EPS
 
     def contract_peps(self, qn):
         D = self._D

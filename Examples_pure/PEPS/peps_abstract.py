@@ -14,11 +14,14 @@ from netket.jax import dtype_complex
 
 from math import isqrt
 
+DEFAULT_EPS = 1e-12
+
 
 class AbstractPEPSOpen(nn.Module, ABC):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
+    eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -74,6 +77,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
         pass
 
 
-class PEPSOpen_dummy(AbstractPEPSOpen):
+class PEPSOpenDummy(AbstractPEPSOpen):
     def contract_peps(self, qn):
         return 0

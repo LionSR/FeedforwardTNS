@@ -8,13 +8,9 @@ from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_eigh
 from pepdo_abstract import AbstractPEPDOOpen
 
 
-DEFAULT_EPS = 1e-12
-
-
-class PEPDOOpenSVD(AbstractPEPDOOpen):
+class PEPDOOpen(AbstractPEPDOOpen):
     Dmax: int = 8
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
-    eps: float = DEFAULT_EPS
 
     def contract_pepdo(self, qn_r, qn_c):
         L = self._L
@@ -67,7 +63,6 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
 
         @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
-            # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
             Dp0 = contracted_shape[-1]
@@ -107,7 +102,6 @@ class PEPDOOpenSVD(AbstractPEPDOOpen):
             return carry_next_truncated, carry_truncated
 
         for idx in range(L // 2 - 1):
-            # print(f"\nidx = {idx}")
             idx_up, idx_dn = idx, -idx - 1
 
             left_border_up_selected = select_and_contract_border_tensor(self.left_border[idx_up, ...], (qn_r[idx_up + 1, 0], qn_c[idx_up + 1, 0]))

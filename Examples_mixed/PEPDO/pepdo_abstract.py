@@ -15,10 +15,14 @@ from netket.jax import dtype_complex
 from math import isqrt
 
 
+DEFAULT_EPS = 1e-12
+
+
 class AbstractPEPDOOpen(nn.Module, ABC):
     hilbert: HomogeneousHilbert
     bond_dim: int
     kraus_dim: int
+    eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -77,6 +81,6 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         pass
 
 
-class PEPDOOpen_dummy(AbstractPEPDOOpen):
+class PEPDOOpenDummy(AbstractPEPDOOpen):
     def contract_pepdo(self, qn_r, qn_c):
         return 0
