@@ -46,6 +46,8 @@ from .holomorphic import is_probably_holomorphic
 from .notebook import get_ham_notebook, get_sampler_mixed_notebook, get_sampler_pure_notebook
 from .notebook import generate_powers_of_2
 
+from .print import mpi_print
+
 from netket.utils import _hide_submodules
 
 _hide_submodules(__name__)

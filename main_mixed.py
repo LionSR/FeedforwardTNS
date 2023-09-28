@@ -1,11 +1,9 @@
-## Initializing Parser
+import os, time, gc
+
 from args_parsers import get_parser_mixed
 
 parser = get_parser_mixed()
 args = parser.parse_args()
-print("Parsed Arguments:\n", args, "\n\n")
-
-import os, time, gc
 
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
@@ -34,6 +32,11 @@ from get_utils import (
 from netketx.utils import report_time, ensure_dir, load_latest_variational_state, get_filename
 
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
+from netketx.utils.print import mpi_print as print
+
+# Initializing Parser
+
+print("Parsed Arguments:\n", args, "\n\n")
 
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag // nk.utils.mpi.n_nodes
@@ -46,10 +49,10 @@ args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag - 1
 
 args.dtype = nkx.utils.get_dtype(args.dtype)
 
-## Setting Mode
+# Setting Mode
 args, task_name, task_name_previous = get_mixed_task_name(args)
 
-## Setting Problem
+# Setting Problem
 N = args.N
 problem = args.problem
 
@@ -66,32 +69,32 @@ if N <= 20:
     print(f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}")
 print(f"Hilbert space: {hi}")
 
-## Setting Observables
+# Setting Observables
 print("\n\n### Observables:")
 obs = get_obs(problem, ham, hi, lattice, args.obs_fast)
 print(obs.keys())
 
-## Setting Sampler
+# Setting Sampler
 print("\n\n## Samplers:")
 sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
 print("Sampler name: ", sa_name)
 print(f"Offdiagonal sampler: {sa}")
 print(f"Diagonal sampler: {sa_diag}")
 
-## Setting Optimizer
+# Setting Optimizer
 print("\n\n## Optimizers:")
 op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
 print(f"Optimizer name: {op_name}")
 print(f"Optimizer: {op}")
 print(f"Preconditioner: {preconditioner}")
 
-## Setting Model
+# Setting Model
 print("\n\n## Models:")
 ma, ma_name, ma_load_from, ma_name_load_from = get_model_mixed(hi, args)
 print(f"Model name: {ma_name}")
 print(f"Model: {ma}")
 
-## Setting Variational state model
+# Setting Variational state model
 print("\n\n## Variational State:")
 MCMixedState = nkx.vqs.MCMixedState if args.log_mode else nkx.vqs.MCMixedStateRho
 vs_params = {
@@ -174,7 +177,7 @@ if ma_load_from:
 
     total_continued_niters, vs_load_from = load_latest_variational_state(vs_load_from, filename_load_from, "Data")
     print(f"Continued for {total_continued_niters} iterations.\n The previous filename is {filename_load_from}")
-    ### here we adapt the parameters
+    # here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_mixed(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
 
@@ -192,7 +195,7 @@ if ma_load_from:
         print(f"New Preconditioner: {preconditioner}")
 
 
-if args.evaluate_mode:
+def evaluation_mode(args, vs):
     print("\n\n## Evaluation mode:")
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     if total_continued_niters < 0:
@@ -282,9 +285,10 @@ if args.evaluate_mode:
         )
         nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
         print("Finished writing to hdf5 file")
-elif flag_gs:
-    print("\n\n## Before the optimization")
 
+
+def optimization_mode(args, vs):
+    print("\n\n## Before the optimization")
     print("\n### Time it")
     for i in range(2):
         with report_time("vs.sample()"):
@@ -334,7 +338,7 @@ elif flag_gs:
             free_energy = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
             print(f"FreeEnergy (Lamda): {free_energy}")
 
-    ## Setting Driver
+    # Setting Driver
     print("\n\n## VMC Driver:")
 
     gs = nkx.VMC_Renyi(
@@ -384,3 +388,9 @@ elif flag_gs:
         elif args.lamda_mode:
             free_energy = -entropy.mean + (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2
             print(f"FreeEnergy (Lamda): {free_energy}")
+
+
+if args.evaluate_mode:
+    evaluation_mode(args, vs)
+elif flag_gs:
+    optimization_mode(args, vs)

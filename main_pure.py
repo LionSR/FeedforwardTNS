@@ -1,11 +1,11 @@
-## Initializing Parser
+import os, time, gc
+
+# Initializing Parser
 from args_parsers import get_parser_pure
 
 parser = get_parser_pure()
 args = parser.parse_args()
 print("Parsed Arguments:\n", args, "\n\n")
-
-import os, time, gc
 
 if args.cpu:
     os.environ["JAX_PLATFORM_NAME"] = "cpu"
@@ -33,8 +33,8 @@ from get_utils import (
 from netketx.utils import report_time, ensure_dir, load_latest_variational_state, get_filename
 
 print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
+from netketx.utils.print import mpi_print as print
 
-## Initializing Parser
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 
 # args.n_discard_per_chain = 10 if args.cpu else 2
@@ -42,10 +42,10 @@ args.n_discard_per_chain = args.n_samples // args.n_chains
 
 args.dtype = nkx.utils.get_dtype(args.dtype)
 
-## Setting Mode
+# Setting Mode
 task_name = "GS"
 
-## Setting Problem
+# Setting Problem
 N = args.N
 problem = args.problem
 
@@ -61,31 +61,31 @@ if N <= 20:
     print(f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}")
 print(f"Hilbert space: {hi}")
 
-## Setting Observables
+# Setting Observables
 print("\n\n### Observables:")
 obs = get_obs(problem, ham, hi, lattice, args.obs_fast)
 print(obs.keys())
 
-## Setting Sampler
+# Setting Sampler
 print("\n\n## Samplers:")
 sa, sa_name = get_sampler_pure(hi, lattice, args, ham=ham)
 print("Sampler name: ", sa_name)
 print(f"Sampler: {sa}")
 
-## Setting Optimizer
+# Setting Optimizer
 print("\n\n## Optimizers:")
 op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
 print(f"Optimizer name: {op_name}")
 print(f"Optimizer: {op}")
 print(f"Preconditioner: {preconditioner}")
 
-## Setting Model
+# Setting Model
 print("\n\n## Models:")
 ma, ma_name, ma_load_from, ma_name_load_from = get_model_pure(hi, args)
 print(f"Model name: {ma_name}")
 print(f"Model: {ma}")
 
-## Setting Variational state model
+# Setting Variational state model
 print("\n\n## Variational State:")
 MCState = nkx.vqs.MCState if args.log_mode else nkx.vqs.MCStatePsi
 vs_params = {
@@ -147,12 +147,12 @@ if ma_load_from:
 
     total_continued_niters, vs_load_from = load_latest_variational_state(vs_load_from, filename_load_from, "Data")
     print(f"Continued for {total_continued_niters} iterations.\n The filename is {filename_load_from}")
-    ### here we adapt the parameters
+    # here we adapt the parameters
     vs_params_enlarged = nkx.utils.load_from_smaller_model_pure(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
 
 
-if args.evaluate_mode:
+def evaluation_mode(args, vs):
     print("\n\n## Evaluation mode:")
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     if total_continued_niters < 0:
@@ -201,9 +201,10 @@ if args.evaluate_mode:
         )
         nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
         print("Finished writing to hdf5 file")
-else:
-    print("\n\n## Before the optimization")
 
+
+def optimization_mode(args, vs):
+    print("\n\n## Before the optimization")
     print("\n### Time it")
     for i in range(2):
         with report_time("vs.sample()"):
@@ -218,7 +219,7 @@ else:
     print("\n### Initial expectation values")
     print(f"Energy={energy}")
 
-    ## Setting Driver
+    # Setting Driver
     print("\n\n## VMC Driver:")
 
     gs = nk.VMC(
@@ -251,3 +252,9 @@ else:
     print("\n### Final expectation values")
     energy = vs.expect(ham)
     print(f"Energy={energy}")
+
+
+if args.evaluate_mode:
+    evaluation_mode(args, vs)
+else:
+    optimization_mode(args, vs)
