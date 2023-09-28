@@ -74,7 +74,7 @@ def _entropy_grad_chunked(
     n_samples = n_samples_per_rank * mpi.n_nodes
     n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
 
-    # # Compute the vjp of rho and rho_diag
+    # Compute the vjp of rho and rho_diag
     # if mutable is False:
     #     # Calculate gradients for σσp
     #     vjp_fun_chunked = nkjax_real.vjp_chunked(

@@ -149,7 +149,7 @@ def _svd_fwd_jakob(A, epsilon):
     return (U, S, Vh), res
 
 
-# # potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
+# potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
 def _svd_bwd_jakob(epsilon, res, g):
     assert epsilon > 0
     dU, dS, dVh = g
