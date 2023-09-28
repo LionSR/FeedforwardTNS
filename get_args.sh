@@ -314,6 +314,11 @@ function set_model_pure_args() {
             MODEL_SUFFIX="s${NUM_STRS}bd${D}"
             MODEL_ARGS="SnakeSBS --bond_dim_snakesbs=${D} --num_strings_snakesbs=${NUM_STRS} --bond_dim_snakesbs_load_from=${DLOAD}"
             ;;
+        "PEPS")
+            C=${C:-2}
+            MODEL_SUFFIX="bd${D}c${C}"
+            MODEL_ARGS="PEPS --bond_dim_peps=${D} --c_peps=${C}"
+            ;;
     esac
     echo "$MODEL_ARGS"
 }
@@ -343,6 +348,11 @@ function set_model_mixed_args() {
             DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="s${NUM_STRS}bd${D}kd2"
             MODEL_ARGS="--kraus_dim=2 SnakeSBDO --bond_dim_snakesbdo=${D} --num_strings_snakesbdo=${NUM_STRS} --bond_dim_snakesbdo_load_from=${DLOAD}"
+            ;;
+        "PEPDO")
+            C=${C:-2}
+            MODEL_SUFFIX="bd${D}kd2c${C}"
+            MODEL_ARGS="--kraus_dim=2 PEPDO --bond_dim_pepdo=${D} --c_pepdo=${C}"
             ;;
     esac
     echo "$MODEL_ARGS"
