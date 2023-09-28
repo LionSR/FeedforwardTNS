@@ -60,17 +60,17 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
 
     format_specs = [
         (0, 0, "blue", r"$\langle H \rangle/N$", ma_name_short),
-        (0, 1, "orange", r"Observables", r"$\\langle \sigma_x^i \sigma_x^j\\rangle/N$"),
-        # (0, 1, "green", None, r"$\\langle \sigma_y^i \sigma_y^j\\rangle/N$"),
-        (0, 1, "purple", None, r"$\\langle \sigma_z^i \sigma_z^j\\rangle/N$"),
-        (1, 1, "orange", r"Observables", r"$\\langle \sigma_x^i \\rangle/N$"),
-        # (1, 1, "green", None, r"$\\langle \sigma_y^i \\rangle/N$"),
-        (1, 1, "purple", None, r"$\\langle \sigma_z^i \\rangle/N$"),
-        (1, 0, "orange", r"Observables", r"$\\langle \sigma_x^i(-1)^i \\rangle/N$"),
-        # (1, 0, "green", None, r"$\\langle \sigma_y^i(-1)^i \\rangle/N$"),
-        (1, 0, "purple", None, r"$\\langle \sigma_z^i(-1)^i \\rangle/N$"),
+        (0, 1, "orange", r"Observables", r"$\langle \sigma_x^i \sigma_x^j\rangle/N$"),
+        # (0, 1, "green", None, r"$\langle \sigma_y^i \sigma_y^j\rangle/N$"),
+        (0, 1, "purple", None, r"$\langle \sigma_z^i \sigma_z^j\rangle/N$"),
+        (1, 1, "orange", r"Observables", r"$\langle \sigma_x^i \rangle/N$"),
+        # (1, 1, "green", None, r"$\langle \sigma_y^i \rangle/N$"),
+        (1, 1, "purple", None, r"$\langle \sigma_z^i \rangle/N$"),
+        (1, 0, "orange", r"Observables", r"$\langle \sigma_x^i(-1)^i \rangle/N$"),
+        # (1, 0, "green", None, r"$\langle \sigma_y^i(-1)^i \rangle/N$"),
+        (1, 0, "purple", None, r"$\langle \sigma_z^i(-1)^i \rangle/N$"),
         (2, 0, "grey", r"$R_{hat}$", None),
-        (2, 1, "red", r"Acceptance ratios", r"$\|\\psi_s\|^2$"),
+        (2, 1, "red", r"Acceptance ratios", r"$\|\psi_s\|^2$"),
     ]
 
     for (row, col, x, y), (_, _, color, ylabel, label) in zip(data_specs, format_specs):
@@ -126,8 +126,8 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
         (1, 0, "blue", r"$\langle H \rangle/N$", None),
         (1, 1, "red", r"Observables", "$m_x/N$"),
         (1, 1, "green", r"Observables", "$m_z/N$"),
-        (0, 1, "purple", r"Acceptance ratios", "$\\rho_{ss'}$"),
-        (0, 1, "brown", r"Acceptance ratios", "$\\rho_s$"),
+        (0, 1, "purple", r"Acceptance ratios", "$\rho_{ss'}$"),
+        (0, 1, "brown", r"Acceptance ratios", "$\rho_s$"),
     ]
 
     if has_free_energy:
@@ -200,7 +200,7 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
 
 
 def plot_energy_optimization_for_all_models(
-    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, E_ref=None, label_ref=None, dir_name="Data_Beta"
+    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, E_ref=None, label_ref=None, dir_name="Data_GS"
 ):
     # Ensure both data_vqs_list and label_list are lists or tuples
     data_vqs_list = data_vqs_list if isinstance(data_vqs_list, (list, tuple)) else [data_vqs_list]
@@ -251,7 +251,7 @@ def plot_energy_optimization_for_all_models(
 
 
 def plot_energy_error_optimization_for_all_models(
-    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, dir_name="Data_Beta"
+    data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, dir_name="Data_GS"
 ):
     """
     Plot the energy or energy density of data.
