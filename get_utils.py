@@ -12,7 +12,6 @@ import jax.scipy as jsp
 def get_ham(args):
     N = args.N
     problem = args.problem
-    # hi = nk.hilbert.Spin(s=1 / 2, N=N)
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.totsz)
     L = isqrt(N) if "2D" in problem else N
     n_dim = 2 if "2D" in problem else 1
@@ -359,6 +358,10 @@ def get_model_pure(hi, args):
         # if args.bond_dim_peps_load_from:
         #     ma_load_from = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps, bond_dim_max=args.c_peps * args.bond_dim_peps, **common_args)
         #     ma_name_load_from = f"{args.model}bd{args.bond_dim_mps_load_from}"
+    elif args.model == "PEPSExact":
+        ma_class = nkx.models.PEPSOpenExact
+        ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps, **common_args)
+        ma_name = f"{args.model}bd{args.bond_dim_peps}"
 
     return ma, ma_name, ma_load_from, ma_name_load_from
 
@@ -485,6 +488,11 @@ def get_model_mixed(hi, args):
         # if args.bond_dim_pepdo_load_from:
         #     ma_load_from = nkx.models.PEPDOOpen(hilbert=hi, bond_dim=args.bond_dim_pepdo, kraus_dim=args.kraus_dim, bond_dim_max=args.c_pepdo * args.bond_dim_pepdo **common_args)
         #     ma_name_load_from = f"{args.model}bd{args.bond_dim_mpdo_load_from}c{args.c_pepdo}kd{args.kraus_dim}"
+    elif args.model == "PEPDOExact":
+        ma = nkx.models.PEPDOOpenExact(
+            hilbert=hi, bond_dim=args.bond_dim_pepdo, kraus_dim=args.kraus_dim, **common_args
+        )
+        ma_name = f"{args.model}bd{args.bond_dim_pepdo}kd{args.kraus_dim}"
 
     return ma, ma_name, ma_load_from, ma_name_load_from
 

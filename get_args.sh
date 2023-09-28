@@ -319,6 +319,10 @@ function set_model_pure_args() {
             MODEL_SUFFIX="bd${D}c${C}"
             MODEL_ARGS="PEPS --bond_dim_peps=${D} --c_peps=${C}"
             ;;
+        "PEPSExact")
+            MODEL_SUFFIX="bd${D}"
+            MODEL_ARGS="PEPSExact --bond_dim_peps=${D}"
+            ;;
     esac
     echo "$MODEL_ARGS"
 }

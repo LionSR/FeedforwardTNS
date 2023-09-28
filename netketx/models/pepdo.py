@@ -144,7 +144,6 @@ class PEPDOOpen(AbstractPEPDOOpen):
 
         @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
-            # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
             Dp0 = contracted_shape[-1]
