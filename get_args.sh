@@ -1,7 +1,7 @@
 function set_problem_args() {
     J=${J:-1.0}
     h=${h:-1.0}
-    totsz=${totsz:-1}
+    totsz=${totsz:-0}
 
     if [ "$BC" = "pbc" ]; then
         BC_ARGS="--pbc"
@@ -34,8 +34,8 @@ function set_problem_args() {
             PROBLEM_ARGS="--problem=XY2D --J=${J} ${BC_ARGS}"
             ;;
     esac
-    if [ "$totsz" -eq 0 ]; then
-        PROBLEM_ARGS="${PROBLEM_ARGS} --totalsz=${totsz}"
+    if [ "$totsz" -gt 0 ]; then
+        PROBLEM_ARGS="${PROBLEM_ARGS} --totalsz=0"
     fi
 
     PROBLEM_ARGS="--n=${N} ${PROBLEM_ARGS}"
