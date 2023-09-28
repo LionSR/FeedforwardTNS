@@ -354,6 +354,10 @@ function set_model_mixed_args() {
             MODEL_SUFFIX="bd${D}kd2c${C}"
             MODEL_ARGS="--kraus_dim=2 PEPDO --bond_dim_pepdo=${D} --c_pepdo=${C}"
             ;;
+        "PEPDOExact")
+            MODEL_SUFFIX="bd${D}kd2"
+            MODEL_ARGS="--kraus_dim=2 PEPDOExact --bond_dim_pepdo=${D}"
+            ;;
     esac
     echo "$MODEL_ARGS"
 }

@@ -355,7 +355,7 @@ def get_model_pure(hi, args):
     elif args.model == "PEPS":
         ma_class = nkx.models.PEPSOpen
         ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps, bond_dim_max=args.c_peps * args.bond_dim_peps, **common_args)
-        ma_name = f"{args.model}bd{args.bond_dim_peps}"
+        ma_name = f"{args.model}bd{args.bond_dim_peps}c{args.c_peps}"
         # if args.bond_dim_peps_load_from:
         #     ma_load_from = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps, bond_dim_max=args.c_peps * args.bond_dim_peps, **common_args)
         #     ma_name_load_from = f"{args.model}bd{args.bond_dim_mps_load_from}"
@@ -479,7 +479,7 @@ def get_model_mixed(hi, args):
             ma_name_load_from = f"{args.model}ns{args.num_strings_sbdo_diag_load_from}bd{args.bond_dim_sbdo_diag}kd{args.kraus_dim}"
     elif args.model == "PEPDO":
         ma = nkx.models.PEPDOOpen(
-            hilbert=hi, bond_dim=args.bond_dim_pepdo, kraus_dim=args.kraus_dim, bond_dim_max=args.c_pepdo * args.bond_dim_pepdo, **common_args
+            hilbert=hi, bond_dim=args.bond_dim_pepdo, kraus_dim=args.kraus_dim, bond_dim_max=args.c_pepdo * args.bond_dim_pepdo * args.bond_dim_pepdo, **common_args
         )
         ma_name = f"{args.model}bd{args.bond_dim_pepdo}c{args.c_pepdo}kd{args.kraus_dim}"
         # if args.bond_dim_pepdo_load_from:
