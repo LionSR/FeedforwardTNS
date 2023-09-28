@@ -113,7 +113,7 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
             (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
             (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
         ]
-    except KeyError:
+    except:
         data_specs = [
             (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"] / N),
             (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
@@ -124,10 +124,10 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
 
     format_specs = [
         (1, 0, "blue", r"$\langle H \rangle/N$", None),
-        (1, 1, "red", r"Observables", "$m_x/N$"),
-        (1, 1, "green", r"Observables", "$m_z/N$"),
-        (0, 1, "purple", r"Acceptance ratios", "$\rho_{ss'}$"),
-        (0, 1, "brown", r"Acceptance ratios", "$\rho_s$"),
+        (1, 1, "red", r"Observables", r"$m_x/N$"),
+        (1, 1, "green", r"Observables", r"$m_z/N$"),
+        (0, 1, "purple", r"Acceptance ratios", r"$\rho_{ss'}$"),
+        (0, 1, "brown", r"Acceptance ratios", r"$\rho_s$"),
     ]
 
     if has_free_energy:

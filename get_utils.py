@@ -225,12 +225,12 @@ def get_optimizer(args):
         solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
 
         if args.log_mode:
-            from netket.optimizer import SR
+            from netket.optimizer import SR, qgt
         else:
-            from netketx.optimizer import SR
-
+            from netketx.optimizer import SR, qgt
+            
         # preconditioner = SR(diag_shift=args.diag_shift)
-        preconditioner = SR(diag_shift=args.diag_shift, solver=solver)
+        preconditioner = SR(qgt.QGTJacobianDense, diag_shift=args.diag_shift, solver=solver)
 
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:
