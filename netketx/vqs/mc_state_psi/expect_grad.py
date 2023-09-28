@@ -1,5 +1,5 @@
 from functools import partial
-from typing import Callable, Tuple
+from typing import Callable, Tuple, Literal
 
 import jax
 from jax import numpy as jnp
@@ -10,7 +10,7 @@ from netket import config
 from netket.stats import Stats
 from netket.utils import mpi
 from netket.utils.types import PyTree
-from netket.utils.dispatch import TrueT, FalseT
+
 
 from netket.operator import (
     AbstractOperator,
@@ -24,14 +24,14 @@ from netket.vqs.mc import get_local_kernel, get_local_kernel_arguments
 from .state import MCStatePsi
 
 
-# Implementation of expect_and_grad for `use_covariance == True` (due to the TrueT
+# Implementation of expect_and_grad for `use_covariance == True` (due to the Literal[True]
 # type in the signature).` This case is equivalent to the composition of the
 # `expect_and_forces` and `_force_to_grad` functions.
 @expect_and_grad.dispatch
 def expect_and_grad_covariance(
     vstate: MCStatePsi,
     Ô: AbstractOperator,
-    use_covariance: TrueT,
+    use_covariance: Literal[True],
     *,
     mutable: CollectionFilter,
 ) -> Tuple[Stats, PyTree]:
@@ -60,9 +60,9 @@ def _force_to_grad(Ō_grad, parameters):
 # Specialized dispatch rule for pure states with squared operators as well as general operators
 # with use_covariance == False (experimental).
 @expect_and_grad.dispatch_multi(
-    (MCStatePsi, Squared[DiscreteOperator], FalseT),
-    (MCStatePsi, Squared[AbstractOperator], FalseT),
-    (MCStatePsi, AbstractOperator, FalseT),
+    (MCStatePsi, Squared[DiscreteOperator], Literal[False]),
+    (MCStatePsi, Squared[AbstractOperator], Literal[False]),
+    (MCStatePsi, AbstractOperator, Literal[False]),
 )
 def expect_and_grad_nonherm(
     vstate,

@@ -279,7 +279,7 @@ def expect_and_forces_operator(
 
             @nk.vqs.expect_and_forces.register
             expect_and_forces(vstate : VStateType, operator: OperatorType,
-                              use_covariance : bool/TrueT/FalseT, * mutable)
+                              use_covariance : bool/Literal[True]/Literal[False], * mutable)
                 return ...
     """
 
