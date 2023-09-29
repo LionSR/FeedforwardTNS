@@ -1,4 +1,6 @@
-import os, time, gc
+import os
+import time
+import gc
 
 from args_parsers import get_parser_mixed
 
@@ -297,24 +299,51 @@ def optimization_mode(args, vs):
         with report_time("vs.sample_diag()"):
             vs.diagonal.sample()
             vs.diagonal.samples.block_until_ready()
-        with report_time("vs.expect(ham)"):
-            energy = vs.expect(ham)
-        if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
-            with report_time("vs.entropy()"):
-                entropy, purity = vs.entropy()
         print("\n")
 
-    if args.chunk_size_grad:
-        print("\n### Auto chunking")
+    print("\n### Auto-chunking")
+    while True:
+        try:
+            with report_time("vs.expect(ham)"):
+                energy = vs.expect(ham)
+            break
+        except RuntimeError:
+            gc.collect()
+            if vs.chunk_size is None:
+                vs.chunk_size = vs.n_samples_diag
+            vs.chunk_size = vs.chunk_size // 2
+            print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+
+    if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
         while True:
             try:
-                with report_time("vs.expect_and_grad_operator(ham)"):
-                    _, grad_ham = vs.expect_and_grad_operator(ham)
+                with report_time("vs.entropy()"):
+                    entropy, purity = vs.entropy()
                 break
             except RuntimeError:
                 gc.collect()
-                vs.chunk_size_grad = vs.chunk_size_grad // 2
-                print(f"Chunk size(Energy_grad) too large, decrease to {vs.chunk_size_grad}")
+                if vs.chunk_size_size_entropy is None:
+                    vs.chunk_size_size_entropy = vs.n_samples_diag // 2
+                vs.chunk_size_entropy = vs.chunk_size_entropy // 2
+                print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
+
+    while True:
+        try:
+            with report_time("vs.expect_and_grad_operator(ham)"):
+                _, grad_ham = vs.expect_and_grad_operator(ham)
+            break
+        except RuntimeError:
+            gc.collect()
+            if vs.chunk_size_grad is None:
+                vs.chunk_size_grad = vs.n_samples_diag
+            vs.chunk_size_grad = vs.chunk_size_grad // 2
+            print(f"Chunk size(Energy_grad) too large, decrease to {vs.chunk_size_grad}")
+
+    with report_time("vs.expect(ham)"):
+        energy = vs.expect(ham)
+    if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
+        with report_time("vs.entropy()"):
+            entropy, purity = vs.entropy()
 
     for i in range(2):
         with report_time("vs.entropy_grad()"):

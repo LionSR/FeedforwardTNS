@@ -1,4 +1,6 @@
-import os, time, gc
+import os
+import time
+import gc
 
 # Initializing Parser
 from args_parsers import get_parser_pure
@@ -210,11 +212,37 @@ def optimization_mode(args, vs):
         with report_time("vs.sample()"):
             vs.sample()
             vs.samples.block_until_ready()
-        with report_time("vs.expect(ham)"):
-            energy = vs.expect(ham)
-        with report_time("vs.expect_and_grad(ham)"):
-            _, F = vs.expect_and_grad(ham)
         print("\n")
+
+    print("\n### Auto-chunking")
+    while True:
+        try:
+            with report_time("vs.expect(ham)"):
+                energy = vs.expect(ham)
+            break
+        except RuntimeError:
+            gc.collect()
+            if vs.chunk_size is None:
+                vs.chunk_size = vs.n_samples
+            vs.chunk_size = vs.chunk_size // 2
+            print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+
+    while True:
+        try:
+            with report_time("vs.expect_and_grad(ham)"):
+                _, F = vs.expect_and_grad(ham)
+            break
+        except RuntimeError:
+            gc.collect()
+            if vs.chunk_size is None:
+                vs.chunk_size = vs.n_samples
+            vs.chunk_size = vs.chunk_size // 2
+            print(f"Chunk size(Gradient) too large, decrease to {vs.chunk_size}")
+
+    with report_time("vs.expect(ham)"):
+        energy = vs.expect(ham)
+    with report_time("vs.expect_and_grad(ham)"):
+        _, F = vs.expect_and_grad(ham)
 
     print("\n### Initial expectation values")
     print(f"Energy={energy}")
