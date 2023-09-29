@@ -360,8 +360,8 @@ def get_model_pure(hi, args):
         #     ma_name_load_from = f"{args.model}bd{args.bond_dim_mps_load_from}"
     elif args.model == "PEPSExact":
         ma_class = nkx.models.PEPSOpenExact
-        ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps, **common_args)
-        ma_name = f"{args.model}bd{args.bond_dim_peps}"
+        ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_pepsExact, **common_args)
+        ma_name = f"{args.model}bd{args.bond_dim_pepsExact}"
 
     return ma, ma_name, ma_load_from, ma_name_load_from
 
@@ -490,9 +490,9 @@ def get_model_mixed(hi, args):
         #     ma_name_load_from = f"{args.model}bd{args.bond_dim_mpdo_load_from}c{args.c_pepdo}kd{args.kraus_dim}"
     elif args.model == "PEPDOExact":
         ma = nkx.models.PEPDOOpenExact(
-            hilbert=hi, bond_dim=args.bond_dim_pepdo, kraus_dim=args.kraus_dim, **common_args
+            hilbert=hi, bond_dim=args.bond_dim_pepdoExact, kraus_dim=args.kraus_dim, **common_args
         )
-        ma_name = f"{args.model}bd{args.bond_dim_pepdo}kd{args.kraus_dim}"
+        ma_name = f"{args.model}bd{args.bond_dim_pepdoExact}kd{args.kraus_dim}"
 
     return ma, ma_name, ma_load_from, ma_name_load_from
 
