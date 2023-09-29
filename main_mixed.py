@@ -322,8 +322,8 @@ def optimization_mode(args, vs):
                 break
             except RuntimeError:
                 gc.collect()
-                if vs.chunk_size_size_entropy is None:
-                    vs.chunk_size_size_entropy = vs.n_samples_diag // 2
+                if vs.chunk_size_entropy is None:
+                    vs.chunk_size_entropy = vs.n_samples_diag // 2
                 vs.chunk_size_entropy = vs.chunk_size_entropy // 2
                 print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
 
