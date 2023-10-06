@@ -18,7 +18,7 @@ function set_problem_args() {
             PROBLEM_ARGS="--problem=Ising1D --J=${J} --h=${h} ${BC_ARGS}"
             ;;
         "Ising2D")
-            PROBLEM="Ising1D${BC}J${J}h${h}"
+            PROBLEM="Ising2D${BC}J${J}h${h}"
             PROBLEM_ARGS="--problem=Ising2D --J=${J} --h=${h} ${BC_ARGS}"
             ;;
         "Heis1D")
