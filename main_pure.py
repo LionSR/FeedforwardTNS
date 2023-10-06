@@ -154,7 +154,7 @@ if ma_load_from:
     vs.parameters = vs_params_enlarged
 
 
-def evaluation_mode(args, vs):
+def evaluation_mode(args, vs, filename):
     print("\n\n## Evaluation mode:")
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     if total_continued_niters < 0:
@@ -283,6 +283,6 @@ def optimization_mode(args, vs):
 
 
 if args.evaluate_mode:
-    evaluation_mode(args, vs)
+    evaluation_mode(args, vs, filename)
 else:
     optimization_mode(args, vs)
