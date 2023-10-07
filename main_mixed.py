@@ -44,8 +44,6 @@ args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag // nk.utils.mpi.n_nodes
 args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
 
-# args.n_discard_per_chain = 50 if args.cpu else 5
-# args.n_discard_per_chain_diag = 50 if args.cpu else 5
 args.n_discard_per_chain = args.n_samples // args.n_chains - 1
 args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag - 1
 
@@ -202,91 +200,92 @@ def evaluation_mode(args, vs, filename):
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     if total_continued_niters < 0:
         print("File do not exist. Quiting evaluation mode.")
-    else:
-        if total_continued_niters > 0:
-            filename = f"{filename}_Continued{total_continued_niters}"
+        return None
 
-        print(f"Continued for {total_continued_niters} iterations. \n")
-        print(f"The filename is {filename}")
+    if total_continued_niters > 0:
+        filename = f"{filename}_Continued{total_continued_niters}"
 
-        vs.n_samples_diag = args.n_samples_diag_eval
-        vs.n_discard_per_chain_diag = args.n_samples_diag_eval // args.n_chains_diag
-        # vs.n_discard_per_chain_diag = args.n_samples_diag_eval // 16
-        print(f"vs.n_discard_per_chain_diag: {vs.n_discard_per_chain_diag}")
+    print(f"Continued for {total_continued_niters} iterations. \n")
+    print(f"The filename is {filename}")
 
-        vs.chunk_size = args.chunk_size_eval
-        vs.chunk_size_entropy = args.chunk_size_entropy_eval
-        print(f"n_samples_diag: {vs.n_samples_diag}\nchunk_size: {vs.chunk_size}\nchunk_size_entropy: {vs.chunk_size_entropy}")
+    vs.n_samples_diag = args.n_samples_diag_eval
+    vs.n_discard_per_chain_diag = args.n_samples_diag_eval // args.n_chains_diag
+    # vs.n_discard_per_chain_diag = args.n_samples_diag_eval // 16
+    print(f"vs.n_discard_per_chain_diag: {vs.n_discard_per_chain_diag}")
 
-        for i in range(2):
-            with report_time("vs.sample_diag()"):
-                vs.diagonal.sample()
-                vs.diagonal.samples.block_until_ready()
+    vs.chunk_size = args.chunk_size_eval
+    vs.chunk_size_entropy = args.chunk_size_entropy_eval
+    print(f"n_samples_diag: {vs.n_samples_diag}\nchunk_size: {vs.chunk_size}\nchunk_size_entropy: {vs.chunk_size_entropy}")
 
-        print("\n### Auto-chunking")
-        while True:
-            try:
-                with report_time("vs.expect(ham)"):
-                    energy = vs.expect(ham)
-                break
-            except RuntimeError:
-                gc.collect()
-                vs.chunk_size = vs.chunk_size // 2
-                print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+    for i in range(2):
+        with report_time("vs.sample_diag()"):
+            vs.diagonal.sample()
+            vs.diagonal.samples.block_until_ready()
 
-        while True:
-            try:
-                with report_time("vs.entropy()"):
-                    entropy, purity = vs.entropy()
-                break
-            except RuntimeError:
-                gc.collect()
-                vs.chunk_size_entropy = vs.chunk_size_entropy // 2
-                print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
+    print("\n### Auto-chunking")
+    while True:
+        try:
+            with report_time("vs.expect(ham)"):
+                energy = vs.expect(ham)
+            break
+        except RuntimeError:
+            gc.collect()
+            if vs.chunk_size is None:
+                vs.chunk_size = vs.n_samples_diag
+            vs.chunk_size = vs.chunk_size // 2
+            print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
 
-        print("\n")
+    while True:
+        try:
+            with report_time("vs.entropy()"):
+                entropy, purity = vs.entropy()
+            break
+        except RuntimeError:
+            gc.collect()
+            vs.chunk_size_entropy = vs.chunk_size_entropy // 2
+            print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
 
-        print("Measured quantities")
-        obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
+    print("\n")
 
-        obs_vals.update({"Energy": energy})
-        obs_vals.update({"Entropy": entropy, "Purity": purity})
-        if args.beta_mode:
-            free_energy_mean = args.multiplier * energy.mean - entropy.mean
-            free_energy_error_of_mean = np.sqrt((args.multiplier * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2)
-            free_energy_stats = nk.stats.Stats(
-                free_energy_mean,
-                free_energy_error_of_mean,
-                energy.variance,
-                energy.tau_corr,
-                energy.R_hat,
-            )
-            print(f"FreeEnergy (Beta): {free_energy_stats}")
-            obs_vals.update({"FreeEnergy": free_energy_stats})
-        elif args.lamda_mode:
-            free_energy_mean = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
-            free_energy_error_of_mean = np.sqrt(
-                (args.multiplier**2 * (args.E - energy.error_of_mean) * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2
-            )
-            free_energy_stats = nk.stats.Stats(
-                free_energy_mean,
-                free_energy_error_of_mean,
-                energy.variance,
-                energy.tau_corr,
-                energy.R_hat,
-            )
-            print(f"FreeEnergy (Lamda): {free_energy_stats}")
-            obs_vals.update({"FreeEnergy": free_energy_stats})
+    print("Measured quantities")
+    obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
 
-        for ob in obs_vals:
-            print(f"{ob}:", obs_vals[ob])
-
-        args_dict = vars(args)
-        args_dict.update(
-            {"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename}
+    obs_vals.update({"Energy": energy})
+    obs_vals.update({"Entropy": entropy, "Purity": purity})
+    if args.beta_mode:
+        free_energy_mean = args.multiplier * energy.mean - entropy.mean
+        free_energy_error_of_mean = np.sqrt((args.multiplier * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2)
+        free_energy_stats = nk.stats.Stats(
+            free_energy_mean,
+            free_energy_error_of_mean,
+            energy.variance,
+            energy.tau_corr,
+            energy.R_hat,
         )
-        nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
-        print("Finished writing to hdf5 file")
+        print(f"FreeEnergy (Beta): {free_energy_stats}")
+        obs_vals.update({"FreeEnergy": free_energy_stats})
+    elif args.lamda_mode:
+        free_energy_mean = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
+        free_energy_error_of_mean = np.sqrt(
+            (args.multiplier**2 * (args.E - energy.error_of_mean) * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2
+        )
+        free_energy_stats = nk.stats.Stats(
+            free_energy_mean,
+            free_energy_error_of_mean,
+            energy.variance,
+            energy.tau_corr,
+            energy.R_hat,
+        )
+        print(f"FreeEnergy (Lamda): {free_energy_stats}")
+        obs_vals.update({"FreeEnergy": free_energy_stats})
+
+    for ob in obs_vals:
+        print(f"{ob}:", obs_vals[ob])
+
+    args_dict = vars(args)
+    args_dict.update({"ham_name": ham_name, "task_name": task_name, "ma_name": ma_name, "sa_name": sa_name, "op_name": op_name, "filename": filename})
+    nkx.utils.write_data_to_hdf5(obs_vals, args_dict, filename)
+    print("Finished writing to hdf5 file")
 
 
 def optimization_mode(args, vs):
@@ -329,32 +328,40 @@ def optimization_mode(args, vs):
 
     while True:
         try:
-            with report_time("vs.expect_and_grad_operator(ham)"):
-                _, grad_ham = vs.expect_and_grad_operator(ham)
+            if args.beta_mode:
+                with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
+                    _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
+            elif args.lamda_mode:
+                with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
+                    _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
             break
         except RuntimeError:
             gc.collect()
             if vs.chunk_size_grad is None:
                 vs.chunk_size_grad = vs.n_samples_diag
             vs.chunk_size_grad = vs.chunk_size_grad // 2
-            print(f"Chunk size(Energy_grad) too large, decrease to {vs.chunk_size_grad}")
+            print(f"Chunk size(freeEnergy_grad) too large, decrease to {vs.chunk_size_grad}")
+
+    print("Auto-chunking finished\n")
 
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
+
     if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
         with report_time("vs.entropy()"):
             entropy, purity = vs.entropy()
 
+    if args.beta_mode:
+        with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
+            _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
+    elif args.lamda_mode:
+        with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
+            _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
+    print("\n")
+
     for i in range(2):
         with report_time("vs.entropy_grad()"):
             grad_entropy = vs.entropy_grad()
-        if args.beta_mode:
-            with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
-                _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
-        elif args.lamda_mode:
-            with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
-                _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
-        print("\n")
 
     print("\n### Initial expectation values")
     print(f"Energy={energy}")
