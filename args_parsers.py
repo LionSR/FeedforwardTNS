@@ -165,10 +165,14 @@ def get_parser_mixed():
 
     sp_pepdo = subparsers.add_parser("PEPDO", help="Parameters for Projected Entangled Pair Density Operator (PEPDO)")
     sp_pepdo.add_argument("--bond_dim_pepdo", type=int, default=2, dest="bond_dim_pepdo", help="Bond dimension for PEPDO")
+    sp_pepdo.add_argument("--bond_dim_pepdo_load_from", type=int, default=None, dest="bond_dim_pepdo_load_from", help="Load bond dimension for PEPDO")
     sp_pepdo.add_argument("--c_pepdo", type=int, default=2, dest="c_pepdo", help="PEPDO c parameter for truncation")
 
     sp_pepdoExact = subparsers.add_parser("PEPDOExact", help="Parameters for Projected Entangled Pair Density Operator (PEPDO)")
     sp_pepdoExact.add_argument("--bond_dim_pepdoExact", type=int, default=2, dest="bond_dim_pepdoExact", help="Bond dimension for PEPDO")
+    sp_pepdoExact.add_argument(
+        "--bond_dim_pepdoExact_load_from", type=int, default=None, dest="bond_dim_pepdoExact_load_from", help="Load bond dimension for PEPDO"
+    )
 
     # Mode parameters
     group_mode = parser.add_mutually_exclusive_group(required=True)
@@ -413,10 +417,14 @@ def get_parser_pure():
 
     sp_peps = subparsers.add_parser("PEPS", help="Projected Entangled Pair States (PEPS)")
     sp_peps.add_argument("--bond_dim_peps", type=int, default=4, dest="bond_dim_peps", help="PEPS bond dimension")
+    sp_peps.add_argument("--bond_dim_peps_load_from", type=int, default=None, dest="bond_dim_peps_load_from", help="Load PEPS bond dimension")
     sp_peps.add_argument("--c_peps", type=int, default=2, dest="c_peps", help="PEPS c parameter for truncation")
 
     sp_pepsExact = subparsers.add_parser("PEPSExact", help="Projected Entangled Pair States (PEPS)")
     sp_pepsExact.add_argument("--bond_dim_pepsExact", type=int, default=4, dest="bond_dim_pepsExact", help="PEPS bond dimension")
+    sp_pepsExact.add_argument(
+        "--bond_dim_pepsExact_load_from", type=int, default=None, dest="bond_dim_pepsExact_load_from", help="Load PEPS bond dimension"
+    )
 
     # Sampler parameters
     group = parser.add_argument_group("sampler parameters")
