@@ -17,7 +17,7 @@ def select_tensor(tensor, index):
     return tensor[index, ...]
 
 
-class PEPSOpenSVDTwo(AbstractPEPSOpen):
+class PEPSOpenTwo(AbstractPEPSOpen):
     bond_dim_max: int = 4
 
     def contract_peps(self, qn):

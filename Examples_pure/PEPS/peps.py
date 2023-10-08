@@ -11,7 +11,7 @@ def select_tensor(tensor, index):
     return tensor[index, ...]
 
 
-class PEPSOpenSVDTwo(AbstractPEPSOpen):
+class PEPSOpenTwo(AbstractPEPSOpen):
     bond_dim_max: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
@@ -165,7 +165,7 @@ class PEPSOpenSVDTwo(AbstractPEPSOpen):
         return psi
 
 
-class PEPSOpenSVD(AbstractPEPSOpen):
+class PEPSOpen(AbstractPEPSOpen):
     bond_dim_max: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 

@@ -64,9 +64,9 @@ sr = None
 
 # Model
 from peps_exact import PEPSOpenExact, PEPSOpenExactSVD
-from peps import PEPSOpenSVD
+from peps import PEPSOpen
 
-ma_class, ma_name = PEPSOpenSVD, "PEPSOpenSVD"
+ma_class, ma_name = PEPSOpen, "PEPSOpen"
 
 D_list = [2]
 # D_list = [3]

@@ -62,44 +62,39 @@ def get_ham(args):
 def get_obs(problem, ham, hi, lattice, obs_fast=False):
     N = lattice.n_nodes
     mx_tot = sum([sigmax(hi, i) for i in range(N)])
-    # my_tot = sum([sigmay(hi, i, dtype=jnp.complex128) for i in range(N)])
     mz_tot = sum([sigmaz(hi, i) for i in range(N)])
     mx_squared = mx_tot * mx_tot
-    # my_squared = my_tot * my_tot
     mz_squared = mz_tot * mz_tot
     mx_tot_sign = sum([sigmax(hi, i) * (-1) ** i for i in range(N)])
-    # my_tot_sign = sum([sigmay(hi, i, dtype=jnp.complex128) * (-1) ** i for i in range(N)])
     mz_tot_sign = sum([sigmaz(hi, i) * (-1) ** i for i in range(N)])
     corrxx = sum([sigmax(hi, i) * sigmax(hi, j) for (i, j) in lattice.edges()])
-    # corryy = sum([sigmay(hi, i, dtype=jnp.complex128) * sigmay(hi, j, dtype=jnp.complex128) for (i, j) in lattice.edges()])
     corrzz = sum([sigmaz(hi, i) * sigmaz(hi, j) for (i, j) in lattice.edges()])
+
+    if obs_fast:
+        obs = {"mx_tot": mx_tot, "mz_tot": mz_tot, "corrxx": corrxx, "corrzz": corrzz}
+        return obs
 
     obs_common = {
         "mx_tot": mx_tot,
-        # "my_tot": my_tot,
         "mz_tot": mz_tot,
         "mx_tot_sign": mx_tot_sign,
-        # "my_tot_sign": my_tot_sign,
         "mz_tot_sign": mz_tot_sign,
         "corrxx": corrxx,
-        # "corryy": corryy,
         "corrzz": corrzz,
     }
     if problem in ["XY1D", "XY2D"]:
         obs = obs_common.copy()
+        my_tot = sum([sigmay(hi, i, dtype=jnp.complex128) for i in range(N)])
+        my_squared = my_tot * my_tot
+        # my_tot_sign = sum([sigmay(hi, i, dtype=jnp.complex128) * (-1) ** i for i in range(N)])
+        # corryy = sum([sigmay(hi, i, dtype=jnp.complex128) * sigmay(hi, j, dtype=jnp.complex128) for (i, j) in lattice.edges()])
         obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
     elif problem in ["Heis1D", "Heis2D", "CSL2D", "J1J22D", "J1J21D"]:
         obs = obs_common
     elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
-        obs = obs_common.copy()
-        # obs.pop("my_tot")
-        # obs.pop("my_tot_sign")
-        # obs.pop("corryy")
+        obs = obs_common
     else:
         obs = None
-    if obs_fast:
-        obs = {"mx_tot": mx_tot, "mz_tot": mz_tot, "corrxx": corrxx, "corrzz": corrzz}
-
     return obs
 
 
