@@ -12,6 +12,17 @@ from math import isqrt
 #     return iden_tensors_old, iden_tensors_new
 
 
+def traverse_dict(d, parent_key=""):
+    from jax import Array
+
+    for key, value in d.items():
+        full_key = f"{parent_key}.{key}" if parent_key else key
+        if isinstance(value, flax.core.FrozenDict):
+            traverse_dict(value, full_key)
+        elif isinstance(value, Array):
+            print(f"{full_key}: {value.shape}")
+
+
 def create_iden_tensors_pure(D_old, D_new, shape, param_dtype, n_dim=2):
     # Calculate the number of identity matrices needed for the given shape
     num_iden_old = np.prod(shape) * D_old ** (n_dim - 2)
