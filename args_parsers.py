@@ -169,9 +169,15 @@ def get_parser_mixed():
     sp_pepdo.add_argument("--c_pepdo", type=int, default=2, dest="c_pepdo", help="PEPDO c parameter for truncation")
 
     sp_pepdoExact = subparsers.add_parser("PEPDOExact", help="Parameters for Projected Entangled Pair Density Operator (PEPDO)")
-    sp_pepdoExact.add_argument("--bond_dim_pepdoExact", type=int, default=2, dest="bond_dim_pepdoExact", help="Bond dimension for PEPDO")
     sp_pepdoExact.add_argument(
-        "--bond_dim_pepdoExact_load_from", type=int, default=None, dest="bond_dim_pepdoExact_load_from", help="Load bond dimension for PEPDO"
+        "--bond_dim_pepdo_exact", type=int, default=2, dest="bond_dim_pepdo_exact", help="Bond dimension for PEPDO"
+    )
+    sp_pepdoExact.add_argument(
+        "--bond_dim_pepdo_exact_load_from",
+        type=int,
+        default=None,
+        dest="bond_dim_pepdo_exact_load_from",
+        help="Load bond dimension for PEPDO",
     )
 
     # Mode parameters
@@ -421,9 +427,13 @@ def get_parser_pure():
     sp_peps.add_argument("--c_peps", type=int, default=2, dest="c_peps", help="PEPS c parameter for truncation")
 
     sp_pepsExact = subparsers.add_parser("PEPSExact", help="Projected Entangled Pair States (PEPS)")
-    sp_pepsExact.add_argument("--bond_dim_pepsExact", type=int, default=4, dest="bond_dim_pepsExact", help="PEPS bond dimension")
+    sp_pepsExact.add_argument("--bond_dim_peps_exact_load_from", type=int, default=4, dest="bond_dim_peps_exact_load_from", help="PEPS bond dimension")
     sp_pepsExact.add_argument(
-        "--bond_dim_pepsExact_load_from", type=int, default=None, dest="bond_dim_pepsExact_load_from", help="Load PEPS bond dimension"
+        "--bond_dim_peps_exact_load_from",
+        type=int,
+        default=None,
+        dest="bond_dim_peps_exact_load_from",
+        help="Load PEPS bond dimension",
     )
 
     # Sampler parameters
