@@ -219,18 +219,19 @@ class PEPSOpenExact(AbstractPEPSOpen):
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
         boundary_left_dn = self.left_dn_corner[qn[-1, 0], ...]
-
         boundary_right_up = self.right_up_corner[qn[0, -1], ...]
         boundary_right_dn = self.right_dn_corner[qn[-1, -1], ...]
 
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border, qn[-1, 1:-1])
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
@@ -240,9 +241,9 @@ class PEPSOpenExact(AbstractPEPSOpen):
 
         for idx in range(self._L // 2 - 1):
             idx_up, idx_dn = idx, -idx - 1
+
             left_border_up_selected = self.left_border[idx_up, qn[idx_up + 1, 0], ...]
             left_border_dn_selected = self.left_border[idx_dn, qn[idx_dn - 1, 0], ...]
-
             right_border_up_selected = self.right_border[idx_up, qn[idx_up + 1, -1], ...]
             right_border_dn_selected = self.right_border[idx_dn, qn[idx_dn - 1, -1], ...]
 

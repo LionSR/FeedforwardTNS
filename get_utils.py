@@ -502,9 +502,7 @@ def get_model_mixed(hi, args):
         ma = nkx.models.PEPDOOpenExact(hilbert=hi, bond_dim=args.bond_dim_pepdo_exact, kraus_dim=args.kraus_dim, **common_args)
         ma_name = f"{args.model}bd{args.bond_dim_pepdo_exact}kd{args.kraus_dim}"
         if args.bond_dim_pepdo_exact_load_from:
-            ma_load_from = nkx.models.PEPDOOpenExact(
-                hilbert=hi, bond_dim=args.bond_dim_pepdo_exact_load_from, kraus_dim=args.kraus_dim, **common_args
-            )
+            ma_load_from = nkx.models.PEPDOOpenExact(hilbert=hi, bond_dim=args.bond_dim_pepdo_exact_load_from, kraus_dim=args.kraus_dim, **common_args)
             ma_name_load_from = f"{args.model}bd{args.bond_dim_pepdo_exact_load_from}c{args.c_pepdo}kd{args.kraus_dim}"
 
     return ma, ma_name, ma_load_from, ma_name_load_from

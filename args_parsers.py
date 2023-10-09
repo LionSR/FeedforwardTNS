@@ -169,9 +169,7 @@ def get_parser_mixed():
     sp_pepdo.add_argument("--c_pepdo", type=int, default=2, dest="c_pepdo", help="PEPDO c parameter for truncation")
 
     sp_pepdoExact = subparsers.add_parser("PEPDOExact", help="Parameters for Projected Entangled Pair Density Operator (PEPDO)")
-    sp_pepdoExact.add_argument(
-        "--bond_dim_pepdo_exact", type=int, default=2, dest="bond_dim_pepdo_exact", help="Bond dimension for PEPDO"
-    )
+    sp_pepdoExact.add_argument("--bond_dim_pepdo_exact", type=int, default=2, dest="bond_dim_pepdo_exact", help="Bond dimension for PEPDO")
     sp_pepdoExact.add_argument(
         "--bond_dim_pepdo_exact_load_from",
         type=int,
