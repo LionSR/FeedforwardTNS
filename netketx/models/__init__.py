@@ -28,8 +28,8 @@ from .deep_sbdo import DiagSBDOLayer, DiagMPDOLayer
 from .rbm import RBM, RBMModPhase, RBMSymm
 from .ndm import NDM, NDMSym, NDMComplex
 
-from .peps import PEPSOpen, PEPSOpenExact
-from .pepdo import PEPDOOpen, PEPDOOpenExact
+from .peps import AbstractPEPSOpen, PEPSOpen, PEPSOpenExact
+from .pepdo import AbstractPEPDOOpen, PEPDOOpen, PEPDOOpenExact
 
 from .utils import get_orderings_2d_pure, get_orderings_2d_mixed
 from .utils import maybe_broadcast
