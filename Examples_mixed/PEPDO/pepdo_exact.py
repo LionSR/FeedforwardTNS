@@ -110,6 +110,7 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
         D = self._D
         Dp0 = D**2
 
+        @jax.checkpoint
         def select_and_contract_corner(tensor, index_r, index_c):
             corner_boundary_tensor = jnp.einsum("ijl,abl->iajb", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
             return corner_boundary_tensor.reshape((Dp0, Dp0))
@@ -123,6 +124,7 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
         # print(f"boundary_left_dn.shape = {boundary_left_dn.shape}")
         # print(f"boundary_right_dn.shape = {boundary_right_dn.shape}")
 
+        @jax.checkpoint
         def select_and_contract_border_tensor(tensor, index):
             index_r, index_c = index
             boundary_middle = jnp.einsum("ijkl,abcl->iajbkc", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
@@ -134,17 +136,20 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
         # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
         # print(f"boundary_middle_dn.shape = {boundary_middle_dn.shape}")
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, Dp0])
             return boundary
 
+        @jax.checkpoint
         def select_and_contract_grid_tensor(tensor, index):
             index_r, index_c = index
             contracted = jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
             contracted = contracted.reshape((Dp0, Dp0, Dp0, Dp0))
             return contracted
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
@@ -202,6 +207,7 @@ class PEPDOOpenExactUpDown(AbstractPEPDOOpen):
         D = self._D
         Dp0 = D**2
 
+        @jax.checkpoint
         def select_and_contract_corner(tensor, index_r, index_c):
             corner_boundary_tensor = jnp.einsum("ijl,abl->iajb", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
             return corner_boundary_tensor.reshape((Dp0, Dp0))
@@ -215,6 +221,7 @@ class PEPDOOpenExactUpDown(AbstractPEPDOOpen):
         # print(f"boundary_left_dn.shape = {boundary_left_dn.shape}")
         # print(f"boundary_right_dn.shape = {boundary_right_dn.shape}")
 
+        @jax.checkpoint
         def select_and_contract_border_tensor(tensor, index):
             index_r, index_c = index
             contracted = jnp.einsum("ijkl,abcl->iajbkc", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
@@ -226,12 +233,14 @@ class PEPDOOpenExactUpDown(AbstractPEPDOOpen):
         # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
         # print(f"boundary_middle_dn.shape = {boundary_middle_dn.shape}")
 
+        @jax.checkpoint
         def select_and_contract_grid_tensor(tensor, index):
             index_r, index_c = index
             contracted = jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
             contracted = contracted.reshape((Dp0, Dp0, Dp0, Dp0))
             return contracted
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
             contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
@@ -239,6 +248,7 @@ class PEPDOOpenExactUpDown(AbstractPEPDOOpen):
             contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], Dp0])
             return contracted
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor_dn(mpo_tensor, mps_tensor):
             contracted = jnp.einsum("ijkl,mnl->mjnki", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape

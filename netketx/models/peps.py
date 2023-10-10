@@ -115,6 +115,7 @@ class PEPSOpen(AbstractPEPSOpen):
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border, qn[-1, 1:-1])
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = boundary.reshape([-1, D])

@@ -25,11 +25,13 @@ class PEPSOpenExactSVDEigh(AbstractPEPSOpen):
         boundary_right_up2 = self.up_border[-1, qn[0, -2], ...]
         boundary_right_dn2 = self.dn_border[-1, qn[-1, -2], ...]
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
@@ -123,11 +125,13 @@ class PEPSOpenExactSVD(AbstractPEPSOpen):
         boundary_right_up2 = self.up_border[-1, qn[0, -2], ...]
         boundary_right_dn2 = self.dn_border[-1, qn[-1, -2], ...]
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
@@ -233,11 +237,13 @@ class PEPSOpenExactTwo(AbstractPEPSOpen):
         boundary_right_up2 = self.up_border[-1, qn[0, -2], ...]
         boundary_right_dn2 = self.dn_border[-1, qn[-1, -2], ...]
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
@@ -322,11 +328,13 @@ class PEPSOpenExact(AbstractPEPSOpen):
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border, qn[-1, 1:-1])
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
@@ -395,9 +403,11 @@ class PEPSOpenExactUpDown(AbstractPEPSOpen):
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border, qn[-1, 1:-1])
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor_dn(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,mnl->mjnki", mpo_tensor, mps_tensor)
 
@@ -488,9 +498,11 @@ class PEPSOpenExactL4(AbstractPEPSOpen):
         grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[0, :], qn[1, 1:-1])
         grid_middle_dn_selected = jax.vmap(select_tensor)(self.grid[-1, :], qn[-2, 1:-1])
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor_dn(mpo_tensor, mps_tensor):
             return jnp.einsum("ijkl,mnl->mjnki", mpo_tensor, mps_tensor)
 
