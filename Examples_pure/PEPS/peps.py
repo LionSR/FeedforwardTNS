@@ -41,17 +41,20 @@ class PEPSOpenTwo(AbstractPEPSOpen):
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border[1:-1, ...], qn[0, 2:-2])
         boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border[1:-1, ...], qn[-1, 2:-2])
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
             boundary = boundary.reshape([-1, D])
             return boundary
 
+        @jax.checkpoint
         def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
             contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
             contracted_shape = contracted.shape
             contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], -1])
             return contracted
 
+        @jax.checkpoint
         def contract_middle_mpo_mps(mpo_middle, mps_middle):
             contracted = jnp.einsum("blijk,bmnl->bminjk", mpo_middle, mps_middle)
             contracted_shape = contracted.shape
@@ -59,12 +62,14 @@ class PEPSOpenTwo(AbstractPEPSOpen):
             contracted = contracted.reshape([-1, contracted_shape[1] * contracted_shape[2], contracted_shape[3] * contracted_shape[4], D])
             return contracted
 
+        @jax.checkpoint
         def contract_left_corner(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
             U, S, boundary2 = tensor_svd_func(boundary_two, [0], [1, 2])
             boundary1 = jnp.einsum("om,m->mo", U, S)
             return boundary1, boundary2
 
+        @jax.checkpoint
         def contract_right_corner(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("mo,nmk->onk", boundary_tensor1, boundary_tensor2)
             U, S, boundary2 = tensor_svd_func(boundary_two, [0], [1, 2])
@@ -72,12 +77,14 @@ class PEPSOpenTwo(AbstractPEPSOpen):
             boundary2 = jnp.swapaxes(boundary2, 0, 1)
             return boundary1, boundary2
 
+        @jax.checkpoint
         def contract_and_truncate_left_corner_two(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("mio,ijk->mojk", boundary_tensor1, boundary_tensor2)
             U, S, boundary2_truncated = tensor_svd_truncated_func(boundary_two, [0, 1], [2, 3], Dmax)
             boundary1_truncated = jnp.einsum("moi,i->mio", U, S)
             return boundary1_truncated, boundary2_truncated
 
+        @jax.checkpoint
         def contract_and_truncate_right_corner_two(boundary_tensor1, boundary_tensor2):
             boundary_two = jnp.einsum("ijk,mio->jkmo", boundary_tensor1, boundary_tensor2)
             U, S, boundary2_truncated = tensor_svd_truncated_func(boundary_two, [0, 1], [2, 3], Dmax)
@@ -189,6 +196,7 @@ class PEPSOpen(AbstractPEPSOpen):
         boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
         boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border, qn[-1, 1:-1])
 
+        @jax.checkpoint
         def contract_corner_tensors(border_selected, boundary):
             boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
             boundary = boundary.reshape([-1, D])

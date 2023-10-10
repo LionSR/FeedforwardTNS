@@ -241,6 +241,7 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
         D = self._D
         Dp0 = D**2
 
+        @jax.checkpoint
         def select_and_contract_corner(tensor, index_r, index_c):
             corner_boundary_tensor = jnp.einsum("ijl,abl->iajb", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
             return corner_boundary_tensor.reshape((Dp0, Dp0))
