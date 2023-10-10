@@ -25,6 +25,7 @@ class AbstractPEPDOOpen(nn.Module, ABC):
     hilbert: HomogeneousHilbert
     bond_dim: int
     kraus_dim: int
+    c: int = 2
     eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
@@ -34,6 +35,7 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         N, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         L = isqrt(N)
         self._N, self._d, self._D, self._Χ = N, d, D, Χ
+        self._Dmax = self.c * D
         self._L = L
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
@@ -90,13 +92,12 @@ class PEPDOOpenDummy(AbstractPEPDOOpen):
 
 
 class PEPDOOpen(AbstractPEPDOOpen):
-    bond_dim_max: int = 8
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_pepdo(self, qn_r, qn_c):
         L = self._L
         D = self._D
-        Dmax = self.bond_dim_max
+        Dmax = self._Dmax
         Dp0 = D**2
 
         # Choose the appropriate tensor_svd function based on svd_type

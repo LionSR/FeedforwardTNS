@@ -18,11 +18,9 @@ def select_tensor(tensor, index):
 
 
 class PEPSOpenTwo(AbstractPEPSOpen):
-    bond_dim_max: int = 4
-
     def contract_peps(self, qn):
         D = self._D
-        Dmax = self.bond_dim_max
+        Dmax = self._Dmax
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
         boundary_left_dn = self.left_dn_corner[qn[-1, 0], ...]

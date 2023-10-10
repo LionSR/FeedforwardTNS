@@ -4,7 +4,7 @@ from jax import numpy as jnp
 from netketx.nn import tensor_svd, tensor_svd_truncated
 from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_eigh
 
-from peps_abstract import AbstractPEPSOpen
+from netketx.models import AbstractPEPSOpen
 
 
 def select_tensor(tensor, index):
@@ -12,12 +12,11 @@ def select_tensor(tensor, index):
 
 
 class PEPSOpenTwo(AbstractPEPSOpen):
-    bond_dim_max: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_peps(self, qn):
         D = self._D
-        Dmax = self.bond_dim_max
+        Dmax = self._Dmax
 
         # Choose the appropriate tensor_svd function based on svd_type
         if self.svd_type == "eigh":
@@ -166,12 +165,11 @@ class PEPSOpenTwo(AbstractPEPSOpen):
 
 
 class PEPSOpen(AbstractPEPSOpen):
-    bond_dim_max: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_peps(self, qn):
         D = self._D
-        Dmax = self.bond_dim_max
+        Dmax = self._Dmax
 
         # Choose the appropriate tensor_svd function based on svd_type
         if self.svd_type == "eigh":

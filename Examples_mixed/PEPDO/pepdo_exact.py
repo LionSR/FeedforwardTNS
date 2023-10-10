@@ -1,7 +1,7 @@
 import jax
 from jax import numpy as jnp
 
-from pepdo_abstract import AbstractPEPDOOpen
+from netketx.models import AbstractPEPDOOpen
 
 
 class PEPDOOpenExactL4(AbstractPEPDOOpen):
@@ -10,7 +10,6 @@ class PEPDOOpenExactL4(AbstractPEPDOOpen):
 
         left_up_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_up_corner[qn_r[0, 0], ...], jnp.conj(self.left_up_corner[qn_c[0, 0], ...]))
         left_dn_corner_selected = jnp.einsum("ijl,abl->iajb", self.left_dn_corner[qn_r[-1, 0], ...], jnp.conj(self.left_dn_corner[qn_c[-1, 0], ...]))
-
         right_up_corner_selected = jnp.einsum(
             "ijl,abl->iajb", self.right_up_corner[qn_r[0, -1], ...], jnp.conj(self.right_up_corner[qn_c[0, -1], ...])
         )
@@ -101,7 +100,7 @@ class PEPDOOpenExactL4(AbstractPEPDOOpen):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        rho = jnp.einsum("ij,ij->", edge, right_edge)
+        rho = jnp.einsum("im,im->", edge, right_edge)
         return rho
 
 
@@ -193,7 +192,7 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        rho = jnp.einsum("ij,ij->", edge, right_edge)
+        rho = jnp.einsum("im,im->", edge, right_edge)
         return rho
 
 
@@ -290,11 +289,11 @@ class PEPDOOpenExactUpDown(AbstractPEPDOOpen):
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor_up, tensor_dn = pair
-            triangle_tensor = jnp.einsum("ji,ikl->jkl", edge, tensor_up)
-            edge = jnp.einsum("jkl,jml->mk", triangle_tensor, tensor_dn)
+            triangle_tensor = jnp.einsum("mi,ijl->mjl", edge, tensor_up)
+            edge = jnp.einsum("mjl,mnl->nj", triangle_tensor, tensor_dn)
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        rho = jnp.einsum("ij,ij->", edge, right_edge)
+        rho = jnp.einsum("im,im->", edge, right_edge)
         return rho

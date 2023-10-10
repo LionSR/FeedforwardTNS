@@ -5,17 +5,16 @@ from jax.lax import dynamic_update_slice
 from netketx.nn import tensor_svd, tensor_svd_truncated
 from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_eigh
 
-from pepdo_abstract import AbstractPEPDOOpen
+from netketx.models import AbstractPEPDOOpen
 
 
 class PEPDOOpen(AbstractPEPDOOpen):
-    bond_dim_max: int = 8
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_pepdo(self, qn_r, qn_c):
         L = self._L
         D = self._D
-        Dmax = self.bond_dim_max
+        Dmax = self._Dmax
         Dp0 = D**2
 
         # Choose the appropriate tensor_svd function based on svd_type

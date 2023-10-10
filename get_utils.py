@@ -348,12 +348,10 @@ def get_model_pure(hi, args):
             ma_name_load_from = f"{args.model}s{args.num_strings_diagsbs_load_from}bd{args.bond_dim_diagsbs}"
     elif args.model == "PEPS":
         ma_class = nkx.models.PEPSOpen
-        ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps, bond_dim_max=args.c_peps * args.bond_dim_peps, **common_args)
+        ma = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps, c=args.c_peps, **common_args)
         ma_name = f"{args.model}bd{args.bond_dim_peps}c{args.c_peps}"
         if args.bond_dim_peps_load_from:
-            ma_load_from = ma_class(
-                hilbert=hi, bond_dim=args.bond_dim_peps_load_from, bond_dim_max=args.c_peps * args.bond_dim_peps_load_from, **common_args
-            )
+            ma_load_from = ma_class(hilbert=hi, bond_dim=args.bond_dim_peps_load_from, c=args.c_peps, **common_args)
             ma_name_load_from = f"{args.model}bd{args.bond_dim_peps_load_from}c{args.c_peps}"
     elif args.model == "PEPSExact":
         ma_class = nkx.models.PEPSOpenExact
@@ -485,7 +483,7 @@ def get_model_mixed(hi, args):
             hilbert=hi,
             bond_dim=args.bond_dim_pepdo,
             kraus_dim=args.kraus_dim,
-            bond_dim_max=args.c_pepdo * args.bond_dim_pepdo * args.bond_dim_pepdo,
+            c=args.c_pepdo,
             **common_args,
         )
         ma_name = f"{args.model}bd{args.bond_dim_pepdo}c{args.c_pepdo}kd{args.kraus_dim}"
@@ -494,7 +492,7 @@ def get_model_mixed(hi, args):
                 hilbert=hi,
                 bond_dim=args.bond_dim_pepdo_load_from,
                 kraus_dim=args.kraus_dim,
-                bond_dim_max=args.c_pepdo * args.bond_dim_pepdo_load_from,
+                c=args.c_pepdo,
                 **common_args,
             )
             ma_name_load_from = f"{args.model}bd{args.bond_dim_pepdo_load_from}c{args.c_pepdo}kd{args.kraus_dim}"
@@ -503,7 +501,7 @@ def get_model_mixed(hi, args):
         ma_name = f"{args.model}bd{args.bond_dim_pepdo_exact}kd{args.kraus_dim}"
         if args.bond_dim_pepdo_exact_load_from:
             ma_load_from = nkx.models.PEPDOOpenExact(hilbert=hi, bond_dim=args.bond_dim_pepdo_exact_load_from, kraus_dim=args.kraus_dim, **common_args)
-            ma_name_load_from = f"{args.model}bd{args.bond_dim_pepdo_exact_load_from}c{args.c_pepdo}kd{args.kraus_dim}"
+            ma_name_load_from = f"{args.model}bd{args.bond_dim_pepdo_exact_load_from}kd{args.kraus_dim}"
 
     return ma, ma_name, ma_load_from, ma_name_load_from
 

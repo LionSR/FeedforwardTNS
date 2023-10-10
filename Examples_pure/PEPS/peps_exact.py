@@ -4,7 +4,7 @@ from jax import numpy as jnp
 from netketx.nn import tensor_svd
 from netketx.nn import tensor_svd_eigh
 
-from peps_abstract import AbstractPEPSOpen
+from netketx.models import AbstractPEPSOpen
 
 
 def select_tensor(tensor, index):

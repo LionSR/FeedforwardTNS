@@ -26,8 +26,8 @@ def select_tensor(tensor, index):
 
 class AbstractPEPSOpen(nn.Module, ABC):
     hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
     bond_dim: int
+    c: int = 2
     eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
@@ -36,6 +36,7 @@ class AbstractPEPSOpen(nn.Module, ABC):
     def setup(self):
         N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
         self._N, self._d, self._D = N, d, D
+        self._Dmax = self.c * D
         L = isqrt(N)
         self._L = L
 
@@ -90,12 +91,11 @@ class PEPSOpenDummy(AbstractPEPSOpen):
 
 
 class PEPSOpen(AbstractPEPSOpen):
-    bond_dim_max: int = 4
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_peps(self, qn):
         D = self._D
-        Dmax = self.bond_dim_max
+        Dmax = self._Dmax
 
         # Choose the appropriate tensor_svd function based on svd_type
         if self.svd_type == "eigh":
