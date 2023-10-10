@@ -317,11 +317,11 @@ function set_model_pure_args() {
         "PEPS")
             C=${C:-2}
             MODEL_SUFFIX="bd${D}c${C}"
-            MODEL_ARGS="PEPS --bond_dim_peps=${D} --c_peps=${C}"
+            MODEL_ARGS="PEPS --bond_dim_peps=${D} --c_peps=${C} --bond_dim_peps_load_from=${DLOAD}"
             ;;
         "PEPSExact")
             MODEL_SUFFIX="bd${D}"
-            MODEL_ARGS="PEPSExact --bond_dim_peps=${D}"
+            MODEL_ARGS="PEPSExact --bond_dim_peps_exact=${D} --bond_dim_peps_exact_load_from=${DLOAD}"
             ;;
     esac
     echo "$MODEL_ARGS"
@@ -356,11 +356,11 @@ function set_model_mixed_args() {
         "PEPDO")
             C=${C:-2}
             MODEL_SUFFIX="bd${D}kd2c${C}"
-            MODEL_ARGS="--kraus_dim=2 PEPDO --bond_dim_pepdo=${D} --c_pepdo=${C}"
+            MODEL_ARGS="--kraus_dim=2 PEPDO --bond_dim_pepdo=${D} --c_pepdo=${C} --bond_dim_pepdo_load_from=${DLOAD}"
             ;;
         "PEPDOExact")
             MODEL_SUFFIX="bd${D}kd2"
-            MODEL_ARGS="--kraus_dim=2 PEPDOExact --bond_dim_pepdo=${D}"
+            MODEL_ARGS="--kraus_dim=2 PEPDOExact --bond_dim_pepdo_exact=${D} --bond_dim_pepdo_exact_load_from=${DLOAD}"
             ;;
     esac
     echo "$MODEL_ARGS"
