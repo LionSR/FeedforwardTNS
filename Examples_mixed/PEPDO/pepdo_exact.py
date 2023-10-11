@@ -292,8 +292,8 @@ class PEPDOOpenExactUpDn(AbstractPEPDOOpen):
             # print(f"boundary_middle_up.shape = {boundary_middle_up.shape}")
             # print(f"boundary_middle_dn.shape = {boundary_middle_dn.shape}")
 
-        left_edge = jnp.einsum("il,jl->ji", boundary_left_up, boundary_left_dn)
-        right_edge = jnp.einsum("il,jl->ji", boundary_right_up, boundary_right_dn)
+        left_edge = jnp.einsum("il,ml->mi", boundary_left_up, boundary_left_dn)
+        right_edge = jnp.einsum("il,ml->mi", boundary_right_up, boundary_right_dn)
 
         @jax.checkpoint
         def scan_func(edge, pair):

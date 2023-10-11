@@ -52,9 +52,9 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         iden_border = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * d * D * Χ, axis=0)
         iden_border = iden_border.reshape(border_shape)
         self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        self.dn_border = self.param("dn_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
         self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
         self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
-        self.dn_border = self.param("dn_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
 
         grid_shape = (L - 2, L - 2, d, D, D, D, D, Χ)
         iden_grid = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d * Χ, axis=0)
