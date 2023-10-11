@@ -2,7 +2,6 @@ from typing import Union, Optional, Sequence, Tuple
 
 from math import isqrt
 import numpy as np
-import jax.numpy as jnp
 
 
 def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], kernel_size) -> Tuple[int, ...]:

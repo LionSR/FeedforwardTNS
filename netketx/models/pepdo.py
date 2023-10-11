@@ -301,6 +301,7 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
             boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, boundary_middle_up)
             boundary_middle_dn = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_dn_selected, boundary_middle_dn)
 
+        # these two are equivalent
         # left_edge = jnp.einsum("il,jl->ji", boundary_left_up, boundary_left_dn)
         # right_edge = jnp.einsum("il,jl->ji", boundary_right_up, boundary_right_dn)
         left_edge = jnp.einsum("ml,il->mi", boundary_left_dn, boundary_left_up)
@@ -317,6 +318,5 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        # rho = jnp.einsum("ij,ij->", edge, right_edge)
-        rho = jnp.einsum("im,im->", edge, right_edge)
+        rho = jnp.einsum("mi,mi->", edge, right_edge)
         return rho

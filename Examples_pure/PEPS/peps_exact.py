@@ -321,7 +321,6 @@ class PEPSOpenExact(AbstractPEPSOpen):
 
         boundary_left_up = self.left_up_corner[qn[0, 0], ...]
         boundary_left_dn = self.left_dn_corner[qn[-1, 0], ...]
-
         boundary_right_up = self.right_up_corner[qn[0, -1], ...]
         boundary_right_dn = self.right_dn_corner[qn[-1, -1], ...]
 
@@ -386,11 +385,11 @@ class PEPSOpenExact(AbstractPEPSOpen):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        psi = jnp.einsum("im,im->", edge, right_edge)
+        psi = jnp.einsum("mi,mi->", edge, right_edge)
         return psi
 
 
-class PEPSOpenExactUpDown(AbstractPEPSOpen):
+class PEPSOpenExactUpDn(AbstractPEPSOpen):
     def contract_peps(self, qn):
         D = self._D
         L = self._L
@@ -418,11 +417,10 @@ class PEPSOpenExactUpDown(AbstractPEPSOpen):
 
             left_border_up_selected = self.left_border[idx_up, qn[idx_up + 1, 0], ...]
             left_border_dn_selected = self.left_border[idx_dn, qn[idx_dn - 1, 0], ...]
-            # print(f"left_border_up_selected.shape = {left_border_up_selected.shape}")
-            # print(f"left_border_dn_selected.shape = {left_border_dn_selected.shape}")
-
             right_border_up_selected = self.right_border[idx_up, qn[idx_up + 1, -1], ...]
             right_border_dn_selected = self.right_border[idx_dn, qn[idx_dn - 1, -1], ...]
+            # print(f"left_border_up_selected.shape = {left_border_up_selected.shape}")
+            # print(f"left_border_dn_selected.shape = {left_border_dn_selected.shape}")
             # print(f"right_border_up_selected.shape = {right_border_up_selected.shape}")
             # print(f"right_border_dn_selected.shape = {right_border_dn_selected.shape}")
 
@@ -459,13 +457,13 @@ class PEPSOpenExactUpDown(AbstractPEPSOpen):
         @jax.checkpoint
         def scan_func(edge, pair):
             tensor_up, tensor_dn = pair
-            triangle_tensor = jnp.einsum("ji,ikl->jkl", edge, tensor_up)
-            edge = jnp.einsum("jkl,jml->mk", triangle_tensor, tensor_dn)
+            triangle_tensor = jnp.einsum("mi,ijl->mjl", edge, tensor_up)
+            edge = jnp.einsum("mjl,mnl->nj", triangle_tensor, tensor_dn)
             return edge, None
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        psi = jnp.einsum("ij,ij->", edge, right_edge)
+        psi = jnp.einsum("mi,mi->", edge, right_edge)
         return psi
 
 
@@ -524,5 +522,5 @@ class PEPSOpenExactL4(AbstractPEPSOpen):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        psi = jnp.einsum("ij,ij->", edge, right_edge)
+        psi = jnp.einsum("mi,mi->", edge, right_edge)
         return psi

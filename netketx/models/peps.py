@@ -45,7 +45,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
         corner_shape = (d, D, D)
         iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], d, axis=0)
         iden_corner = iden_corner.reshape(corner_shape)
-
         self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
         self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
         self.left_dn_corner = self.param("left_dn_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
@@ -271,5 +270,5 @@ class PEPSOpenExact(AbstractPEPSOpen):
 
         edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
 
-        psi = jnp.einsum("im,im->", edge, right_edge)
+        psi = jnp.einsum("mi,mi->", edge, right_edge)
         return psi
