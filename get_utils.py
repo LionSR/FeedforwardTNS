@@ -8,6 +8,8 @@ import optax
 from functools import partial
 import jax.scipy as jsp
 
+from netketx.utils.print import mpi_print as print
+
 
 def get_ham(args):
     N = args.N

@@ -1,13 +1,15 @@
 from contextlib import contextmanager
 import time
 
+from netketx.utils.print import mpi_print
+
 
 @contextmanager
 def report_time(name):
     start = time.time()
     yield
     end = time.time()
-    print(f"Time needed for {name}: {end-start}")
+    mpi_print(f"Time needed for {name}: {end-start}")
 
 
 @contextmanager

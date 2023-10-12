@@ -33,7 +33,7 @@ from get_utils import (
 )
 from netketx.utils import report_time, ensure_dir, load_latest_variational_state, get_filename
 
-print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}\n\n")
+print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}")
 from netketx.utils.print import mpi_print as print
 
 # Initializing Parser

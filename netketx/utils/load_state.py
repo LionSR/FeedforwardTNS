@@ -3,6 +3,8 @@ import flax
 
 from .file_ops import find_matching_file
 
+from netketx.utils.print import mpi_print as print
+
 
 def load_latest_variational_state(variational_state, base_filename, dir_name="Data"):
     filepath, _ = find_matching_file(dir_name, base_filename, ".mpack")

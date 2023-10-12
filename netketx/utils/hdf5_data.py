@@ -51,6 +51,14 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
 
 
 def write_data_to_hdf5(data, attributes, filename, dir_name="Data"):
+    try:
+        from mpi4py import MPI
+
+        if MPI.COMM_WORLD.Get_rank() != 0:
+            return None
+    except ImportError:
+        pass
+    
     data = deepcopy(data)
     # Determine the full filename
     full_filename = os.path.join(dir_name, filename + ".h5")
@@ -91,7 +99,7 @@ def handle_hdf5_item(item):
         raise ValueError(f"Unexpected item type: {type(item)}")
 
 
-def read_data_from_hdf5(filename, dir_name="Data"):
+def read_data_from_hdf5(filename, dir_name="Data"):    
     # Determine the full filename
     full_filename = os.path.join(dir_name, filename + ".h5")
 
