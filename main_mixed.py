@@ -225,7 +225,9 @@ def evaluation_mode(args, vs, filename):
             break
         except RuntimeError:
             gc.collect()
-            vs.sampler.n_chains = vs.sampler.n_chains // 2
+            args.n_chains_per_rank = args.n_chains_per_rank // 2
+            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.sampler = sa
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
 
     while True:
@@ -236,7 +238,9 @@ def evaluation_mode(args, vs, filename):
             break
         except RuntimeError:
             gc.collect()
-            vs.diagonal.sampler.n_chains = vs.diagonal.sampler.n_chains // 2
+            args.n_chains_diag_per_rank = args.n_chains_diag_per_rank // 2
+            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.diagonal.sampler = sa_diag
             print(f"n_chains_diag too large, decrease to {vs.diagonal.sampler.n_chains}")
 
     while True:
@@ -323,7 +327,9 @@ def optimization_mode(args, vs):
             break
         except RuntimeError:
             gc.collect()
-            vs.sampler.n_chains = vs.sampler.n_chains // 2
+            args.n_chains_per_rank = args.n_chains_per_rank // 2
+            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.sampler = sa
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
 
     while True:
@@ -334,7 +340,9 @@ def optimization_mode(args, vs):
             break
         except RuntimeError:
             gc.collect()
-            vs.diagonal.sampler.n_chains = vs.diagonal.sampler.n_chains // 2
+            args.n_chains_diag_per_rank = args.n_chains_diag_per_rank // 2
+            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.diagonal.sampler = sa_diag
             print(f"n_chains_diag too large, decrease to {vs.diagonal.sampler.n_chains}")
 
     while True:

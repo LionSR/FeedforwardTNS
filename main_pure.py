@@ -181,7 +181,9 @@ def evaluation_mode(args, vs, filename):
             break
         except RuntimeError:
             gc.collect()
-            vs.sampler.n_chains = vs.sampler.n_chains // 2
+            args.n_chains_per_rank = args.n_chains_per_rank // 2
+            sa, sa_name = get_sampler_pure(hi, lattice, args, ham=ham)
+            vs.sampler = sa
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
 
     while True:
@@ -232,7 +234,9 @@ def optimization_mode(args, vs):
             break
         except RuntimeError:
             gc.collect()
-            vs.sampler.n_chains = vs.sampler.n_chains // 2
+            args.n_chains_per_rank = args.n_chains_per_rank // 2
+            sa, sa_name = get_sampler_pure(hi, lattice, args, ham=ham)
+            vs.sampler = sa
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
 
     while True:
