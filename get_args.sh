@@ -206,8 +206,6 @@ function set_variation_state_pure_args() {
 
 
 function set_variation_state_mixed_args() {
-    # Add general arguments
-
     GENERAL_ARGS="--dtype=float64"
     
     MACHINE=${MACHINE:-"cpu"}
@@ -244,10 +242,8 @@ function set_variation_state_mixed_args() {
 }
 
 function set_mode_pure_args() {
-    # Add mode argument
     MODE="GS"
 
-    # Add evaluate argument
     EVAL_ARGS=""
     if [ "$EVAL_MODE" = "True" ]; then
         MODE="${MODE}EVAL"
@@ -315,11 +311,13 @@ function set_model_pure_args() {
             MODEL_ARGS="SnakeSBS --bond_dim_snakesbs=${D} --num_strings_snakesbs=${NUM_STRS} --bond_dim_snakesbs_load_from=${DLOAD}"
             ;;
         "PEPS")
+            DLOAD=${DLOAD:-0}
             C=${C:-2}
             MODEL_SUFFIX="bd${D}c${C}"
             MODEL_ARGS="PEPS --bond_dim_peps=${D} --c_peps=${C} --bond_dim_peps_load_from=${DLOAD}"
             ;;
         "PEPSExact")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="bd${D}"
             MODEL_ARGS="PEPSExact --bond_dim_peps_exact=${D} --bond_dim_peps_exact_load_from=${DLOAD}"
             ;;
@@ -354,11 +352,13 @@ function set_model_mixed_args() {
             MODEL_ARGS="--kraus_dim=2 SnakeSBDO --bond_dim_snakesbdo=${D} --num_strings_snakesbdo=${NUM_STRS} --bond_dim_snakesbdo_load_from=${DLOAD}"
             ;;
         "PEPDO")
+            DLOAD=${DLOAD:-0}
             C=${C:-2}
             MODEL_SUFFIX="bd${D}kd2c${C}"
             MODEL_ARGS="--kraus_dim=2 PEPDO --bond_dim_pepdo=${D} --c_pepdo=${C} --bond_dim_pepdo_load_from=${DLOAD}"
             ;;
         "PEPDOExact")
+            DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="bd${D}kd2"
             MODEL_ARGS="--kraus_dim=2 PEPDOExact --bond_dim_pepdo_exact=${D} --bond_dim_pepdo_exact_load_from=${DLOAD}"
             ;;
