@@ -210,19 +210,35 @@ def evaluation_mode(args, vs, filename):
 
     vs.n_samples_diag = args.n_samples_diag_eval
     vs.n_discard_per_chain_diag = args.n_samples_diag_eval // args.n_chains_diag
-    # vs.n_discard_per_chain_diag = args.n_samples_diag_eval // 16
     print(f"vs.n_discard_per_chain_diag: {vs.n_discard_per_chain_diag}")
 
     vs.chunk_size = args.chunk_size_eval
     vs.chunk_size_entropy = args.chunk_size_entropy_eval
     print(f"n_samples_diag: {vs.n_samples_diag}\nchunk_size: {vs.chunk_size}\nchunk_size_entropy: {vs.chunk_size_entropy}")
 
-    for i in range(2):
-        with report_time("vs.sample_diag()"):
-            vs.diagonal.sample()
-            vs.diagonal.samples.block_until_ready()
-
     print("\n### Auto-chunking")
+    while True:
+        try:
+            with report_time("vs.sample()"):
+                vs.sample()
+                vs.samples.block_until_ready()
+            break
+        except RuntimeError:
+            gc.collect()
+            vs.sampler.n_chains = vs.sampler.n_chains // 2
+            print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
+
+    while True:
+        try:
+            with report_time("vs.sample_diag()"):
+                vs.diagonal.sample()
+                vs.diagonal.samples.block_until_ready()
+            break
+        except RuntimeError:
+            gc.collect()
+            vs.diagonal.sampler.n_chains = vs.diagonal.sampler.n_chains // 2
+            print(f"n_chains_diag too large, decrease to {vs.diagonal.sampler.n_chains}")
+
     while True:
         try:
             with report_time("vs.expect(ham)"):
@@ -246,6 +262,14 @@ def evaluation_mode(args, vs, filename):
             print(f"Chunk size(Entropy) too large, decrease to {vs.chunk_size_entropy}")
 
     print("\n")
+    print("\n### Auto-chunking finished")
+
+    with report_time("vs.sample()"):
+        vs.sample()
+        vs.samples.block_until_ready()
+    with report_time("vs.sample_diag()"):
+        vs.diagonal.sample()
+        vs.diagonal.samples.block_until_ready()
 
     print("Measured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
@@ -290,17 +314,29 @@ def evaluation_mode(args, vs, filename):
 
 def optimization_mode(args, vs):
     print("\n\n## Before the optimization")
-    print("\n### Time it")
-    for i in range(2):
-        with report_time("vs.sample()"):
-            vs.sample()
-            vs.samples.block_until_ready()
-        with report_time("vs.sample_diag()"):
-            vs.diagonal.sample()
-            vs.diagonal.samples.block_until_ready()
-        print("\n")
-
     print("\n### Auto-chunking")
+    while True:
+        try:
+            with report_time("vs.sample()"):
+                vs.sample()
+                vs.samples.block_until_ready()
+            break
+        except RuntimeError:
+            gc.collect()
+            vs.sampler.n_chains = vs.sampler.n_chains // 2
+            print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
+
+    while True:
+        try:
+            with report_time("vs.sample_diag()"):
+                vs.diagonal.sample()
+                vs.diagonal.samples.block_until_ready()
+            break
+        except RuntimeError:
+            gc.collect()
+            vs.diagonal.sampler.n_chains = vs.diagonal.sampler.n_chains // 2
+            print(f"n_chains_diag too large, decrease to {vs.diagonal.sampler.n_chains}")
+
     while True:
         try:
             with report_time("vs.expect(ham)"):
@@ -343,6 +379,15 @@ def optimization_mode(args, vs):
             print(f"Chunk size(freeEnergy_grad) too large, decrease to {vs.chunk_size_grad}")
 
     print("Auto-chunking finished\n")
+
+    print("\n### Time it")
+    with report_time("vs.sample()"):
+        vs.sample()
+        vs.samples.block_until_ready()
+    with report_time("vs.sample_diag()"):
+        vs.diagonal.sample()
+        vs.diagonal.samples.block_until_ready()
+    print("\n")
 
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
