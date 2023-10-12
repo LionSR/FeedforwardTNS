@@ -226,8 +226,8 @@ def evaluation_mode(args, vs, filename):
         except RuntimeError:
             gc.collect()
             args.n_chains_per_rank = args.n_chains_per_rank // 2
-            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
-            vs.sampler = sa
+            sa_chunk, sa_diag_chunk, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.sampler = sa_chunk
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
 
     while True:
@@ -239,8 +239,8 @@ def evaluation_mode(args, vs, filename):
         except RuntimeError:
             gc.collect()
             args.n_chains_per_rank_diag = args.n_chains_per_rank_diag // 2
-            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
-            vs.diagonal.sampler = sa_diag
+            sa_chunk, sa_diag_chunk, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.diagonal.sampler = sa_diag_chunk
             print(f"n_chains_diag too large, decrease to {vs.diagonal.sampler.n_chains}")
 
     while True:
@@ -328,8 +328,8 @@ def optimization_mode(args, vs):
         except RuntimeError:
             gc.collect()
             args.n_chains_per_rank = args.n_chains_per_rank // 2
-            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
-            vs.sampler = sa
+            sa_chunk, sa_diag_chunk, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.sampler = sa_chunk
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
 
     while True:
@@ -341,8 +341,8 @@ def optimization_mode(args, vs):
         except RuntimeError:
             gc.collect()
             args.n_chains_per_rank_diag = args.n_chains_per_rank_diag // 2
-            sa, sa_diag, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
-            vs.diagonal.sampler = sa_diag
+            sa_chunk, sa_diag_chunk, sa_name = get_sampler_mixed(hi, hi_hi, lattice, args, ham=ham)
+            vs.diagonal.sampler = sa_diag_chunk
             print(f"n_chains_diag too large, decrease to {vs.diagonal.sampler.n_chains}")
 
     while True:
