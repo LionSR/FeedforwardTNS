@@ -235,7 +235,7 @@ class PEPDOOpen(AbstractPEPDOOpen):
         return rho
 
 
-class PEPDOOpenExact(AbstractPEPDOOpen):
+class PEPDOOpenExactOne(AbstractPEPDOOpen):
     def contract_pepdo(self, qn_r, qn_c):
         L = self._L
         D = self._D
@@ -320,3 +320,102 @@ class PEPDOOpenExact(AbstractPEPDOOpen):
 
         rho = jnp.einsum("mi,mi->", edge, right_edge)
         return rho
+
+
+class PEPDOOpenExactUpDn(AbstractPEPDOOpen):
+    def contract_pepdo(self, qn_r, qn_c):
+        L = self._L
+        D = self._D
+        Dp0 = D**2
+
+        @jax.checkpoint
+        def select_and_contract_corner(tensor, index_r, index_c):
+            corner_boundary_tensor = jnp.einsum("ijl,abl->iajb", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
+            return corner_boundary_tensor.reshape((Dp0, Dp0))
+
+        boundary_left_up = select_and_contract_corner(self.left_up_corner, qn_r[0, 0], qn_c[0, 0])
+        boundary_left_dn = select_and_contract_corner(self.left_dn_corner, qn_r[-1, 0], qn_c[-1, 0])
+        boundary_right_up = select_and_contract_corner(self.right_up_corner, qn_r[0, -1], qn_c[0, -1])
+        boundary_right_dn = select_and_contract_corner(self.right_dn_corner, qn_r[-1, -1], qn_c[-1, -1])
+
+        @jax.checkpoint
+        def select_and_contract_border_tensor(tensor, index):
+            index_r, index_c = index
+            contracted = jnp.einsum("ijkl,abcl->iajbkc", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
+            contracted = contracted.reshape((Dp0, Dp0, Dp0))
+            return contracted
+
+        boundary_middle_up = jax.vmap(select_and_contract_border_tensor)(self.up_border, (qn_r[0, 1:-1], qn_c[0, 1:-1]))
+        boundary_middle_dn = jax.vmap(select_and_contract_border_tensor)(self.dn_border, (qn_r[-1, 1:-1], qn_c[-1, 1:-1]))
+
+        @jax.checkpoint
+        def select_and_contract_grid_tensor(tensor, index):
+            index_r, index_c = index
+            contracted = jnp.einsum("ijmnl,abcdl->iajbmcnd", tensor[index_r, ...], jnp.conj(tensor[index_c, ...]))
+            contracted = contracted.reshape((Dp0, Dp0, Dp0, Dp0))
+            return contracted
+
+        @jax.checkpoint
+        def contract_middle_mpo_mps_tensor_up(mpo_tensor, mps_tensor):
+            contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
+            contracted_shape = contracted.shape
+            Dp0 = contracted_shape[-1]
+            contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], Dp0])
+            return contracted
+
+        @jax.checkpoint
+        def contract_middle_mpo_mps_tensor_dn(mpo_tensor, mps_tensor):
+            contracted = jnp.einsum("ijkl,mnl->mjnki", mpo_tensor, mps_tensor)
+            contracted_shape = contracted.shape
+            Dp0 = contracted_shape[-1]
+            contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], Dp0])
+            return contracted
+
+        @jax.checkpoint
+        def contract_corner_tensors_up(border_selected, boundary):
+            boundary = jnp.einsum("ijl,mi->jml", border_selected, boundary)
+            boundary = boundary.reshape([-1, Dp0])
+            return boundary
+
+        @jax.checkpoint
+        def contract_corner_tensors_dn(border_selected, boundary):
+            boundary = jnp.einsum("ijl,ml->mji", border_selected, boundary)
+            boundary = boundary.reshape([-1, Dp0])
+            return boundary
+
+        for idx in range(L // 2 - 1):
+            idx_up, idx_dn = idx, -idx - 1
+
+            left_border_up_selected = select_and_contract_border_tensor(self.left_border[idx_up, ...], (qn_r[idx_up + 1, 0], qn_c[idx_up + 1, 0]))
+            left_border_dn_selected = select_and_contract_border_tensor(self.left_border[idx_dn, ...], (qn_r[idx_dn - 1, 0], qn_c[idx_dn - 1, 0]))
+            right_border_up_selected = select_and_contract_border_tensor(self.right_border[idx_up, ...], (qn_r[idx_up + 1, -1], qn_c[idx_up + 1, -1]))
+            right_border_dn_selected = select_and_contract_border_tensor(self.right_border[idx_dn, ...], (qn_r[idx_dn - 1, -1], qn_c[idx_dn - 1, -1]))
+
+            boundary_left_up = contract_corner_tensors_up(left_border_up_selected, boundary_left_up)
+            boundary_left_dn = contract_corner_tensors_dn(left_border_dn_selected, boundary_left_dn)
+            boundary_right_up = contract_corner_tensors_up(right_border_up_selected, boundary_right_up)
+            boundary_right_dn = contract_corner_tensors_dn(right_border_dn_selected, boundary_right_dn)
+
+            grid_middle_up_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_up, :], (qn_r[idx_up + 1, 1:-1], qn_c[idx_up + 1, 1:-1]))
+            grid_middle_dn_selected = jax.vmap(select_and_contract_grid_tensor)(self.grid[idx_dn, :], (qn_r[idx_dn - 1, 1:-1], qn_c[idx_dn - 1, 1:-1]))
+
+            boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor_up)(grid_middle_up_selected, boundary_middle_up)
+            boundary_middle_dn = jax.vmap(contract_middle_mpo_mps_tensor_dn)(grid_middle_dn_selected, boundary_middle_dn)
+
+        left_edge = jnp.einsum("il,ml->mi", boundary_left_up, boundary_left_dn)
+        right_edge = jnp.einsum("il,ml->mi", boundary_right_up, boundary_right_dn)
+
+        @jax.checkpoint
+        def scan_func(edge, pair):
+            tensor_up, tensor_dn = pair
+            triangle_tensor = jnp.einsum("mi,ijl->mjl", edge, tensor_up)
+            edge = jnp.einsum("mjl,mnl->nj", triangle_tensor, tensor_dn)
+            return edge, None
+
+        edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
+
+        rho = jnp.einsum("mi,mi->", edge, right_edge)
+        return rho
+
+
+PEPDOOpenExact = PEPDOOpenExactUpDn
