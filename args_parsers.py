@@ -425,7 +425,7 @@ def get_parser_pure():
     sp_peps.add_argument("--c_peps", type=int, default=2, dest="c_peps", help="PEPS c parameter for truncation")
 
     sp_pepsExact = subparsers.add_parser("PEPSExact", help="Projected Entangled Pair States (PEPS)")
-    sp_pepsExact.add_argument("--bond_dim_peps_exact_load_from", type=int, default=4, dest="bond_dim_peps_exact_load_from", help="PEPS bond dimension")
+    sp_pepsExact.add_argument("--bond_dim_peps_exact", type=int, default=4, dest="bond_dim_peps_exact", help="PEPS bond dimension")
     sp_pepsExact.add_argument(
         "--bond_dim_peps_exact_load_from",
         type=int,

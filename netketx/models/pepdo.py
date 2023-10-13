@@ -35,7 +35,7 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         N, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
         L = isqrt(N)
         self._N, self._d, self._D, self._Χ = N, d, D, Χ
-        self._Dmax = self.c * D
+        self._Dmax = self.c * D * D
         self._L = L
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)

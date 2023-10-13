@@ -199,12 +199,12 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
     if data_ref:
         for row, col, y, y_color in ref_specs:
             ax = axs[row, col]
-            ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+            ax.plot(data_ref["beta"], np.real(y), color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
 
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(y_labels[(row, col)])
