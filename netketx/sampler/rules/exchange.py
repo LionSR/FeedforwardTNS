@@ -269,7 +269,8 @@ class CombineExchangeRule_(MetropolisRule):
     def transition(rule, sampler, machine, parameters, state, key, σ):
         n_chains = σ.shape[0]
         N = σ.shape[1] // 2
-        key1, key2, key3 = jax.random.split(key, 3)
+        # key1, key2, key3 = jax.random.split(key, 3)
+        key1, key3 = jax.random.split(key, 2)
         # pick a random cluster
 
         # cluster_id_ex1 = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=rule.clusters.shape[0])
