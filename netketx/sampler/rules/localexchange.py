@@ -169,6 +169,9 @@ def CustomLocalExchangeRule(
     return CustomLocalExchangeRule_(jnp.array(clusters))
 
 
+# TODO: CustomLocalExchangeRule2 duplicates CustomLocalExchangeRule
+
+
 @struct.dataclass
 class CustomLocalExchangeRule2_(MetropolisRule):
     clusters: Any
