@@ -129,7 +129,8 @@ class _EPDO(nn.Module):
             EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, Χ)
 
         # initializer = normal(stddev=0.1 / jnp.sqrt(EPDO_dim * Χ))
-        EPDO_tensors = self.param("EPDO_tensors", self.kernel_init, EPDO_shape, self.param_dtype)
+        iden_EPDO = jnp.ones(EPDO_shape, dtype=self.param_dtype)
+        EPDO_tensors = self.param("EPDO_tensors", self.kernel_init, EPDO_shape, self.param_dtype) + iden_EPDO
 
         kernel_shared_shape = filter_shape + (bond_dim_in, bond_dim_out)
         d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
