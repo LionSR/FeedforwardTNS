@@ -82,6 +82,7 @@ class _EPS(nn.Module):
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
         qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
         if ndim_kernel == 1:  # 1D
             inputs = jnp.expand_dims(qn_x, axis=-1)
@@ -98,6 +99,7 @@ class _EPS(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
+        kernel_total_size = prod(filter_shape)
         EPS_dim = d**kernel_total_size
 
         if self.shared_weights:
@@ -166,6 +168,18 @@ class _EPS(nn.Module):
         else:
             ψ = jnp.prod(ψs, axis=axis)
             return ψ
+
+    def __str__(self):
+        # Get a list of all the attributes of the object
+        attributes = vars(self)
+        # Filter out the special attributes
+        attributes = [a for a in attributes if not a.startswith("__")]
+        attributes = [a for a in attributes if not a.startswith("_")]
+        # Generate the attribute string
+        attribute_string = (
+            "EPS(\n    # attributes\n" + "\n".join([f"    {attribute} = {getattr(self, attribute)}" for attribute in attributes]) + "\n)"
+        )
+        return attribute_string
 
 
 class EPS(_EPS):

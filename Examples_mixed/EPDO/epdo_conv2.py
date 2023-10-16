@@ -93,7 +93,6 @@ class _EPDO(nn.Module):
 
         if ndim_kernel == 1:
             pass
-            # qn_x = jnp.expand_dims(qn_x, axis=-1)
         elif ndim_kernel == 2:
             L = isqrt(N)  # currently only support square lattice
             qn_x = qn_x.reshape(x_shape[0], L, L, 2)

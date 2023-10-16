@@ -1,4 +1,4 @@
-from typing import Union, List, Sequence, Tuple
+from typing import List, Sequence, Tuple, Union
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
@@ -68,7 +68,7 @@ class _EPDO(nn.Module):
         Χ = self.kraus_dim
 
         bond_dim_in = 1
-        bond_dim_out = 1
+        bond_dim_out = 2
 
         if isinstance(self.filter_shape, int):
             raise TypeError("Expected Conv filter_shape to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.filter_shape}.")
@@ -84,32 +84,25 @@ class _EPDO(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        xr, xc = jnp.split(x, 2, axis=-1)
+        x = x.reshape([-1, N, 2], order="F")
 
-        qn_xr = self.hilbert.states_to_local_indices(xr)
-        qn_xc = self.hilbert.states_to_local_indices(xc)
-
-        qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
-        qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
+        qn_x = self.hilbert.states_to_local_indices(x)
 
         if ndim_kernel == 1:
-            qn_xr = jnp.expand_dims(qn_xr, axis=-1)
-            qn_xc = jnp.expand_dims(qn_xc, axis=-1)
+            pass
         elif ndim_kernel == 2:
             L = isqrt(N)  # currently only support square lattice
-            qn_xr = qn_xr.reshape(x_shape[0], L, L, 1)
-            qn_xc = qn_xc.reshape(x_shape[0], L, L, 1)
+            qn_x = qn_x.reshape(x_shape[0], L, L, 2)
 
         padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
             filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
-            qn_xr = jnp.pad(qn_xr, pads, mode="wrap")
-            qn_xc = jnp.pad(qn_xc, pads, mode="wrap")
+            qn_x = jnp.pad(qn_x, pads, mode="wrap")
             padding_lax = "VALID"
 
-        dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
+        dimension_numbers = _conv_dimension_numbers(qn_x.shape)
         kernel_total_size = prod(filter_shape)
         EPDO_dim = d**kernel_total_size
 
@@ -126,9 +119,10 @@ class _EPDO(nn.Module):
                     lhs_dilation=lhs_dilation,
                     rhs_dilation=rhs_dilation,
                     dimension_numbers=dimension_numbers,
+                    feature_group_count=2,
                 ),
-                qn_xr,
-                ShapedArray(filter_shape + (bond_dim_in, bond_dim_out), qn_xr.dtype),
+                qn_x,
+                ShapedArray(filter_shape + (bond_dim_in, bond_dim_out), qn_x.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
@@ -137,29 +131,29 @@ class _EPDO(nn.Module):
         # initializer = normal(stddev=0.1 / jnp.sqrt(EPDO_dim * Χ))
         EPDO_tensors = self.param("EPDO_tensors", self.kernel_init, EPDO_shape, self.param_dtype)
 
-        patches_r = lax.conv_general_dilated_patches(
-            qn_xr,
-            filter_shape,
-            window_strides,
-            padding_lax,
-            lhs_dilation,
-            rhs_dilation,
-            dimension_numbers,
+        kernel_shared_shape = filter_shape + (bond_dim_in, bond_dim_out)
+        d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
+        # kernel_shared = d_powered.reshape(kernel_shared_shape)
+        kernel_shared = jnp.tile(d_powered, 2).reshape(kernel_shared_shape, order="F")
+
+        idx_patches = lax.conv_general_dilated(
+            lhs=qn_x,
+            rhs=kernel_shared,
+            window_strides=window_strides,
+            padding=padding_lax,
+            lhs_dilation=lhs_dilation,
+            rhs_dilation=rhs_dilation,
+            dimension_numbers=dimension_numbers,
+            feature_group_count=2,
+            preferred_element_type=jnp.float32,
+            # preferred_element_type=jnp.int32,
         )
 
-        patches_c = lax.conv_general_dilated_patches(
-            qn_xc,
-            filter_shape,
-            window_strides,
-            padding_lax,
-            lhs_dilation,
-            rhs_dilation,
-            dimension_numbers,
-        )
+        # idx_patches = jnp.squeeze(idx_patches, axis=-1)
+        idx_patches = idx_patches.astype(jnp.int32)
 
-        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
-        idx_patches_r = patches_r.dot(d_powered)
-        idx_patches_c = patches_c.dot(d_powered)
+        idx_patches_r = idx_patches[..., 0]
+        idx_patches_c = idx_patches[..., 1]
 
         def select_tensor(tensor, index):
             return tensor[index, :]
