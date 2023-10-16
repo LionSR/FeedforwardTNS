@@ -17,7 +17,7 @@ class EPS_1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     width: int = 3
-    strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -40,7 +40,7 @@ class EPS_1d(nn.Module):
         qn_x = jnp.expand_dims(qn_x, axis=-1)
         qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
 
-        EPS_shape = (N - w + self.strides, d**w)
+        EPS_shape = (N - w + self.window_strides, d**w)
 
         initializer = normal(stddev=1 / jnp.sqrt(d**w))
         EPS_tensors = self.param("EPS", initializer, EPS_shape, self.param_dtype)
@@ -50,7 +50,7 @@ class EPS_1d(nn.Module):
         patches = lax.conv_general_dilated_patches(
             qn_x,  # lhs = image tensor
             (w,),
-            (self.strides,),  # window strides
+            (self.window_strides,),  # window stride
             # 'SAME', # padding mode
             "VALID",  # padding mode
             (self.dilation,),  # lhs/image dilation
@@ -82,7 +82,7 @@ class EPS_2d(nn.Module):
     """Hilbert space on which the state is defined."""
     width: int = 3
     height: int = 3
-    strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -110,7 +110,7 @@ class EPS_2d(nn.Module):
 
         # print("qn_x.shape=",qn_x.shape)
 
-        EPS_shape = (L - h + self.strides, L - w + self.strides, d ** (w + h))
+        EPS_shape = (L - h + self.window_strides, L - w + self.window_strides, d ** (w + h))
         # print("EPS_shape=",EPS_shape)
 
         initializer = normal(stddev=1 / jnp.sqrt(d ** (w + h)))
@@ -121,7 +121,7 @@ class EPS_2d(nn.Module):
         patches = lax.conv_general_dilated_patches(
             qn_x,  # lhs = image tensor
             (h, w),
-            (self.strides, self.strides),  # window strides
+            (self.window_strides, self.stride),  # window stride
             # 'SAME', # padding mode
             "VALID",  # padding mode
             (self.dilation, self.dilation),  # lhs/image dilation

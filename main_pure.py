@@ -170,9 +170,7 @@ def evaluation_mode(args, vs, filename):
     print(f"n_samples_eval={args.n_samples_eval}")
     print(f"chunk_size={vs.chunk_size}")
 
-    print("\n### Time it")
     print("\n### Auto-chunking")
-
     while True:
         try:
             with report_time("vs.sample()"):
@@ -196,22 +194,19 @@ def evaluation_mode(args, vs, filename):
                 vs.chunk_size = vs.n_samples
             vs.chunk_size = vs.chunk_size // 2
             print(f"Chunk size(Energy) too large, decrease to {vs.chunk_size}")
+    print("### Auto-chunking finished")
 
-    print("\n### Auto-chunking finished")
-
-    print("\n### Time it")
+    print("### Time it")
     with report_time("vs.sample()"):
         vs.sample()
         vs.samples.block_until_ready()
     with report_time("vs.sample_diag()"):
         vs.diagonal.sample()
         vs.diagonal.samples.block_until_ready()
-    print("\n")
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
-    print("\n")
 
-    print("Measured quantities")
+    print("\nMeasured quantities")
     obs_vals = {ob: vs.expect(obs[ob]) for ob in obs}
     obs_vals.update({"Energy": energy})
     for ob in obs_vals:
@@ -269,8 +264,6 @@ def optimization_mode(args, vs):
     with report_time("vs.sample()"):
         vs.sample()
         vs.samples.block_until_ready()
-    print("\n")
-
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
     with report_time("vs.expect_and_grad(ham)"):

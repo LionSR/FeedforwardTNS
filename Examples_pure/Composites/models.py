@@ -16,9 +16,9 @@ class SBSaEPS(nn.Module):
     hilbert: HomogeneousHilbert
     pbc: bool
     bond_dim: int
-    kernel_size: Sequence[int]
+    filter_shape: Sequence[int]
     padding: PaddingLike = "VALID"
-    strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
     param_dtype: DType = jnp.float64
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -38,9 +38,9 @@ class SBSaEPS(nn.Module):
         eps = EPS(
             name="EPS",
             hilbert=self.hilbert,
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            kernel_dilation=self.dilation,
+            filter_shape=self.filter_shape,
+            window_strides=self.window_strides,
+            rhs_dilation=self.dilation,
             padding=self.padding,
             param_dtype=self.param_dtype,
             log_mode=self.log_mode,
@@ -52,10 +52,10 @@ class SBSaEPS(nn.Module):
 class RBMaEPS(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int]
+    filter_shape: Sequence[int]
     alpha: Union[float, int] = 1.0
     padding: PaddingLike = "VALID"
-    strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     dilation: int = 1
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
@@ -75,9 +75,9 @@ class RBMaEPS(nn.Module):
         eps = EPS(
             name="EPS",
             hilbert=self.hilbert,
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            kernel_dilation=self.dilation,
+            filter_shape=self.filter_shape,
+            window_strides=self.window_strides,
+            rhs_dilation=self.dilation,
             padding=self.padding,
             param_dtype=self.param_dtype,
             log_mode=True,
@@ -89,9 +89,9 @@ class RBMaEPS(nn.Module):
 class EPS_longrange(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int]
+    filter_shape: Sequence[int]
     padding: PaddingLike = "VALID"
-    strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     dilation1: int = 1
     dilation2: int = 1
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -104,9 +104,9 @@ class EPS_longrange(nn.Module):
         eps1 = EPS(
             name="EPS1",
             hilbert=self.hilbert,
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            kernel_dilation=self.dilation1,
+            filter_shape=self.filter_shape,
+            window_strides=self.window_strides,
+            rhs_dilation=self.dilation1,
             padding=self.padding,
             param_dtype=self.param_dtype,
         )
@@ -114,9 +114,9 @@ class EPS_longrange(nn.Module):
         eps2 = EPS(
             name="EPS2",
             hilbert=self.hilbert,
-            kernel_size=self.kernel_size,
-            strides=self.strides,
-            kernel_dilation=self.dilation2,
+            filter_shape=self.filter_shape,
+            window_strides=self.window_strides,
+            rhs_dilation=self.dilation2,
             padding=self.padding,
             param_dtype=self.param_dtype,
         )

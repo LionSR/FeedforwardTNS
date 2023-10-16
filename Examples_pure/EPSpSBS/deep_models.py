@@ -25,11 +25,11 @@ class EPSpSBS_example1d(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
-    kernel_size: Sequence[int] = 1
-    strides: Union[None, int, Sequence[int]] = 1
+    filter_shape: Sequence[int] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = 1
-    kernel_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Union[None, int, Sequence[int]] = 1
     num_strings: int = 4
     """The number of strings"""
     bond_dim: int = 2
@@ -47,11 +47,11 @@ class EPSpSBS_example1d(nn.Module):
         model_first = ma_eps_class(
             self.hilbert,
             self.bond_dim_out,
-            self.kernel_size,
-            self.strides,
+            self.filter_shape,
+            self.window_strides,
             self.padding,
-            self.input_dilation,
-            self.kernel_dilation,
+            self.lhs_dilation,
+            self.rhs_dilation,
             param_dtype=self.param_dtype,
         )
 
@@ -67,11 +67,11 @@ class EPSpSBS_example2d(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
-    kernel_size: Sequence[int] = (3, 3)
-    strides: Sequence[int] = (1, 1)
+    filter_shape: Sequence[int] = (3, 3)
+    stride: Sequence[int] = (1, 1)
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = (1, 1)
-    kernel_dilation: Union[None, int, Sequence[int]] = (1, 1)
+    lhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
+    rhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
     num_strings: int = 4
     """The number of strings"""
     bond_dim: int = 2
@@ -89,11 +89,11 @@ class EPSpSBS_example2d(nn.Module):
         model_first = ma_eps_class(
             self.hilbert,
             self.bond_dim_out,
-            self.kernel_size,
-            self.strides,
+            self.filter_shape,
+            self.window_strides,
             self.padding,
-            self.input_dilation,
-            self.kernel_dilation,
+            self.lhs_dilation,
+            self.rhs_dilation,
             param_dtype=self.param_dtype,
         )
 

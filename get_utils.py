@@ -217,7 +217,7 @@ def get_optimizer(args):
     if args.use_sr:
         print("Using SGD with Stochastic Reconfiguration preconditioner")
         op = optax.sgd(lr_schedule)
-        
+
         if args.log_mode:
             from netket.optimizer import SR, qgt
         else:
@@ -257,21 +257,21 @@ def get_model_pure(hi, args):
     ma_name_load_from = None
     common_args = {"param_dtype": args.dtype, "log_mode": args.log_mode}
     if args.model == "EPS":
-        kernel_size = (args.width,) if "2D" not in args.problem else (args.width, args.width)
-        strides_size = (args.strides,) if "2D" not in args.problem else (args.strides, args.strides)
+        filter_shape = (args.width,) if "2D" not in args.problem else (args.width, args.width)
+        window_strides = (args.stride,) if "2D" not in args.problem else (args.stride, args.stride)
         dilation_size = (args.dilation,) if "2D" not in args.problem else (args.dilation, args.dilation)
-        padding = "CIRCULAR" if args.pbc else "SAME"
+        padding = "CIRCULAR" if args.pbc else "VALID"  # "SAME"
 
         ma = nkx.models.EPS(
             hilbert=hi,
-            kernel_size=kernel_size,
-            strides=strides_size,
+            filter_shape=filter_shape,
+            window_strides=window_strides,
             padding=padding,
-            input_dilation=dilation_size,
-            kernel_dilation=dilation_size,
+            lhs_dilation=dilation_size,
+            rhs_dilation=dilation_size,
             **common_args,
         )
-        ma_name = f"EPSw{args.width}d{args.dilation}s{args.strides}"
+        ma_name = f"EPSw{args.width}d{args.dilation}s{args.stride}"
     elif args.model == "RBM":
         ma = nkx.models.RBM(
             alpha=args.alpha_rbm,
@@ -370,21 +370,21 @@ def get_model_mixed(hi, args):
     ma_name_load_from = None
     common_args = {"param_dtype": args.dtype, "log_mode": args.log_mode}
     if args.model == "EPDO":
-        kernel_size = (args.width,) if "2D" not in args.problem else (args.width, args.width)
-        strides_size = (args.strides,) if "2D" not in args.problem else (args.strides, args.strides)
+        filter_shape = (args.width,) if "2D" not in args.problem else (args.width, args.width)
+        window_strides = (args.stride,) if "2D" not in args.problem else (args.stride, args.stride)
         dilation_size = (args.dilation,) if "2D" not in args.problem else (args.dilation, args.dilation)
-        padding = "CIRCULAR" if args.pbc else "SAME"
+        padding = "CIRCULAR" if args.pbc else "VALID"  # "SAME"
         ma = nkx.models.EPDO(
             hilbert=hi,
-            kernel_size=kernel_size,
-            strides=strides_size,
+            filter_shape=filter_shape,
+            window_strides=window_strides,
             padding=padding,
-            input_dilation=dilation_size,
-            kernel_dilation=dilation_size,
+            lhs_dilation=dilation_size,
+            rhs_dilation=dilation_size,
             kraus_dim=args.kraus_dim,
             **common_args,
         )
-        ma_name = f"{args.model}w{args.width}s{args.strides}d{args.dilation}kd{args.kraus_dim}"
+        ma_name = f"{args.model}w{args.width}s{args.stride}d{args.dilation}kd{args.kraus_dim}"
     elif args.model == "NDM":
         ma = nkx.models.NDM(
             alpha=args.alpha_ndm,

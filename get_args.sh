@@ -321,6 +321,13 @@ function set_model_pure_args() {
             MODEL_SUFFIX="bd${D}"
             MODEL_ARGS="PEPSExact --bond_dim_peps_exact=${D} --bond_dim_peps_exact_load_from=${DLOAD}"
             ;;
+        "EPS")
+            w=${w:-2}
+            s=${s:-1}
+            d=${d:-1}
+            MODEL_SUFFIX="w${w}s${s}d${d}"
+            MODEL_ARGS="EPS --width=${w} --stride=${s} --dilation=${d}"
+            ;;
     esac
     echo "$MODEL_ARGS"
 }
@@ -361,6 +368,14 @@ function set_model_mixed_args() {
             DLOAD=${DLOAD:-0}
             MODEL_SUFFIX="bd${D}kd2"
             MODEL_ARGS="--kraus_dim=2 PEPDOExact --bond_dim_pepdo_exact=${D} --bond_dim_pepdo_exact_load_from=${DLOAD}"
+            ;;
+        "EPDO")
+            w=${w:-2}
+            s=${s:-1}
+            d=${d:-1}
+            kraus_dim=${kraus_dim:-2}
+            MODEL_SUFFIX="w${w}s${s}d${d}kd${kraus_dim}"
+            MODEL_ARGS="--kraus_dim=${kraus_dim} EPDO --width=${w} --stride=${s} --dilation=${d}"
             ;;
     esac
     echo "$MODEL_ARGS"

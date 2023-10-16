@@ -19,11 +19,11 @@ class EPSpDiagMPS_example1d(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
-    kernel_size: Sequence[int]
-    strides: Union[None, int, Sequence[int]] = 1
+    filter_shape: Sequence[int]
+    window_strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = 1
-    kernel_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Union[None, int, Sequence[int]] = 1
     bond_dim_mps: int = 4
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
@@ -39,11 +39,11 @@ class EPSpDiagMPS_example1d(nn.Module):
         model_first = ma_class_eps_first(
             self.hilbert,
             self.bond_dim_out,
-            self.kernel_size,
-            self.strides,
+            self.filter_shape,
+            self.window_strides,
             self.padding,
-            self.input_dilation,
-            self.kernel_dilation,
+            self.lhs_dilation,
+            self.rhs_dilation,
         )
 
         model_final = DiagMPSLayer(
@@ -63,11 +63,11 @@ class EPSpMPS_example1d(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
-    kernel_size: Sequence[int]
-    strides: Union[None, int, Sequence[int]] = 1
+    filter_shape: Sequence[int]
+    window_strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = 1
-    kernel_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Union[None, int, Sequence[int]] = 1
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     param_dtype: DType = jnp.float64
@@ -81,11 +81,11 @@ class EPSpMPS_example1d(nn.Module):
         model_first = ma_class_eps_first(
             self.hilbert,
             self.bond_dim_out,
-            self.kernel_size,
-            self.strides,
+            self.filter_shape,
+            self.window_strides,
             self.padding,
-            self.input_dilation,
-            self.kernel_dilation,
+            self.lhs_dilation,
+            self.rhs_dilation,
         )
 
         bond_dim = 4

@@ -30,15 +30,15 @@ class _EPDO(nn.Module):
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
-    kernel_size: Sequence[int]
+    filter_shape: Sequence[int]
     """The size of the EntangledPlaquette kernel."""
-    strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     """The stride of the EntangledPlaquettes."""
     padding: PaddingLike = "VALID"
     """The padding used in the EntangledPlaquette transformation."""
-    input_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Union[None, int, Sequence[int]] = 1
     """The dilation applied to the input."""
-    kernel_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Union[None, int, Sequence[int]] = 1
     """The dilation applied to the kernel."""
     kraus_dim: int = 2
     """The Kraus dimension of each EntangledPlaquettes."""
@@ -70,16 +70,16 @@ class _EPDO(nn.Module):
         bond_dim_in = 1
         bond_dim_out = 1
 
-        if isinstance(self.kernel_size, int):
-            raise TypeError("Expected Conv kernel_size to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.kernel_size}.")
+        if isinstance(self.filter_shape, int):
+            raise TypeError("Expected Conv filter_shape to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.filter_shape}.")
         else:
-            kernel_size = tuple(self.kernel_size)
-        ndim_kernel = len(kernel_size)
+            filter_shape = tuple(self.filter_shape)
+        ndim_kernel = len(filter_shape)
 
-        # self.strides or (1,) * (inputs.ndim - 2)
-        strides = maybe_broadcast(self.strides, self.kernel_size)
-        input_dilation = maybe_broadcast(self.input_dilation, self.kernel_size)
-        kernel_dilation = maybe_broadcast(self.kernel_dilation, self.kernel_size)
+        # self.stride or (1,) * (inputs.ndim - 2)
+        window_strides = maybe_broadcast(self.window_strides, self.filter_shape)
+        lhs_dilation = maybe_broadcast(self.lhs_dilation, self.filter_shape)
+        rhs_dilation = maybe_broadcast(self.rhs_dilation, self.filter_shape)
 
         x_shape = x.shape
         if jnp.ndim(x) != 2:
@@ -100,17 +100,17 @@ class _EPDO(nn.Module):
             qn_xr = qn_xr.reshape(x_shape[0], L, L, 1)
             qn_xc = qn_xc.reshape(x_shape[0], L, L, 1)
 
-        padding_lax = canonicalize_padding(self.padding, len(kernel_size))
+        padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
-            kernel_size_dilated = [(k - 1) * d + 1 for k, d in zip(kernel_size, kernel_dilation)]
+            filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
             zero_pad: List[Tuple[int, int]] = [(0, 0)]
-            pads = zero_pad + [((k - 1) // 2, k // 2) for k in kernel_size_dilated] + [(0, 0)]
+            pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
             qn_xr = jnp.pad(qn_xr, pads, mode="wrap")
             qn_xc = jnp.pad(qn_xc, pads, mode="wrap")
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(qn_xr.shape)
-        kernel_total_size = prod(kernel_size)
+        kernel_total_size = prod(filter_shape)
         EPDO_dim = d**kernel_total_size
 
         if self.shared_weights:
@@ -121,14 +121,14 @@ class _EPDO(nn.Module):
                 lambda lhs, rhs: lax.conv_general_dilated(
                     lhs=lhs,
                     rhs=rhs,
-                    window_strides=strides,
+                    window_strides=window_strides,
                     padding=padding_lax,
-                    lhs_dilation=input_dilation,
-                    rhs_dilation=kernel_dilation,
+                    lhs_dilation=lhs_dilation,
+                    rhs_dilation=rhs_dilation,
                     dimension_numbers=dimension_numbers,
                 ),
                 qn_xr,
-                ShapedArray(kernel_size + (bond_dim_in, bond_dim_out), qn_xr.dtype),
+                ShapedArray(filter_shape + (bond_dim_in, bond_dim_out), qn_xr.dtype),
             ).shape
 
             # One (unshared) convolutional kernel per each pixel in the output.
@@ -139,21 +139,21 @@ class _EPDO(nn.Module):
 
         patches_r = lax.conv_general_dilated_patches(
             qn_xr,
-            kernel_size,
-            strides,
+            filter_shape,
+            window_strides,
             padding_lax,
-            input_dilation,
-            kernel_dilation,
+            lhs_dilation,
+            rhs_dilation,
             dimension_numbers,
         )
 
         patches_c = lax.conv_general_dilated_patches(
             qn_xc,
-            kernel_size,
-            strides,
+            filter_shape,
+            window_strides,
             padding_lax,
-            input_dilation,
-            kernel_dilation,
+            lhs_dilation,
+            rhs_dilation,
             dimension_numbers,
         )
 

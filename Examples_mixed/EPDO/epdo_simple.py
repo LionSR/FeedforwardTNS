@@ -16,7 +16,7 @@ class EPDO_1d(nn.Module):
     """Hilbert space on which the state is defined."""
     width: int = 3
     """The width of the EntangledPlaquette kernel."""
-    strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     """The stride of the EntangledPlaquettes."""
     dilation: int = 1
     """The dilation applied to the input."""
@@ -47,7 +47,7 @@ class EPDO_1d(nn.Module):
         qn_xr = jnp.asarray(qn_xr, dtype=jnp.int8)
         qn_xc = jnp.asarray(qn_xc, dtype=jnp.int8)
 
-        EPDO_shape = (N - w + self.strides, d**w, Χ)
+        EPDO_shape = (N - w + self.window_strides, d**w, Χ)
 
         initializer = normal(stddev=1 / jnp.sqrt(d**w))
         EPDO_tensors = self.param("EPDO_tensors", initializer, EPDO_shape, self.param_dtype)
@@ -57,7 +57,7 @@ class EPDO_1d(nn.Module):
         patches_r = lax.conv_general_dilated_patches(
             qn_xr,
             (w,),
-            (self.strides,),
+            (self.window_strides,),
             "VALID",
             (self.dilation,),
             (self.dilation,),
@@ -66,7 +66,7 @@ class EPDO_1d(nn.Module):
         patches_c = lax.conv_general_dilated_patches(
             qn_xc,
             (w,),
-            (self.strides,),
+            (self.window_strides,),
             "VALID",
             (self.dilation,),
             (self.dilation,),

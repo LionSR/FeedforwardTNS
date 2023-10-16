@@ -18,11 +18,11 @@ class deepEPpDiagMPDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    kernel_size: Sequence[int] = 1
-    strides: Union[None, int, Sequence[int]] = 1
+    filter_shape: Sequence[int] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = 1
-    kernel_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Union[None, int, Sequence[int]] = 1
     bond_dim_out: int = 2
     kraus_dim: int = 2
     bond_dim: int = 2
@@ -38,11 +38,11 @@ class deepEPpDiagMPDO(nn.Module):
 
         ma_first = ma_class_epdo_first(
             hilbert=self.hilbert,
-            kernel_size=self.kernel_size,
-            strides=self.strides,
+            filter_shape=self.filter_shape,
+            window_strides=self.window_strides,
             padding=self.padding,
-            input_dilation=self.input_dilation,
-            kernel_dilation=self.kernel_dilation,
+            lhs_dilation=self.lhs_dilation,
+            rhs_dilation=self.rhs_dilation,
             bond_dim_out=self.bond_dim_out,
             kraus_dim=self.kraus_dim,
             kernel_init=self.kernel_init,
@@ -65,11 +65,11 @@ class deepEPpDiagSBDO(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
-    kernel_size: Sequence[int] = 1
-    strides: Union[None, int, Sequence[int]] = 1
+    filter_shape: Sequence[int] = 1
+    window_strides: Union[None, int, Sequence[int]] = 1
     padding: PaddingLike = "VALID"
-    input_dilation: Union[None, int, Sequence[int]] = 1
-    kernel_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Union[None, int, Sequence[int]] = 1
     bond_dim_out: int = 2
     kraus_dim: int = 2
     num_strings: int = 2
@@ -86,11 +86,11 @@ class deepEPpDiagSBDO(nn.Module):
 
         ma_first = ma_class_epdo_first(
             hilbert=self.hilbert,
-            kernel_size=self.kernel_size,
-            strides=self.strides,
+            filter_shape=self.filter_shape,
+            window_strides=self.window_strides,
             padding=self.padding,
-            input_dilation=self.input_dilation,
-            kernel_dilation=self.kernel_dilation,
+            lhs_dilation=self.lhs_dilation,
+            rhs_dilation=self.rhs_dilation,
             bond_dim_out=self.bond_dim_out,
             kraus_dim=self.kraus_dim,
             kernel_init=self.kernel_init,

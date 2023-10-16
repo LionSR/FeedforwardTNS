@@ -93,7 +93,7 @@ def get_parser_mixed():
 
     sp_epdo = subparsers.add_parser("EPDO", help="Parameters for Entangled Plaquette Density Operator (EPDO)")
     sp_epdo.add_argument("--width", type=int, default=3, dest="width", help="Width of the EPDO lattice")
-    sp_epdo.add_argument("--strides", type=int, default=1, dest="strides", help="Stride length of the EPDO lattice")
+    sp_epdo.add_argument("--stride", type=int, default=1, dest="stride", help="Stride length of the EPDO lattice")
     sp_epdo.add_argument("--dilation", type=int, default=1, dest="dilation", help="Dilation factor of the EPDO lattice")
 
     sp_ndm = subparsers.add_parser("NDM", help="Parameters for Neural Density Matrix (NDM)")
@@ -363,7 +363,7 @@ def get_parser_pure():
 
     sp_eps = subparsers.add_parser("EPS", help="Entangled Plaquette States (EPS)")
     sp_eps.add_argument("--width", type=int, default=3, dest="width", help="EPS lattice width")
-    sp_eps.add_argument("--strides", type=int, default=1, dest="strides", help="EPS lattice strides")
+    sp_eps.add_argument("--stride", type=int, default=1, dest="stride", help="EPS lattice stride")
     sp_eps.add_argument("--dilation", type=int, default=1, dest="dilation", help="EPS lattice dilation")
 
     sp_rbm = subparsers.add_parser("RBM", help="Restricted Boltzmann Machine (RBM)")

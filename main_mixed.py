@@ -385,25 +385,20 @@ def optimization_mode(args, vs):
                 vs.chunk_size_grad = vs.n_samples_diag
             vs.chunk_size_grad = vs.chunk_size_grad // 2
             print(f"Chunk size(freeEnergy_grad) too large, decrease to {vs.chunk_size_grad}")
-
     print("Auto-chunking finished\n")
 
-    print("\n### Time it")
+    print("### Time it")
     with report_time("vs.sample()"):
         vs.sample()
         vs.samples.block_until_ready()
     with report_time("vs.sample_diag()"):
         vs.diagonal.sample()
         vs.diagonal.samples.block_until_ready()
-    print("\n")
-
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
-
     if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
         with report_time("vs.entropy()"):
             entropy, purity = vs.entropy()
-
     if args.beta_mode:
         with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
             _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
