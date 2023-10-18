@@ -66,7 +66,7 @@ def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, E
     if y is not None:
         ax.errorbar(
             data_vqs["Energy"] / N,
-            y,
+            np.real(y),
             yerr=yerr,
             color=y_color(0.5),
             marker="s",
@@ -147,7 +147,7 @@ def plot_entropy_vs_energy_for_all_models(
         if y is not None:
             ax.errorbar(
                 data_vqs["Energy"] / N,
-                y,
+                np.real(y),
                 yerr=yerr,
                 color=color,
                 marker=markers[i],
@@ -227,7 +227,7 @@ def plot_free_energy_and_entropy_vs_beta(
 
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
-        ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}")
+        ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}")
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_xlabel(x_label)
@@ -329,7 +329,7 @@ def plot_free_energy_and_entropy_vs_beta_for_all_models(
                 color = y_color(0.5)
 
             if y is not None:
-                ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+                ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
 
             ax.set_xlim([0, beta_max + 0.02])
             ax.set_xlabel(x_label)
@@ -377,7 +377,7 @@ def plot_energy_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_
 
     y, yerr, y_color, obs_name = vqs_spec
     if y is not None:
-        ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+        ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
 
     ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
     ax.set_ylabel(r"$\langle H \rangle/N$")
@@ -418,7 +418,7 @@ def plot_energy_vs_beta_for_all_models(
         else:
             x_data = np.concatenate((data_ref["beta"], [0]))
             y_data = np.concatenate((y, [0]))
-        ax.plot(x_data, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+        ax.plot(x_data, np.real(y_data), color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     num_curves = len(data_vqs_list)
     beta_max = np.max(data_vqs_list[0]["beta"])
@@ -437,7 +437,7 @@ def plot_energy_vs_beta_for_all_models(
             color = y_color(0.5)  # Use middle value of colormap when num_curves is 1
 
         if y is not None:
-            ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
+            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
 
     if Egs_exact is not None:
         ax.axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black", label=f"GS($N$={N})")
@@ -506,14 +506,14 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, title_s
                     else:
                         x_data = np.concatenate((data_ref["beta"], [0]))
                         y_data = np.concatenate((y, [0]))
-                    ax.plot(x_data, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+                    ax.plot(x_data, np.real(y_data), color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
                 else:
                     ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     for row, col, y, yerr, y_color, obs_name in data_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(y_labels[(row, col)])
@@ -568,7 +568,7 @@ def plot_obs_vs_beta_for_all_models(data_ref, data_vqs_list, label_ref, label_vq
                     else:
                         x_data = np.concatenate((data_ref["beta"], [0]))
                         y_data = np.concatenate((y, [0]))
-                    ax.plot(x_data, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+                    ax.plot(x_data, np.real(y_data), color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
                 else:
                     ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
@@ -600,7 +600,7 @@ def plot_obs_vs_beta_for_all_models(data_ref, data_vqs_list, label_ref, label_vq
 
             if y is not None:
                 ax.errorbar(
-                    data_vqs["beta"], y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
+                    data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
                 )
 
             if i == 0:
@@ -669,7 +669,7 @@ def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_e
     for row, col, y, yerr, y_color, obs_name in data_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(x / N, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+            ax.errorbar(x / N, np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
 
         ax.set_ylabel(y_labels[col])
         ax.set_xlabel(x_labels[col])
@@ -721,7 +721,7 @@ def plot_obs_vs_energy_for_all_models(
                 x_data = np.append(x_data, 0)
                 y_data = np.append(y_data, 0)
 
-                ax.plot(x_data / N_exact, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+                ax.plot(x_data / N_exact, np.real(y_data), color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     num_curves = len(data_vqs_list)
 
@@ -749,7 +749,7 @@ def plot_obs_vs_energy_for_all_models(
                 color = y_color(0.5)
             ax = axs[row, col]
             if y is not None:
-                ax.errorbar(x / N, y, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
+                ax.errorbar(x / N, np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
 
             ax.set_ylabel(y_labels[(row, col)])
             ax.set_xlabel(x_labels[0])
