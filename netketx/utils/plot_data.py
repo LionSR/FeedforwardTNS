@@ -203,8 +203,10 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
 
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
-        if y is not None:
-            ax.errorbar(data_vqs["beta"], np.real(y), yerr=np.real(yerr), color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+        if y is not None and yerr is not None:
+            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+        elif y is not None:
+            ax.plot(data_vqs["beta"], np.real(y), color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(y_labels[(row, col)])

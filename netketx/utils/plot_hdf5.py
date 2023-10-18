@@ -377,7 +377,9 @@ def plot_energy_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_
 
     y, yerr, y_color, obs_name = vqs_spec
     if y is not None:
-        ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+        ax.errorbar(
+            data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}"
+        )
 
     ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
     ax.set_ylabel(r"$\langle H \rangle/N$")
@@ -437,7 +439,9 @@ def plot_energy_vs_beta_for_all_models(
             color = y_color(0.5)  # Use middle value of colormap when num_curves is 1
 
         if y is not None:
-            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}")
+            ax.errorbar(
+                data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
+            )
 
     if Egs_exact is not None:
         ax.axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black", label=f"GS($N$={N})")
@@ -513,7 +517,9 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, title_s
     for row, col, y, yerr, y_color, obs_name in data_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+            ax.errorbar(
+                data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}"
+            )
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(y_labels[(row, col)])
@@ -600,7 +606,14 @@ def plot_obs_vs_beta_for_all_models(data_ref, data_vqs_list, label_ref, label_vq
 
             if y is not None:
                 ax.errorbar(
-                    data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}, {obs_name}"
+                    data_vqs["beta"],
+                    np.real(y),
+                    yerr=yerr,
+                    color=color,
+                    marker=markers[i],
+                    alpha=0.5,
+                    linestyle="None",
+                    label=f"{vqs_name}, {obs_name}",
                 )
 
             if i == 0:

@@ -139,6 +139,7 @@ def identity_initializer(args, vs_parameters):
                 pars["middle_tensors"] = pars["middle_tensors"] - iden_middle_tensors
             params[f"mpdo_list_{idx_str}"] = pars
     elif args.model == "LiftedSBDO":
+        N = args.N
         L = isqrt(N)
         D = args.bond_dim_liftedsbdo
         Χ = args.kraus_dim
@@ -168,6 +169,36 @@ def identity_initializer(args, vs_parameters):
                 pars["right_tensors"] = pars["right_tensors"] - iden_boundary_tensor
                 pars["middle_tensors"] = pars["middle_tensors"] - iden_middle_tensors
             params[key] = pars
+    elif args.model == "PEPDO" or "PEPDOExact":
+        N = args.N
+        L = isqrt(N)
+        Χ = args.kraus_dim
+        d = 2
+        bell_pair = jnp.diag(jnp.ones(2)) / jnp.sqrt(2)
+        if args.model == "PEPDO":
+            D = args.bond_dim_pepdo
+        elif args.model == "PEPDOExact":
+            D = args.bond_dim_pepdo_exact
+
+        iden_corner, _ = create_iden_tensors_mixed(D, D, Χ, (d,), param_dtype, n_dim=2)
+        iden_border, _ = create_iden_tensors_mixed(D, D, Χ, (L - 2, d), param_dtype, n_dim=3)
+        iden_grid, _ = create_iden_tensors_mixed(D, D, Χ, (L - 2, L - 2, d), param_dtype, n_dim=4)
+
+        # init corner
+        for key in ["left_up", "left_dn", "right_up", "right_dn"]:
+            params[f"{key}_corner"] = params[f"{key}_corner"].at[:, 0, 0, :].set(bell_pair)
+            params[f"{key}_corner"] -= iden_corner
+
+        # init border
+        for key in ["left", "right", "up", "dn"]:
+            for i in range(L - 2):
+                params[f"{key}_border"] = params[f"{key}_border"].at[i, :, 0, 0, 0, :].set(bell_pair)
+            params[f"{key}_border"] -= iden_border
+
+        for i in range(L - 2):
+            for j in range(L - 2):
+                params["grid"] = params["grid"].at[i, j, :, 0, 0, 0, 0, :].set(bell_pair)
+        params["grid"] -= iden_grid
 
     return params
 

@@ -40,6 +40,8 @@ class AbstractPEPDOOpen(nn.Module, ABC):
 
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
+        # is the following consistent with the load_from_smaller_model method?
+
         corner_shape = (d, D, D, Χ)
         iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :], d * Χ, axis=0)
         iden_corner = iden_corner.reshape(corner_shape)
