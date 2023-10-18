@@ -418,7 +418,7 @@ def plot_energy_vs_beta_for_all_models(
         else:
             x_data = np.concatenate((data_ref["beta"], [0]))
             y_data = np.concatenate((y, [0]))
-        ax.plot(x_data, np.real(y_data), color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+        ax.plot(x_data, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     num_curves = len(data_vqs_list)
     beta_max = np.max(data_vqs_list[0]["beta"])

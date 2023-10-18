@@ -204,7 +204,7 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+            ax.errorbar(data_vqs["beta"], np.real(y), yerr=np.real(yerr), color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(y_labels[(row, col)])
@@ -216,11 +216,11 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
 
     if has_free_energy:
         try:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+            min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]["value"]))
+            max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]["value"]))
         except KeyError:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
+            min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]["Mean"]))
+            max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]["Mean"]))
         axs[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
@@ -289,8 +289,8 @@ def plot_data_vs_beta_for_all_models(data_vqs_list, label_vqs_list, data_ref, Eg
         ax.set_xlabel(x_labels[idx])
 
         if idx == 2:
-            min_free_energy = min(np.min(data_vqs["FreeEnergy"]["value"]) for data_vqs in data_vqs_list)
-            max_free_energy = max(np.max(data_vqs["FreeEnergy"]["value"]) for data_vqs in data_vqs_list)
+            min_free_energy = min(np.min(np.real(data_vqs["FreeEnergy"]["value"])) for data_vqs in data_vqs_list)
+            max_free_energy = max(np.max(np.real(data_vqs["FreeEnergy"]["value"])) for data_vqs in data_vqs_list)
             ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
         if idx == 3:
@@ -385,11 +385,11 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
 
     if has_free_energy:
         try:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+            min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]["value"]))
+            max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]["value"]))
         except KeyError:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
+            min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]["Mean"]))
+            max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]["Mean"]))
         axs[1, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
@@ -455,8 +455,8 @@ def plot_data_entropy_vs_energy(
     if has_entropy:
         ax.axhline(
             y=np.log(2),
-            xmin=np.min(data_vqs["Energy"]["Mean"] / N) - 1,
-            xmax=np.max(data_vqs["Energy"]["Mean"] / N) + 2,
+            xmin=np.min(np.real(data_vqs["Energy"]["Mean"]) / N) - 1,
+            xmax=np.max(np.real(data_vqs["Energy"]["Mean"]) / N) + 2,
             linewidth=1.5,
             color="brown",
             label=r"$\ln(2)$",
@@ -525,11 +525,11 @@ def plot_data_free_energy_and_entropy_vs_beta(
 
     if has_free_energy:
         try:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["value"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["value"])
+            min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]["value"]))
+            max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]["value"]))
         except KeyError:
-            min_free_energy = np.min(data_vqs["FreeEnergy"]["Mean"])
-            max_free_energy = np.max(data_vqs["FreeEnergy"]["Mean"])
+            min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]["Mean"]))
+            max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]["Mean"]))
         axs[0, 0].set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
     if has_entropy:
