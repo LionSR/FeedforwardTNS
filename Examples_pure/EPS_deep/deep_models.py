@@ -61,7 +61,7 @@ class DeepEPS_example1d(nn.Module):
             self.lhs_dilation,
             rhs_dilation_middle,
             kernel_init=self.kernel_init,
-            param_dtype=self.param_dtype
+            param_dtype=self.param_dtype,
         )
 
         stride_final = (2,)
