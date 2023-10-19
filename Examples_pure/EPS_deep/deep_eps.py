@@ -1,10 +1,12 @@
 from typing import Union, List, Sequence, Tuple
+
 import jax.numpy as jnp
 import jax
 from jax import lax
 from jax import vmap
 from flax import linen as nn
 from jax.nn.initializers import normal
+
 from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
 from netket.jax import dtype_complex
@@ -19,6 +21,8 @@ from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 from math import isqrt, prod
 
 from netketx.models import maybe_broadcast
+
+import string
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
@@ -39,17 +43,25 @@ def select_all_tensors_2d(all_tensors, indices):
 
 
 @jax.jit
-def multi_kron(*vecs):
-    result = 1
-    for i, vec in enumerate(vecs[::-1]):
-        result = result * jnp.expand_dims(vec, range(1, 1 + i))
-    return result.ravel()
+def contract_tensor(tensor, vecs):
+    # Number of vectors
+    n = vecs.shape[0]
 
+    # Generate indices for einsum.
+    indices = string.ascii_lowercase[:n]
 
-@jax.jit
-def contract_tensor(tensor, vec):
-    kron_vecs = multi_kron(*vec)
-    return tensor.dot(kron_vecs)
+    # For n=3, this would generate 'zabc,a,b,c->z' for a tensor with an extra dim
+    # or 'abc,a,b,c->' without an extra dim
+    if len(tensor.shape) == n:
+        einsum_pattern = f"{''.join(indices)},{','.join(indices)}->"
+    else:
+        extra_dim = "z"
+        einsum_pattern = f"{extra_dim}{''.join(indices)},{','.join(indices)}->{extra_dim}"
+
+    # Apply einsum for the contraction
+    result = jnp.einsum(einsum_pattern, tensor, *vecs)
+
+    return result
 
 
 @jax.jit
@@ -267,7 +279,7 @@ class _EPSMiddleLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        EPS_dim = bond_dim_in**kernel_total_size
+        # EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(
             lambda lhs, rhs: lax.conv_general_dilated(
@@ -285,10 +297,12 @@ class _EPSMiddleLayer(nn.Module):
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (bond_dim_out, EPS_dim)
+            # EPS_shape = (bond_dim_out, EPS_dim)
+            EPS_shape = (bond_dim_out,) + tuple([bond_dim_in] * kernel_total_size)
         else:
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (bond_dim_out, EPS_dim)
+            # EPS_shape = conv_output_shape[1:-1] + (bond_dim_out, EPS_dim)
+            EPS_shape = conv_output_shape[1:-1] + (bond_dim_out,) + tuple([bond_dim_in] * kernel_total_size)
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         # EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
@@ -306,8 +320,6 @@ class _EPSMiddleLayer(nn.Module):
         )
 
         patches = patches.reshape(conv_output_shape[: (ndim_kernel + 1)] + (prod(filter_shape), bond_dim_in))
-        # print("EPS.shape=", EPS.shape)
-        # print("patches.shape=", patches.shape)
 
         if ndim_kernel == 1:
             contract_all_tensors = contract_all_tensors_1d
@@ -383,7 +395,7 @@ class _EPSFinalLayer(nn.Module):
             padding_lax = "VALID"
 
         dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        EPS_dim = bond_dim_in**kernel_total_size
+        # EPS_dim = bond_dim_in**kernel_total_size
 
         conv_output_shape = eval_shape(
             lambda lhs, rhs: lax.conv_general_dilated(
@@ -401,10 +413,12 @@ class _EPSFinalLayer(nn.Module):
 
         if self.shared_weights:
             # One shared EPS kernel for all spins in the output.
-            EPS_shape = (EPS_dim,)
+            # EPS_shape = (EPS_dim,)
+            EPS_shape = tuple([bond_dim_in] * kernel_total_size)
         else:
             # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
+            # EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
+            EPS_shape = conv_output_shape[1:-1] + tuple([bond_dim_in] * kernel_total_size)
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         # EPS_tensors = self.param("EPS_final", initializer, EPS_shape, self.param_dtype)

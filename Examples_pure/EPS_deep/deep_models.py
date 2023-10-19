@@ -7,12 +7,12 @@ from flax import linen as nn
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import DType, Array, NNInitFunc
 
-from netketx.models import EPSFirstLayer, EPSMiddleLayer, EPSFinalLayer
-from netketx.models import EPSSharedFirstLayer, EPSSharedMiddleLayer, EPSSharedFinalLayer
+# from netketx.models import EPSFirstLayer, EPSMiddleLayer, EPSFinalLayer
+# from netketx.models import EPSSharedFirstLayer, EPSSharedMiddleLayer, EPSSharedFinalLayer
 
-# from deep_eps import EPSFirstLayer, EPSSharedFirstLayer
-# from deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
-# from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
+from deep_eps import EPSFirstLayer, EPSMiddleLayer, EPSFinalLayer
+from deep_eps import EPSSharedFirstLayer, EPSSharedMiddleLayer, EPSSharedFinalLayer
+
 
 PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
