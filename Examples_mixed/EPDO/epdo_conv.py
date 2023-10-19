@@ -139,13 +139,13 @@ class _EPDO(nn.Module):
         # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
         EPDO_tensors = self.param("EPDO_tensors", self.kernel_init, EPDO_shape, self.param_dtype)
 
-        kernel_shared_shape = filter_shape + (bond_dim_in, bond_dim_out)
+        filter_shared_shape = filter_shape + (bond_dim_in, bond_dim_out)
         d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
-        kernel_shared = d_powered.reshape(kernel_shared_shape)
+        filter_shared = d_powered.reshape(filter_shared_shape)
 
         idx_patches_r = lax.conv_general_dilated(
             lhs=qn_xr,
-            rhs=kernel_shared,
+            rhs=filter_shared,
             window_strides=window_strides,
             padding=padding_lax,
             lhs_dilation=lhs_dilation,
@@ -157,7 +157,7 @@ class _EPDO(nn.Module):
 
         idx_patches_c = lax.conv_general_dilated(
             lhs=qn_xc,
-            rhs=kernel_shared,
+            rhs=filter_shared,
             window_strides=window_strides,
             padding=padding_lax,
             lhs_dilation=lhs_dilation,

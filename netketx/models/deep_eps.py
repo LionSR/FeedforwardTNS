@@ -172,13 +172,13 @@ class _EPSFirstLayer(nn.Module):
         iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
         EPS_tensors = self.param("EPS_first", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
-        kernel_shared_shape = filter_shape + (bond_dim_in, 1)
+        filter_shared_shape = filter_shape + (bond_dim_in, 1)
         d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
-        kernel_shared = d_powered.reshape(kernel_shared_shape)
+        filter_shared = d_powered.reshape(filter_shared_shape)
 
         idx_patches = lax.conv_general_dilated(
             lhs=inputs,
-            rhs=kernel_shared,
+            rhs=filter_shared,
             window_strides=window_strides,
             padding=padding_lax,
             lhs_dilation=lhs_dilation,
@@ -312,7 +312,7 @@ class _EPSMiddleLayer(nn.Module):
             dimension_numbers,
         )
 
-        patches = patches.reshape(conv_output_shape[: (ndim_kernel + 1)] + (prod(filter_shape), bond_dim_out))
+        patches = patches.reshape(conv_output_shape[: (ndim_kernel + 1)] + (prod(filter_shape), bond_dim_in))
 
         if ndim_kernel == 1:
             contract_all_tensors = contract_all_tensors_1d

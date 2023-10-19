@@ -36,7 +36,7 @@ class DeepEPS_example1d(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         ma_class_eps_first = EPSSharedFirstLayer if self.shared else EPSFirstLayer
-        # ma_class_eps_middle = EPSSharedMiddleLayer if self.shared else EPSMiddleLayer
+        ma_class_eps_middle = EPSSharedMiddleLayer if self.shared else EPSMiddleLayer
         ma_class_eps_final = EPSSharedFinalLayer if self.shared else EPSFinalLayer
 
         model_first = ma_class_eps_first(
@@ -51,15 +51,23 @@ class DeepEPS_example1d(nn.Module):
             param_dtype=self.param_dtype,
         )
 
-        # stride_middle = (2,)
-        # rhs_dilation_middle = (1,)
-        # model_middle = ma_class_eps_middle(bond_dim_out, self.filter_shape, stride_middle, self.padding,
-        #                   self.lhs_dilation, rhs_dilation_middle, kernel_init=self.kernel_init, param_dtype=self.param_dtype)
+        stride_middle = (2,)
+        rhs_dilation_middle = (1,)
+        model_middle = ma_class_eps_middle(
+            self.bond_dim_out + 1,
+            self.filter_shape,
+            stride_middle,
+            self.padding,
+            self.lhs_dilation,
+            rhs_dilation_middle,
+            kernel_init=self.kernel_init,
+            param_dtype=self.param_dtype
+        )
 
         stride_final = (2,)
         rhs_dilation_final = (1,)
-        # stride_final = (1,)
-        # rhs_dilation_final = (2,)
+        stride_final = (1,)
+        rhs_dilation_final = (2,)
 
         model_final = ma_class_eps_final(
             self.filter_shape,
@@ -73,7 +81,7 @@ class DeepEPS_example1d(nn.Module):
         )
 
         x = model_first(x)
-        # x = model_middle(x)
+        x = model_middle(x)
         x = model_final(x)
         return x
 
@@ -97,7 +105,7 @@ class DeepEPS_example2d(nn.Module):
     @nn.compact
     def __call__(self, x: Array):
         ma_class_eps_first = EPSSharedFirstLayer if self.shared else EPSFirstLayer
-        # ma_class_eps_middle = EPSSharedMiddleLayer if self.shared else EPSMiddleLayer
+        ma_class_eps_middle = EPSSharedMiddleLayer if self.shared else EPSMiddleLayer
         ma_class_eps_final = EPSSharedFinalLayer if self.shared else EPSFinalLayer
 
         model_first = ma_class_eps_first(
@@ -110,16 +118,16 @@ class DeepEPS_example2d(nn.Module):
             self.rhs_dilation,
         )
 
-        # stride_middle = (1, 1)
-        # rhs_dilation_middle = (2, 2)
-        # model_middle = ma_class_eps_middle(
-        #     self.bond_dim_out,
-        #     self.filter_shape,
-        #     stride_middle,
-        #     self.padding,
-        #     self.lhs_dilation,
-        #     rhs_dilation_middle,
-        # )
+        stride_middle = (1, 1)
+        rhs_dilation_middle = (2, 2)
+        model_middle = ma_class_eps_middle(
+            self.bond_dim_out + 1,
+            self.filter_shape,
+            stride_middle,
+            self.padding,
+            self.lhs_dilation,
+            rhs_dilation_middle,
+        )
 
         stride_final = (2, 2)
         rhs_dilation_final = (1, 1)
@@ -135,6 +143,6 @@ class DeepEPS_example2d(nn.Module):
         )
 
         x = model_first(x)
-        # x = model_middle(x)
+        x = model_middle(x)
         x = model_final(x)
         return x

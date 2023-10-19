@@ -128,15 +128,15 @@ class _EPS(nn.Module):
         iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
         EPS_tensors = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
 
-        kernel_shared_shape = filter_shape + (bond_dim_in, bond_dim_out)
+        filter_shared_shape = filter_shape + (bond_dim_in, bond_dim_out)
         d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
         # print(f"inputs.dtype={inputs.dtype}")
-        kernel_shared = d_powered.reshape(kernel_shared_shape)
-        # print(f"kernel_shared.dtype={kernel_shared.dtype}")
+        filter_shared = d_powered.reshape(filter_shared_shape)
+        # print(f"filter_shared.dtype={filter_shared.dtype}")
 
         idx_patches = lax.conv_general_dilated(
             lhs=inputs,
-            rhs=kernel_shared,
+            rhs=filter_shared,
             window_strides=window_strides,
             padding=padding_lax,
             lhs_dilation=lhs_dilation,
