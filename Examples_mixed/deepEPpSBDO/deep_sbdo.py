@@ -88,3 +88,38 @@ class DiagSBDOLayer(nn.Module):
         else:
             ρ = jnp.prod(ρs, axis=0)
             return ρ
+
+
+class MixedDenseLayer(nn.Module):
+    features: int = 2
+    """The number of strings"""
+    kernel_init: NNInitFunc = normal(stddev=0.01)
+    """the initializer for the MPS weights."""
+    param_dtype: Any = jnp.complex128
+    """complex or float, whether the variational parameters of the MPS are real or complex."""
+    log_mode: bool = False
+
+    @nn.compact
+    def __call__(self, x):
+        if jnp.ndim(x) == 5:
+            x = lax.collapse(x, 1, 3)
+        x_shape = x.shape
+
+        D = x_shape[-1]
+        L = x_shape[-3]
+
+        kernel = self.param(
+            "kernel",
+            self.kernel_init,
+            (self.features, L, D),
+            self.param_dtype,
+        )
+
+        ρs = jnp.einsum("bicd,sic,sid->bs", x, kernel, jnp.conj(kernel))
+        if self.log_mode:
+            ρs = ρs.astype(dtype_complex(self.param_dtype))
+            log_ρ = jnp.sum(jnp.log(ρs), axis=-1)
+            return log_ρ
+        else:
+            ρ = jnp.prod(ρs, axis=-1)
+            return ρ
