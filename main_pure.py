@@ -103,7 +103,7 @@ filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
 print(f"\n\n## The filename is {filename}")
 
 # try to load from a previous run
-if args.niters_continue > 0:
+if args.niters_continue > 0 and args.evaluate_mode is False:
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     filename = f"{filename}_Continued{total_continued_niters + args.niters_continue}"
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.niters_continue} iterations.\n The filename is {filename}")

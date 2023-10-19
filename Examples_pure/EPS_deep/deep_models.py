@@ -84,7 +84,7 @@ class DeepEPS_example2d(nn.Module):
     shared: bool = False
     bond_dim_out: int = 2
     filter_shape: Sequence[int] = (3, 3)
-    stride: Sequence[int] = (1, 1)
+    window_strides: Sequence[int] = (1, 1)
     padding: PaddingLike = "VALID"
     lhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
     rhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
