@@ -420,4 +420,6 @@ class PEPDOOpenExactUpDn(AbstractPEPDOOpen):
         return rho
 
 
-PEPDOOpenExact = PEPDOOpenExactUpDn
+PEPDOOpenExact = PEPDOOpenExactOne
+# PEPDOOpenExact = PEPDOOpenExactUpDn
+

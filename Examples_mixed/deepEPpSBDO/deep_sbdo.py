@@ -7,6 +7,8 @@ from jax.nn.initializers import normal
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
+from netket import nn as nknn
+
 
 class DiagMPDOLayer(nn.Module):
     bond_dim: int
@@ -108,14 +110,18 @@ class MixedDenseLayer(nn.Module):
         D = x_shape[-1]
         L = x_shape[-3]
 
+        kernel_shape = (self.features, L, D)
+        # ones_kernel = jnp.ones(kernel_shape, dtype=self.param_dtype)
         kernel = self.param(
             "kernel",
             self.kernel_init,
-            (self.features, L, D),
+            kernel_shape,
             self.param_dtype,
-        )
+        ) # + ones_kernel
+        
 
         ρs = jnp.einsum("bicd,sic,sid->bs", x, kernel, jnp.conj(kernel))
+        # ρs = nknn.cosh(ρs)
         if self.log_mode:
             ρs = ρs.astype(dtype_complex(self.param_dtype))
             log_ρ = jnp.sum(jnp.log(ρs), axis=-1)
