@@ -57,6 +57,7 @@ def contract_tensor(tensor, vecs):
     else:
         extra_dim = "z"
         einsum_pattern = f"{extra_dim}{''.join(indices)},{','.join(indices)}->{extra_dim}"
+        # einsum_pattern = f"{''.join(indices)}{extra_dim},{','.join(indices)}->{extra_dim}"
 
     # Apply einsum for the contraction
     result = jnp.einsum(einsum_pattern, tensor, *vecs)
@@ -299,10 +300,12 @@ class _EPSMiddleLayer(nn.Module):
             # One shared EPS kernel for all spins in the output.
             # EPS_shape = (bond_dim_out, EPS_dim)
             EPS_shape = (bond_dim_out,) + tuple([bond_dim_in] * kernel_total_size)
+            # EPS_shape =  tuple([bond_dim_in] * kernel_total_size) + (bond_dim_out,)
         else:
             # One (unshared) convolutional kernel per each pixel in the output.
             # EPS_shape = conv_output_shape[1:-1] + (bond_dim_out, EPS_dim)
             EPS_shape = conv_output_shape[1:-1] + (bond_dim_out,) + tuple([bond_dim_in] * kernel_total_size)
+            # EPS_shape = conv_output_shape[1:-1] + tuple([bond_dim_in] * kernel_total_size) + (bond_dim_out,)
 
         # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         # EPS_tensors = self.param("EPS_middle", initializer, EPS_shape, self.param_dtype)
