@@ -132,7 +132,7 @@ if task_name_previous != task_name:
         flag_gs = False
 
 # try to load from a previous run with the same beta
-if args.niters_continue > 0 and args.evaluate_mode is False:
+if args.niters_continue > 0 and not args.evaluate_mode:
     total_continued_niters, vs = load_latest_variational_state(vs, filename, "Data")
     filename = f"{filename}_Continued{total_continued_niters + args.niters_continue}"
     print(f"Continued for {total_continued_niters} iterations.\n Continue for {args.niters_continue} iterations.\n The filename is {filename}")
