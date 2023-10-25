@@ -117,8 +117,7 @@ class MixedDenseLayer(nn.Module):
             self.kernel_init,
             kernel_shape,
             self.param_dtype,
-        ) # + ones_kernel
-        
+        )  # + ones_kernel
 
         ρs = jnp.einsum("bicd,sic,sid->bs", x, kernel, jnp.conj(kernel))
         # ρs = nknn.cosh(ρs)

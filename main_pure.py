@@ -152,6 +152,22 @@ if ma_load_from:
     vs_params_enlarged = nkx.utils.load_from_smaller_model_pure(args, vs_load_from.parameters, vs.parameters)
     vs.parameters = vs_params_enlarged
 
+    if args.lr_continue:
+        args.lr = args.lr_continue
+        print(f"Learning rate changed to {args.lr}")
+    if args.diag_shift_continue:
+        args.diag_shift = args.diag_shift_continue
+        print(f"Diagonal shift changed to {args.diag_shift}")
+    elif args.decrease_lr:
+        args.lr = args.lr * 0.3
+        args.diag_shift = args.diag_shift * 0.3
+        print(f"Decrease learning rate to {args.lr}, diag_shift decreased to {args.diag_shift}")
+
+    op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
+    print(f"New Optimizer name: {op_name}")
+    print(f"New Optimizer: {op}")
+    print(f"New Preconditioner: {preconditioner}")
+
 
 def evaluation_mode(args, vs, filename):
     print("\n\n## Evaluation mode:")

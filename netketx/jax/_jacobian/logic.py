@@ -40,7 +40,7 @@ def jacobian(
     *,
     mode: str,
     pdf: Array = None,
-    chunk_size: int = None,
+    chunk_size: Optional[int] = None,
     center: bool = False,
     dense: bool = False,
 ) -> PyTree:
@@ -282,7 +282,7 @@ def jacobian(
         split_complex_params = False
         jacobian_fun = jac_type.jacobian_real_holo_fun
     else:
-        raise NotImplementedError('Differentiation mode should be one of "real", "complex", or "holomorphic", got {}'.format(mode))
+        raise NotImplementedError("Differentiation mode should be one of 'real', " f"'complex', or 'holomorphic', got {mode}")
 
     # pre-apply the model state
     forward_fn = lambda W, σ: apply_fun({"params": W, **model_state}, σ)

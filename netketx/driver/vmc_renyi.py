@@ -231,7 +231,7 @@ class VMC_Renyi(AbstractVariationalDriver):
             lines.append(f"multiplier(Lambda): {info(self._multiplier, depth=depth + 1)}")
             lines.append(f"Etarget           : {info(self._Etarget, depth=depth + 1)}")
 
-        return "\n{}".format(" " * 3 * (depth + 1)).join([str(self)] + lines)
+        return "\n{}".format(" " * 3 * (depth + 1)).join([str(self), *lines])
 
     def _log_additional_data(self, log_dict, step):
         """
