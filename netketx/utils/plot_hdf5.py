@@ -25,7 +25,7 @@ def get_value_or_none(data, key, divisor):
     return data.get(key, None) / divisor if key in data else None
 
 
-def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_BETA"):
+def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="DataEval_BETA"):
     if data_vqs is None:
         print("No vqs to plot")
         return None
@@ -98,7 +98,7 @@ def plot_entropy_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, E
 
 
 def plot_entropy_vs_energy_for_all_models(
-    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta/Models"
+    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="DataEval_Beta/Models"
 ):
     if "ITensors" in label_ref or "QMC" in label_ref or "Gibbs" in label_ref:
         print("No entropy to plot")
@@ -252,7 +252,7 @@ def plot_free_energy_and_entropy_vs_beta(
 
 
 def plot_free_energy_and_entropy_vs_beta_for_all_models(
-    data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="Data_Beta/Models"
+    data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="DataEval_Beta/Models"
 ):
     if "ITensors" in label_ref or "QMC" in label_ref or "Gibbs" in label_ref:
         print("No freeEnergy/entropy to plot")
@@ -396,7 +396,7 @@ def plot_energy_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_
 
 
 def plot_energy_vs_beta_for_all_models(
-    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta/Models"
+    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="DataEval_Beta/Models"
 ):
     N_exact = int(data_ref["N"])
 
@@ -533,7 +533,7 @@ def plot_obs_vs_beta(data_ref, data_vqs, label_ref=None, label_vqs=None, title_s
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_obs_vs_beta_for_all_models(data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="Data_Beta/Models"):
+def plot_obs_vs_beta_for_all_models(data_ref, data_vqs_list, label_ref, label_vqs_list, title_str=None, filename=None, dir_name="DataEval_Beta/Models"):
     N_exact = int(data_ref["N"])
 
     fig, axs = plt.subplots(2, 2, figsize=FIG_SIZE_22, squeeze=False)
@@ -695,7 +695,7 @@ def plot_obs_vs_energy(data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_e
 
 
 def plot_obs_vs_energy_for_all_models(
-    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta/Models"
+    data_ref, data_vqs_list, label_ref, label_vqs_list, Egs_exact=None, title_str=None, filename=None, dir_name="DataEval_Beta/Models"
 ):
     N_exact = int(data_ref["N"])
 
@@ -823,7 +823,7 @@ def create_methods_comparison_plots(
 
 
 def create_methods_comparison_plots_for_all_models(
-    ham_name, ma_name_short, data_vqs_list, label_vqs_list, data_ref, label_ref, Egs_exact=None, dir_name="Data_Beta/Models"
+    ham_name, ma_name_short, data_vqs_list, label_vqs_list, data_ref, label_ref, Egs_exact=None, title_str=None, dir_name="DataEval_Beta/Models"
 ):
     num_curves = 0
     for idx in range(len(data_vqs_list)):
@@ -840,11 +840,16 @@ def create_methods_comparison_plots_for_all_models(
         return None
 
     method_title, method_filename = get_method_details(label_ref)
-
-    title_str_energy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Energy"
-    title_str_obs = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Observables"
-    title_str_entropy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Entropy"
-    title_str_free_energy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n FreeEnergy and Entropy"
+    if title_str is not None:
+        title_str_energy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Energy"
+        title_str_obs = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Observables"
+        title_str_entropy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n Entropy"
+        title_str_free_energy = f"{ham_name}\n{method_title} vs {ma_name_short}(Renyi)\n FreeEnergy and Entropy"
+    else:
+        title_str_energy = None
+        title_str_obs = None
+        title_str_entropy = None
+        title_str_free_energy = None
 
     filename_base = f"Ham{ham_name}_ModeBETA_Model{ma_name_short}"
     filename_energy_beta = f"{filename_base}_EnergyBeta_vs{method_filename}"
@@ -862,6 +867,7 @@ def create_methods_comparison_plots_for_all_models(
     }
 
     plot_energy_vs_beta_for_all_models(**common_args, Egs_exact=Egs_exact, title_str=title_str_energy, filename=filename_energy_beta)
+    
     plot_obs_vs_beta_for_all_models(**common_args, title_str=title_str_obs, filename=filename_obs_beta)
     plot_obs_vs_energy_for_all_models(**common_args, title_str=title_str_obs, filename=filename_obs_energy)
 
