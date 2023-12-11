@@ -147,6 +147,16 @@ function set_optimizer_args() {
         fi
     fi
 
+    LR_CONTINUE=${LR_CONTINUE:-0}
+    if (( $(echo "$LR_CONTINUE > 0" | bc -l) )); then
+        CONTINUE_ARGS="${CONTINUE_ARGS} --lr_continue=${LR_CONTINUE}"
+    fi
+    
+    DIAGSHIFT_CONTINUE=${DIAGSHIFT_CONTINUE:-0}
+    if (( $(echo "$DIAGSHIFT_CONTINUE > 0" | bc -l) )); then
+        CONTINUE_ARGS="${CONTINUE_ARGS} --diag_shift_continue=${DIAGSHIFT_CONTINUE}"
+    fi
+
     if [ "$PRECONDITIONER" = "True" ]; then
         DIAGSHIFT=${DIAGSHIFT:-0.01}
         OP_PREFIX="SRlr${LR}diagshift${DIAGSHIFT}"
