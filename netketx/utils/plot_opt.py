@@ -199,7 +199,7 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
             print(f"File {filename} not found")
 
 
-def plot_energy_optimization_for_all_models(
+def plot_energy_optimization_for_ansatzes(
     data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, E_ref=None, label_ref=None, dir_name="Data_GS"
 ):
     # Ensure both data_vqs_list and label_list are lists or tuples
@@ -250,7 +250,7 @@ def plot_energy_optimization_for_all_models(
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_energy_error_optimization_for_all_models(
+def plot_energy_error_optimization_for_ansatzes(
     data_vqs_list, label_list, N=None, title=None, Egs_exact=None, filename=None, ylim=None, dir_name="Data_GS"
 ):
     """

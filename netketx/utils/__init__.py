@@ -27,26 +27,28 @@ from .plot_data import (
     dict_tree_arrays_to_dict_tree_means,
 )
 from .plot_data import append_dict_tree_values
-from .plot_data import plot_data_vs_beta, plot_data_vs_beta_for_all_models
+from .plot_data import plot_data_vs_beta, plot_data_vs_beta_for_ansatzes
 from .plot_data import plot_data_vs_energy
 from .plot_data import get_data_for_all_beta_log, get_data_for_all_beta_eval
 
 
-
 from .plot_opt import plot_optimization_mixed, plot_optimization_pure
 from .plot_opt import plot_optimization_for_all_beta
-from .plot_opt import plot_energy_optimization_for_all_models, plot_energy_error_optimization_for_all_models
+from .plot_opt import plot_energy_optimization_for_ansatzes, plot_energy_error_optimization_for_ansatzes
 
 from .plot_hdf5 import get_method_details
-from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_beta, plot_free_energy_and_entropy_vs_beta
+from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_beta, plot_freeEnergy_and_entropy_vs_beta
 from .plot_hdf5 import plot_obs_vs_energy, plot_entropy_vs_energy
-from .plot_hdf5 import plot_energy_vs_beta_for_all_models, plot_obs_vs_beta_for_all_models
-from .plot_hdf5 import plot_obs_vs_energy_for_all_models, plot_entropy_vs_energy_for_all_models
-from .plot_hdf5 import plot_free_energy_and_entropy_vs_beta, plot_free_energy_and_entropy_vs_beta_for_all_models
-from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_for_all_models
+from .plot_hdf5 import plot_energy_vs_beta_for_ansatzes, plot_obs_vs_beta_for_ansatzes
+from .plot_hdf5 import plot_obs_vs_energy_for_ansatzes, plot_entropy_vs_energy_for_ansatzes
+from .plot_hdf5 import plot_freeEnergy_and_entropy_vs_beta, plot_freeEnergy_and_entropy_vs_beta_for_ansatzes
+from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_for_ansatzes
 
-from .plot_paper import plotPaper_free_energy_vs_beta_for_all_models
-from .plot_paper import plotPaper_free_energy_energy_and_entropy_vs_beta_for_all_models
+from .plot_paper import plotPaper_freeEnergy_vs_beta_for_ansatzes
+from .plot_paper import plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes
+from .plot_paper import plotPaper_obs_vs_beta_for_ansatzes
+from .plot_paper import plotPaper_obs_vs_energy_for_ansatzes
+from .plot_paper import plotPaper_freeEnergy_vs_beta_for_multiple_ansatzes
 
 from .holomorphic import is_probably_holomorphic
 

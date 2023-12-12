@@ -237,7 +237,7 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
         fig.savefig(f"{dir_name}/{filename}_vsBETA.pdf")
 
 
-def plot_data_vs_beta_for_all_models(data_vqs_list, label_vqs_list, data_ref, Egs_exact, title_str=None, filename=None, dir_name="Data_Beta"):
+def plot_data_vs_beta_for_ansatzes(data_vqs_list, label_vqs_list, data_ref, Egs_exact, title_str=None, filename=None, dir_name="Data_Beta"):
     N_exact = data_ref["N"]
 
     fig, axs = plt.subplots(2, 2, figsize=FIG_SIZE_22)
