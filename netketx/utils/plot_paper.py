@@ -34,7 +34,7 @@ plt.rcParams.update(
     {
         "savefig.dpi": dpi,
         "figure.dpi": dpi,
-        "font.size": 9,
+        "font.size": 7,
         "axes.labelsize": 7,
         "xtick.labelsize": 8,
         "ytick.labelsize": 8,
@@ -50,6 +50,7 @@ plt.rcParams.update(
         "legend.handlelength": 1.2,
         "text.usetex": True,
         "font.family": "serif",
+        # "lines.markersize": 2.5,
         "lines.markersize": 2,
     }
 )
@@ -79,11 +80,12 @@ FIG_SIZE_13 = (width_pixels_double / dpi, height_13_pixels / dpi)
 FIG_SIZE_22 = (width_pixels_single / dpi, height_22_pixels / dpi)
 
 
-def plotPaper_freeEnergy_vs_beta_for_ansatzes(
+def plotPaper_freeEnergy_vs_variable_for_ansatzes(
     data_ref,
     data_vqs_list,
     label_ref,
     label_vqs_list,
+    variable,  # 'beta' or 'energy'
     plot_relative_error=False,
     color_theme=cm.Greys,
     title_str=None,
@@ -110,21 +112,23 @@ def plotPaper_freeEnergy_vs_beta_for_ansatzes(
     if title_str:
         fig.suptitle(f"{title_str}")
 
-    if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
-        x_label = r"$\beta=\beta_R$"
-    else:
-        x_label = r"$\beta_R$"
-
-    y_label = r"$\beta F(\rho)/N$" if not plot_relative_error else r"Rel. Err. $F(\rho)$"
+    x_label = r"$\langle H \rangle/N$" if variable == "energy" else r"$\beta_R$"
+    y_label = r"$\beta F_R(\rho)/N$" if not plot_relative_error else r"Rel. Err. $F(\rho)$"
 
     if data_ref and "freeEnergy" in data_ref and plot_relative_error is False:
-        ax.plot(data_ref["beta"], data_ref["freeEnergy"] / N_exact, color=color_theme(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+        x_data = data_ref[variable]
+        x_data = x_data / N_exact if variable == "energy" else x_data
+        ax.plot(x_data, data_ref["freeEnergy"] / N_exact, color=color_theme(0.8), linestyle="-", label=f"ED($N$={N_exact})")
 
         free_energy_min = np.min(np.real(data_vqs_list[0]["FreeEnergy"]))
         free_energy_max = np.max(np.real(data_vqs_list[0]["FreeEnergy"]))
-        ax.set_ylim([free_energy_min / N_exact - 0.25, free_energy_max / N_exact + 0.25])
+        ax.set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
 
-    beta_max = np.max(data_vqs_list[0]["beta"])
+    var_vqs = "Energy" if variable == "energy" else "beta"
+    var_min = np.min(data_vqs_list[0][var_vqs])
+    var_max = np.max(data_vqs_list[0][var_vqs])
+    var_min = var_min / N if variable == "energy" else var_min
+    var_max = var_max / N if variable == "energy" else var_max
 
     for i, data_vqs in enumerate(data_vqs_list):
         if data_vqs is None or len(data_vqs["beta"]) == 0:
@@ -148,14 +152,20 @@ def plotPaper_freeEnergy_vs_beta_for_ansatzes(
         color = color_theme(0.4 + 0.6 * (i / (num_curves - 1))) if num_curves > 1 else color_theme(0.5)
 
         if y is not None:
-            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+            x_data = data_vqs[var_vqs]
+            x_data = x_data / N if variable == "energy" else x_data
+            y_data = np.real(y)
+            ax.errorbar(x_data, y_data, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
 
         if plot_relative_error:
             # use log scale for y axis
             ax.set_yscale("log")
             ax.set_yticks([1e-3, 1e-2, 1e-1])
 
-        ax.set_xlim([0, beta_max + 0.02])
+        if variable == "energy":
+            ax.set_xlim([var_min - 0.1, var_max + 0.1])
+        else:
+            ax.set_xlim([var_min - 0.02, var_max + 0.02])
         ax.set_xlabel(x_label)
         ax.set_ylabel(y_label)
         ax.legend(loc="best")
@@ -166,19 +176,29 @@ def plotPaper_freeEnergy_vs_beta_for_ansatzes(
         fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.02)
 
 
-def plotPaper_freeEnergy_vs_beta_for_multiple_ansatzes(
+def plotPaper_freeEnergy_vs_beta_for_ansatzes(*args, **kwargs):
+    return plotPaper_freeEnergy_vs_variable_for_ansatzes(*args, variable="beta", **kwargs)
+
+
+def plotPaper_freeEnergy_vs_energy_for_ansatzes(*args, **kwargs):
+    return plotPaper_freeEnergy_vs_variable_for_ansatzes(*args, variable="energy", **kwargs)
+
+
+def plotPaper_freeEnergy_vs_variable_for_multiple_ansatzes(
     data_ref,
     label_ref,
     data_vqs_multiple_lists,
     label_vqs_multiple_lists,
+    variable,  # 'beta' or 'energy'
     ma_name_short_list=None,
     title_str=None,
+    color_themes=[cm.Blues, cm.Reds, cm.Greys, cm.Greens],
     filename=None,
     dir_name="DataEval_Beta",
     plot_relative_error=False,
 ):
     N_exact = int(data_ref["N"])
-    # num_curves = len(data_vqs_list)
+    num_groups = len(data_vqs_multiple_lists)
     N = data_vqs_multiple_lists[0][0]["N"]
     if N != N_exact:
         print(f"Warning: N={N} != N_exact={N_exact}")
@@ -188,33 +208,33 @@ def plotPaper_freeEnergy_vs_beta_for_multiple_ansatzes(
         print("No freeEnergy to plot")
         return None
 
-    # Define color themes for different models
-    # color_themes = [cm.Greys, cm.Blues, cm.Reds, cm.Greens]
-    color_themes = [cm.Blues, cm.Reds, cm.Greys, cm.Greens]
-
     fig, ax = plt.subplots(figsize=FIG_SIZE_11, dpi=dpi)
 
     if title_str:
         fig.suptitle(f"{title_str}")
 
-    if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref:
-        x_label = r"$\beta=\beta_R$"
-    else:
-        x_label = r"$\beta_R$"
-
-    y_label = r"$\beta F(\rho)/N$" if not plot_relative_error else r"Rel. Err. $F(\rho)$"
+    x_label = r"$\langle H \rangle/N$" if variable == "energy" else r"$\beta_R$"
+    y_label = r"$\beta F_R(\rho)/N$" if not plot_relative_error else r"Rel. Err. $F(\rho)$"
 
     if data_ref and "freeEnergy" in data_ref and plot_relative_error is False:
-        ax.plot(data_ref["beta"], data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.5), linestyle="-", label=f"ED($N$={N_exact})")
+        x_data = data_ref[variable]
+        x_data = x_data / N_exact if variable == "energy" else x_data
+        ax.plot(x_data, data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.5), linestyle="-", label=f"ED($N$={N_exact})")
 
+    if plot_relative_error is False:
         free_energy_min = np.min(np.real(data_vqs_multiple_lists[0][0]["FreeEnergy"]))
         free_energy_max = np.max(np.real(data_vqs_multiple_lists[0][0]["FreeEnergy"]))
-        ax.set_ylim([free_energy_min / N_exact - 0.25, free_energy_max / N_exact + 0.25])
+        ax.set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
+        print(f"free_energy_min/N = {free_energy_min/N}, free_energy_max/N = {free_energy_max/N}")
+
+    var_vqs = "Energy" if variable == "energy" else "beta"
+    var_min = np.min(data_vqs_multiple_lists[0][0][var_vqs])
+    var_max = np.max(data_vqs_multiple_lists[0][0][var_vqs])
+    var_min = var_min / N if variable == "energy" else var_min
+    var_max = var_max / N if variable == "energy" else var_max
 
     for model_index, (data_vqs_list, label_vqs_list) in enumerate(zip(data_vqs_multiple_lists, label_vqs_multiple_lists)):
         color_theme = color_themes[model_index % len(color_themes)]  # Cycle through color themes
-
-        beta_max = np.max(data_vqs_list[0]["beta"])
 
         for i, data_vqs in enumerate(data_vqs_list):
             if data_vqs is None or len(data_vqs["beta"]) == 0:
@@ -238,78 +258,41 @@ def plotPaper_freeEnergy_vs_beta_for_multiple_ansatzes(
                 yerr = data_vqs.get("FreeEnergy_err", None) / N if data_vqs.get("FreeEnergy_err", None) is not None else None
 
             if y is not None:
-                ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+                x_data = data_vqs[var_vqs]
+                x_data = x_data / N if variable == "energy" else x_data
+                # x_data = x_data  if variable == "energy" else x_data
+                y_data = np.real(y)
+                ax.errorbar(x_data, y_data, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
 
             if plot_relative_error:
                 # use log scale for y axis
                 ax.set_yscale("log")
                 ax.set_yticks([1e-3, 1e-2, 1e-1])
 
-            ax.set_xlim([0, beta_max + 0.02])
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
-            # ax.legend(loc="best")
+            min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]))
+            max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]))
+            ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
-    # Get the current handles and labels from the Axes object
-    handles, labels = ax.get_legend_handles_labels()
-    if plot_relative_error is False:
-        ax.legend(handles=handles[:1], labels=labels[:1], loc="best")
-        handles = handles[1:]
-        labels = labels[1:]
-
-    # Start position for the legend on the right
-    bbox_anchor_x_start = 0.975
-    bbox_anchor_y_start = 0.925
-
-    # Loop through each model's data and labels
-    for ma_name_short, model_data, model_labels in zip(ma_name_short_list, data_vqs_multiple_lists, label_vqs_multiple_lists):
-        # Get the number of entries for the current model
-        num_entries = len(model_labels)
-
-        # Create a legend for the current model
-        legend = fig.legend(
-            handles[:num_entries],
-            model_labels,
-            loc="upper left",
-            bbox_to_anchor=(bbox_anchor_x_start, bbox_anchor_y_start),
-            ncol=1,
-            fancybox=False,
-            shadow=False,
-            handlelength=1.5,
-            handletextpad=0.0,
-            borderaxespad=0.0,
-            columnspacing=0.0,
-            title=ma_name_short,
-        )
-
-        # Remove the handles and labels that were just used
-        handles = handles[num_entries:]
-        labels = labels[num_entries:]
-
-        # Update the start position for the next legend
-        bbox_anchor_y_start -= 0.375  # Adjust this value as needed to fit legends without overlap
-
-    # ax.legend(loc='upper left', bbox_to_anchor=(1.05, 1), title='RBM')
-    # fig.subplots_adjust(right=0.75)
-
-    # One-column legend
-    # ax.legend(loc='upper left', bbox_to_anchor=(1.05, 1), ncol=1, fancybox=True, shadow=True)
-    # ax.legend(
-    #     loc='upper left',
-    #     bbox_to_anchor=(1.05, 1),
-    #     ncol=1,
-    #     fancybox=True,
-    #     shadow=False,
-    #     handlelength=1.5,
-    #     handletextpad=0.0,
-    #     borderaxespad=0.0,
-    #     columnspacing=0.0
-    # )
+    if variable == "energy":
+        ax.set_xlim([var_min - 0.1, var_max + 0.1])
+    else:
+        ax.set_xlim([var_min - 0.02, var_max + 0.02])
+    ax.set_xlabel(x_label)
+    ax.set_ylabel(y_label)
+    ax.legend(loc="best")
 
     fig.tight_layout()
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.02)
+        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
+
+
+def plotPaper_freeEnergy_vs_beta_for_multiple_ansatzes(*args, **kwargs):
+    return plotPaper_freeEnergy_vs_variable_for_multiple_ansatzes(*args, variable="beta", **kwargs)
+
+
+def plotPaper_freeEnergy_vs_energy_for_multiple_ansatzes(*args, **kwargs):
+    return plotPaper_freeEnergy_vs_variable_for_multiple_ansatzes(*args, variable="energy", **kwargs)
 
 
 def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
@@ -336,6 +319,11 @@ def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
 
     num_curves = len(data_vqs_list)
     N_exact = int(data_ref["N"])
+    N = data_vqs_list[0]["N"]
+
+    if plot_relative_error and N != N_exact:
+        print(f"Warning: N={N} != N_exact={N_exact}")
+        return None
 
     fig, axs = plt.subplots(1, 3, figsize=FIG_SIZE_13, squeeze=False)
     if title_str:
@@ -344,7 +332,7 @@ def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
     x_label = r"$\beta=\beta_R$" if "ITensors" in label_ref or "Gibbs" in label_ref or "QMC" in label_ref else r"$\beta_R$"
 
     y_labels = {
-        (0, 0): r"Rel. Err. $F(\rho)$" if plot_relative_error else r"$\beta F(\rho)/N$",
+        (0, 0): r"Rel. Err. $F(\rho)$" if plot_relative_error else r"$\beta F_R(\rho)/N$",
         (0, 1): r"Rel. Err. $E(\rho)$" if plot_relative_error else r"$E(\rho)/N$",
         (0, 2): r"Rel. Err. $S(\rho)$" if plot_relative_error else r"$S(\rho)/N$",
     }
@@ -362,8 +350,6 @@ def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
 
     beta_min = np.min(data_vqs_list[0]["beta"])
     beta_max = np.max(data_vqs_list[0]["beta"])
-
-    N = data_vqs_list[0]["N"]
 
     if not plot_relative_error:
         free_energy_min = np.min(data_vqs_list[0]["FreeEnergy"])
@@ -525,9 +511,9 @@ def plotPaper_obs_vs_variable_for_ansatzes(
             if plot_relative_error:
                 ax.set_yscale("log")
             if variable == "energy":
-                ax.set_xlim([var_min / N - 0.15, var_max / N + 0.15])
+                ax.set_xlim([var_min / N - 0.05, var_max / N + 0.05])
             else:
-                ax.set_xlim([var_min - 0.15, var_max + 0.15])
+                ax.set_xlim([var_min - 0.05, var_max + 0.05])
             ax.set_xlabel(x_label)
             ax.set_ylabel(y_labels[(row, col)])
 
@@ -635,9 +621,9 @@ def plotPaper_obs_vs_variable_for_multiple_ansatzes(
                     if plot_relative_error:
                         ax.set_yscale("log")
                     if variable == "energy":
-                        ax.set_xlim([var_min / N - 0.15, var_max / N + 0.15])
+                        ax.set_xlim([var_min / N - 0.05, var_max / N + 0.05])
                     else:
-                        ax.set_xlim([var_min - 0.15, var_max + 0.15])
+                        ax.set_xlim([var_min - 0.05, var_max + 0.05])
 
     fig.tight_layout()
     fig.subplots_adjust(wspace=0.5 if plot_relative_error else 0.4)
