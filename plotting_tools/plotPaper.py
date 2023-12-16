@@ -2,8 +2,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.cm as cm
 
-from .file_ops import ensure_dir
-from .plot_hdf5 import get_value_or_none
+from netketx.utils.file_ops import ensure_dir
+from netketx.utils.plot_hdf5 import get_value_or_none
 
 from scipy.interpolate import interp1d
 
@@ -80,7 +80,7 @@ FIG_SIZE_13 = (width_pixels_double / dpi, height_13_pixels / dpi)
 FIG_SIZE_22 = (width_pixels_single / dpi, height_22_pixels / dpi)
 
 
-def plotPaper_freeEnergy_vs_variable_for_ansatzes(
+def plot_freeEnergy_vs_variable_for_ansatzes(
     data_ref,
     data_vqs_list,
     label_ref,
@@ -176,15 +176,15 @@ def plotPaper_freeEnergy_vs_variable_for_ansatzes(
         fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.02)
 
 
-def plotPaper_freeEnergy_vs_beta_for_ansatzes(*args, **kwargs):
-    return plotPaper_freeEnergy_vs_variable_for_ansatzes(*args, variable="beta", **kwargs)
+def plot_freeEnergy_vs_beta_for_ansatzes(*args, **kwargs):
+    return plot_freeEnergy_vs_variable_for_ansatzes(*args, variable="beta", **kwargs)
 
 
-def plotPaper_freeEnergy_vs_energy_for_ansatzes(*args, **kwargs):
-    return plotPaper_freeEnergy_vs_variable_for_ansatzes(*args, variable="energy", **kwargs)
+def plot_freeEnergy_vs_energy_for_ansatzes(*args, **kwargs):
+    return plot_freeEnergy_vs_variable_for_ansatzes(*args, variable="energy", **kwargs)
 
 
-def plotPaper_freeEnergy_vs_variable_for_multiple_ansatzes(
+def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
     data_ref,
     label_ref,
     data_vqs_multiple_lists,
@@ -287,15 +287,15 @@ def plotPaper_freeEnergy_vs_variable_for_multiple_ansatzes(
         fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
 
 
-def plotPaper_freeEnergy_vs_beta_for_multiple_ansatzes(*args, **kwargs):
-    return plotPaper_freeEnergy_vs_variable_for_multiple_ansatzes(*args, variable="beta", **kwargs)
+def plot_freeEnergy_vs_beta_for_multiple_ansatzes(*args, **kwargs):
+    return plot_freeEnergy_vs_variable_for_multiple_ansatzes(*args, variable="beta", **kwargs)
 
 
-def plotPaper_freeEnergy_vs_energy_for_multiple_ansatzes(*args, **kwargs):
-    return plotPaper_freeEnergy_vs_variable_for_multiple_ansatzes(*args, variable="energy", **kwargs)
+def plot_freeEnergy_vs_energy_for_multiple_ansatzes(*args, **kwargs):
+    return plot_freeEnergy_vs_variable_for_multiple_ansatzes(*args, variable="energy", **kwargs)
 
 
-def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
+def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
     data_ref,
     data_vqs_list,
     label_ref,
@@ -355,9 +355,6 @@ def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
         free_energy_min = np.min(data_vqs_list[0]["FreeEnergy"])
         free_energy_max = np.max(data_vqs_list[0]["FreeEnergy"])
         axs[0, 0].set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
-
-    if Egs_exact:
-        axs[0, 1].axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black", label=f"GS($N$={N})")
 
     if has_entropy and not plot_relative_error:
         axs[0, 2].axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$")
@@ -424,6 +421,10 @@ def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
             ax.set_ylabel(y_labels[(row, col)])
             ax.legend(loc="best")
 
+    if Egs_exact:
+        axs[0, 1].legend(loc="best")
+        axs[0, 1].axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+
     fig.tight_layout()
     fig.subplots_adjust(wspace=0.3)
     if filename:
@@ -431,7 +432,7 @@ def plotPaper_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
         fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
 
 
-def plotPaper_obs_vs_variable_for_ansatzes(
+def plot_obs_vs_variable_for_ansatzes(
     data_ref,
     data_vqs_list,
     label_ref,
@@ -525,15 +526,15 @@ def plotPaper_obs_vs_variable_for_ansatzes(
         fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
 
 
-def plotPaper_obs_vs_beta_for_ansatzes(*args, **kwargs):
-    return plotPaper_obs_vs_variable_for_ansatzes(*args, variable="beta", **kwargs)
+def plot_obs_vs_beta_for_ansatzes(*args, **kwargs):
+    return plot_obs_vs_variable_for_ansatzes(*args, variable="beta", **kwargs)
 
 
-def plotPaper_obs_vs_energy_for_ansatzes(*args, **kwargs):
-    return plotPaper_obs_vs_variable_for_ansatzes(*args, variable="energy", **kwargs)
+def plot_obs_vs_energy_for_ansatzes(*args, **kwargs):
+    return plot_obs_vs_variable_for_ansatzes(*args, variable="energy", **kwargs)
 
 
-def plotPaper_obs_vs_variable_for_multiple_ansatzes(
+def plot_obs_vs_variable_for_multiple_ansatzes(
     data_ref,
     label_ref,
     data_vqs_multiple_lists,
@@ -633,9 +634,9 @@ def plotPaper_obs_vs_variable_for_multiple_ansatzes(
         fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
 
 
-def plotPaper_obs_vs_beta_for_multiple_ansatzes(*args, **kwargs):
-    return plotPaper_obs_vs_variable_for_multiple_ansatzes(*args, variable="beta", **kwargs)
+def plot_obs_vs_beta_for_multiple_ansatzes(*args, **kwargs):
+    return plot_obs_vs_variable_for_multiple_ansatzes(*args, variable="beta", **kwargs)
 
 
-def plotPaper_obs_vs_energy_for_multiple_ansatzes(*args, **kwargs):
-    return plotPaper_obs_vs_variable_for_multiple_ansatzes(*args, variable="energy", **kwargs)
+def plot_obs_vs_energy_for_multiple_ansatzes(*args, **kwargs):
+    return plot_obs_vs_variable_for_multiple_ansatzes(*args, variable="energy", **kwargs)

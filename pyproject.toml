@@ -10,7 +10,7 @@ requires-python = ">=3.9"
 dependencies = ["h5py", "mat4py", "plum-dispatch>2, <3"]
 
 [tool.hatch.build]
-include = ["netketx"]
+include = ["netketx", "plotting_tools"]
 
 
 [tool.black]
