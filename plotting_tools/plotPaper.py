@@ -34,24 +34,24 @@ plt.rcParams.update(
     {
         "savefig.dpi": dpi,
         "figure.dpi": dpi,
-        "font.size": 7,
-        "axes.labelsize": 7,
-        "xtick.labelsize": 7,
-        "ytick.labelsize": 7,
+        "font.size": 8,
+        "axes.labelsize": 8,
+        "xtick.labelsize": 8,
+        "ytick.labelsize": 8,
         "xtick.direction": "in",
         "ytick.direction": "in",
         "ytick.minor.visible": True,
         # "xtick.minor.visible": True,
         # "xtick.top": True,
         # "ytick.right": True,
-        "legend.fontsize": 7,
-        "legend.title_fontsize": 7,
+        "legend.fontsize": 8,
+        "legend.title_fontsize": 8,
         "legend.borderpad": 0.5,
         "legend.handlelength": 1.2,
         "text.usetex": True,
         "font.family": "serif",
         # "lines.markersize": 2.5,
-        "lines.markersize": 2,
+        "lines.markersize": 2.5,
     }
 )
 markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
@@ -93,6 +93,30 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
     filename=None,
     dir_name="DataEval_Beta",
 ):
+    plt.rcParams.update({
+        "savefig.dpi": dpi,
+        "figure.dpi": dpi,
+        "font.size": 9,
+        "axes.labelsize": 9,
+        "axes.linewidth": 1.0,
+        "xtick.labelsize": 9,
+        "ytick.labelsize": 9,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "ytick.minor.visible": True,
+        # "xtick.minor.visible": True,
+        # "xtick.top": True,
+        # "ytick.right": True,
+        "legend.fontsize": 8,
+        "legend.title_fontsize": 8,
+        "legend.borderpad": 0.5,
+        "legend.handlelength": 0.5,
+        "text.usetex": True,
+        "font.family": "serif",
+        "lines.markersize": 2.5,
+        # "lines.markersize": 2,
+    })
+
     if "ITensors" in label_ref or "QMC" in label_ref or "Gibbs" in label_ref:
         print("No freeEnergy to plot as the reference")
         # return None
@@ -108,7 +132,7 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
         color_list = [color_themes[i](0.6 + 0.4 * (i / (num_curves - 1))) for i in range(num_curves)]
     else:
         assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
-        color_list = [color_themes[i](0.8) for i in range(num_curves)]
+        color_list = [color_themes[i](0.9) for i in range(num_curves)]
 
     N_exact = int(data_ref["N"])
     N = data_vqs_list[0]["N"]
@@ -173,8 +197,8 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
         ax.set_xlim([var_min - 0.1, var_max + 0.1])
     else:
         ax.set_xlim([var_min - 0.02, var_max + 0.02])
-    ax.set_xlabel(x_label)
-    ax.set_ylabel(y_label)
+    ax.set_xlabel(x_label, labelpad=0.1)
+    ax.set_ylabel(y_label, labelpad=0.1)
     ax.legend(loc="best")
 
     fig.tight_layout()
@@ -285,8 +309,8 @@ def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
         ax.set_xlim([var_min - 0.1, var_max + 0.1])
     else:
         ax.set_xlim([var_min - 0.02, var_max + 0.02])
-    ax.set_xlabel(x_label)
-    ax.set_ylabel(y_label)
+    ax.set_xlabel(x_label, labelpad=0.1)
+    ax.set_ylabel(y_label, labelpad=0.1)
     ax.legend(loc="best")
 
     fig.tight_layout()
@@ -616,9 +640,42 @@ def plot_obs_vs_variable_for_ansatzes(
     title_str=None,
     filename=None,
     dir_name="DataEval_Beta",
+    color_themes=[cm.Blues, cm.Reds, cm.Greys, cm.Greens],
+    markers=["o", "D", "s", "^", "v", "P", "*", "X"],
 ):
+    plt.rcParams.update({
+        "savefig.dpi": dpi,
+        "figure.dpi": dpi,
+        "font.size": 9,
+        "axes.labelsize": 9,
+        "axes.linewidth": 1.0,
+        "xtick.labelsize": 9,
+        "ytick.labelsize": 9,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "ytick.minor.visible": True,
+        # "xtick.minor.visible": True,
+        # "xtick.top": True,
+        # "ytick.right": True,
+        "legend.fontsize": 9,
+        "legend.title_fontsize": 9,
+        "legend.borderpad": 0.1,
+        "legend.handlelength": 1.2,
+        "text.usetex": True,
+        "font.family": "serif",
+        "lines.markersize": 2.5,
+        # "lines.markersize": 2,
+    })
+
+
     N_exact = int(data_ref["N"])
     num_curves = len(data_vqs_list)
+    if len(color_themes) == 1:
+        color_themes = color_themes * num_curves
+        color_list = [color_themes[i](0.6 + 0.4 * (i / (num_curves - 1))) for i in range(num_curves)]
+    else:
+        assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
+        color_list = [color_themes[i](0.9) for i in range(num_curves)]
 
     fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)
     if title_str:
@@ -630,6 +687,8 @@ def plot_obs_vs_variable_for_ansatzes(
     var_vqs = "Energy" if variable == "energy" else "beta"
     var_min = np.min(data_vqs_list[0][var_vqs])
     var_max = np.max(data_vqs_list[0][var_vqs])
+
+    color_exact = cm.Greys(0.8)
 
     if data_ref:
         data_ref_values = {key: get_value_or_none(data_ref, key, N_exact) for key in keys_ref}
@@ -649,7 +708,7 @@ def plot_obs_vs_variable_for_ansatzes(
                     x_data = np.append(x_data, 0)
                     y_data = np.append(y_data, 0)
 
-                    ax.plot(x_data, y_data, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+                    ax.plot(x_data, y_data, color=color_exact, linestyle="-", label=f"{label_ref}, {obs_name}")
 
     for i, data_vqs in enumerate(data_vqs_list):
         if data_vqs is None or len(data_vqs[var_vqs]) == 0:
@@ -677,7 +736,8 @@ def plot_obs_vs_variable_for_ansatzes(
             y_data = np.real(y)
             y_err_data = np.real(yerr) if yerr is not None else None
 
-            color = y_color(0.6 + 0.4 * (i / (num_curves - 1))) if num_curves > 1 else y_color(0.5)
+            # color = y_color(0.6 + 0.4 * (i / (num_curves - 1))) if num_curves > 1 else y_color(0.5)
+            color = color_list[i]
 
             if y is not None:
                 ax.errorbar(x_data, y_data, yerr=y_err_data, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
@@ -688,11 +748,11 @@ def plot_obs_vs_variable_for_ansatzes(
                 ax.set_xlim([var_min / N - 0.05, var_max / N + 0.05])
             else:
                 ax.set_xlim([var_min - 0.05, var_max + 0.05])
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_labels[(row, col)])
+            ax.set_xlabel(x_label, labelpad=0.1)
+            ax.set_ylabel(y_labels[(row, col)], labelpad=1)
 
     fig.tight_layout()
-    fig.subplots_adjust(wspace=0.5 if plot_relative_error else 0.4)
+    fig.subplots_adjust(wspace=0.5 if plot_relative_error else 0.35)
 
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
@@ -738,7 +798,7 @@ def plot_obs_vs_variable_for_multiple_ansatzes(
         # "ytick.right": True,
         "legend.fontsize": 9,
         "legend.title_fontsize": 9,
-        "legend.borderpad": 0.5,
+        "legend.borderpad": 0.1,
         "legend.handlelength": 1.2,
         "text.usetex": True,
         "font.family": "serif",

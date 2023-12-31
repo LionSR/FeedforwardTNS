@@ -8,17 +8,17 @@ plt.rcParams.update(
         "savefig.dpi": dpi,
         "figure.dpi": dpi,
         "font.size": 9,
-        "axes.labelsize": 8,
-        "xtick.labelsize": 8,
-        "ytick.labelsize": 8,
+        "axes.labelsize": 9,
+        "xtick.labelsize": 9,
+        "ytick.labelsize": 9,
         "xtick.direction": "in",
         "ytick.direction": "in",
         "ytick.minor.visible": True,
         # "xtick.minor.visible": True,
         # "xtick.top": True,
         # "ytick.right": True,
-        "legend.fontsize": 7,
-        "legend.title_fontsize": 7,
+        "legend.fontsize": 9,
+        "legend.title_fontsize": 9,
         "legend.borderpad": 0.2,
         "legend.handlelength": 1.2,
         "text.usetex": True,
@@ -116,6 +116,9 @@ for ansatz, config in plot_config.items():
     # Annotate the end of each line with the corresponding label
     x_label_pos = x_values.iloc[-1]
     y_label_pos = y_values.iloc[-1]
+    direction, y_offset = config["annotation_offset"]
+    ha_align = "right" if direction == "above" else "left"
+    ha_align = "left" if ansatz == "RBMDO" else ha_align  # Adjust for RBMDO
 
     # Adjust position for DiagSBDO
     if ansatz == "DiagSBDO":
@@ -123,12 +126,28 @@ for ansatz, config in plot_config.items():
         y_label_pos += 0.003  # Move up by increasing the y position
 
     # Ensure the annotation is within the plot area
-    x_label_pos = max(min(x_label_pos, ax.get_xlim()[1] - 0.05 * ax.get_xlim()[1]), ax.get_xlim()[0] + 0.05 * ax.get_xlim()[1])
-    y_label_pos = max(min(y_label_pos, ax.get_ylim()[1] - 0.05 * ax.get_ylim()[1]), ax.get_ylim()[0] + 0.05 * ax.get_ylim()[1])
+    # x_label_pos = max(min(x_label_pos, ax.get_xlim()[1] - 0.05 * ax.get_xlim()[1]), ax.get_xlim()[0] + 0.05 * ax.get_xlim()[1])
+    # y_label_pos = max(min(y_label_pos, ax.get_ylim()[1] - 0.05 * ax.get_ylim()[1]), ax.get_ylim()[0] + 0.05 * ax.get_ylim()[1])
 
-    direction, y_offset = config["annotation_offset"]
-    ha_align = "right" if direction == "above" else "left"
-    ha_align = "left" if ansatz == "RBMDO" else ha_align  # Adjust for RBMDO
+    x_min, x_max = ax.get_xlim()
+    y_min, y_max = ax.get_ylim()
+
+    x_label_pos = max(min(x_label_pos, x_max), x_min)
+    y_label_pos = max(min(y_label_pos, y_max), y_min)
+
+    print(f"({x_min}, {x_max})")
+    # print(f"({y_min}, {y_max})")
+    print(f"({ansatz}: {x_label_pos}, {y_label_pos})")
+
+    # if x_label_pos > 8000 - 3000:
+    #     x_label_pos = 8000 - 2000
+
+    if ansatz == "SnakeSBDO(n_s=2)":
+        x_label_pos -= 2500
+    elif ansatz == "SnakeSBDO(n_s=4)":
+        x_label_pos -= 3500
+    elif ansatz == "PEPDO":
+        x_label_pos += 500
 
     # Adjust annotation position to be within the frame
     ax.annotate(
@@ -142,6 +161,7 @@ for ansatz, config in plot_config.items():
         fontsize=8,
         color=line.get_color(),
         zorder=3,
+        clip_on=True
     )
 
 # Add the exact free energy reference line
