@@ -93,29 +93,34 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
     filename=None,
     dir_name="DataEval_Beta",
 ):
-    plt.rcParams.update({
-        "savefig.dpi": dpi,
-        "figure.dpi": dpi,
-        "font.size": 9,
-        "axes.labelsize": 9,
-        "axes.linewidth": 1.0,
-        "xtick.labelsize": 9,
-        "ytick.labelsize": 9,
-        "xtick.direction": "in",
-        "ytick.direction": "in",
-        "ytick.minor.visible": True,
-        # "xtick.minor.visible": True,
-        # "xtick.top": True,
-        # "ytick.right": True,
-        "legend.fontsize": 8,
-        "legend.title_fontsize": 8,
-        "legend.borderpad": 0.5,
-        "legend.handlelength": 0.5,
-        "text.usetex": True,
-        "font.family": "serif",
-        "lines.markersize": 2.5,
-        # "lines.markersize": 2,
-    })
+    plt.rcParams.update(
+        {
+            "savefig.dpi": dpi,
+            "figure.dpi": dpi,
+            "font.size": 9,
+            "axes.labelsize": 9,
+            "axes.linewidth": 1.0,
+            "xtick.labelsize": 9,
+            "ytick.labelsize": 9,
+            "xtick.direction": "in",
+            "ytick.direction": "in",
+            "ytick.minor.visible": True,
+            # "xtick.minor.visible": True,
+            # "xtick.top": True,
+            # "ytick.right": True,
+            "legend.fontsize": 8 * 0.8,
+            "legend.title_fontsize": 8 * 0.8,
+            "legend.borderpad": 0.5,
+            "legend.handlelength": 0.5,
+            "text.usetex": True,
+            "font.family": "serif",
+            "lines.markersize": 2.5,
+            # "lines.markersize": 2,
+        }
+    )
+    FIG_SIZE_11 = (width_pixels_single * 0.8 / dpi, height_11_pixels * 0.8 / dpi)
+
+    markers = ["o", "P", "s", "^", "D", "v", "*", "X"]
 
     if "ITensors" in label_ref or "QMC" in label_ref or "Gibbs" in label_ref:
         print("No freeEnergy to plot as the reference")
@@ -129,10 +134,12 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
     num_curves = len(data_vqs_list)
     if len(color_themes) == 1:
         color_themes = color_themes * num_curves
-        color_list = [color_themes[i](0.6 + 0.4 * (i / (num_curves - 1))) for i in range(num_curves)]
+        color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
     else:
         assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
-        color_list = [color_themes[i](0.9) for i in range(num_curves)]
+        # color_list = [color_themes[i](0.9) for i in range(num_curves)]
+        color_list = [color_themes[i](0.8) for i in range(num_curves)]
+        # color_list = [color_themes[i](0.5) for i in range(num_curves)]
 
     N_exact = int(data_ref["N"])
     N = data_vqs_list[0]["N"]
@@ -146,15 +153,6 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
 
     x_label = r"$\langle H \rangle/N$" if variable == "energy" else r"$\beta_R$"
     y_label = r"$F_R(\rho)/N$" if not plot_relative_error else r"Rel. Err. $F_R(\rho)$"
-
-    if data_ref and "freeEnergy" in data_ref and plot_relative_error is False:
-        x_data = data_ref[variable]
-        x_data = x_data / N_exact if variable == "energy" else x_data
-        ax.plot(x_data, data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.8), linestyle="-", label=f"ED($N$={N_exact})")
-
-        free_energy_min = np.min(np.real(data_vqs_list[0]["FreeEnergy"]))
-        free_energy_max = np.max(np.real(data_vqs_list[0]["FreeEnergy"]))
-        ax.set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
 
     var_vqs = "Energy" if variable == "energy" else "beta"
     var_min = np.min(data_vqs_list[0][var_vqs])
@@ -187,7 +185,16 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
             x_data = data_vqs[var_vqs]
             x_data = x_data / N if variable == "energy" else x_data
             y_data = np.real(y)
-            ax.errorbar(x_data, y_data, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+            ax.errorbar(x_data, y_data, yerr=yerr, color=color, marker=markers[i], alpha=0.7, linestyle="None", label=f"{vqs_name}")
+
+    if data_ref and "freeEnergy" in data_ref and plot_relative_error is False:
+        x_data = data_ref[variable]
+        x_data = x_data / N_exact if variable == "energy" else x_data
+        ax.plot(x_data, data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.6), linestyle="-", label="Exact")
+
+        free_energy_min = np.min(np.real(data_vqs_list[0]["FreeEnergy"]))
+        free_energy_max = np.max(np.real(data_vqs_list[0]["FreeEnergy"]))
+        ax.set_ylim([free_energy_min / N - 0.1, free_energy_max / N + 0.05])
 
     if plot_relative_error:
         ax.set_yscale("log")
@@ -199,7 +206,7 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
         ax.set_xlim([var_min - 0.02, var_max + 0.02])
     ax.set_xlabel(x_label, labelpad=0.1)
     ax.set_ylabel(y_label, labelpad=0.1)
-    ax.legend(loc="best")
+    ax.legend(loc="best", frameon=False)
 
     fig.tight_layout()
     if filename:
@@ -228,7 +235,6 @@ def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
     dir_name="DataEval_Beta",
     plot_relative_error=False,
 ):
-
     N_exact = int(data_ref["N"])
     num_groups = len(data_vqs_multiple_lists)
     N = data_vqs_multiple_lists[0][0]["N"]
@@ -251,12 +257,12 @@ def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
     if data_ref and "freeEnergy" in data_ref and plot_relative_error is False:
         x_data = data_ref[variable]
         x_data = x_data / N_exact if variable == "energy" else x_data
-        ax.plot(x_data, data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.5), linestyle="-", label=f"ED($N$={N_exact})")
+        ax.plot(x_data, data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.6), linestyle="-", label="Exact")
 
     if plot_relative_error is False:
         free_energy_min = np.min(np.real(data_vqs_multiple_lists[0][0]["FreeEnergy"]))
         free_energy_max = np.max(np.real(data_vqs_multiple_lists[0][0]["FreeEnergy"]))
-        ax.set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
+        ax.set_ylim([free_energy_min / N - 0.05, free_energy_max / N + 0.05])
         print(f"free_energy_min/N = {free_energy_min/N}, free_energy_max/N = {free_energy_max/N}")
 
     var_vqs = "Energy" if variable == "energy" else "beta"
@@ -275,7 +281,7 @@ def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
             N = data_vqs["N"]
             vqs_name = label_vqs_list[i]
 
-            color = color_theme(0.6 + 0.4 * (i / (len(data_vqs_list) - 1))) if len(data_vqs_list) > 1 else color_theme(0.5)
+            color = color_theme(0.4 + 0.6 * (i / (len(data_vqs_list) - 1))) if len(data_vqs_list) > 1 else color_theme(0.5)
 
             if plot_relative_error:
                 # Interpolate data_ref to match beta values in data_vqs
@@ -294,7 +300,7 @@ def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
                 x_data = x_data / N if variable == "energy" else x_data
                 # x_data = x_data  if variable == "energy" else x_data
                 y_data = np.real(y)
-                ax.errorbar(x_data, y_data, yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+                ax.errorbar(x_data, y_data, yerr=yerr, color=color, marker=markers[i], alpha=0.7, linestyle="None", label=f"{vqs_name}")
 
             if plot_relative_error:
                 # use log scale for y axis
@@ -303,10 +309,10 @@ def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
 
             min_free_energy = np.min(np.real(data_vqs["FreeEnergy"]))
             max_free_energy = np.max(np.real(data_vqs["FreeEnergy"]))
-            ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
+            ax.set_ylim([min_free_energy / N - 0.15, max_free_energy / N + 0.05])
 
     if variable == "energy":
-        ax.set_xlim([var_min - 0.1, var_max + 0.1])
+        ax.set_xlim([var_min - 0.05, var_max + 0.1])
     else:
         ax.set_xlim([var_min - 0.02, var_max + 0.02])
     ax.set_xlabel(x_label, labelpad=0.1)
@@ -316,7 +322,7 @@ def plot_freeEnergy_vs_variable_for_multiple_ansatzes(
     fig.tight_layout()
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
+        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.00)
 
 
 def plot_freeEnergy_vs_beta_for_multiple_ansatzes(*args, **kwargs):
@@ -348,7 +354,6 @@ def plot_freeEnergy_vs_beta_for_multiple_ansatzes_1d(
             "legend.title_fontsize": 11,
             "xtick.labelsize": 11,
             "ytick.labelsize": 11,
-            
         }
     )
 
@@ -380,7 +385,7 @@ def plot_freeEnergy_vs_beta_for_multiple_ansatzes_1d(
     y_label = r"$F_R(\rho)/N$" if not plot_relative_error else r"Rel. Err. $F_R(\rho)$"
 
     if data_ref and "freeEnergy" in data_ref and plot_relative_error is False:
-        ax.plot(data_ref["beta"], data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.5), linestyle="-", label=f"ED($N$={N_exact})")
+        ax.plot(data_ref["beta"], data_ref["freeEnergy"] / N_exact, color=cm.Greys(0.6), linestyle="-", label="Exact")
 
         free_energy_min = np.min(np.real(data_vqs_multiple_lists[0][0]["FreeEnergy"]))
         free_energy_max = np.max(np.real(data_vqs_multiple_lists[0][0]["FreeEnergy"]))
@@ -398,7 +403,7 @@ def plot_freeEnergy_vs_beta_for_multiple_ansatzes_1d(
             N = data_vqs["N"]
             vqs_name = label_vqs_list[i]
 
-            color = color_theme(0.6 + 0.4 * (i / (len(data_vqs_list) - 1))) if len(data_vqs_list) > 1 else color_theme(0.5)
+            color = color_theme(0.4 + 0.6 * (i / (len(data_vqs_list) - 1))) if len(data_vqs_list) > 1 else color_theme(0.5)
 
             if plot_relative_error:
                 # Interpolate data_ref to match beta values in data_vqs
@@ -413,7 +418,7 @@ def plot_freeEnergy_vs_beta_for_multiple_ansatzes_1d(
                 yerr = data_vqs.get("FreeEnergy_err", None) / N if data_vqs.get("FreeEnergy_err", None) is not None else None
 
             if y is not None:
-                ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+                ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.7, linestyle="None", label=f"{vqs_name}")
 
             if plot_relative_error:
                 # use log scale for y axis
@@ -502,7 +507,34 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
     title_str=None,
     filename=None,
     dir_name="DataEval_Beta",
+    color_themes=[cm.Blues],
 ):
+    plt.rcParams.update(
+        {
+            "savefig.dpi": dpi,
+            "figure.dpi": dpi,
+            "font.size": 10,
+            "axes.labelsize": 10,
+            "axes.linewidth": 1.0,
+            "xtick.labelsize": 10,
+            "ytick.labelsize": 10,
+            "xtick.direction": "in",
+            "ytick.direction": "in",
+            "ytick.minor.visible": True,
+            # "xtick.minor.visible": True,
+            # "xtick.top": True,
+            # "ytick.right": True,
+            "legend.fontsize": 8,
+            "legend.title_fontsize": 9,
+            "legend.borderpad": 0.1,
+            "legend.handlelength": 1.2,
+            "text.usetex": True,
+            "font.family": "serif",
+            "lines.markersize": 2.5,
+            # "lines.markersize": 2,
+        }
+    )
+
     if "ITensors" in label_ref or "QMC" in label_ref or "Gibbs" in label_ref:
         print("No freeEnergy/entropy to plot")
         return None
@@ -517,6 +549,13 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
     num_curves = len(data_vqs_list)
     N_exact = int(data_ref["N"])
     N = data_vqs_list[0]["N"]
+
+    if len(color_themes) == 1:
+        color_themes = color_themes * num_curves
+        color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
+    else:
+        assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
+        color_list = [color_themes[i](0.9) for i in range(num_curves)]
 
     if plot_relative_error and N != N_exact:
         print(f"Warning: N={N} != N_exact={N_exact}")
@@ -535,15 +574,17 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
     }
 
     if data_ref and "freeEnergy" in data_ref:
+        exact_color = cm.Greys(0.6)
+
         ref_specs = [
-            (0, 0, data_ref["freeEnergy"] / N_exact, cm.Greys),
-            (0, 1, data_ref["energy"] / N_exact, cm.Blues),
-            (0, 2, data_ref["entropy"] / N_exact, cm.Oranges),
+            (0, 0, data_ref["freeEnergy"] / N_exact),
+            (0, 1, data_ref["energy"] / N_exact),
+            (0, 2, data_ref["entropy"] / N_exact),
         ]
         if not plot_relative_error:
-            for row, col, y, y_color in ref_specs:
+            for row, col, y in ref_specs:
                 ax = axs[row, col]
-                ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+                ax.plot(data_ref["beta"], y, color=exact_color, linestyle="-", label="Exact")
 
     beta_min = np.min(data_vqs_list[0]["beta"])
     beta_max = np.max(data_vqs_list[0]["beta"])
@@ -555,7 +596,7 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
 
     if has_entropy and not plot_relative_error:
         axs[0, 2].axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$")
-        axs[0, 2].set_ylim([0, np.log(2) + 0.1])
+        axs[0, 2].set_ylim([0, np.log(2) + 0.05])
 
     for i, data_vqs in enumerate(data_vqs_list):
         if data_vqs is None or len(data_vqs["beta"]) == 0:
@@ -601,13 +642,10 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
 
         for row, col, y, yerr, y_color in data_specs:
             ax = axs[row, col]
-            if num_curves > 1:
-                color = y_color(0.6 + 0.4 * (i / (num_curves - 1)))
-            else:
-                color = y_color(0.5)
+            color = color_list[i]
 
             if y is not None:
-                ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+                ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=color, marker=markers[i], alpha=0.7, linestyle="None", label=f"{vqs_name}")
 
             if plot_relative_error:
                 # use log scale for y axis
@@ -619,14 +657,14 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
             ax.legend(loc="best")
 
     if Egs_exact:
-        axs[0, 1].axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+        axs[0, 1].axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black", label="GS")
         axs[0, 1].legend(loc="best")
 
     fig.tight_layout()
-    fig.subplots_adjust(wspace=0.3)
+    fig.subplots_adjust(wspace=0.325)
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
+        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.02)
 
 
 def plot_obs_vs_variable_for_ansatzes(
@@ -643,36 +681,37 @@ def plot_obs_vs_variable_for_ansatzes(
     color_themes=[cm.Blues, cm.Reds, cm.Greys, cm.Greens],
     markers=["o", "D", "s", "^", "v", "P", "*", "X"],
 ):
-    plt.rcParams.update({
-        "savefig.dpi": dpi,
-        "figure.dpi": dpi,
-        "font.size": 9,
-        "axes.labelsize": 9,
-        "axes.linewidth": 1.0,
-        "xtick.labelsize": 9,
-        "ytick.labelsize": 9,
-        "xtick.direction": "in",
-        "ytick.direction": "in",
-        "ytick.minor.visible": True,
-        # "xtick.minor.visible": True,
-        # "xtick.top": True,
-        # "ytick.right": True,
-        "legend.fontsize": 9,
-        "legend.title_fontsize": 9,
-        "legend.borderpad": 0.1,
-        "legend.handlelength": 1.2,
-        "text.usetex": True,
-        "font.family": "serif",
-        "lines.markersize": 2.5,
-        # "lines.markersize": 2,
-    })
-
+    plt.rcParams.update(
+        {
+            "savefig.dpi": dpi,
+            "figure.dpi": dpi,
+            "font.size": 9,
+            "axes.labelsize": 9,
+            "axes.linewidth": 1.0,
+            "xtick.labelsize": 9,
+            "ytick.labelsize": 9,
+            "xtick.direction": "in",
+            "ytick.direction": "in",
+            "ytick.minor.visible": True,
+            # "xtick.minor.visible": True,
+            # "xtick.top": True,
+            # "ytick.right": True,
+            "legend.fontsize": 9,
+            "legend.title_fontsize": 9,
+            "legend.borderpad": 0.1,
+            "legend.handlelength": 1.2,
+            "text.usetex": True,
+            "font.family": "serif",
+            "lines.markersize": 2.5,
+            # "lines.markersize": 2,
+        }
+    )
 
     N_exact = int(data_ref["N"])
     num_curves = len(data_vqs_list)
     if len(color_themes) == 1:
         color_themes = color_themes * num_curves
-        color_list = [color_themes[i](0.6 + 0.4 * (i / (num_curves - 1))) for i in range(num_curves)]
+        color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
     else:
         assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
         color_list = [color_themes[i](0.9) for i in range(num_curves)]
@@ -688,7 +727,7 @@ def plot_obs_vs_variable_for_ansatzes(
     var_min = np.min(data_vqs_list[0][var_vqs])
     var_max = np.max(data_vqs_list[0][var_vqs])
 
-    color_exact = cm.Greys(0.8)
+    color_exact = cm.Greys(0.6)
 
     if data_ref:
         data_ref_values = {key: get_value_or_none(data_ref, key, N_exact) for key in keys_ref}
@@ -736,11 +775,11 @@ def plot_obs_vs_variable_for_ansatzes(
             y_data = np.real(y)
             y_err_data = np.real(yerr) if yerr is not None else None
 
-            # color = y_color(0.6 + 0.4 * (i / (num_curves - 1))) if num_curves > 1 else y_color(0.5)
+            # color = y_color(0.4 + 0.6 * (i / (num_curves - 1))) if num_curves > 1 else y_color(0.5)
             color = color_list[i]
 
             if y is not None:
-                ax.errorbar(x_data, y_data, yerr=y_err_data, color=color, marker=markers[i], alpha=0.5, linestyle="None", label=f"{vqs_name}")
+                ax.errorbar(x_data, y_data, yerr=y_err_data, color=color, marker=markers[i], alpha=0.7, linestyle="None", label=f"{vqs_name}")
 
             if plot_relative_error:
                 ax.set_yscale("log")
@@ -781,30 +820,31 @@ def plot_obs_vs_variable_for_multiple_ansatzes(
     dir_name="DataEval_Beta",
     color_themes=[cm.Blues, cm.Reds, cm.Greys, cm.Greens],
 ):
-
-    plt.rcParams.update({
-        "savefig.dpi": dpi,
-        "figure.dpi": dpi,
-        "font.size": 9,
-        "axes.labelsize": 9,
-        "axes.linewidth": 1.0,
-        "xtick.labelsize": 9,
-        "ytick.labelsize": 9,
-        "xtick.direction": "in",
-        "ytick.direction": "in",
-        "ytick.minor.visible": True,
-        # "xtick.minor.visible": True,
-        # "xtick.top": True,
-        # "ytick.right": True,
-        "legend.fontsize": 9,
-        "legend.title_fontsize": 9,
-        "legend.borderpad": 0.1,
-        "legend.handlelength": 1.2,
-        "text.usetex": True,
-        "font.family": "serif",
-        # "lines.markersize": 2.5,
-        "lines.markersize": 2,
-    })
+    plt.rcParams.update(
+        {
+            "savefig.dpi": dpi,
+            "figure.dpi": dpi,
+            "font.size": 9,
+            "axes.labelsize": 9,
+            "axes.linewidth": 1.0,
+            "xtick.labelsize": 9,
+            "ytick.labelsize": 9,
+            "xtick.direction": "in",
+            "ytick.direction": "in",
+            "ytick.minor.visible": True,
+            # "xtick.minor.visible": True,
+            # "xtick.top": True,
+            # "ytick.right": True,
+            "legend.fontsize": 9,
+            "legend.title_fontsize": 9,
+            "legend.borderpad": 0.1,
+            "legend.handlelength": 1.2,
+            "text.usetex": True,
+            "font.family": "serif",
+            # "lines.markersize": 2.5,
+            "lines.markersize": 2,
+        }
+    )
 
     N_exact = int(data_ref["N"])
 
@@ -838,7 +878,7 @@ def plot_obs_vs_variable_for_multiple_ansatzes(
                         y_data = np.append(y_data, 0)
                         x_data = x_data / N_exact
 
-                    ax.plot(x_data, np.real(y_data), color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+                    ax.plot(x_data, np.real(y_data), color=y_color(0.6), linestyle="-", label=f"{label_ref}, {obs_name}")
 
     for model_index, (data_vqs_list, label_vqs_list) in enumerate(zip(data_vqs_multiple_lists, label_vqs_multiple_lists)):
         color_theme = color_themes[model_index % len(color_themes)]  # Cycle through color themes
@@ -850,7 +890,7 @@ def plot_obs_vs_variable_for_multiple_ansatzes(
             N = data_vqs["N"]
             vqs_name = label_vqs_list[i]
 
-            color = color_theme(0.6 + 0.4 * (i / (len(data_vqs_list) - 1))) if len(data_vqs_list) > 1 else color_theme(0.5)
+            color = color_theme(0.4 + 0.6 * (i / (len(data_vqs_list) - 1))) if len(data_vqs_list) > 1 else color_theme(0.8)
 
             if plot_relative_error:
                 interp_funcs = {key: interp1d(data_ref[variable], data_ref[key], kind="cubic", fill_value="extrapolate") for key in keys_ref}
@@ -873,7 +913,7 @@ def plot_obs_vs_variable_for_multiple_ansatzes(
                     y_data = np.real(y)
                     y_err_data = np.real(y_err) if y_err is not None else None
 
-                    ax.errorbar(x_data, y_data, yerr=y_err_data, color=color, alpha=0.5, marker=markers[i], linestyle="None", label=f"{vqs_name}")
+                    ax.errorbar(x_data, y_data, yerr=y_err_data, color=color, alpha=0.7, marker=markers[i], linestyle="None", label=f"{vqs_name}")
                     ax.set_xlabel(x_label)
                     ax.set_ylabel(y_labels[(row, col)])
 
