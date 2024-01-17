@@ -4,7 +4,6 @@ import jax
 import numpy as np
 
 from jax import numpy as jnp
-from flax import struct
 
 from netket.graph import AbstractGraph
 from netket.sampler.metropolis import MetropolisRule
@@ -25,7 +24,6 @@ def compute_clusters(graph, d_max):
     return res_clusters
 
 
-@struct.dataclass
 class LocalExchangeRule_(MetropolisRule):
     clusters: Any
 
@@ -95,7 +93,6 @@ def LocalExchangeRule(
     return LocalExchangeRule_(jnp.array(clusters))
 
 
-@struct.dataclass
 class CustomLocalExchangeRule_(MetropolisRule):
     clusters: Any
 
@@ -172,7 +169,6 @@ def CustomLocalExchangeRule(
 # TODO: CustomLocalExchangeRule2 duplicates CustomLocalExchangeRule
 
 
-@struct.dataclass
 class CustomLocalExchangeRule2_(MetropolisRule):
     clusters: Any
 

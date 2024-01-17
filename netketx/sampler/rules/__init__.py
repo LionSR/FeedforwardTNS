@@ -1,11 +1,12 @@
 from .base import MetropolisRule
 
 
-from .local import LocalRule
-from .local import CustomLocalRule, CustomTwoLocalRule, TwoLocalRule
+from .local import LocalRule, TwoLocalRule
+from .local import CustomLocalRule, CustomTwoLocalRule
 
+from .exchange import DoubledGraphSym
 from .exchange import ExchangeRule
-from .exchange import CustomExchangeRule, CombineExchangeRule, DoubledGraphSym
+from .exchange import CustomExchangeRule, CombineExchangeRule
 from .localexchange import LocalExchangeRule
 from .localexchange import CustomLocalExchangeRule
 

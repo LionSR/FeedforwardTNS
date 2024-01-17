@@ -4,7 +4,6 @@ import jax
 import numpy as np
 
 from jax import numpy as jnp
-from flax import struct
 
 from netket.graph import AbstractGraph
 from netket.sampler.metropolis import MetropolisRule
@@ -38,7 +37,6 @@ def DoubledGraphSym(graph: AbstractGraph) -> Graph:
     return Graph(n_nodes=2 * n_v, edges=dedges)
 
 
-@struct.dataclass
 class ExchangeRule_(MetropolisRule):
     r"""
     A Rule exchanging the state on a random couple of sites, chosen from a list of
@@ -138,7 +136,6 @@ def ExchangeRule(
     return ExchangeRule_(jnp.array(clusters))
 
 
-@struct.dataclass
 class CustomExchangeRule_(MetropolisRule):
     r"""
     A customized Rule extending the ExchangeRule_ with additional custom behavior.
@@ -236,7 +233,6 @@ def CustomExchangeRule(
     return CustomExchangeRule_(jnp.array(clusters))
 
 
-@struct.dataclass
 class CombineExchangeRule_(MetropolisRule):
     r"""
     A customied Rule exchanging the state on a random couple of sites, chosen from a list of

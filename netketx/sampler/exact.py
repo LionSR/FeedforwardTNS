@@ -19,24 +19,28 @@ import jax
 from flax import linen as nn
 from jax import numpy as jnp
 
+from netket import config
+from netket.hilbert import DiscreteHilbert
 from netket.nn import to_array
-from netket.utils import struct
 from netket.utils.deprecation import warn_deprecation
-from netket.utils.types import PyTree, SeedT
+from netket.utils.types import PyTree, SeedT, DType
 
 from netket.sampler.base import Sampler, SamplerState
 
 
-@struct.dataclass
 class ExactSamplerState(SamplerState):
     pdf: Any
     rng: Any
+
+    def __init__(self, pdf: Any, rng: Any):
+        self.pdf = pdf
+        self.rng = rng
+        super().__init__()
 
     def __repr__(self):
         return f"ExactSamplerState(rng state={self.rng})"
 
 
-@struct.dataclass
 class ExactSampler(Sampler):
     """
     This sampler generates i.i.d. samples from :math:`|\\Psi(\\sigma)|^2`.
@@ -48,7 +52,15 @@ class ExactSampler(Sampler):
     option.
     """
 
-    def __pre_init__(self, *args, **kwargs):
+    def __init__(
+        self,
+        hilbert: DiscreteHilbert,
+        machine_pow: int = 2,
+        dtype: DType = float,
+        *,
+        n_chains=None,
+        n_chains_per_rank=None,
+    ):
         """
         Construct an exact sampler.
 
@@ -57,10 +69,10 @@ class ExactSampler(Sampler):
             machine_pow: The power to which the machine should be exponentiated to generate the pdf (default = 2).
             dtype: The dtype of the states sampled (default = np.float64).
         """
-        if "n_chains" in kwargs or "n_chains_per_rank" in kwargs:
+        if n_chains is not None or n_chains_per_rank is not None:
             warn_deprecation("Specifying `n_chains` or `n_chains_per_rank` when constructing exact samplers is deprecated.")
 
-        return super().__pre_init__(*args, **kwargs)
+        super().__init__(hilbert, machine_pow=machine_pow, dtype=dtype)
 
     @property
     def is_exact(sampler):
@@ -109,13 +121,20 @@ class ExactSampler(Sampler):
         # this will lead to a crash if numbers_to_state throws.
         # it throws if we feed it nans!
         samples = jax.pure_callback(
-            lambda numbers: sampler.hilbert.numbers_to_states(numbers),
+            lambda numbers: sampler.hilbert.numbers_to_states(numbers).astype(sampler.dtype),
             jax.ShapeDtypeStruct(
-                (chain_length * sampler.n_chains_per_rank, sampler.hilbert.size),
-                jnp.float64,
+                (sampler.n_chains_per_rank * chain_length, sampler.hilbert.size),
+                sampler.dtype,
             ),
             numbers,
         )
-        samples = jnp.asarray(samples, dtype=sampler.dtype).reshape(chain_length, sampler.n_chains_per_rank, sampler.hilbert.size)
+        samples = jnp.asarray(samples, dtype=sampler.dtype).reshape(sampler.n_chains_per_rank, chain_length, sampler.hilbert.size)
+
+        # TODO run the part above in parallel
+        if config.netket_experimental_sharding:
+            samples = jax.lax.with_sharding_constraint(
+                samples,
+                jax.sharding.PositionalSharding(jax.devices()).reshape(1, -1, 1),
+            )
 
         return samples, state.replace(rng=new_rng)

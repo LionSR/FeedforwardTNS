@@ -1,13 +1,11 @@
 import jax
 from jax import numpy as jnp
-from flax import struct
 
 from netket.hilbert.random import flip_state
 
 from netket.sampler.metropolis import MetropolisRule
 
 
-@struct.dataclass
 class LocalRule(MetropolisRule):
     r"""
     A transition rule acting on the local degree of freedom.
@@ -40,7 +38,6 @@ class LocalRule(MetropolisRule):
         return "LocalRule()"
 
 
-@struct.dataclass
 class TwoLocalRule(MetropolisRule):
     r"""
     A custom transition rule for Metropolis sampling with two flips each step.
@@ -70,7 +67,6 @@ class TwoLocalRule(MetropolisRule):
         return "TwoLocalRule"
 
 
-@struct.dataclass
 class CustomLocalRule(MetropolisRule):
     r"""
     A custom transition rule for Metropolis sampling that introduces a conditional choice between
@@ -116,7 +112,6 @@ class CustomLocalRule(MetropolisRule):
         return "CustomLocalRule"
 
 
-@struct.dataclass
 class CustomTwoLocalRule(MetropolisRule):
     r"""
     A custom transition rule for Metropolis sampling that introduces a conditional choice between
