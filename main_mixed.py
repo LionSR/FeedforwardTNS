@@ -150,7 +150,7 @@ if args.niters_continue > 0 and not args.evaluate_mode:
         print(f"Diagonal shift changed to {args.diag_shift}")
     elif args.decrease_lr:
         args.lr = args.lr * 0.3
-        args.diag_shift = args.diag_shift * 0.3
+        # args.diag_shift = args.diag_shift * 0.3
         print(f"Decrease learning rate to {args.lr}, diag_shift decreased to {args.diag_shift}")
 
     op, preconditioner, op_name, op_name_load_from = get_optimizer(args)
