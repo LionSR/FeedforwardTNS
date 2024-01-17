@@ -74,7 +74,7 @@ def to_array(
             the model will be evaluated upon. By default it is `None`, and when specified
             samples are split into chunks of at most `chunk_size`.
     Returns:
-    
+
     """
     if not hilbert.is_indexable:
         raise RuntimeError("The hilbert space is not indexable")
