@@ -1,4 +1,3 @@
-from . import solver
 from . import qgt
 
 from .linear_operator import LinearOperator

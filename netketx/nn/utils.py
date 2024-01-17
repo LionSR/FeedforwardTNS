@@ -63,10 +63,18 @@ def to_array(
 
     Args:
         normalize: If True, the vector is normalized to have L2-norm 1.
-        allgather: If True, the final wave function is stored in full at all MPI ranks.
+        allgather:
+            When running with MPI:
+                If True, the final wave function is stored in full at all MPI ranks.
+            When running with netket_experimental_sharding=True:
+                If allgather=True, the final wave function is a fully replicated array
+                If allgather=False, the final wave function is a sharded array, padded
+                with zeros to the next multiple of the number of devices
         chunk_size: Optional integer to specify the largest chunks of samples that
             the model will be evaluated upon. By default it is `None`, and when specified
             samples are split into chunks of at most `chunk_size`.
+    Returns:
+    
     """
     if not hilbert.is_indexable:
         raise RuntimeError("The hilbert space is not indexable")

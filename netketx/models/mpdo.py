@@ -181,6 +181,8 @@ class MPDOOpen(nn.Module):
 
         if self.log_mode:
             # return jnp.log(ρ.astype(self.param_dtype_cplx))
+            # note that this errors for qgt.OnTheFly because of
+            # TypeError: can't apply forward-mode autodiff (jvp) to a custom_vjp function.
             return custom_log(ρ)
         else:
             return ρ

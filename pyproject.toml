@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "NetKetX"
 readme = "README.md"
-version = "0.5.3"
+version = "0.5.4"
 requires-python = ">=3.9"
 dependencies = ["h5py", "mat4py", "plum-dispatch>2, <3"]
 
