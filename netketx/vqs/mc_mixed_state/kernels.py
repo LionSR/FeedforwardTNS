@@ -88,6 +88,8 @@ def local_values_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyT
 
 
 # Chunked versions of those kernels are defined below.
+
+
 def local_values_kernel_chunked(
     logrho: Callable,
     pars: PyTree,

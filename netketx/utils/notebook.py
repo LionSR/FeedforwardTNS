@@ -21,7 +21,7 @@ def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True, dtype=
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham, hi = nkx.operator.quantum_ising(N, J=J, hx=hx, hz=hz, pbc=pbc)
         ham_name = f"{problem}pbc{pbc}J{J}hx{hx}hz{hz}N{N}"
-    if "Ising" in problem:
+    elif "Ising" in problem:
         J, h = params
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=pbc)
         ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=J, h=h, dtype=dtype)

@@ -11,7 +11,7 @@ from netket.operator._graph_operator import GraphOperator
 from netket.hilbert import DiscreteHilbert
 
 
-def quantum_ising(N, J=1.0, hx=-1.05, hz=0.5, pbc=False):
+def quantum_ising(N, J=1.0, hx=-1.05, hz=0.5, pbc=False, jax_op=False):
     """
     The Hamiltonian of the quantum Ising model with transverse and tilted field
     """
@@ -22,16 +22,21 @@ def quantum_ising(N, J=1.0, hx=-1.05, hz=0.5, pbc=False):
         ham += sum([J * sigmaz(hi, i) * sigmaz(hi, (i + 1) % N) for i in range(N)])
     else:
         ham += sum([J * sigmaz(hi, i) * sigmaz(hi, i + 1) for i in range(N - 1)])
+
+    if jax_op:
+        ham = ham.to_jax_operator()
     return ham, hi
 
 
-def quantum_ising2D(L, J, h, pbc=False):
+def quantum_ising2D(L, J, h, pbc=False, jax_op=False):
     """
     The Hamiltonian of the quantum Ising model in two-dimensional lattice
+    # h=3 is critical
     """
     g = nk.graph.Hypercube(length=L, n_dim=2, pbc=pbc)
     hi = nk.hilbert.Spin(s=1 / 2, N=g.n_nodes)
-    ham = nk.operator.Ising(hilbert=hi, graph=g, J=J, h=h)  # h=3 is critical
+    ham_Ising = nk.operator.IsingJax if jax_op else nk.operator.Ising
+    ham = ham_Ising(hilbert=hi, graph=g, J=J, h=h)
     return ham, hi
 
 

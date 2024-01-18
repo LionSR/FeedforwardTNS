@@ -29,7 +29,7 @@ def local_value_kernel_jax(psi: Callable, pars: PyTree, σ: Array, O: DiscreteJa
     """
     σp, mel = O.get_conn_padded(σ)
     psi_σ = psi(pars, σ)
-    psi_σp = psi(pars, σp)
+    psi_σp = psi(pars, σp.reshape(-1, σp.shape[-1])).reshape(σp.shape[:-1])
     return jnp.sum(mel * psi_σp / jnp.expand_dims(psi_σ, -1), axis=-1)
 
 
@@ -41,6 +41,8 @@ def local_value_squared_kernel(psi: Callable, pars: PyTree, σ: Array, args: PyT
 
 
 # Chunked versions of those kernels are defined below.
+
+
 def local_value_kernel_chunked(
     psi: Callable,
     pars: PyTree,
@@ -76,11 +78,11 @@ def local_value_kernel_jax_chunked(
     chunk_size: Optional[int] = None,
 ):
     """
-    local_value kernel for MCState and jaxcoompatible operators
+    local_value kernel for MCState and jax-compatible operators
     """
     local_value_kernel = lambda s: local_value_kernel_jax(logpsi, pars, s, O)
 
-    local_value_chunked = nkjax.vmap_chunked(local_value_kernel, in_axes=0, chunk_size=chunk_size)
+    local_value_chunked = nkjax.apply_chunked(local_value_kernel, in_axes=0, chunk_size=chunk_size)
 
     return local_value_chunked(σ)
 
