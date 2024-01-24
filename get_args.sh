@@ -1,5 +1,6 @@
 function set_problem_args() {
     J=${J:-1.0}
+    Jc=${Jc:-1.0}
     h=${h:-1.0}
     totsz=${totsz:-0}
 
@@ -32,6 +33,10 @@ function set_problem_args() {
         "XY2D")
             PROBLEM="XY2D${BC}J${J}"
             PROBLEM_ARGS="--problem=XY2D --J=${J} ${BC_ARGS}"
+            ;;
+        "CSL2D")
+            PROBLEM="CSL2D${BC}J${J}Jc${Jc}"
+            PROBLEM_ARGS="--problem=CSL2D --J=${J} --Jc=${Jc} ${BC_ARGS}"
             ;;
     esac
     if [ "$totsz" -gt 0 ]; then

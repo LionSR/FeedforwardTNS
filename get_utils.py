@@ -95,6 +95,12 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False):
         obs = obs_common
     elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
         obs = obs_common
+    elif problem in ["CSL2D"]:
+        L = isqrt(N)
+        obs_chiral = nkx.operator.obs_chiral(L, hi)
+        obs = obs_common.copy()
+        obs.update({"obs_chiral": obs_chiral})
+        obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
     else:
         obs = None
     return obs

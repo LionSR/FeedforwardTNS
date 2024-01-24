@@ -324,6 +324,7 @@ def get_parser_pure():
     group.add_argument("--J", type=float, default=1.0, dest="J", help="Coupling strength (J) in the Ising model")
     group.add_argument("--J1", type=float, default=1.0, dest="J1", help="First coupling strength (J1) in the J1-J2 model")
     group.add_argument("--J2", type=float, default=0.0, dest="J2", help="Second coupling strength (J2) in the J1-J2 model")
+    group.add_argument("--Jc", type=float, default=1.0, dest="Jc", help="Second coupling strength (Jc) in the CSL model")
     group.add_argument("--hx", type=float, default=-1.05, dest="hx", help="Longitudinal field strength (hx) in the non-integrable Ising model")
     group.add_argument("--hz", type=float, default=0.5, dest="hz", help="Transverse field strength (hz) in the non-integrable Ising model")
 

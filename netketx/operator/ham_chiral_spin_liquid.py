@@ -72,3 +72,38 @@ def chiral_spin_liquid(L=10, J=1.0, Jc=1.0, total_sz=0.0):
 
     ham = J / 4 * ham_heis + Jc / 8 * ham_tri
     return ham, hi, lattice
+
+
+def obs_chiral(L, hi):
+    """
+    Observables for the chiral terms on a square lattice
+    """
+
+    triangle_listA = []
+    triangle_listB = []
+    triangle_listC = []
+    triangle_listD = []
+    for i in range(0, L - 1):
+        for j in range(L - 1):
+            triangle_i = i * 4 + j
+            triangle_listA.append([triangle_i + 1, triangle_i + L, triangle_i + L + 1])
+            triangle_listB.append([triangle_i, triangle_i + L, triangle_i + L + 1])
+            triangle_listC.append([triangle_i, triangle_i + L + 1, triangle_i + 1])
+            triangle_listD.append([triangle_i, triangle_i + L, triangle_i + 1])
+
+    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listA])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
+
+    triangle_listA = [[i * 4 + j + 1, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
+    triangle_listB = [[i * 4 + j, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
+    triangle_listC = [[i * 4 + j, i * 4 + j + L + 1, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
+    triangle_listD = [[i * 4 + j, i * 4 + j + L, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
+
+    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listA])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
+    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
+
+    return ham_tri
