@@ -39,7 +39,7 @@ from netketx.utils.print import mpi_print as print
 
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 
-args.n_discard_per_chain = args.n_samples // args.n_chains
+args.n_discard_per_chain = args.n_samples // args.n_chains + 10
 
 args.dtype = nkx.utils.get_dtype(args.dtype)
 

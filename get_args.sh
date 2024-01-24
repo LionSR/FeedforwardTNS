@@ -181,8 +181,12 @@ function set_optimizer_args() {
 
 function set_variation_state_pure_args() {
     # Add general arguments
-
-    GENERAL_ARGS="--dtype=float64"
+    CPLX=${CPLX:-1}
+    if [ "$CPLX" -gt 0 ]; then
+        GENERAL_ARGS="--dtype=float64"
+    else
+        GENERAL_ARGS="--dtype=complex128"
+    fi
     
     MACHINE=${MACHINE:-"cpu"}
     if [ "$MACHINE" = "cpu" ]; then
