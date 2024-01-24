@@ -3,35 +3,44 @@ import matplotlib.pyplot as plt
 import matplotlib.cm as cm
 
 dpi = 300
+fontsize = 8
 plt.rcParams.update(
     {
         "savefig.dpi": dpi,
         "figure.dpi": dpi,
-        "font.size": 9,
-        "axes.labelsize": 9,
-        "xtick.labelsize": 9,
-        "ytick.labelsize": 9,
+        "font.size": fontsize,
+        "axes.labelsize": fontsize + 1,
+        "xtick.labelsize": fontsize + 1,
+        "ytick.labelsize": fontsize + 1,
         "xtick.direction": "in",
         "ytick.direction": "in",
         "ytick.minor.visible": True,
         # "xtick.minor.visible": True,
         # "xtick.top": True,
         # "ytick.right": True,
-        "legend.fontsize": 9,
-        "legend.title_fontsize": 9,
+        "legend.fontsize": fontsize,
+        "legend.title_fontsize": fontsize,
         "legend.borderpad": 0.2,
         "legend.handlelength": 1.2,
         "text.usetex": True,
         "font.family": "serif",
         "lines.markersize": 3,
+        "axes.linewidth": 1.0,
     }
 )
 
 # width_inches_single = 246.0 / 72.27
-width_inches_single = 246.0 / 72.27 * 0.8
-width_pixels_single = width_inches_single * dpi
-height_pixels_single = width_pixels_single * (6.18 / 10)
-FIG_SIZE_11 = (width_pixels_single / dpi, height_pixels_single / dpi)
+# width_inches_single = 246.0 / 72.27 * 0.8
+# width_pixels_single = width_inches_single * dpi
+# height_pixels_single = width_pixels_single * (6.18 / 10)
+# FIG_SIZE_11 = (width_pixels_single / dpi, height_pixels_single / dpi)
+
+# convert points to inches
+width_inches_single = 246.0 / 72.27
+width_inches_double = 510 / 72.27
+height_inches_single = width_inches_single * (6.18 / 10)
+
+FIG_SIZE_11 = (width_inches_double / 3, width_inches_double / 3 * (4.25 / 5))
 
 # Define the system size and related variables
 N = 16  # Size of the system
@@ -95,7 +104,8 @@ plot_config = {
         "color_scheme": cm.Purples,
         "color_intensity": 0.7,
         "marker": "s",
-        "x_offset": -2700,
+        # "x_offset": -2700,
+        "x_offset": -3200,
         "y_offset": -5,
     },
     "SnakeSBS(n_s=4)": {
@@ -104,7 +114,8 @@ plot_config = {
         "color_scheme": cm.Purples,
         "color_intensity": 0.9,
         "marker": "D",
-        "x_offset": -3600,
+        # "x_offset": -3600,
+        "x_offset": -4100,
         "y_offset": -5,
     },
 }
@@ -185,7 +196,7 @@ for ansatz, config in plot_config.items():
         ha=ha_align,
         # va="center" if direction == "above" else "bottom",
         va="center",
-        fontsize=8,
+        fontsize=7,
         color=line.get_color(),
         zorder=3,
         clip_on=True,
@@ -203,7 +214,7 @@ ax.annotate(
     textcoords="offset points",
     ha="right",
     va="bottom",  # Alignment of the text
-    fontsize=8,
+    fontsize=7,
     color=line.get_color(),
     zorder=3,
 )
@@ -212,7 +223,7 @@ ax.annotate(
 # ax.set_xscale("log")
 
 # Labeling and visual settings
-ax.set_xlabel("Number of real parameters", labelpad=0.1)
+ax.set_xlabel("Number of parameters", labelpad=0.1)
 ax.set_ylabel(r"$F_R(\rho)/N$", labelpad=0.1)
 # ax.legend(ncol=4, loc='upper center', bbox_to_anchor=(0.5, 1.15), columnspacing=0.1)
 

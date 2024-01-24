@@ -21,11 +21,25 @@ colors_ansatzes = {
     "corrzz": cm.Blues,
 }
 
+# labels = {
+#     "mx": r"$\langle\sigma_i^x\rangle$",
+#     "corrxx": r"$\langle\sigma_i^x\sigma_{i+1}^x\rangle$",
+#     "mz": r"$\langle\sigma_i^z\rangle$",
+#     "corrzz": r"$\langle\sigma_i^z\sigma_{i+1}^z\rangle$",
+# }
+
+# labels = {
+#     "mx": r"$\sum_i\langle\sigma_i^x\rangle/N$",
+#     "corrxx": r"$\sum_i\langle\sigma_i^x\sigma_{i+1}^x\rangle/N$",
+#     "mz": r"$\sum_i\langle\sigma_i^z\rangle/N$",
+#     "corrzz": r"$\sum_i\langle\sigma_i^z\sigma_{i+1}^z\rangle/N$",
+# }
+
 labels = {
-    "mx": r"$\langle\sigma_i^x\rangle$",
-    "corrxx": r"$\langle\sigma_i^x\sigma_{i+1}^x\rangle$",
-    "mz": r"$\langle\sigma_i^z\rangle$",
-    "corrzz": r"$\langle\sigma_i^z\sigma_{i+1}^z\rangle$",
+    "mx": r"$M_x$",
+    "mz": r"$M_z$",
+    "corrxx": r"$C_{xx}$",
+    "corrzz": r"$C_{zz}$",
 }
 
 
@@ -65,19 +79,26 @@ width_pixels_single = width_inches_single * dpi
 width_pixels_double = width_inches_double * dpi
 
 # Calculate the heights based on the aspect ratios of your original sizes
-# height_11_pixels = width_pixels_single * (4.25 / 5)
-# height_11_pixels = width_pixels_single * (2 / 3)
-height_11_pixels = width_pixels_single * (3 / 5)
-height_12_pixels = width_pixels_single * (4.25 / 10)
-# height_12_pixels = width_pixels_single * (3 / 5)
-height_13_pixels = width_pixels_double * (4.25 / 15)
-height_22_pixels = width_pixels_single * (7.5 / 10)
+height_inches_single_11 = width_inches_single * (4.25 / 5)
+height_inches_single_12 = width_inches_single * (4.25 / 10)
+height_inches_single_21 = width_inches_single * (7.5 / 10)
+height_inches_single_22 = width_inches_single * (7.5 / 10)
+
+height_inches_double_13 = width_inches_double * (4.25 / 15)
 
 # Convert pixel sizes back to inches for matplotlib
-FIG_SIZE_11 = (width_pixels_single / dpi, height_11_pixels / dpi)
-FIG_SIZE_12 = (width_pixels_single / dpi, height_12_pixels / dpi)
-FIG_SIZE_13 = (width_pixels_double / dpi, height_13_pixels / dpi)
-FIG_SIZE_22 = (width_pixels_single / dpi, height_22_pixels / dpi)
+FIG_SIZE_11 = (width_inches_single, height_inches_single_11)
+FIG_SIZE_12 = (width_inches_single, height_inches_single_12)
+
+FIG_SIZE_13 = (width_inches_double, height_inches_double_13)
+
+FIG_SIZE_21 = (width_inches_single, height_inches_single_21)
+FIG_SIZE_22 = (width_inches_single, height_inches_single_22)
+
+# wide figures
+FIG_SIZE_11 = (width_inches_double / 3, width_inches_double / 3 * (4.25 / 5))
+FIG_SIZE_WIDE_11 = (width_inches_double / 3, width_inches_double / 3 * (4.25 / 5))
+FIG_SIZE_WIDE_21 = (width_inches_double / 3, width_inches_double / 3 * (4.25 / 5))
 
 
 def plot_freeEnergy_vs_variable_for_ansatzes(
@@ -86,6 +107,7 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
     label_ref,
     label_vqs_list,
     variable,  # 'beta' or 'energy'
+    ma_name_short=None,
     plot_relative_error=False,
     # color_theme=cm.Greys,
     color_themes=[cm.Greys],
@@ -118,7 +140,9 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
             # "lines.markersize": 2,
         }
     )
-    FIG_SIZE_11 = (width_pixels_single * 0.8 / dpi, height_11_pixels * 0.8 / dpi)
+    # FIG_SIZE_11 = (width_inches_single * 0.8, height_inches_single_11 * 0.8)
+    # FIG_SIZE_11 = (width_inches_single * 2/3, height_inches_single_11 * 0.8)
+    # FIG_SIZE_11 = (width_inches_single * 2 / 3, 0.618 * width_inches_single * 2 / 3)
 
     markers = ["o", "P", "s", "^", "D", "v", "*", "X"]
 
@@ -134,7 +158,10 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
     num_curves = len(data_vqs_list)
     if len(color_themes) == 1:
         color_themes = color_themes * num_curves
-        color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
+        if num_curves > 1:
+            color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
+        else:
+            color_list = [color_themes[i](0.8) for i in range(num_curves)]
     else:
         assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
         # color_list = [color_themes[i](0.9) for i in range(num_curves)]
@@ -211,7 +238,7 @@ def plot_freeEnergy_vs_variable_for_ansatzes(
     fig.tight_layout()
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.02)
+        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
 
 
 def plot_freeEnergy_vs_beta_for_ansatzes(*args, **kwargs):
@@ -494,7 +521,7 @@ def plot_freeEnergy_vs_beta_for_multiple_ansatzes_1d(
     fig.tight_layout()
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.02)
+        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
 
 
 def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
@@ -502,6 +529,7 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
     data_vqs_list,
     label_ref,
     label_vqs_list,
+    ma_name_short=None,
     Egs_exact=None,
     plot_relative_error=False,
     title_str=None,
@@ -509,15 +537,16 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
     dir_name="DataEval_Beta",
     color_themes=[cm.Blues],
 ):
+    font_size = 9
     plt.rcParams.update(
         {
             "savefig.dpi": dpi,
             "figure.dpi": dpi,
             "font.size": 10,
-            "axes.labelsize": 10,
+            "axes.labelsize": font_size,
             "axes.linewidth": 1.0,
-            "xtick.labelsize": 10,
-            "ytick.labelsize": 10,
+            "xtick.labelsize": font_size,
+            "ytick.labelsize": font_size,
             "xtick.direction": "in",
             "ytick.direction": "in",
             "ytick.minor.visible": True,
@@ -526,7 +555,7 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
             # "ytick.right": True,
             "legend.fontsize": 8,
             "legend.title_fontsize": 9,
-            "legend.borderpad": 0.1,
+            "legend.borderpad": 0.4,
             "legend.handlelength": 1.2,
             "text.usetex": True,
             "font.family": "serif",
@@ -552,7 +581,10 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
 
     if len(color_themes) == 1:
         color_themes = color_themes * num_curves
-        color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
+        if num_curves > 1:
+            color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
+        else:
+            color_list = [color_themes[i](0.8) for i in range(num_curves)]
     else:
         assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
         color_list = [color_themes[i](0.9) for i in range(num_curves)]
@@ -569,8 +601,8 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
 
     y_labels = {
         (0, 0): r"Rel. Err. $F_R(\rho)$" if plot_relative_error else r"$F_R(\rho)/N$",
-        (0, 1): r"Rel. Err. $E(\rho)$" if plot_relative_error else r"$E(\rho)/N$",
-        (0, 2): r"Rel. Err. $S(\rho)$" if plot_relative_error else r"$S(\rho)/N$",
+        (0, 1): r"Rel. Err. $\langle H \rangle/N$" if plot_relative_error else r"$\langle H \rangle/N$",
+        (0, 2): r"Rel. Err. $S_2(\rho)$" if plot_relative_error else r"$S_2(\rho)$",
     }
 
     if data_ref and "freeEnergy" in data_ref:
@@ -595,8 +627,17 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
         axs[0, 0].set_ylim([free_energy_min / N - 0.25, free_energy_max / N + 0.25])
 
     if has_entropy and not plot_relative_error:
-        axs[0, 2].axhline(y=np.log(2), xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$")
-        axs[0, 2].set_ylim([0, np.log(2) + 0.05])
+        y_log2 = np.log(2)
+        axs[0, 2].axhline(y=y_log2, xmin=beta_min - 1, xmax=beta_max + 1, linewidth=1.5, color="brown")
+        axs[0, 2].set_ylim([0, y_log2 + 0.05])
+        axs[0, 2].annotate(
+            "ln(2)",
+            xy=(beta_max, y_log2 - 0.05),
+            xytext=(beta_max + 0.02, y_log2 - 0.05),
+            horizontalalignment="right",
+            verticalalignment="center",
+            color="brown",
+        )
 
     for i, data_vqs in enumerate(data_vqs_list):
         if data_vqs is None or len(data_vqs["beta"]) == 0:
@@ -654,17 +695,36 @@ def plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes(
             ax.set_xlim([0, beta_max + 0.02])
             ax.set_xlabel(x_label)
             ax.set_ylabel(y_labels[(row, col)])
-            ax.legend(loc="best")
+            # ax.legend(loc="best")
 
     if Egs_exact:
-        axs[0, 1].axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black", label="GS")
-        axs[0, 1].legend(loc="best")
+        axs[0, 1].set_title(ma_name_short)
+        axs[0, 1].axhline(y=Egs_exact / N, xmin=0, xmax=beta_max + 1, linewidth=2, color="black")
+        axs[0, 1].annotate(
+            "GS",
+            xy=(beta_min, Egs_exact / N * 0.925),
+            xytext=(beta_min + beta_max * 0.15, Egs_exact / N * 0.925),
+            horizontalalignment="right",
+            verticalalignment="center",
+            color="black",
+        )
+
+    # axs[0, 1].legend(loc="best")
+
+    # handles, labels = axs[0, 1].get_legend_handles_labels()
+    # axs[0, 1].legend(handles=handles[1:2], labels=labels[1:2], loc="best", frameon=False)
+
+    # After all plotting is done, collect the legend handles and labels
+    handles, labels = axs[0, 2].get_legend_handles_labels()
+
+    # Create a single legend for the figure with all the handles and labels
+    axs[0, 2].legend(handles, labels, loc="upper left", bbox_to_anchor=(1.05, 1), borderaxespad=0.0)
 
     fig.tight_layout()
-    fig.subplots_adjust(wspace=0.325)
+    fig.subplots_adjust(wspace=0.35)
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
-        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.02)
+        fig.savefig(f"{dir_name}/{filename}.pdf", dpi=dpi, bbox_inches="tight", pad_inches=0.01)
 
 
 def plot_obs_vs_variable_for_ansatzes(
@@ -680,6 +740,7 @@ def plot_obs_vs_variable_for_ansatzes(
     dir_name="DataEval_Beta",
     color_themes=[cm.Blues, cm.Reds, cm.Greys, cm.Greens],
     markers=["o", "D", "s", "^", "v", "P", "*", "X"],
+    fig_rowcol=(1, 2),
 ):
     plt.rcParams.update(
         {
@@ -711,17 +772,24 @@ def plot_obs_vs_variable_for_ansatzes(
     num_curves = len(data_vqs_list)
     if len(color_themes) == 1:
         color_themes = color_themes * num_curves
-        color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
+        if num_curves > 1:
+            color_list = [color_themes[i](0.4 + 0.6 * (i / (num_curves - 1))) for i in range(num_curves)]
+        else:
+            color_list = [color_themes[i](0.8) for i in range(num_curves)]
     else:
         assert len(color_themes) == num_curves, "Number of color themes must be equal to number of curves"
         color_list = [color_themes[i](0.9) for i in range(num_curves)]
 
-    fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)
+    if fig_rowcol == (1, 2):
+        fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=True)
+    elif fig_rowcol == (2, 1):
+        fig, axs = plt.subplots(2, 1, figsize=FIG_SIZE_WIDE_21, squeeze=True)
+
     if title_str:
         fig.suptitle(f"{title_str}")
 
     x_label = r"$\langle H \rangle/N$" if variable == "energy" else r"$\beta_R$"
-    y_labels = {(0, i): labels[key] if not plot_relative_error else f"Rel. Err. {labels[key]}" for i, key in enumerate(keys_ref)}
+    y_labels = {i: labels[key] if not plot_relative_error else f"Rel. Err. {labels[key]}" for i, key in enumerate(keys_ref)}
 
     var_vqs = "Energy" if variable == "energy" else "beta"
     var_min = np.min(data_vqs_list[0][var_vqs])
@@ -732,12 +800,12 @@ def plot_obs_vs_variable_for_ansatzes(
     if data_ref:
         data_ref_values = {key: get_value_or_none(data_ref, key, N_exact) for key in keys_ref}
 
-        ref_specs = [(0, i, data_ref_values[key], colors_ansatzes[key], labels[key]) for i, key in enumerate(keys_ref)]
+        ref_specs = [(i, data_ref_values[key], colors_ansatzes[key], labels[key]) for i, key in enumerate(keys_ref)]
 
         if not plot_relative_error:
-            for row, col, y, y_color, obs_name in ref_specs:
+            for idx, y, y_color, obs_name in ref_specs:
                 if y is not None:
-                    ax = axs[row, col]
+                    ax = axs[idx]
                     x_data = data_ref[variable]
                     x_data = x_data / N_exact if variable == "energy" else x_data
                     y_data = np.real(y)
@@ -761,15 +829,14 @@ def plot_obs_vs_variable_for_ansatzes(
             interpolated_ref_values = {key: interp_funcs[key](data_vqs[var_vqs]) for key in keys_ref}
             relative_errors = {key: np.abs((data_vqs[key_vqs[key]] - interpolated_ref_values[key]) / interpolated_ref_values[key]) for key in keys_ref}
 
-            data_specs = [(0, i, relative_errors[key], None, colors_ansatzes[key]) for i, key in enumerate(keys_ref)]
+            data_specs = [(i, relative_errors[key], None, colors_ansatzes[key]) for i, key in enumerate(keys_ref)]
         else:
             data_specs = [
-                (0, i, data_vqs[key_vqs[key]] / N, data_vqs.get(f"{key_vqs[key]}_err", None) / N, colors_ansatzes[key])
-                for i, key in enumerate(keys_ref)
+                (i, data_vqs[key_vqs[key]] / N, data_vqs.get(f"{key_vqs[key]}_err", None) / N, colors_ansatzes[key]) for i, key in enumerate(keys_ref)
             ]
 
-        for row, col, y, yerr, y_color in data_specs:
-            ax = axs[row, col]
+        for idx, y, yerr, y_color in data_specs:
+            ax = axs[idx]
             x_data = data_vqs[var_vqs] / N if variable == "energy" else data_vqs[var_vqs]
             x_data = np.real(x_data)
             y_data = np.real(y)
@@ -787,11 +854,18 @@ def plot_obs_vs_variable_for_ansatzes(
                 ax.set_xlim([var_min / N - 0.05, var_max / N + 0.05])
             else:
                 ax.set_xlim([var_min - 0.05, var_max + 0.05])
-            ax.set_xlabel(x_label, labelpad=0.1)
-            ax.set_ylabel(y_labels[(row, col)], labelpad=1)
+            if fig_rowcol == (1, 2):
+                ax.set_xlabel(x_label, labelpad=0.1)
+            ax.set_ylabel(y_labels[idx], labelpad=0.5)
+
+    if fig_rowcol == (2, 1):
+        # axs[0].set_xticks([])
+        axs[0].set_xticklabels([])
+        axs[1].set_xlabel(x_label, labelpad=0.1)
 
     fig.tight_layout()
-    fig.subplots_adjust(wspace=0.5 if plot_relative_error else 0.35)
+    # fig.subplots_adjust(hspace=0.1, wspace=0.5 if plot_relative_error else 0.1)
+    fig.subplots_adjust(hspace=0.1, wspace=0.5 if plot_relative_error else 0.3)
 
     if filename:
         ensure_dir(f"{dir_name}/{filename}.pdf")
