@@ -7,7 +7,7 @@ from jax import numpy as jnp
 
 from netket.graph import AbstractGraph
 
-from .base import MetropolisRule
+from netket.sampler.metropolis import MetropolisRule
 
 
 from netket.graph import Graph
