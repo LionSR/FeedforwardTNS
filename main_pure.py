@@ -88,7 +88,7 @@ print(f"Model: {ma}")
 
 # Setting Variational state model
 print("\n\n## Variational State:")
-MCState = nkx.vqs.MCState if args.log_mode else nkx.vqs.MCStatePsi
+MCState = nk.vqs.MCState if args.log_mode else nkx.vqs.MCStatePsi
 vs_params = {
     "sampler": sa,
     "n_samples": args.n_samples,
@@ -324,6 +324,7 @@ def optimization_mode(args, vs):
 
 
 if args.evaluate_mode:
+    obs = get_obs(problem, ham, hi, lattice, False)
     evaluation_mode(args, vs, filename)
 else:
     optimization_mode(args, vs)

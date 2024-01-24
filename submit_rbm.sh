@@ -1,0 +1,50 @@
+# Function to submit a job
+
+submit_job() {
+    local ALPHA=$1
+    local COMMON_NAME="$(basename $0)(${HAM},${BC}"
+    local JOBNAME="${COMMON_NAME},ALPHA=${ALPHA})"
+    local prev_job_id=$(sbatch --parsable --job-name=${JOBNAME} --export=ALL ${COMMON_SPEC} $SCRIPT_NAME)
+    echo ${prev_job_id}
+    sleep 1
+    return ${prev_job_id}
+}
+
+# Function to submit a job with loading from smaller model
+submit_job_load() {
+    local ALPHA=$1
+    local ALPHALOAD=$2
+    local NITERS=$3
+    local NITERSLOAD=$4
+    export ALPHALOAD
+    export NITERS
+    local prev_job_id=$(submit_job $ALPHA)
+    export ALPHALOAD=0
+    export NITERSLOAD=0
+    submit_job_eval $ALPHA ${prev_job_id}
+}
+
+# Function to submit a job with continue mode
+submit_job_continue() {
+    local ALPHA=$1
+    local NITERS_CONTINUE=$2
+    export NITERS_CONTINUE
+    local prev_job_id=$(submit_job $ALPHA)
+    export NITERS_CONTINUE=0
+    submit_job_eval $ALPHA ${prev_job_id}
+}
+
+# Function to submit a job in evaluation mode
+submit_job_eval() {
+    local ALPHA=$1
+    local prev_job_id=$2
+    local COMMON_NAME="$(basename $0)(${HAM},${BC}"
+    local JOBNAME="${COMMON_NAME},ALPHA=${ALPHA})"
+    export EVAL_MODE=True
+    if [[ -z "${prev_job_id}" ]] || [[ "${prev_job_id}" -eq 0 ]]; then
+        sbatch --job-name="eval_${JOBNAME}" --export=ALL ${COMMON_SPEC} $SCRIPT_NAME
+    else
+        sbatch --dependency=afterok:${prev_job_id} --job-name="eval_${JOBNAME}" --export=ALL ${COMMON_SPEC} $SCRIPT_NAME
+    fi
+    export EVAL_MODE=False
+}
