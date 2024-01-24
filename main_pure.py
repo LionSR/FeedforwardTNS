@@ -216,9 +216,6 @@ def evaluation_mode(args, vs, filename):
     with report_time("vs.sample()"):
         vs.sample()
         vs.samples.block_until_ready()
-    with report_time("vs.sample_diag()"):
-        vs.diagonal.sample()
-        vs.diagonal.samples.block_until_ready()
     with report_time("vs.expect(ham)"):
         energy = vs.expect(ham)
 
@@ -325,6 +322,7 @@ def optimization_mode(args, vs):
 
 if args.evaluate_mode:
     obs = get_obs(problem, ham, hi, lattice, False)
+    print(obs.keys())
     evaluation_mode(args, vs, filename)
 else:
     optimization_mode(args, vs)

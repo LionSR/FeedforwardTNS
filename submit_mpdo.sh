@@ -3,25 +3,14 @@ submit_job() {
     local D=$1
     local COMMON_NAME="$(basename $0)(${HAM},${BC}"
     local JOBNAME="${COMMON_NAME},D=${D})"
-    local prev_job_id=$(sbatch --parsable --job-name=${JOBNAME} --export=ALL ${COMMON_SPEC} $SCRIPT_NAME)
-    echo ${prev_job_id}
-    sleep 1
-    return ${prev_job_id}
-}
-
-# Function to submit a job in evaluation mode
-submit_job_eval() {
-    local D=$1
-    local prev_job_id=$2
-    local COMMON_NAME="$(basename $0)(${HAM},${BC}"
-    local JOBNAME="${COMMON_NAME},D=${D})"
-    export EVAL_MODE=True
     if [[ -z "${prev_job_id}" ]] || [[ "${prev_job_id}" -eq 0 ]]; then
-        sbatch --job-name="eval_${JOBNAME}" --export=ALL ${COMMON_SPEC} $SCRIPT_NAME
+        local job_id=$(sbatch --parsable --job-name=${JOBNAME} --export=ALL ${COMMON_SPEC} $SCRIPT_NAME)
     else
-        sbatch --dependency=afterok:${prev_job_id} --job-name="eval_${JOBNAME}" --export=ALL ${COMMON_SPEC} $SCRIPT_NAME
+        local job_id=$(sbatch --dependency=afterok:${prev_job_id} --parsable --job-name=${JOBNAME} --export=ALL ${COMMON_SPEC} $SCRIPT_NAME)
     fi
-    export EVAL_MODE=False
+    echo ${job_id}
+    sleep 1
+    return ${job_id}
 }
 
 # Function to submit a job with loading from smaller model
@@ -49,4 +38,19 @@ submit_job_continue() {
     export NITERS_CONTINUE=0
     sleep 1
     submit_job_eval $D ${prev_job_id}
+}
+
+# Function to submit a job in evaluation mode
+submit_job_eval() {
+    local D=$1
+    local prev_job_id=$2
+    local COMMON_NAME="$(basename $0)(${HAM},${BC}"
+    local JOBNAME="${COMMON_NAME},D=${D})"
+    export EVAL_MODE=True
+    if [[ -z "${prev_job_id}" ]] || [[ "${prev_job_id}" -eq 0 ]]; then
+        sbatch --job-name="eval_${JOBNAME}" --export=ALL ${COMMON_SPEC} $SCRIPT_NAME
+    else
+        sbatch --dependency=afterok:${prev_job_id} --job-name="eval_${JOBNAME}" --export=ALL ${COMMON_SPEC} $SCRIPT_NAME
+    fi
+    export EVAL_MODE=False
 }
