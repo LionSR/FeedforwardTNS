@@ -39,8 +39,7 @@ def local_value_op_op_cost_jax(logrho: Callable, pars: PyTree, σ: Array, O: Dis
     """
     σp, mels = O.get_conn_padded(σ)
 
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None))(σp, σ)
-    σ_σp = jnp.swapaxes(σ_σp, 0, 1)
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     σ_σ = jnp.hstack((σ, σ))
 
     logrho_σ_σ = logrho(pars, σ_σ)

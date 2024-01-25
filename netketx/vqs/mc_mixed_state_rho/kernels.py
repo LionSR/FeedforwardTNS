@@ -41,14 +41,23 @@ def local_value_op_op_cost_jax(rho: Callable, pars: PyTree, σ: Array, O: Discre
     """
     σp, mels = O.get_conn_padded(σ)
 
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None))(σp, σ)
-    σ_σp = jnp.swapaxes(σ_σp, 0, 1)
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
     σ_σ = jnp.hstack((σ, σ))
 
     rho_σ_σ = rho(pars, σ_σ)
     rho_σ_σp = rho(pars, σ_σp.reshape(-1, σ_σp.shape[-1])).reshape(σ_σp.shape[:-1])
 
     return jnp.sum(mels * (rho_σ_σp / jnp.expand_dims(rho_σ_σ, -1)), axis=-1)
+
+
+# def local_value_op_op_cost_jax_chunked(
+#     rho: Callable,
+#     pars: PyTree,
+#     σ: Array,
+#     O: DiscreteJaxOperator,
+#     *,
+#     chunk_size: Optional[int] = None
+# ):
 
 
 def local_value_and_grad_op_op_cost(rho: Callable, pars: PyTree, σ: Array, ρσ_σ: Array, args: PyTree):
