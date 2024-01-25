@@ -6,6 +6,47 @@ import jax.numpy as jnp
 
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
+from netket.operator import DiscreteJaxOperator
+from netket.vqs.mc.kernels import batch_discrete_kernel
+
+
+@batch_discrete_kernel
+def local_value_op_op_cost_batch(logrho: Callable, pars: PyTree, σ: Array, args: PyTree):
+    """
+    local_value kernel for MCMixedState and generic operators
+    """
+    σp, mel = args
+
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
+    σ_σ = jnp.hstack((σ, σ))
+    return jnp.sum(mel * jnp.exp(logrho(pars, σ_σp) - logrho(pars, σ_σ)))
+
+
+def local_value_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyTree):
+    """
+    local_value kernel for MCMixedState and generic operators
+    """
+    σp, mel = args
+
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
+    σ_σ = jnp.hstack((σ, σ))
+    return jnp.sum(mel * jnp.exp(logrho(pars, σ_σp) - logrho(pars, σ_σ)))
+
+
+def local_value_op_op_cost_jax(logrho: Callable, pars: PyTree, σ: Array, O: DiscreteJaxOperator):
+    """
+    Compute the local value for MCMixedState and generic operators.
+    """
+    σp, mels = O.get_conn_padded(σ)
+
+    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None))(σp, σ)
+    σ_σp = jnp.swapaxes(σ_σp, 0, 1)
+    σ_σ = jnp.hstack((σ, σ))
+
+    logrho_σ_σ = logrho(pars, σ_σ)
+    logrho_σ_σp = logrho(pars, σ_σp.reshape(-1, σ_σp.shape[-1])).reshape(σ_σp.shape[:-1])
+
+    return jnp.sum(mels * jnp.exp(logrho_σ_σp - jnp.expand_dims(logrho_σ_σ, -1)), axis=-1)
 
 
 def batch_discrete_op_op_kernel(kernel):
@@ -16,7 +57,7 @@ def batch_discrete_op_op_kernel(kernel):
     Works only for discrete-kernels who take two args as inputs
     """
 
-    def vmapped_kernel(logpsi, pars, σ, ρσ_σ, args):
+    def vmapped_kernel(logrho, pars, σ, ρσ_σ, args):
         """
         local_value kernel for MCState and generic operators
         """
@@ -27,7 +68,7 @@ def batch_discrete_op_op_kernel(kernel):
             mels = mels.reshape(σp.shape[:-1])
 
         vkernel = jax.vmap(kernel, in_axes=(None, None, 0, 0, (0, 0)), out_axes=0)
-        return vkernel(logpsi, pars, σ, ρσ_σ, (σp, mels))
+        return vkernel(logrho, pars, σ, ρσ_σ, (σp, mels))
 
     return vmapped_kernel
 
@@ -84,6 +125,7 @@ def local_values_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyT
     # print("σ.shape=", σ.shape, "σp.shape=", σp.shape, "mel.shape=", mel.shape)
     σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
     σ_σ = jnp.hstack((σ, σ))
+
     return mel * jnp.exp(logrho(pars, σ_σp) - logrho(pars, σ_σ))
 
 

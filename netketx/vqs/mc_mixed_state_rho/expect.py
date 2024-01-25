@@ -11,6 +11,7 @@ from netket.utils.dispatch import dispatch
 from netket.operator import (
     AbstractOperator,
     DiscreteOperator,
+    DiscreteJaxOperator,
 )
 
 from netket.vqs.mc import (
@@ -42,6 +43,19 @@ def get_local_kernel(vstate: MCMixedStateRho, Ô: DiscreteOperator):  # noqa: F
     Get the local kernel for a given state and operator.
     """
     return kernels_mixed.local_value_op_op_cost_batch
+
+
+@dispatch
+def get_local_kernel_arguments(vstate: MCMixedStateRho, Ô: DiscreteJaxOperator):  # noqa: F811
+    check_hilbert(vstate.diagonal.hilbert, Ô.hilbert)
+
+    σ = vstate.diagonal.samples
+    return σ, Ô
+
+
+@dispatch
+def get_local_kernel(vstate: MCMixedStateRho, Ô: DiscreteJaxOperator):  # noqa: F811
+    return kernels_mixed.local_value_op_op_cost_jax
 
 
 @dispatch

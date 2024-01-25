@@ -238,7 +238,11 @@ def get_optimizer(args):
         # preconditioner = SR(solver=nk.optimizer.solver.cholesky)
         # preconditioner = SR(qgt.QGTJacobianDense, diag_shift=args.diag_shift)
         solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
-        preconditioner = SR(qgt.QGTJacobianDense(holomorphic=True), diag_shift=args.diag_shift, solver=solver,)
+        preconditioner = SR(
+            qgt.QGTJacobianDense(holomorphic=True),
+            diag_shift=args.diag_shift,
+            solver=solver,
+        )
 
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:
