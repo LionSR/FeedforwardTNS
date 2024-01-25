@@ -37,6 +37,9 @@ def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Da
     if problem == "Ising1D":
         J, h = params
         params_str = f"J{J}h{h}"
+    elif problem == "niIsing1D":
+        J, hx, hz = params
+        params_str = f"J{J}hx{hx}hz{hz}"
     elif problem == "Ising2D":
         J, h = params
         params_str = f"J{J}h{h}"
@@ -52,11 +55,12 @@ def load_ED_data(problem, N, params, pbc, dir_exact="../../../QMBenchmarks/ED/Da
         J = params[0]
         problem = "XY2D"
         params_str = f"J{J}h{0.0}"
-    elif problem == "niIsing1D":
-        J, hx, hz = params
-        params_str = f"J{J}hx{hx}hz{hz}"
+    elif problem == "CSL2D":
+        J = params[0]
+        problem = "CSL2D"
+        params_str = f"J{J}h{0.0}"
     else:
-        raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'Ising2D', 'Heis1D', 'Heis2D', or 'niIsing1D'.")
+        raise ValueError("Invalid 'problem' argument. Must be 'Ising1D', 'Ising2D', 'Heis1D', 'Heis2D', 'niIsing1D', 'XY2D', 'CSL2D'")
 
     dir_name = f"{problem}{params_str}"
     filename_ED_renyi = f"{problem}N{N_exact}{params_str}pbc{str(pbc).lower()}_renyi"
@@ -130,6 +134,8 @@ def get_exact_groundstate(problem, N, params, pbc):
         J = params[0]
     elif problem in ["J1J2"]:
         J1, J2 = params
+    elif problem in ["CSL2D"]:
+        J, Jc = params
 
     data_obc = dict([])
     data_pbc = dict([])

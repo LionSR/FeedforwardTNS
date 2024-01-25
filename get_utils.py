@@ -11,25 +11,23 @@ import jax.scipy as jsp
 from netketx.utils.print import mpi_print as print
 
 
-def get_ham(args):
+def get_ham(args, use_jax_ops=False):
     N = args.N
     problem = args.problem
     hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.totsz)
     L = isqrt(N) if "2D" in problem else N
     n_dim = 2 if "2D" in problem else 1
 
+    if problem in ["Ising1D", "Ising2D"]:
+        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
+        ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
+        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
+        return ham, hi, lattice, ham_name
+
     if problem == "niIsing1D":
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham, hi = nkx.operator.quantum_ising(N, hx=args.hx, hz=args.hz, J=args.J, pbc=args.pbc)
         ham_name = f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
-    elif problem == "Ising1D":
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
-        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
-    elif problem == "Ising2D":
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
-        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
     elif problem == "Heis1D":
         lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
         ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
@@ -58,18 +56,25 @@ def get_ham(args):
         ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, J=args.J, Jc=args.Jc, total_sz=args.totsz)
         ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}Jc{args.Jc}N{args.N}"
 
+    if use_jax_ops:
+        ham = ham.to_jax_operator()
+
     return ham, hi, lattice, ham_name
 
 
-def get_obs(problem, ham, hi, lattice, obs_fast=False):
+def get_obs(problem, ham, hi, lattice, obs_fast=False, use_jax_ops=False):
     N = lattice.n_nodes
     mx_tot = sum([sigmax(hi, i) for i in range(N)])
+    my_tot = sum([sigmay(hi, i, dtype=jnp.complex128) for i in range(N)])
     mz_tot = sum([sigmaz(hi, i) for i in range(N)])
     mx_squared = mx_tot * mx_tot
+    my_squared = my_tot * my_tot
     mz_squared = mz_tot * mz_tot
     mx_tot_sign = sum([sigmax(hi, i) * (-1) ** i for i in range(N)])
+    my_tot_sign = sum([sigmay(hi, i, dtype=jnp.complex128) * (-1) ** i for i in range(N)])
     mz_tot_sign = sum([sigmaz(hi, i) * (-1) ** i for i in range(N)])
     corrxx = sum([sigmax(hi, i) * sigmax(hi, j) for (i, j) in lattice.edges()])
+    corryy = sum([sigmay(hi, i, dtype=jnp.complex128) * sigmay(hi, j, dtype=jnp.complex128) for (i, j) in lattice.edges()])
     corrzz = sum([sigmaz(hi, i) * sigmaz(hi, j) for (i, j) in lattice.edges()])
 
     if obs_fast:
@@ -86,13 +91,11 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False):
     }
     if problem in ["XY1D", "XY2D"]:
         obs = obs_common.copy()
-        my_tot = sum([sigmay(hi, i, dtype=jnp.complex128) for i in range(N)])
-        my_squared = my_tot * my_tot
-        # my_tot_sign = sum([sigmay(hi, i, dtype=jnp.complex128) * (-1) ** i for i in range(N)])
-        # corryy = sum([sigmay(hi, i, dtype=jnp.complex128) * sigmay(hi, j, dtype=jnp.complex128) for (i, j) in lattice.edges()])
+        obs.update({"my_tot": my_tot, "my_tot_sign": my_tot_sign, "corryy": corryy})
         obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
-    elif problem in ["Heis1D", "Heis2D", "CSL2D", "J1J22D", "J1J21D"]:
+    elif problem in ["Heis1D", "Heis2D", "J1J22D", "J1J21D"]:
         obs = obs_common
+        obs.update({"mx_squared": mx_squared, "mz_squared": mz_squared})
     elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
         obs = obs_common
     elif problem in ["CSL2D"]:
@@ -103,6 +106,10 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False):
         obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
     else:
         obs = None
+
+    if use_jax_ops:
+        obs = {k: v.to_jax_operator() for k, v in obs.items()}
+
     return obs
 
 
@@ -119,8 +126,8 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         from netketx.sampler import MetropolisSamplerPsi as MetropolisSampler
         from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
 
-    common_args = {"hilbert": hi_hi, "n_chains_per_rank": args.n_chains_per_rank, "dtype": sa_dtype, "machine_pow": 2}
-    common_args_diag = {"hilbert": hi, "n_chains_per_rank": args.n_chains_per_rank_diag, "dtype": sa_dtype, "machine_pow": 1}
+    common_args = {"hilbert": hi_hi, "n_chains_per_rank_or_device": args.n_chains_per_rank, "dtype": sa_dtype, "machine_pow": 2}
+    common_args_diag = {"hilbert": hi, "n_chains_per_rank_or_device": args.n_chains_per_rank_diag, "dtype": sa_dtype, "machine_pow": 1}
 
     if args.exchange_sampler and N % 2 == 0:
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
@@ -185,7 +192,7 @@ def get_sampler_pure(hi, lattice, args, ham=None):
         from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
 
     N = lattice.n_nodes
-    common_args = {"hilbert": hi, "n_chains_per_rank": args.n_chains_per_rank, "dtype": sa_dtype}
+    common_args = {"hilbert": hi, "n_chains_per_rank_or_device": args.n_chains_per_rank, "dtype": sa_dtype}
     if args.exchange_sampler and N % 2 == 0:
         sa = MetropolisExchange(graph=lattice, d_max=2, **common_args)
         sa_name = "Ex"
@@ -232,7 +239,7 @@ def get_optimizer(args):
         # preconditioner = SR(solver=nk.optimizer.solver.cholesky)
         # preconditioner = SR(qgt.QGTJacobianDense, diag_shift=args.diag_shift)
         solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
-        preconditioner = SR(qgt.QGTJacobianDense, diag_shift=args.diag_shift, solver=solver)
+        preconditioner = SR(qgt.QGTJacobianDense(holomorphic=True), diag_shift=args.diag_shift, solver=solver,)
 
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
     else:

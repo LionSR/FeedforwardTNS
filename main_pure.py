@@ -50,7 +50,7 @@ task_name = "GS"
 N = args.N
 problem = args.problem
 
-ham, hi, lattice, ham_name = get_ham(args)
+ham, hi, lattice, ham_name = get_ham(args, use_jax_ops=True)
 
 print(f"## Problem: {problem}")
 print(f"### Hamiltonian: {ham_name}")
@@ -64,7 +64,7 @@ print(f"Hilbert space: {hi}")
 
 # Setting Observables
 print("\n\n### Observables:")
-obs = get_obs(problem, ham, hi, lattice, args.obs_fast)
+obs = get_obs(problem, ham, hi, lattice, args.obs_fast, use_jax_ops=True)
 print(obs.keys())
 
 # Setting Sampler

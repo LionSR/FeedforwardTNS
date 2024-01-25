@@ -34,7 +34,7 @@ from .plot_data import get_data_for_all_beta_log, get_data_for_all_beta_eval
 
 from .plot_opt import plot_optimization_mixed, plot_optimization_pure
 from .plot_opt import plot_optimization_for_all_beta
-from .plot_opt import plot_energy_optimization_for_ansatzes, plot_energy_error_optimization_for_ansatzes
+from .plot_opt import plot_energy_optimization_for_ansatzes
 
 from .plot_hdf5 import get_method_details
 from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_beta, plot_freeEnergy_and_entropy_vs_beta
