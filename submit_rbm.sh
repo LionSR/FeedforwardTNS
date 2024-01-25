@@ -4,10 +4,14 @@ submit_job() {
     local ALPHA=$1
     local COMMON_NAME="$(basename $0)(${HAM},${BC}"
     local JOBNAME="${COMMON_NAME},ALPHA=${ALPHA})"
-    local prev_job_id=$(sbatch --parsable --job-name=${JOBNAME} --export=ALL ${COMMON_SPEC} $SCRIPT_NAME)
-    echo ${prev_job_id}
+    if [[ -z "${prev_job_id}" ]] || [[ "${prev_job_id}" -eq 0 ]]; then
+        local job_id=$(sbatch --parsable --job-name=${JOBNAME} --export=ALL ${COMMON_SPEC} $SCRIPT_NAME)
+    else
+        local job_id=$(sbatch --dependency=afterok:${prev_job_id} --parsable --job-name=${JOBNAME} --export=ALL ${COMMON_SPEC} $SCRIPT_NAME)
+    fi
+    echo ${job_id}
     sleep 1
-    return ${prev_job_id}
+    return ${job_id}
 }
 
 # Function to submit a job with loading from smaller model

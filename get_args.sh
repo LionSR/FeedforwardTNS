@@ -28,7 +28,8 @@ function set_problem_args() {
             ;;
         "Heis2D")
             PROBLEM="Heis2D${BC}J${J}"
-            PROBLEM_ARGS="--problem=Heis2D --J=${J} ${BC_ARGS} --signrule"
+            # PROBLEM_ARGS="--problem=Heis2D --J=${J} ${BC_ARGS} --signrule"
+            PROBLEM_ARGS="--problem=Heis2D --J=${J} ${BC_ARGS}"
             ;;
         "XY2D")
             PROBLEM="XY2D${BC}J${J}"

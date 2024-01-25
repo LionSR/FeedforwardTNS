@@ -64,7 +64,7 @@ print(f"Hilbert space: {hi}")
 
 # Setting Observables
 print("\n\n### Observables:")
-obs = get_obs(problem, ham, hi, lattice, args.obs_fast, use_jax_ops=True)
+obs = get_obs(problem, ham, hi, lattice, obs_fast=True, use_jax_ops=True)
 print(obs.keys())
 
 # Setting Sampler
@@ -321,7 +321,7 @@ def optimization_mode(args, vs):
 
 
 if args.evaluate_mode:
-    obs = get_obs(problem, ham, hi, lattice, False)
+    obs = get_obs(problem, ham, hi, lattice, obs_fast=False)
     print(obs.keys())
     evaluation_mode(args, vs, filename)
 else:
