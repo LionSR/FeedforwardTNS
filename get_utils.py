@@ -77,10 +77,6 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False, use_jax_ops=False):
     corryy = sum([sigmay(hi, i, dtype=jnp.complex128) * sigmay(hi, j, dtype=jnp.complex128) for (i, j) in lattice.edges()])
     corrzz = sum([sigmaz(hi, i) * sigmaz(hi, j) for (i, j) in lattice.edges()])
 
-    if obs_fast:
-        obs = {"mx_tot": mx_tot, "mz_tot": mz_tot, "corrxx": corrxx, "corrzz": corrzz}
-        return obs
-
     obs_common = {
         "mx_tot": mx_tot,
         "mz_tot": mz_tot,
@@ -89,15 +85,18 @@ def get_obs(problem, ham, hi, lattice, obs_fast=False, use_jax_ops=False):
         "corrxx": corrxx,
         "corrzz": corrzz,
     }
-    if problem in ["XY1D", "XY2D"]:
+
+    if obs_fast:
+        obs = obs_common.copy()
+    elif problem in ["XY1D", "XY2D"]:
         obs = obs_common.copy()
         obs.update({"my_tot": my_tot, "my_tot_sign": my_tot_sign, "corryy": corryy})
         obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
     elif problem in ["Heis1D", "Heis2D", "J1J22D", "J1J21D"]:
-        obs = obs_common
+        obs = obs_common.copy()
         obs.update({"mx_squared": mx_squared, "mz_squared": mz_squared})
     elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
-        obs = obs_common
+        obs = obs_common.copy()
     elif problem in ["CSL2D"]:
         L = isqrt(N)
         obs_chiral = nkx.operator.obs_chiral(L, hi)
