@@ -52,6 +52,9 @@ problem = args.problem
 
 ham, hi, lattice, ham_name = get_ham(args, use_jax_ops=True)
 
+# if ham_name == 'CSL2D':
+#     args.n_discard_per_chain += 5
+
 print(f"## Problem: {problem}")
 print(f"### Hamiltonian: {ham_name}")
 print(ham)
@@ -308,7 +311,7 @@ def optimization_mode(args, vs):
         niters,
         out=fullfilename,
         obs=obs,
-        callback=nkx.callbacks.MonitorAcceptanceRatioPure,
+        callback=[nkx.callbacks.MonitorAcceptanceRatioPure, nk.callbacks.InvalidLossStopping(patience=10)]
     )
     end = time.time()
     print("The optimization took", end - start, "seconds")

@@ -458,7 +458,7 @@ def optimization_mode(args, vs):
         niters,
         out=fullfilename,
         obs=obs,
-        callback=nkx.callbacks.MonitorAcceptanceRatioMixed,
+        callback=[nkx.callbacks.MonitorAcceptanceRatioMixed, nk.callbacks.InvalidLossStopping(patience=10)]
     )
     end = time.time()
     print("The optimization took", end - start, "seconds")
