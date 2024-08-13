@@ -5,13 +5,11 @@ from deep_epdo import EPDOFirstLayer, EPDOSharedFirstLayer
 # from deep_epdo_conv import EPDOFirstLayer, EPDOSharedFirstLayer
 from deep_sbdo import DiagMPDOLayer, DiagSBDOLayer, MixedDenseLayer
 
-from typing import Sequence, Tuple, Union
+from collections.abc import Sequence
 from jax.nn.initializers import normal
 from flax import linen as nn
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import DType, Array, NNInitFunc
-
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class deepEPpDiagMPDO(nn.Module):
@@ -19,10 +17,10 @@ class deepEPpDiagMPDO(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     filter_shape: Sequence[int] = 1
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     bond_dim_out: int = 2
     kraus_dim: int = 2
     bond_dim: int = 2
@@ -66,10 +64,10 @@ class deepEPpDiagSBDO(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     filter_shape: Sequence[int] = 1
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     bond_dim_out: int = 2
     kraus_dim: int = 2
     num_strings: int = 2
@@ -115,10 +113,10 @@ class deepEPpDense(nn.Module):
     """Hilbert space on which the state is defined."""
     shared: bool = False
     filter_shape: Sequence[int] = 1
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     bond_dim_out: int = 2
     kraus_dim: int = 2
     features: int = 2

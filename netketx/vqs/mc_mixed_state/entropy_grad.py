@@ -1,4 +1,4 @@
-from typing import Callable, Tuple
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -52,7 +52,7 @@ def _entropy_grad_nochunking(
     model_state: PyTree,
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Reshape samples to 2D if necessary
     if jnp.ndim(σ) != 2:
         σ = σ.reshape((-1, σ.shape[-1]))

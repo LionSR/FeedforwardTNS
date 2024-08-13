@@ -125,8 +125,8 @@ def get_sampler_mixed(hi, hi_hi, lattice, args, ham=None):
         from netketx.sampler import MetropolisSamplerPsi as MetropolisSampler
         from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
 
-    common_args = {"hilbert": hi_hi, "n_chains_per_rank_or_device": args.n_chains_per_rank, "dtype": sa_dtype, "machine_pow": 2}
-    common_args_diag = {"hilbert": hi, "n_chains_per_rank_or_device": args.n_chains_per_rank_diag, "dtype": sa_dtype, "machine_pow": 1}
+    common_args = {"hilbert": hi_hi, "n_chains_per_rank": args.n_chains_per_rank, "dtype": sa_dtype, "machine_pow": 2}
+    common_args_diag = {"hilbert": hi, "n_chains_per_rank": args.n_chains_per_rank_diag, "dtype": sa_dtype, "machine_pow": 1}
 
     if args.exchange_sampler and N % 2 == 0:
         sa_graph = nkx.sampler.rules.DoubledGraphSym(lattice)
@@ -191,7 +191,7 @@ def get_sampler_pure(hi, lattice, args, ham=None):
         from netketx.sampler import ExactSampler, MetropolisLocal, MetropolisExchange, MetropolisHamiltonian
 
     N = lattice.n_nodes
-    common_args = {"hilbert": hi, "n_chains_per_rank_or_device": args.n_chains_per_rank, "dtype": sa_dtype}
+    common_args = {"hilbert": hi, "n_chains_per_rank": args.n_chains_per_rank, "dtype": sa_dtype}
     if args.exchange_sampler and N % 2 == 0:
         sa = MetropolisExchange(graph=lattice, d_max=2, **common_args)
         sa_name = "Ex"

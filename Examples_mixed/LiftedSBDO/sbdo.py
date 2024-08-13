@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 from functools import partial
 
 from flax import linen as nn
@@ -42,7 +42,7 @@ class MPDOOpen(nn.Module):
     """Kraus dimension of the MPDO tensors."""
     local_size: int = 2
     """Size of the local degrees of freedom"""
-    L: Optional[int] = None
+    L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
     unroll: int = 1
     """the number of scan iterations to unroll within a single iteration of a loop."""

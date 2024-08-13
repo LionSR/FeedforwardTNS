@@ -1,4 +1,4 @@
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import jax.numpy as jnp
 from jax import lax
@@ -17,7 +17,7 @@ class EPS_1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     width: int = 3
-    window_strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
     dilation: int = 1
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -82,7 +82,7 @@ class EPS_2d(nn.Module):
     """Hilbert space on which the state is defined."""
     width: int = 3
     height: int = 3
-    window_strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
     dilation: int = 1
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""

@@ -1,4 +1,4 @@
-from typing import Callable, Tuple, Union
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -22,12 +22,12 @@ from .state import finite_energy_and_grad
 def finite_energy_and_grad_chunked(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
-    Etarget: Union[float, int],
-    lamda: Union[float, int],
+    Etarget: float | int,
+    lamda: float | int,
     chunk_size: int,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     # Get samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
@@ -64,8 +64,8 @@ def finite_energy_and_grad_chunked(
 
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5, 6))
 def _finite_energy_and_grad_chunked(
-    Etarget: Union[float, int],
-    lamda: Union[float, int],
+    Etarget: float | int,
+    lamda: float | int,
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
@@ -76,7 +76,7 @@ def _finite_energy_and_grad_chunked(
     σσp: jnp.ndarray,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define logrho function
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     # logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)

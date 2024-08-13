@@ -1,7 +1,9 @@
 # Copyright 2022 Google LLC.
 # SPDX-License-Identifier: Apache-2.0
 from math import prod
-from typing import Callable, Optional, Sequence, Tuple, TypeVar
+from collections.abc import Callable, Sequence
+
+from typing import TypeVar
 
 # from typing import ScanFn
 
@@ -16,10 +18,10 @@ Func = TypeVar("Func", bound=Callable)
 
 
 def nested_checkpoint_scan(
-    f: Callable[[Carry, Input], Tuple[Carry, Output]],
+    f: Callable[[Carry, Input], tuple[Carry, Output]],
     init: Carry,
     xs: Input,
-    length: Optional[int] = None,
+    length: int | None = None,
     *,
     nested_lengths: Sequence[int],
     # scan_fn: typing.ScanFn = jax.lax.scan,
@@ -27,7 +29,7 @@ def nested_checkpoint_scan(
     scan_fn=jax.lax.scan,
     checkpoint_fn: Callable[[Func], Func] = jax.checkpoint,
     reverse: bool = False,
-) -> Tuple[Carry, Output]:
+) -> tuple[Carry, Output]:
     """A version of lax.scan that supports recursive gradient checkpointing.
 
     The interface of `nested_checkpoint_scan` exactly matches lax.scan, except for

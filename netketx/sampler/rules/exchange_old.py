@@ -1,4 +1,5 @@
-from typing import Optional, List, Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 import jax
 import numpy as np
@@ -91,8 +92,8 @@ class ExchangeRule_(MetropolisRule):
 
 def ExchangeRule(
     *,
-    clusters: Optional[List[List[int]]] = None,
-    graph: Optional[AbstractGraph] = None,
+    clusters: list[list[int]] | None = None,
+    graph: AbstractGraph | None = None,
     d_max: int = 1,
 ):
     r"""
@@ -193,8 +194,8 @@ class CustomExchangeRule_(MetropolisRule):
 
 def CustomExchangeRule(
     *,
-    clusters: Optional[List[List[int]]] = None,
-    graph: Optional[AbstractGraph] = None,
+    clusters: list[list[int]] | None = None,
+    graph: AbstractGraph | None = None,
     d_max: int = 1,
 ):
     r"""
@@ -296,8 +297,8 @@ class CombineExchangeRule_(MetropolisRule):
 
 def CombineExchangeRule(
     *,
-    clusters: Optional[List[List[int]]] = None,
-    graph: Optional[AbstractGraph] = None,
+    clusters: list[list[int]] | None = None,
+    graph: AbstractGraph | None = None,
     d_max: int = 1,
 ):
     r"""

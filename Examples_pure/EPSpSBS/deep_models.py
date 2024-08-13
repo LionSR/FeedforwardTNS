@@ -8,7 +8,7 @@ from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
 from deep_sbs import DiagSBSLayer
 
-from typing import Sequence, Tuple, Union
+from collections.abc import Sequence
 from jax.nn.initializers import normal
 
 import jax.numpy as jnp
@@ -17,8 +17,6 @@ from flax import linen as nn
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import DType, Array, NNInitFunc
 
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
-
 
 class EPSpSBS_example1d(nn.Module):
     hilbert: HomogeneousHilbert
@@ -26,10 +24,10 @@ class EPSpSBS_example1d(nn.Module):
     shared: bool = False
     bond_dim_out: int = 2
     filter_shape: Sequence[int] = 1
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     num_strings: int = 4
     """The number of strings"""
     bond_dim: int = 2
@@ -69,9 +67,9 @@ class EPSpSBS_example2d(nn.Module):
     bond_dim_out: int = 2
     filter_shape: Sequence[int] = (3, 3)
     stride: Sequence[int] = (1, 1)
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
-    rhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: None | int | Sequence[int] = (1, 1)
+    rhs_dilation: None | int | Sequence[int] = (1, 1)
     num_strings: int = 4
     """The number of strings"""
     bond_dim: int = 2

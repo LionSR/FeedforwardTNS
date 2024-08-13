@@ -1,4 +1,4 @@
-from typing import Callable, Tuple
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -57,7 +57,7 @@ def _entropy_grad_chunked(
     model_state: PyTree,
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define rho=<s|rho|s'> and rho_diag=<s|rho|s> functionss
     # rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)

@@ -1,4 +1,4 @@
-from typing import Callable, Tuple, Union
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -27,11 +27,11 @@ from .kernels import local_value_and_grad_op_op_cost
 def free_energy_and_grad_chunked(
     vstate: MCMixedStateRho,
     Ô: DiscreteOperator,
-    beta: Union[float, int],
+    beta: float | int,
     chunk_size: int,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     # Extract samples and diagonal samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
@@ -68,7 +68,7 @@ def free_energy_and_grad_chunked(
 # JIT-compiled helper function for free_energy_and_grad_chunked
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _free_energy_and_grad_chunked(
-    beta: Union[float, int],
+    beta: float | int,
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
@@ -79,7 +79,7 @@ def _free_energy_and_grad_chunked(
     σσp: jnp.ndarray,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define density matrix functions
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)

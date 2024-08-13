@@ -1,5 +1,3 @@
-from typing import Optional, Tuple, Union
-
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
@@ -32,15 +30,15 @@ class MCMixedStateRho(MCMixedStateNK):
         sampler,
         model=None,
         *,
-        sampler_diag: Optional[Sampler] = None,
-        n_samples_diag: Optional[int] = None,
-        n_samples_per_rank_diag: Optional[int] = None,
-        n_discard_per_chain_diag: Optional[int] = None,
-        chunk_size: Optional[int] = None,
-        chunk_size_grad: Optional[int] = None,
-        chunk_size_entropy: Optional[int] = None,
+        sampler_diag: Sampler | None = None,
+        n_samples_diag: int | None = None,
+        n_samples_per_rank_diag: int | None = None,
+        n_discard_per_chain_diag: int | None = None,
+        chunk_size: int | None = None,
+        chunk_size_grad: int | None = None,
+        chunk_size_entropy: int | None = None,
         seed=None,
-        sampler_seed: Optional[int] = None,
+        sampler_seed: int | None = None,
         variables=None,
         **kwargs,
     ):
@@ -112,7 +110,7 @@ class MCMixedStateRho(MCMixedStateNK):
             **kwargs,
         )
 
-    def entropy(self) -> Tuple[Stats, Stats]:
+    def entropy(self) -> tuple[Stats, Stats]:
         """Estimates the Renyi-2 entropy.
 
         Returns:
@@ -128,7 +126,7 @@ class MCMixedStateRho(MCMixedStateNK):
         """
         return purity(self, self.chunk_size_entropy)
 
-    def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
+    def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None) -> tuple[Stats, PyTree]:
         """Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -147,8 +145,8 @@ class MCMixedStateRho(MCMixedStateNK):
     def expect_and_forces_operator(
         self,
         Ô: DiscreteOperator,
-        mutable: Optional[CollectionFilter] = None,
-    ) -> Tuple[Stats, PyTree]:
+        mutable: CollectionFilter | None = None,
+    ) -> tuple[Stats, PyTree]:
         """Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -164,7 +162,7 @@ class MCMixedStateRho(MCMixedStateNK):
 
         return expect_and_forces_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
 
-    def entropy_grad(self, mutable: Optional[CollectionFilter] = None) -> Tuple[Stats, PyTree]:
+    def entropy_grad(self, mutable: CollectionFilter | None = None) -> tuple[Stats, PyTree]:
         """Estimates the gradients of the Renyi-2 entropy.
 
         Args:
@@ -181,9 +179,9 @@ class MCMixedStateRho(MCMixedStateNK):
     def free_energy_and_grad(
         self,
         Ô: DiscreteOperator,
-        beta: Union[float, int],
-        mutable: Optional[CollectionFilter] = None,
-    ) -> Tuple[Stats, PyTree]:
+        beta: float | int,
+        mutable: CollectionFilter | None = None,
+    ) -> tuple[Stats, PyTree]:
         """Estimates the free energy and its gradient for a given operator O.
 
         Args:
@@ -203,10 +201,10 @@ class MCMixedStateRho(MCMixedStateNK):
     def finite_energy_and_grad(
         self,
         Ô: DiscreteOperator,
-        E: Union[float, int],
-        lamda: Union[float, int],
-        mutable: Optional[CollectionFilter] = None,
-    ) -> Tuple[Stats, PyTree]:
+        E: float | int,
+        lamda: float | int,
+        mutable: CollectionFilter | None = None,
+    ) -> tuple[Stats, PyTree]:
         """Estimates the finite energy and its gradient for a given operator O.
 
         Args:
@@ -348,7 +346,7 @@ def entropy_grad(vstate: MCMixedStateRho, *args, mutable: CollectionFilter, **kw
 def free_energy_and_grad(
     vstate: MCMixedStateRho,
     operator: DiscreteOperator,
-    beta: Union[float, int],
+    beta: float | int,
     *args,
     mutable: CollectionFilter,
     **kwargs,
@@ -373,8 +371,8 @@ def free_energy_and_grad(
 def finite_energy_and_grad(
     vstate: MCMixedStateRho,
     operator: DiscreteOperator,
-    E: Union[float, int],
-    lamda: Union[float, int],
+    E: float | int,
+    lamda: float | int,
     *args,
     mutable: CollectionFilter,
     **kwargs,

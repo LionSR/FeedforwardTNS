@@ -1,4 +1,4 @@
-from typing import List, Sequence, Tuple, Union
+from collections.abc import Sequence
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
@@ -20,17 +20,15 @@ from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 
 from netketx.models import maybe_broadcast
 
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
-
 
 class _EPS(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     filter_shape: Sequence[int]
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -83,7 +81,7 @@ class _EPS(nn.Module):
         padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
             filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
-            zero_pad: List[Tuple[int, int]] = [(0, 0)]
+            zero_pad: list[tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"

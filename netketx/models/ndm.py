@@ -1,4 +1,4 @@
-from typing import Union, Any
+from typing import Any
 
 import numpy as np
 
@@ -27,7 +27,7 @@ class PureRBM(nn.Module):
     """The dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_hidden_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -96,7 +96,7 @@ class MixedRBM(nn.Module):
     """The dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -155,11 +155,11 @@ class NDM(nn.Module):
     """The dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """The feature density for the pure-part of the ansatz.
     Number of features equal to alpha * input.shape[-1]
     """
-    beta: Union[float, int] = 1
+    beta: float | int = 1
     """The feature density for the mixed-part of the ansatz.
     Number of features equal to beta * input.shape[-1]
     """
@@ -239,7 +239,7 @@ class PureRBMComplex(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_hidden_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -300,7 +300,7 @@ class MixedRBMComplex(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -351,11 +351,11 @@ class NDMComplex(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """The feature density for the pure-part of the ansatz.
     Number of features equal to alpha * input.shape[-1]
     """
-    beta: Union[float, int] = 1
+    beta: float | int = 1
     """The feature density for the mixed-part of the ansatz.
     Number of features equal to beta * input.shape[-1]
     """
@@ -419,7 +419,7 @@ class PureRBMSymm(nn.Module):
     indices with the same RBM.
     """
 
-    symmetries: Union[HashableArray, PermutationGroup]
+    symmetries: HashableArray | PermutationGroup
     """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant.
     Numpy/Jax arrays must be wrapped into an :class:`netket.utils.HashableArray`.
     """
@@ -427,7 +427,7 @@ class PureRBMSymm(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_hidden_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -506,7 +506,7 @@ class MixedRBMSymm(nn.Module):
     indices with the same RBM.
     """
 
-    symmetries: Union[HashableArray, PermutationGroup]
+    symmetries: HashableArray | PermutationGroup
     """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant.
     Numpy/Jax arrays must be wrapped into an :class:`netket.utils.HashableArray`.
     """
@@ -514,7 +514,7 @@ class MixedRBMSymm(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -593,7 +593,7 @@ class NDMSym(nn.Module):
     given in Vicentini et Al, PRL 122, 250503 (2019).
     """
 
-    symmetries: Union[HashableArray, PermutationGroup]
+    symmetries: HashableArray | PermutationGroup
     """A group of symmetry operations (or array of permutation indices) over which the layer should be invariant.
     Numpy/Jax arrays must be wrapped into an :class:`netket.utils.HashableArray`.
     """
@@ -601,11 +601,11 @@ class NDMSym(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """The feature density for the pure-part of the ansatz.
     Number of features equal to alpha * input.shape[-1]
     """
-    beta: Union[float, int] = 1
+    beta: float | int = 1
     """The feature density for the mixed-part of the ansatz.
     Number of features equal to beta * input.shape[-1]
     """

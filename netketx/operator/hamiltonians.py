@@ -3,7 +3,7 @@ import netket as nk
 import numpy as np
 
 # XY model
-from typing import List, Sequence, Union
+from collections.abc import Sequence
 from netket.utils.types import DType
 
 from netket.graph import AbstractGraph
@@ -69,10 +69,10 @@ class XY(GraphOperator):
         self,
         hilbert: DiscreteHilbert,
         graph: AbstractGraph,
-        J: Union[float, Sequence[float]] = -1.0,
+        J: float | Sequence[float] = -1.0,
         dtype: DType = None,
         *,
-        acting_on_subspace: Union[List[int], int] = None,
+        acting_on_subspace: list[int] | int = None,
     ):
         """
         Constructs an XY operator given a hilbert space and a graph providing the

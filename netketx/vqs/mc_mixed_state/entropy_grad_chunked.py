@@ -1,4 +1,4 @@
-from typing import Callable, Tuple
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -63,7 +63,7 @@ def _entropy_grad_chunked(
     model_state: PyTree,
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Compute number of samples per rank and total
     n_samples_per_rank = σσp.shape[0]
     n_samples_diag_per_rank = σ.shape[0]

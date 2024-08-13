@@ -1,4 +1,4 @@
-from typing import Callable, Tuple
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -30,7 +30,7 @@ def expect_and_forces_operator_nochunking(
     chunk_size: None,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     # Extract samples and diagonal samples from the state
     σ = vstate.diagonal.samples
 
@@ -67,7 +67,7 @@ def _forces_expect_hermitian_nochunking(
     model_state: PyTree,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define functions for rho=<s|rho|s'> and rho_diag=<s|rho|s>
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     # rho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)

@@ -1,5 +1,5 @@
 from functools import partial
-from typing import Callable, Tuple
+from collections.abc import Callable
 
 import jax
 from jax import numpy as jnp
@@ -31,7 +31,7 @@ def expect_and_forces_operator_chunked(
     *args,
     mutable: CollectionFilter,
     **kwargs,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     # Get samples from the state
     σ = vstate.diagonal.samples
 
@@ -73,7 +73,7 @@ def _forces_expect_hermitian_chunked(
     model_state: PyTree,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define log-density functions
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     # logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)

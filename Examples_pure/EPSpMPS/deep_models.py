@@ -5,13 +5,11 @@ from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
 
 from deep_mps import MPSPeriodicLayer, DiagMPSLayer
 
-from typing import Sequence, Tuple, Union
+from collections.abc import Sequence
 from jax.nn.initializers import normal
 from flax import linen as nn
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import DType, Array, NNInitFunc
-
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class EPSpDiagMPS_example1d(nn.Module):
@@ -20,10 +18,10 @@ class EPSpDiagMPS_example1d(nn.Module):
     shared: bool = False
     bond_dim_out: int = 2
     filter_shape: Sequence[int]
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     bond_dim_mps: int = 4
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
@@ -64,10 +62,10 @@ class EPSpMPS_example1d(nn.Module):
     shared: bool = False
     bond_dim_out: int = 2
     filter_shape: Sequence[int]
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     param_dtype: DType = jnp.float64

@@ -1,4 +1,4 @@
-from typing import Sequence, Tuple, Union
+from collections.abc import Sequence
 
 import jax.numpy as jnp
 
@@ -14,19 +14,16 @@ from netketx.models import EPSSharedFirstLayer, EPSSharedMiddleLayer, EPSSharedF
 # from deep_eps import EPSSharedFirstLayer, EPSSharedMiddleLayer, EPSSharedFinalLayer
 
 
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
-
-
 class DeepEPS_example1d(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     shared: bool = False
     bond_dim_out: int = 2
     filter_shape: Sequence[int] = (2,)
-    window_strides: Union[None, int, Sequence[int]] = 1
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: Sequence[int] | None = None
+    rhs_dilation: Sequence[int] | None = None
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     param_dtype: DType = jnp.float64
@@ -93,9 +90,9 @@ class DeepEPS_example2d(nn.Module):
     bond_dim_out: int = 2
     filter_shape: Sequence[int] = (3, 3)
     window_strides: Sequence[int] = (1, 1)
-    padding: PaddingLike = "VALID"
-    lhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
-    rhs_dilation: Union[None, int, Sequence[int]] = (1, 1)
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    lhs_dilation: None | int | Sequence[int] = (1, 1)
+    rhs_dilation: None | int | Sequence[int] = (1, 1)
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
     param_dtype: DType = jnp.float64

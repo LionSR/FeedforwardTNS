@@ -1,5 +1,5 @@
 from functools import partial
-from typing import Callable
+from collections.abc import Callable
 import warnings
 
 import jax

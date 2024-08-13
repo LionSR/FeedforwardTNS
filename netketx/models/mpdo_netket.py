@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 from flax import linen as nn
 import jax
@@ -29,7 +29,7 @@ class MPDOPeriodicNK(nn.Module):
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    symperiod: Optional[bool] = None
+    symperiod: bool | None = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -146,7 +146,7 @@ class DiagMPDONK(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
-    symperiod: Optional[bool] = None
+    symperiod: bool | None = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical

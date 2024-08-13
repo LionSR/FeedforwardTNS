@@ -91,7 +91,7 @@ def entropy_grad(vstate: MCMixedState):
     σσp = vstate.hilbert.all_states()
     rho_σσp = jnp.exp(vstate.log_value(σσp))
     rho_σpσ = jnp.conj(rho_σσp)
-    ρ_σσp_squared = jnp.exp((vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp))))
+    ρ_σσp_squared = jnp.exp(vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp)))
     ρ_σσp_squared_sum = jnp.sum(ρ_σσp_squared)
     ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
 
@@ -191,7 +191,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     σσp = vstate.hilbert.all_states()
     rho_σσp = jnp.exp(vstate.log_value(σσp))
     rho_σpσ = jnp.conj(rho_σσp)
-    ρ_σσp_squared = jnp.exp((vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp))))
+    ρ_σσp_squared = jnp.exp(vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp)))
     ρ_σσp_squared_sum = jnp.sum(ρ_σσp_squared)
 
     _, vjp_fun = nkjax.vjp(
@@ -281,7 +281,7 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E)
     σσp = vstate.hilbert.all_states()
     rho_σσp = jnp.exp(vstate.log_value(σσp))
     rho_σpσ = jnp.conj(rho_σσp)
-    ρ_σσp_squared = jnp.exp((vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp))))
+    ρ_σσp_squared = jnp.exp(vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp)))
     ρ_σσp_squared_sum = jnp.sum(ρ_σσp_squared)
 
     _, vjp_fun = nkjax.vjp(

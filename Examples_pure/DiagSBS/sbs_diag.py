@@ -1,4 +1,3 @@
-from typing import Union
 from flax import linen as nn
 
 from jax.nn import one_hot
@@ -21,7 +20,7 @@ class DiagSBS_onehot(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 2
+    bond_dim: float | int = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -68,7 +67,7 @@ class DiagSBS_take2(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 2
+    bond_dim: float | int = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -116,7 +115,7 @@ class DiagSBS_take(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 2
+    bond_dim: float | int = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -163,7 +162,7 @@ class DiagSBS_vmap(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 2
+    bond_dim: float | int = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -214,7 +213,7 @@ class DiagSBS_vmap2(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 2
+    bond_dim: float | int = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""

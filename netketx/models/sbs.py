@@ -1,4 +1,4 @@
-from typing import Union, Any
+from typing import Any
 from functools import partial
 
 from flax import linen as nn
@@ -206,7 +206,7 @@ class DiagSBS(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 2
+    bond_dim: float | int = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -256,7 +256,7 @@ class DiagSBS_take(nn.Module):
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: Union[float, int] = 2
+    bond_dim: float | int = 2
     """Bond dimension of the MPDO tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""

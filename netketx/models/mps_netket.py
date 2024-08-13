@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Any, Optional
+from typing import Any
 import warnings
 
 import igraph as ig
@@ -46,7 +46,7 @@ class MPSPeriodicNK(nn.Module):
     """Bond dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
-    symperiod: Optional[bool] = None
+    symperiod: bool | None = None
     """
     Periodicity in the chain of MPS tensors.
     The chain of MPS tensors is constructed as a sequence of identical

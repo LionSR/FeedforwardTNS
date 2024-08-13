@@ -1,4 +1,4 @@
-from typing import Union, Any
+from typing import Any
 
 import jax
 from jax import numpy as jnp
@@ -22,7 +22,7 @@ class PureRBM(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_hidden_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -77,7 +77,7 @@ class MixedRBM(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
     use_bias: bool = True
     """if True uses a bias in the dense layer (hidden layer bias)."""
@@ -128,11 +128,11 @@ class complexNDM(nn.Module):
     """The param_dtype of the weights."""
     activation: Any = nknn.log_cosh
     """The nonlinear activation function."""
-    alpha: Union[float, int] = 1
+    alpha: float | int = 1
     """The feature density for the pure-part of the ansatz.
     Number of features equal to alpha * input.shape[-1]
     """
-    beta: Union[float, int] = 1
+    beta: float | int = 1
     """The feature density for the mixed-part of the ansatz.
     Number of features equal to beta * input.shape[-1]
     """

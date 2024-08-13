@@ -1,5 +1,6 @@
 from functools import partial
-from typing import Callable, Tuple, Literal
+from typing import Literal
+from collections.abc import Callable
 
 import jax
 from jax import numpy as jnp
@@ -34,7 +35,7 @@ def expect_and_grad_covariance(
     use_covariance: Literal[True],
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     Ō, Ō_grad = expect_and_forces(vstate, Ô, mutable=mutable)
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad
@@ -70,7 +71,7 @@ def expect_and_grad_nonherm(
     use_covariance,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     if not isinstance(Ô, Squared) and not config.netket_experimental:
         raise RuntimeError(
             """
@@ -114,7 +115,7 @@ def grad_expect_operator_kernel(
     model_state: PyTree,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree, Stats]:
+) -> tuple[PyTree, PyTree, Stats]:
     # Reshape σ if needed
     n_chains = σ.shape[0]
     if σ.ndim >= 3:

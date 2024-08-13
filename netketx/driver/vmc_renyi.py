@@ -1,4 +1,3 @@
-from typing import Optional, Union
 import jax
 import jax.numpy as jnp
 
@@ -16,7 +15,6 @@ from netket.optimizer import (
     _DeprecatedPreconditionerSignature,
 )
 
-from netket.driver.vmc_common import info
 from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 
 
@@ -54,8 +52,8 @@ class VMC_Renyi(AbstractVariationalDriver):
         hamiltonian: DiscreteOperator,
         optimizer,
         *args,
-        multiplier: Union[float, int] = 0.0,
-        Etarget: Optional[Union[float, int]] = None,
+        multiplier: float | int = 0.0,
+        Etarget: float | int | None = None,
         energy_mode: bool = False,
         entropy_mode: bool = False,
         beta_mode: bool = False,
@@ -63,8 +61,8 @@ class VMC_Renyi(AbstractVariationalDriver):
         monitor_entropy: bool = False,
         monitor_free_energy: bool = False,
         monitor_finite_energy: bool = False,
-        variational_state: Optional[Union[MCMixedState, MCMixedStateRho]] = None,
-        preconditioner: Optional[PreconditionerT] = identity_preconditioner,
+        variational_state: MCMixedState | MCMixedStateRho | None = None,
+        preconditioner: PreconditionerT | None = identity_preconditioner,
         **kwargs,
     ):
         """
@@ -121,7 +119,7 @@ class VMC_Renyi(AbstractVariationalDriver):
 
         self.preconditioner = preconditioner
 
-        self._dp = None  # type: PyTree
+        self._dp: PyTree = None
         self._S = None
         self._sr_info = None
         self._multiplier = multiplier
@@ -180,7 +178,7 @@ class VMC_Renyi(AbstractVariationalDriver):
 
             precondtioner(vstate: VariationalState,
                         grad: PyTree,
-                        step: Optional[Scalar] = None)
+                        step: Scalar | None = None)
 
         Where the first argument is a variational state, the second argument
         is the PyTree of the gradient to precondition and the last optional
@@ -193,7 +191,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         return self._preconditioner
 
     @preconditioner.setter
-    def preconditioner(self, val: Optional[PreconditionerT]):
+    def preconditioner(self, val: PreconditionerT | None):
         if val is None:
             val = identity_preconditioner
 
@@ -212,26 +210,6 @@ class VMC_Renyi(AbstractVariationalDriver):
 
     def __repr__(self):
         return f"VMC_Renyi(\n  step_count = {self.step_count},\n  state = {self.state})"
-
-    def info(self, depth=0):
-        lines = [
-            f"{name}: {info(obj, depth=depth + 1)}"
-            for name, obj in [
-                ("Hamiltonian    ", self._ham),
-                ("Mode           ", self._mode),
-                ("Optimizer      ", self._optimizer),
-                ("Preconditioner ", self.preconditioner),
-                ("State          ", self.state),
-            ]
-        ]
-
-        if self._beta_mode:
-            lines.append(f"multiplier(Beta)  : {info(self._multiplier, depth=depth + 1)}")
-        elif self._lamda_mode:
-            lines.append(f"multiplier(Lambda): {info(self._multiplier, depth=depth + 1)}")
-            lines.append(f"Etarget           : {info(self._Etarget, depth=depth + 1)}")
-
-        return "\n{}".format(" " * 3 * (depth + 1)).join([str(self), *lines])
 
     def _log_additional_data(self, log_dict, step):
         """

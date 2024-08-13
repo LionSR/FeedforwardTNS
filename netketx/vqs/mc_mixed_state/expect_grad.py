@@ -1,5 +1,3 @@
-from typing import Tuple
-
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
@@ -19,7 +17,7 @@ def expect_and_grad_operator_nochunking(
     chunk_size: None,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, None, mutable=mutable)
 
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)

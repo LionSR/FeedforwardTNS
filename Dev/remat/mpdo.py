@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 from flax import linen as nn
 import jax
@@ -103,9 +103,9 @@ class MPDOPeriodic(nn.Module):
     """Kraus dimension of the MPDO tensors."""
     local_size: int = 2
     """Size of the local degrees of freedom"""
-    L: Optional[int] = None
+    L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
-    symperiod: Optional[bool] = None
+    symperiod: bool | None = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical

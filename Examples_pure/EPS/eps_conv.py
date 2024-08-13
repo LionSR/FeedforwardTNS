@@ -1,4 +1,4 @@
-from typing import Union, List, Sequence, Tuple
+from collections.abc import Sequence
 import jax.numpy as jnp
 from jax import lax
 from jax import vmap
@@ -20,8 +20,6 @@ from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 
 from netketx.models import maybe_broadcast
 
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
-
 
 class _EPS(nn.Module):
     """
@@ -32,13 +30,13 @@ class _EPS(nn.Module):
     """Hilbert space on which the state is defined."""
     filter_shape: Sequence[int]
     """The size of the EntangledPlaquette kernel."""
-    window_strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
     """The stride of the EntangledPlaquettes."""
-    padding: PaddingLike = "VALID"
+    padding: str | Sequence[tuple[int, int]] = "VALID"
     """The padding used in the EntangledPlaquette transformation."""
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Sequence[int] | None = None
     """The dilation applied to the input."""
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Sequence[int] | None = None
     """The dilation applied to the EntangledPlaquette kernel."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -92,7 +90,7 @@ class _EPS(nn.Module):
         padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
             filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
-            zero_pad: List[Tuple[int, int]] = [(0, 0)]
+            zero_pad: list[tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"

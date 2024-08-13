@@ -432,7 +432,6 @@ def optimization_mode(args, vs):
 
     gs = nkx.VMC_Renyi(
         hamiltonian=ham,
-        sampler=sa,
         optimizer=op,
         multiplier=args.multiplier,
         energy_mode=args.energy_mode,
@@ -454,12 +453,7 @@ def optimization_mode(args, vs):
         niters = args.niters_continue
 
     start = time.time()
-    gs.run(
-        niters,
-        out=fullfilename,
-        obs=obs,
-        callback=[nkx.callbacks.MonitorAcceptanceRatioMixed, nk.callbacks.InvalidLossStopping(patience=10)]
-    )
+    gs.run(niters, out=fullfilename, obs=obs, callback=[nkx.callbacks.MonitorAcceptanceRatioMixed, nk.callbacks.InvalidLossStopping(patience=10)])
     end = time.time()
     print("The optimization took", end - start, "seconds")
 

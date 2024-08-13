@@ -2,7 +2,7 @@
 This module implements some common kernels used by MCState and MCMixedState.
 """
 
-from typing import Callable, Optional
+from collections.abc import Callable
 from functools import partial
 
 import jax.numpy as jnp
@@ -49,7 +49,7 @@ def local_value_kernel_chunked(
     σ: Array,
     args: PyTree,
     *,
-    chunk_size: Optional[int] = None,
+    chunk_size: int | None = None,
 ):
     """
     local_value kernel for MCState and generic operators
@@ -75,7 +75,7 @@ def local_value_kernel_jax_chunked(
     σ: Array,
     O: DiscreteJaxOperator,
     *,
-    chunk_size: Optional[int] = None,
+    chunk_size: int | None = None,
 ):
     """
     local_value kernel for MCState and jax-compatible operators
@@ -93,7 +93,7 @@ def local_value_squared_kernel_chunked(
     σ: Array,
     args: PyTree,
     *,
-    chunk_size: Optional[int] = None,
+    chunk_size: int | None = None,
 ):
     """
     local_value kernel for MCState and Squared (generic) operators

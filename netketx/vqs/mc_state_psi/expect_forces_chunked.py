@@ -1,5 +1,6 @@
 from functools import partial
-from typing import Any, Callable, Tuple
+from typing import Any
+from collections.abc import Callable
 import warnings
 
 import jax
@@ -65,7 +66,7 @@ def expect_and_forces_impl(  # noqa: F811
     chunk_size: int,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
     local_estimator_fun = get_local_kernel(vstate, Ô, chunk_size)
@@ -97,7 +98,7 @@ def forces_expect_hermitian_chunked(
     model_state: PyTree,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define psi(w, σ) = <σ|ψ(w)>
     psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ)
 

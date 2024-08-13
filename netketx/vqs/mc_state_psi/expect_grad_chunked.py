@@ -1,4 +1,4 @@
-from typing import Any, Tuple, Literal, Union
+from typing import Any, Literal, Union
 import warnings
 
 import jax
@@ -19,7 +19,7 @@ from .state import MCStatePsi
 def expect_and_grad_nochunking(  # noqa: F811
     vstate: MCStatePsi,
     operator: AbstractOperator,
-    use_covariance: Union[Literal[True], Literal[False]],
+    use_covariance: Literal[True] | Literal[False],
     chunk_size: None,
     *args,
     **kwargs,
@@ -32,7 +32,7 @@ def expect_and_grad_nochunking(  # noqa: F811
 def expect_and_grad_fallback(  # noqa: F811
     vstate: MCStatePsi,
     operator: AbstractOperator,
-    use_covariance: Union[Literal[True], Literal[False]],
+    use_covariance: Literal[True] | Literal[False],
     chunk_size: Any,
     *args,
     **kwargs,
@@ -55,7 +55,7 @@ def expect_and_grad_covariance_chunked(  # noqa: F811
     chunk_size: int,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     Ō, Ō_grad = expect_and_forces(vstate, Ô, chunk_size, mutable=mutable)
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)
     return Ō, Ō_grad

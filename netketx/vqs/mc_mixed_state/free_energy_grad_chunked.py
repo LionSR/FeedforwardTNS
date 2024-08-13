@@ -1,4 +1,4 @@
-from typing import Callable, Tuple, Union
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -22,11 +22,11 @@ from .state import free_energy_and_grad
 def free_energy_and_grad_chunked(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
-    beta: Union[float, int],
+    beta: float | int,
     chunk_size: int,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     # Get samples
     σ = vstate.diagonal.samples
     σσp = vstate.samples
@@ -65,7 +65,7 @@ def free_energy_and_grad_chunked(
 # JIT compiled function for free energy and gradient calculation with chunked data
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _free_energy_and_grad_chunked(
-    beta: Union[float, int],
+    beta: float | int,
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
@@ -76,7 +76,7 @@ def _free_energy_and_grad_chunked(
     σσp: jnp.ndarray,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define logrho function
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
     # logrho_diag = lambda w, σ: model_apply_fun_diag({"params": w, **model_state}, σ, mutable=mutable)

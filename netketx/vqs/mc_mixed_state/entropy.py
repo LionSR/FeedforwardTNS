@@ -1,4 +1,4 @@
-from typing import Callable, Tuple
+from collections.abc import Callable
 from functools import partial
 
 import netket as nk
@@ -22,7 +22,7 @@ from .state import entropy, purity
 def entropy_nochunking(
     vstate: MCMixedState,
     chunk_size: None,
-) -> Tuple[Stats, Stats]:
+) -> tuple[Stats, Stats]:
     # Calculate purity statistics
     purity_stats = _purity_nochunking(
         purity_value_kernel,

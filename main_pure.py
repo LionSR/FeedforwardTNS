@@ -293,7 +293,6 @@ def optimization_mode(args, vs):
 
     gs = nk.VMC(
         hamiltonian=ham,
-        sampler=sa,
         optimizer=op,
         variational_state=vs,
         preconditioner=preconditioner,
@@ -307,12 +306,7 @@ def optimization_mode(args, vs):
         niters = args.niters_continue
 
     start = time.time()
-    gs.run(
-        niters,
-        out=fullfilename,
-        obs=obs,
-        callback=[nkx.callbacks.MonitorAcceptanceRatioPure, nk.callbacks.InvalidLossStopping(patience=10)]
-    )
+    gs.run(niters, out=fullfilename, obs=obs, callback=[nkx.callbacks.MonitorAcceptanceRatioPure, nk.callbacks.InvalidLossStopping(patience=10)])
     end = time.time()
     print("The optimization took", end - start, "seconds")
 

@@ -1,4 +1,4 @@
-from typing import Union, List, Sequence, Tuple
+from collections.abc import Sequence
 import jax.numpy as jnp
 import jax
 from jax import lax
@@ -20,8 +20,6 @@ from jax.core import ShapedArray
 from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
 
 from .utils import maybe_broadcast
-
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 @jax.jit
@@ -80,13 +78,13 @@ class _EPSFirstLayer(nn.Module):
     """Number of output features."""
     filter_shape: Sequence[int]
     """Size of the EntanglePlaquette kernel."""
-    window_strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
     """Stride of the EntanglePlaquettes."""
-    padding: PaddingLike = "VALID"
+    padding: str | Sequence[tuple[int, int]] = "VALID"
     """Padding mode for the EntanglePlaquettes."""
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Sequence[int] | None = None
     """Dilation rate for input of the EntanglePlaquettes."""
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Sequence[int] | None = None
     """Dilation rate for kernel of the EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
     """Data type of the parameters."""
@@ -138,7 +136,7 @@ class _EPSFirstLayer(nn.Module):
         padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
             filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
-            zero_pad: List[Tuple[int, int]] = [(0, 0)]
+            zero_pad: list[tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"
@@ -223,13 +221,13 @@ class _EPSMiddleLayer(nn.Module):
     """Number of output features."""
     filter_shape: Sequence[int]
     """Size of the EntanglePlaquette kernel."""
-    window_strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
     """Stride of the EntanglePlaquettes."""
-    padding: PaddingLike = "VALID"
+    padding: str | Sequence[tuple[int, int]] = "VALID"
     """Padding mode for the EntanglePlaquettes."""
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Sequence[int] | None = None
     """Dilation rate for input of the EntanglePlaquettes."""
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Sequence[int] | None = None
     """Dilation rate for kernel of the EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
     """Data type of the parameters."""
@@ -268,7 +266,7 @@ class _EPSMiddleLayer(nn.Module):
         padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
             filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
-            zero_pad: List[Tuple[int, int]] = [(0, 0)]
+            zero_pad: list[tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"
@@ -346,13 +344,13 @@ class EPSSharedMiddleLayer(_EPSMiddleLayer):
 class _EPSFinalLayer(nn.Module):
     filter_shape: Sequence[int]
     """EntanglePlaquettes size."""
-    window_strides: Union[None, int, Sequence[int]] = 1
+    window_strides: Sequence[int] = 1
     """Stride of the EntanglePlaquettes."""
-    padding: PaddingLike = "VALID"
+    padding: str | Sequence[tuple[int, int]] = "VALID"
     """Padding mode for the EntanglePlaquettes."""
-    lhs_dilation: Union[None, int, Sequence[int]] = 1
+    lhs_dilation: Sequence[int] | None = None
     """Input dilation rate for EntanglePlaquettes."""
-    rhs_dilation: Union[None, int, Sequence[int]] = 1
+    rhs_dilation: Sequence[int] | None = None
     """Kernel dilation rate for EntanglePlaquettes."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
@@ -381,7 +379,7 @@ class _EPSFinalLayer(nn.Module):
         padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
             filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
-            zero_pad: List[Tuple[int, int]] = [(0, 0)]
+            zero_pad: list[tuple[int, int]] = [(0, 0)]
             pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"

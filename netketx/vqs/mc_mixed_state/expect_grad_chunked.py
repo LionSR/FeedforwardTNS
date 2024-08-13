@@ -1,4 +1,3 @@
-from typing import Tuple
 from netket.operator import DiscreteOperator
 
 import jax
@@ -19,7 +18,7 @@ def expect_and_grad_operator_chunked(
     chunk_size: int,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     Ō, Ō_grad = expect_and_forces_operator(vstate, Ô, chunk_size, mutable=mutable)
 
     Ō_grad = _force_to_grad(Ō_grad, vstate.parameters)

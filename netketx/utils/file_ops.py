@@ -13,7 +13,7 @@ def ensure_dir(filename):
 
 
 def find_matching_file(directory, base_filename, extension):
-    pattern = re.compile(f"{base_filename}_Continued(\d+){extension}")
+    pattern = re.compile(rf"{base_filename}_Continued(\d+){extension}")
 
     all_files = glob.glob(os.path.join(directory, f"{base_filename}*{extension}"))
 

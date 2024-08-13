@@ -1,10 +1,10 @@
-from typing import Union, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 from math import isqrt
 import numpy as np
 
 
-def maybe_broadcast(x: Optional[Union[int, Sequence[int]]], filter_shape) -> Tuple[int, ...]:
+def maybe_broadcast(x: int | Sequence[int] | None, filter_shape) -> tuple[int, ...]:
     if x is None:
         # backward compatibility with using None as sentinel for
         # broadcast 1

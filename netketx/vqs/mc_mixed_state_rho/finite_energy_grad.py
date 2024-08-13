@@ -1,4 +1,4 @@
-from typing import Callable, Tuple, Union
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -27,12 +27,12 @@ from .kernels import local_value_and_grad_op_op_cost_batch
 def finite_energy_and_grad_nochunking(
     vstate: MCMixedStateRho,
     Ô: DiscreteOperator,
-    Etarget: Union[float, int],
-    lamda: Union[float, int],
+    Etarget: float | int,
+    lamda: float | int,
     chunk_size: None,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     # Extract samples and diagonal samples from the mixed state
     σ = vstate.diagonal.samples
     σσp = vstate.samples
@@ -65,8 +65,8 @@ def finite_energy_and_grad_nochunking(
 # This function calculates the finite energy and gradient without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _finite_energy_and_grad_nochunking(
-    Etarget: Union[float, int],
-    lamda: Union[float, int],
+    Etarget: float | int,
+    lamda: float | int,
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
@@ -76,7 +76,7 @@ def _finite_energy_and_grad_nochunking(
     σσp: jnp.ndarray,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define a function rho that applies the model to the parameters and samples
     rho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 

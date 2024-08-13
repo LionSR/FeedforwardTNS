@@ -1,4 +1,4 @@
-from typing import Callable, Optional
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -56,7 +56,7 @@ def local_value_op_op_cost_jax(rho: Callable, pars: PyTree, σ: Array, O: Discre
 #     σ: Array,
 #     O: DiscreteJaxOperator,
 #     *,
-#     chunk_size: Optional[int] = None
+#     chunk_size: int | None = None
 # ):
 
 
@@ -152,7 +152,7 @@ def local_value_kernel_chunked(
     σ: Array,
     args: PyTree,
     *,
-    chunk_size: Optional[int] = None,
+    chunk_size: int | None = None,
 ):
     """
     local_value kernel for MCState and generic operators
@@ -178,7 +178,7 @@ def local_value_op_op_cost_chunked(
     σ: Array,
     args: PyTree,
     *,
-    chunk_size: Optional[int] = None,
+    chunk_size: int | None = None,
 ):
     """
     local_value kernel for MCMixedState and generic operators
@@ -206,7 +206,7 @@ def local_grad_value_op_op_cost_chunked(
     σ: Array,
     args: PyTree,
     *,
-    chunk_size: Optional[int] = None,
+    chunk_size: int | None = None,
 ):
     """
     Compute the local gradient value for MCMixedState and generic operators in chunks.

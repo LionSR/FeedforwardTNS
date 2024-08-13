@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Optional, Union
 from functools import partial
 
 import jax
@@ -176,7 +175,7 @@ class QGTJacobianPyTreeT(LinearOperator):
     If scale is not None, O_ij for is normalised to unit norm for each parameter j
     """
 
-    scale: Optional[PyTree] = None
+    scale: PyTree | None = None
     """If not None, contains 2-norm of each column of the gradient matrix,
     i.e., the sqrt of the diagonal elements of the S matrix
     """
@@ -198,10 +197,10 @@ class QGTJacobianPyTreeT(LinearOperator):
     """Internal flag used to signal that we are inside the _solve method and matmul should
     not take apart into real and complex parts the other vector"""
 
-    def __matmul__(self, vec: Union[PyTree, Array]) -> Union[PyTree, Array]:
+    def __matmul__(self, vec: PyTree | Array) -> PyTree | Array:
         return _matmul(self, vec)
 
-    def _solve(self, solve_fun, y: PyTree, *, x0: Optional[PyTree] = None) -> PyTree:
+    def _solve(self, solve_fun, y: PyTree, *, x0: PyTree | None = None) -> PyTree:
         """
         Solve the linear system x=⟨S⟩⁻¹⟨y⟩ with the chosen iterative solver.
 
@@ -231,7 +230,7 @@ class QGTJacobianPyTreeT(LinearOperator):
 
 
 @jax.jit
-def _matmul(self: QGTJacobianPyTreeT, vec: Union[PyTree, Array]) -> Union[PyTree, Array]:
+def _matmul(self: QGTJacobianPyTreeT, vec: PyTree | Array) -> PyTree | Array:
     # Turn vector RHS into PyTree
     if hasattr(vec, "ndim"):
         _, unravel = nkjax.tree_ravel(self._params_structure)
@@ -267,7 +266,7 @@ def _matmul(self: QGTJacobianPyTreeT, vec: Union[PyTree, Array]) -> Union[PyTree
 
 
 @jax.jit
-def _solve(self: QGTJacobianPyTreeT, solve_fun, y: PyTree, *, x0: Optional[PyTree] = None) -> PyTree:
+def _solve(self: QGTJacobianPyTreeT, solve_fun, y: PyTree, *, x0: PyTree | None = None) -> PyTree:
     check_valid_vector_type(self._params_structure, y)
 
     # Real-imaginary split RHS in R→R and R→C modes

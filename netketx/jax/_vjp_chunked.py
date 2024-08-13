@@ -155,7 +155,7 @@ def vjp_chunked(
         chunk_argnums = (chunk_argnums,)
 
     if not all(map(lambda x: (0 <= x) and (x < len(primals)), chunk_argnums)):
-        raise ValueError("chunk_argnums must index primals. Got chunk_argnums={} but len(primals)={}".format(chunk_argnums, len(primals)))
+        raise ValueError(f"chunk_argnums must index primals. Got chunk_argnums={chunk_argnums} but len(primals)={len(primals)}")
         # TODO also check they are unique?
 
     if isinstance(nondiff_argnums, int):

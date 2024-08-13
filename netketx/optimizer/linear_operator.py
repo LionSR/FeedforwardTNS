@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Callable, Optional, Tuple, Any
+from collections.abc import Callable
+from typing import Any
 
 import jax
 from jax import numpy as jnp
@@ -27,7 +28,7 @@ class _Uninitialized:
 
 Uninitialized = _Uninitialized()
 
-SolverT = Callable[["LinearOperator", PyTree], Tuple[PyTree, Any]]
+SolverT = Callable[["LinearOperator", PyTree], tuple[PyTree, Any]]
 """Signature for the solver used by a linear operator."""
 
 
@@ -70,7 +71,7 @@ class LinearOperator:
 
     # PUBLIC API: METHOD TO EXTEND Optionally IF YOU WANT TO DEFINE A NEW S object with
     # custom logic
-    def _solve(self, solve_fun: SolverT, y: PyTree, *, x0: Optional[PyTree] = None, **kwargs) -> PyTree:
+    def _solve(self, solve_fun: SolverT, y: PyTree, *, x0: PyTree | None = None, **kwargs) -> PyTree:
         # dont pass x0 if it's unset.
         # some solvers might not need/require it.
         if x0 is not None:
@@ -79,7 +80,7 @@ class LinearOperator:
         return solve_fun(self, y, **kwargs)
 
     # PUBLIC API: Extend _solve
-    def solve(self, solve_fun: SolverT, y: PyTree, *, x0: Optional[PyTree] = None, **kwargs) -> PyTree:
+    def solve(self, solve_fun: SolverT, y: PyTree, *, x0: PyTree | None = None, **kwargs) -> PyTree:
         """
         Solve the linear system x=⟨S⟩⁻¹⟨y⟩ with the chosen iterative solver.
 

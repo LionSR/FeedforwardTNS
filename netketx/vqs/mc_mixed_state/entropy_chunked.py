@@ -1,4 +1,4 @@
-from typing import Callable, Tuple
+from collections.abc import Callable
 from functools import partial
 
 from netket.utils.types import PyTree, Array
@@ -24,7 +24,7 @@ def entropy_chunked(
     chunk_size: int,
     *args,
     **kwargs,
-) -> Tuple[Stats, Stats]:
+) -> tuple[Stats, Stats]:
     # print("chunked with chunk_size = ", chunk_size)
 
     purity_stats = _purity_chunked(

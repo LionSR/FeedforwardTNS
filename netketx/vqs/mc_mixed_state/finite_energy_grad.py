@@ -1,4 +1,4 @@
-from typing import Callable, Tuple, Union
+from collections.abc import Callable
 from functools import partial
 
 import jax
@@ -22,12 +22,12 @@ from .state import finite_energy_and_grad
 def finite_energy_and_grad_nochunking(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
-    Etarget: Union[float, int],
-    lamda: Union[float, int],
+    Etarget: float | int,
+    lamda: float | int,
     chunk_size: None,
     *,
     mutable: CollectionFilter,
-) -> Tuple[Stats, PyTree]:
+) -> tuple[Stats, PyTree]:
     # Prepare samples and reshape if necessary
     σσp = vstate.samples
     σ = vstate.diagonal.samples
@@ -59,8 +59,8 @@ def finite_energy_and_grad_nochunking(
 # JIT compiled function for finite energy and gradient calculation without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
 def _finite_energy_and_grad_nochunking(
-    Etarget: Union[float, int],
-    lamda: Union[float, int],
+    Etarget: float | int,
+    lamda: float | int,
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
@@ -70,7 +70,7 @@ def _finite_energy_and_grad_nochunking(
     σσp: jnp.ndarray,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> Tuple[PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define logrho function
     logrho = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 

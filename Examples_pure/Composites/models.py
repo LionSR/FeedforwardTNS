@@ -3,13 +3,11 @@ import jax.numpy as jnp
 from netket.models import RBM
 from netketx.models import EPS, Lifted2DSBS
 
-from typing import Sequence, Tuple, Union
+from collections.abc import Sequence
 from jax.nn.initializers import normal
 from flax import linen as nn
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import DType, Array, NNInitFunc
-
-PaddingLike = Union[str, int, Sequence[Union[int, Tuple[int, int]]]]
 
 
 class SBSaEPS(nn.Module):
@@ -17,8 +15,8 @@ class SBSaEPS(nn.Module):
     pbc: bool
     bond_dim: int
     filter_shape: Sequence[int]
-    padding: PaddingLike = "VALID"
-    window_strides: Union[None, int, Sequence[int]] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    window_strides: Sequence[int] = 1
     dilation: int = 1
     param_dtype: DType = jnp.float64
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -53,9 +51,9 @@ class RBMaEPS(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     filter_shape: Sequence[int]
-    alpha: Union[float, int] = 1.0
-    padding: PaddingLike = "VALID"
-    window_strides: Union[None, int, Sequence[int]] = 1
+    alpha: float | int = 1.0
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    window_strides: Sequence[int] = 1
     dilation: int = 1
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the weights."""
@@ -90,8 +88,8 @@ class EPS_longrange(nn.Module):
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     filter_shape: Sequence[int]
-    padding: PaddingLike = "VALID"
-    window_strides: Union[None, int, Sequence[int]] = 1
+    padding: str | Sequence[tuple[int, int]] = "VALID"
+    window_strides: Sequence[int] = 1
     dilation1: int = 1
     dilation2: int = 1
     kernel_init: NNInitFunc = normal(stddev=0.01)

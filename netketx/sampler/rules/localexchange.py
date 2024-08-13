@@ -1,5 +1,3 @@
-from typing import Optional
-
 import jax
 
 from jax import numpy as jnp
@@ -18,8 +16,8 @@ class LocalExchangeRule(MetropolisRule):
     def __init__(
         self,
         *,
-        clusters: Optional[list[tuple[int, int]]] = None,
-        graph: Optional[AbstractGraph] = None,
+        clusters: list[tuple[int, int]] | None = None,
+        graph: AbstractGraph | None = None,
         d_max: int = 1,
     ):
         if clusters is None and graph is not None:
@@ -71,8 +69,8 @@ class CustomLocalExchangeRule(MetropolisRule):
     def __init__(
         self,
         *,
-        clusters: Optional[list[tuple[int, int]]] = None,
-        graph: Optional[AbstractGraph] = None,
+        clusters: list[tuple[int, int]] | None = None,
+        graph: AbstractGraph | None = None,
         d_max: int = 1,
     ):
         if clusters is None and graph is not None:

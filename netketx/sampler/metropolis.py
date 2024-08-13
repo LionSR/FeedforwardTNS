@@ -1,5 +1,5 @@
 from functools import partial
-from typing import Callable, Optional, Union
+from collections.abc import Callable
 
 import jax
 from flax import linen as nn
@@ -80,9 +80,9 @@ class MetropolisSamplerPsi(MetropolisSampler):
 
     def sample_next(
         sampler,
-        machine: Union[Callable, nn.Module],
+        machine: Callable | nn.Module,
         parameters: PyTree,
-        state: Optional[SamplerState] = None,
+        state: SamplerState | None = None,
     ) -> tuple[SamplerState, jnp.ndarray]:
         """
         Samples the next state in the Markov chain.

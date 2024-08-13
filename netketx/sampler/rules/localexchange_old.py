@@ -1,4 +1,4 @@
-from typing import Optional, List, Any
+from typing import Any
 
 import jax
 import numpy as np
@@ -61,8 +61,8 @@ class LocalExchangeRule_(MetropolisRule):
 
 def LocalExchangeRule(
     *,
-    clusters: Optional[List[List[int]]] = None,
-    graph: Optional[AbstractGraph] = None,
+    clusters: list[list[int]] | None = None,
+    graph: AbstractGraph | None = None,
     d_max: int = 1,
 ):
     r"""
@@ -134,8 +134,8 @@ class CustomLocalExchangeRule_(MetropolisRule):
 
 def CustomLocalExchangeRule(
     *,
-    clusters: Optional[List[List[int]]] = None,
-    graph: Optional[AbstractGraph] = None,
+    clusters: list[list[int]] | None = None,
+    graph: AbstractGraph | None = None,
     d_max: int = 1,
 ):
     r"""

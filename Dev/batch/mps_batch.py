@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 from flax import linen as nn
 import jax
@@ -25,9 +25,9 @@ class MPSPeriodic(nn.Module):
     """Bond dimension of the MPS tensors."""
     local_size: int = 2
     """Size of the local degrees of freedom"""
-    L: Optional[int] = None
+    L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
-    symperiod: Optional[bool] = None
+    symperiod: bool | None = None
     """
     Periodicity in the chain of MPS tensors.
     The chain of MPS tensors is constructed as a sequence of identical
@@ -109,7 +109,7 @@ class MPSOpen(nn.Module):
     """Bond dimension of the MPS tensors."""
     local_size: int = 2
     """Size of the local degrees of freedom"""
-    L: Optional[int] = None
+    L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
     unroll: int = 1
     """the number of scan iterations to unroll within a single iteration of a loop."""
