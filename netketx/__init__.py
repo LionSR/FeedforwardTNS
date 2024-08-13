@@ -1,10 +1,3 @@
-# enable x64 on jax
-# must be done at startup.
-from jax.config import config
-
-config.update("jax_enable_x64", True)
-del config
-
 # from ._version import version as __version__  # noqa: F401
 
 # from . import utils
