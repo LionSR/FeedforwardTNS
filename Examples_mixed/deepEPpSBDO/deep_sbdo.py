@@ -8,7 +8,6 @@ from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
 
-
 class DiagMPDOLayer(nn.Module):
     bond_dim: int
     """Bond dimension of the MPS tensors."""

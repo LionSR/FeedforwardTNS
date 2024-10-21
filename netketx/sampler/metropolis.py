@@ -11,6 +11,7 @@ from netket.utils.types import PyTree
 from netket.sampler.base import SamplerState
 
 # this is being imported in a different file
+from netket.sampler.rules import MetropolisRule
 
 from netket.sampler import MetropolisSampler
 
