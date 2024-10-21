@@ -49,7 +49,7 @@ def _force_to_grad(Ō_grad, parameters):
     parametrization), this is the identity. For real-valued parameters, the gradient
     is 2 Re[F].
     """
-    Ō_grad = jax.tree_map(
+    Ō_grad = jax.tree_util.tree_map(
         lambda x, target: (x if jnp.iscomplexobj(target) else 2 * x.real).astype(target.dtype),
         Ō_grad,
         parameters,
@@ -142,7 +142,7 @@ def grad_expect_operator_kernel(
     Ō_pars_grad = Ō_pb(jnp.ones_like(Ō))[0]
 
     # Adjust the gradient for real and complex parameters
-    Ō_pars_grad = jax.tree_map(
+    Ō_pars_grad = jax.tree_util.tree_map(
         lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
         Ō_pars_grad,
         parameters,
@@ -154,6 +154,6 @@ def grad_expect_operator_kernel(
 
     return (
         Ō_stats,
-        jax.tree_map(lambda x: mpi.mpi_mean_jax(x)[0], Ō_pars_grad),
+        jax.tree_util.tree_map(lambda x: mpi.mpi_mean_jax(x)[0], Ō_pars_grad),
         new_model_state,
     )

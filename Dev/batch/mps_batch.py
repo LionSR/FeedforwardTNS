@@ -19,6 +19,7 @@ class MPSPeriodic(nn.Module):
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -103,6 +104,7 @@ class MPSOpen(nn.Module):
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
     """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int

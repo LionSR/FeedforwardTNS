@@ -23,6 +23,7 @@ from netket.utils.types import Scalar, ScalarOrSchedule
 
 from .qgt import QGTAuto
 from netket.optimizer.preconditioner import AbstractLinearPreconditioner
+from netket.optimizer.sr import check_conflicting_args_in_partial
 
 
 @dataclass
@@ -66,7 +67,7 @@ class SR(AbstractLinearPreconditioner):
         solver_restart: If False uses the last solution of the linear
             system as a starting point for the solution of the next
             (default=False).
-        holomorphic: boolean indicating if the ansatz is boolean or not. May
+        holomorphic: boolean indicating if the ansatz is holomorphic or not. May
             speed up computations for models with complex-valued parameters.
     """
 
@@ -129,22 +130,32 @@ class SR(AbstractLinearPreconditioner):
         self.qgt_kwargs = kwargs
         self.diag_shift = diag_shift
         self.diag_scale = diag_scale
+
+        check_conflicting_args_in_partial(
+            qgt,
+            ["diag_shift", "diag_scale"],
+            "Constructing the SR object with `SR(qgt= MyQGTType({}))` can lead to unexpected results and has been deprecated, "
+            "because the keyword arguments specified in the QGTType are overwritten by those specified by the SR class and its defaults.\n\n"
+            "To fix this, construct SR as  `SR(qgt=MyQGTType, {})` .\n\n"
+            "In the future, this warning will become an error.",
+        )
+
         super().__init__(solver, solver_restart=solver_restart)
 
     def lhs_constructor(self, vstate: VariationalState, step: Scalar | None = None):
         """
-        This method does things
+        This method constructs the left-hand side (LHS) operator for the linear system.
         """
         diag_shift = self.diag_shift
         if callable(self.diag_shift):
             if step is None:
-                raise TypeError("If you use a scheduled `diag_shift`, you must call " "the precoditioner with an extra argument `step`.")
+                raise TypeError("If you use a scheduled `diag_shift`, you must call " "the preconditioner with an extra argument `step`.")
             diag_shift = diag_shift(step)
 
         diag_scale = self.diag_scale
         if callable(self.diag_scale):
             if step is None:
-                raise TypeError("If you use a scheduled `diag_scale`, you must call " "the precoditioner with an extra argument `step`.")
+                raise TypeError("If you use a scheduled `diag_scale`, you must call " "the preconditioner with an extra argument `step`.")
             diag_scale = diag_scale(step)
 
         return self.qgt_constructor(

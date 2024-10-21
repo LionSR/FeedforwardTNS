@@ -1,9 +1,4 @@
-import jax
-import jax.numpy as jnp
-
-from inspect import signature
-
-from netket.utils.types import PyTree
+from netket.utils.types import PyTree, Optimizer
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netketx.vqs import MCMixedState
@@ -12,8 +7,9 @@ from netketx.vqs import MCMixedStateRho
 from netket.optimizer import (
     identity_preconditioner,
     PreconditionerT,
-    _DeprecatedPreconditionerSignature,
 )
+
+from netket.jax import tree_cast
 
 from netket.driver.abstract_variational_driver import AbstractVariationalDriver
 
@@ -50,7 +46,7 @@ class VMC_Renyi(AbstractVariationalDriver):
     def __init__(
         self,
         hamiltonian: DiscreteOperator,
-        optimizer,
+        optimizer: Optimizer,
         *args,
         multiplier: float | int = 0.0,
         Etarget: float | int | None = None,
@@ -106,11 +102,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         minimized_quantity_name = (
             "FreeEnergy"
             if self._monitor_free_energy
-            else "FreeEnergy"
-            if self._monitor_finite_energy
-            else "Entropy"
-            if self._entropy_mode
-            else "Energy"
+            else "FreeEnergy" if self._monitor_finite_energy else "Entropy" if self._entropy_mode else "Energy"
         )
 
         super().__init__(variational_state, optimizer, minimized_quantity_name=minimized_quantity_name)
@@ -121,15 +113,15 @@ class VMC_Renyi(AbstractVariationalDriver):
 
         self._dp: PyTree = None
         self._S = None
-        self._sr_info = None
         self._multiplier = multiplier
 
         self._Etarget = Etarget
         self._entropy_stats = 0
 
-    def _forward_and_backward(self):
+    def _forward_and_backward(self) -> PyTree:  # pragma: no cover
         """
         Performs a number of VMC optimization steps.
+
         Args:
             n_steps (int): Number of steps to perform.
         """
@@ -163,7 +155,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         self._dp = self.preconditioner(self.state, self._loss_grad, self.step_count)
 
         # If parameters are real, then take only real part of the gradient (if it's complex)
-        self._dp = jax.tree_map(lambda x, target: (x if jnp.iscomplexobj(target) else x.real), self._dp, self.state.parameters)
+        self._dp = tree_cast(self._dp, self.state.parameters)
 
         return self._dp
 
@@ -194,9 +186,6 @@ class VMC_Renyi(AbstractVariationalDriver):
     def preconditioner(self, val: PreconditionerT | None):
         if val is None:
             val = identity_preconditioner
-
-        if len(signature(val).parameters) == 2:
-            val = _DeprecatedPreconditionerSignature(val)
 
         self._preconditioner = val
 

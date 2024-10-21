@@ -100,7 +100,7 @@ def _finite_energy_and_grad_nochunking(
 
     O_loc, der_loc_vals = local_value_and_grad_kernel(logrho, parameters, σ, log_ρσ_σ, local_value_args)
     Ō = statistics(O_loc.reshape((n_chains, -1)))
-    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
+    der_loc_vals = jax.tree_util.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the first part of the entropy gradient
     _, vjp_fun, *new_model_state = nkjax.vjp(
@@ -114,7 +114,7 @@ def _finite_energy_and_grad_nochunking(
     der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
 
     # Add energy and entropy gradients together
-    grads = jax.tree_map(
+    grads = jax.tree_util.tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
         der_loc_vals,
         der_logs_diag_ave,
@@ -122,11 +122,11 @@ def _finite_energy_and_grad_nochunking(
     )
 
     # Adjust gradients to match parameter types
-    grads = jax.tree_map(
+    grads = jax.tree_util.tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )
 
     # Return statistics, gradients and new model state
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state

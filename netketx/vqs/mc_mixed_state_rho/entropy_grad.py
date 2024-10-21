@@ -93,11 +93,11 @@ def _entropy_grad_nochunking(
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
 
     # Adjust gradients for complex parameters
-    grads = jax.tree_map(
+    grads = jax.tree_util.tree_map(
         lambda x, target: (x / 2 if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grads,
         parameters,
     )
 
     # Return gradients and new model state
-    return jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    return jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state

@@ -29,7 +29,6 @@ from ..linear_operator import LinearOperator, Uninitialized
 from .common import check_valid_vector_type
 from .qgt_jacobian_pytree_logic import mat_vec
 from .qgt_jacobian_common import (
-    sanitize_diag_shift,
     to_shift_offset,
     rescale,
 )
@@ -40,9 +39,8 @@ def QGTJacobianPyTree(
     *,
     mode: str = None,
     holomorphic: bool = None,
-    diag_shift=None,
-    diag_scale=None,
-    rescale_shift=None,
+    diag_shift: float | None = 0.0,
+    diag_scale: float | None = None,
     chunk_size=None,
     **kwargs,
 ) -> "QGTJacobianPyTreeT":
@@ -84,8 +82,6 @@ def QGTJacobianPyTree(
     """
     if mode is not None and holomorphic is not None:
         raise ValueError("Cannot specify both `mode` and `holomorphic`.")
-    if rescale_shift is not None and diag_scale is not None:
-        raise ValueError("Cannot specify both `rescale_shift` and `diag_scale`.")
 
     if vstate is None:
         return partial(
@@ -95,11 +91,8 @@ def QGTJacobianPyTree(
             chunk_size=chunk_size,
             diag_shift=diag_shift,
             diag_scale=diag_scale,
-            rescale_shift=rescale_shift,
             **kwargs,
         )
-
-    diag_shift, diag_scale = sanitize_diag_shift(diag_shift, diag_scale, rescale_shift)
 
     # TODO: Find a better way to handle this case
     from netket.vqs import FullSumState
@@ -247,12 +240,12 @@ def _matmul(self: QGTJacobianPyTreeT, vec: PyTree | Array) -> PyTree | Array:
         vec, reassemble = nkjax.tree_to_real(vec)
 
     if self.scale is not None:
-        vec = jax.tree_map(jnp.multiply, vec, self.scale)
+        vec = jax.tree_util.tree_map(jnp.multiply, vec, self.scale)
 
     result = mat_vec(vec, self.O, self.diag_shift)
 
     if self.scale is not None:
-        result = jax.tree_map(jnp.multiply, result, self.scale)
+        result = jax.tree_util.tree_map(jnp.multiply, result, self.scale)
 
     # Reassemble real-imaginary split as needed
     if reassemble is not None:
@@ -276,9 +269,9 @@ def _solve(self: QGTJacobianPyTreeT, solve_fun, y: PyTree, *, x0: PyTree | None 
             x0, _ = nkjax.tree_to_real(x0)
 
     if self.scale is not None:
-        y = jax.tree_map(jnp.divide, y, self.scale)
+        y = jax.tree_util.tree_map(jnp.divide, y, self.scale)
         if x0 is not None:
-            x0 = jax.tree_map(jnp.multiply, x0, self.scale)
+            x0 = jax.tree_util.tree_map(jnp.multiply, x0, self.scale)
 
     # to pass the object LinearOperator itself down
     # but avoid rescaling, we pass down an object with
@@ -289,7 +282,7 @@ def _solve(self: QGTJacobianPyTreeT, solve_fun, y: PyTree, *, x0: PyTree | None 
     out, info = solve_fun(unscaled_self, y, x0=x0)
 
     if self.scale is not None:
-        out = jax.tree_map(jnp.divide, out, self.scale)
+        out = jax.tree_util.tree_map(jnp.divide, out, self.scale)
 
     # Reassemble real-imaginary split as needed
     if self.mode != "holomorphic":
@@ -303,7 +296,7 @@ def _to_dense(self: QGTJacobianPyTreeT) -> jnp.ndarray:
     O = self.O
     if self.mode == "complex":
         # I want to iterate across the samples and real/imaginary part
-        O = jax.tree_map(lambda x: x.reshape(-1, *x.shape[2:]), O)
+        O = jax.tree_util.tree_map(lambda x: x.reshape(-1, *x.shape[2:]), O)
     O = jax.vmap(lambda l: nkjax.tree_ravel(l)[0])(O)
 
     if self.scale is None:

@@ -17,47 +17,20 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 
-from netket.utils import mpi, warn_deprecation
+from netket.utils import mpi
 
 
-def sanitize_diag_shift(diag_shift, diag_scale, rescale_shift):
-    """Sanitises different inputs for diag_shift etc.
-
-
-    Also raises a deprecation warnings for `rescale_shift`.
-
-    Returns:
-        the tuple `(diag_shift, diag_scale)`.
-    """
-
+def to_shift_offset(diag_shift: float | None, diag_scale: float | None) -> tuple[float, float | None]:
     if diag_shift is None:
         diag_shift = 0.0
 
-    if rescale_shift is False:
-        warn_deprecation("`rescale_shift` is deprecated, please do not specify `rescale_shift=False`.")
-        if diag_scale is not None:
-            raise ValueError("`rescale_shift` and `diag_scale` must not be specified together.")
-
-        return diag_shift, 0.0
-    elif rescale_shift is True:
-        warn_deprecation(f"`rescale_shift` is deprecated, use `diag_scale={diag_shift}, diag_shift=0` instead.")
-        if diag_scale is not None:
-            raise ValueError("`rescale_shift` and `diag_scale` must not be specified together.")
-
-        return 0.0, diag_shift
-    elif rescale_shift is None:
-        if diag_scale is None:
-            diag_scale = 0.0
-        return diag_shift, diag_scale
-    else:
-        raise ValueError("`rescale_shift` must be boolean or None.")
-
-
-def to_shift_offset(diag_shift, diag_scale):
-    if diag_scale == 0.0:
-        return diag_shift, None
-    else:
+    if isinstance(diag_scale, jax.Array):
         return diag_scale, diag_shift / diag_scale
+    else:
+        if diag_scale is None or diag_scale == 0.0:
+            return diag_shift, None
+        else:
+            return diag_scale, diag_shift / diag_scale
 
 
 @partial(jax.jit, static_argnames="ndims")
@@ -77,10 +50,10 @@ def rescale(centered_oks, offset, *, ndims: int = 1):
     # should be (0,) for standard, (0,1) when we have 2 jacobians in complex mode
     axis = tuple(range(ndims))
 
-    scale = jax.tree_map(
+    scale = jax.tree_util.tree_map(
         lambda x: (mpi.mpi_sum_jax(jnp.sum((x * x.conj()).real, axis=axis, keepdims=True))[0] + offset) ** 0.5,
         centered_oks,
     )
-    centered_oks = jax.tree_map(jnp.divide, centered_oks, scale)
-    scale = jax.tree_map(partial(jnp.squeeze, axis=axis), scale)
+    centered_oks = jax.tree_util.tree_map(jnp.divide, centered_oks, scale)
+    scale = jax.tree_util.tree_map(partial(jnp.squeeze, axis=axis), scale)
     return centered_oks, scale

@@ -52,7 +52,7 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
 
     der_loc_vals = vjp_fun(O_locs / ρss_sum)[0]
 
-    der_loc_vals = jax.tree_map(
+    der_loc_vals = jax.tree_util.tree_map(
         lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
         der_loc_vals,
         vstate.parameters,
@@ -65,7 +65,7 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     )
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
 
-    der_logs_diag_ave = jax.tree_map(
+    der_logs_diag_ave = jax.tree_util.tree_map(
         lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
         der_logs_diag_ave,
         vstate.parameters,
@@ -74,13 +74,13 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
     # add two terms together
     Ō_grad = tree_map(lambda x, y: x - Ō * y, der_loc_vals, der_logs_diag_ave)
 
-    Ō_grad = jax.tree_map(
+    Ō_grad = jax.tree_util.tree_map(
         lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         Ō_grad,
         vstate.parameters,
     )
 
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad)
+    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad)
 
 
 def entropy_grad(vstate: MCMixedState):
@@ -103,7 +103,7 @@ def entropy_grad(vstate: MCMixedState):
 
     der_logs_ave = vjp_fun(rho_σpσ / ρ_σσp_squared_sum)[0]
 
-    der_logs_ave = jax.tree_map(
+    der_logs_ave = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_logs_ave,
         vstate.parameters,
@@ -116,7 +116,7 @@ def entropy_grad(vstate: MCMixedState):
     )
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
 
-    der_logs_diag_ave = jax.tree_map(
+    der_logs_diag_ave = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_logs_diag_ave,
         vstate.parameters,
@@ -126,13 +126,13 @@ def entropy_grad(vstate: MCMixedState):
     grad = tree_map(lambda y, z: 2 * (y - z), der_logs_ave, der_logs_diag_ave)
     # note that the sign is chosen such that it can be used for entropy maximaization
 
-    grad = jax.tree_map(
+    grad = jax.tree_util.tree_map(
         lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grad,
         vstate.parameters,
     )
 
-    return jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
+    return jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
 
 
 # Mixed state, Hermitian operator, Renyi free energy
@@ -168,7 +168,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
 
     der_loc_vals = vjp_fun(O_locs / ρss_sum)[0]
 
-    der_loc_vals = jax.tree_map(
+    der_loc_vals = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_loc_vals,
         vstate.parameters,
@@ -181,7 +181,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
     )
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
 
-    der_logs_diag_ave = jax.tree_map(
+    der_logs_diag_ave = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_logs_diag_ave,
         vstate.parameters,
@@ -202,7 +202,7 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
 
     der_logs_ave = vjp_fun(rho_σpσ / ρ_σσp_squared_sum)[0]
 
-    der_logs_ave = jax.tree_map(
+    der_logs_ave = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_logs_ave,
         vstate.parameters,
@@ -216,13 +216,13 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
         der_logs_ave,
     )
 
-    grad = jax.tree_map(
+    grad = jax.tree_util.tree_map(
         lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grad,
         vstate.parameters,
     )
 
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
+    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
 
 
 # Mixed state, Hermitian operator, Renyi finite energy
@@ -258,7 +258,7 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E)
 
     der_loc_vals = vjp_fun(O_locs / ρss_sum)[0]
 
-    der_loc_vals = jax.tree_map(
+    der_loc_vals = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_loc_vals,
         vstate.parameters,
@@ -271,7 +271,7 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E)
     )
     der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
 
-    der_logs_diag_ave = jax.tree_map(
+    der_logs_diag_ave = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_logs_diag_ave,
         vstate.parameters,
@@ -292,7 +292,7 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E)
 
     der_logs_ave = vjp_fun(rho_σpσ / ρ_σσp_squared_sum)[0]
 
-    der_logs_ave = jax.tree_map(
+    der_logs_ave = jax.tree_util.tree_map(
         lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
         der_logs_ave,
         vstate.parameters,
@@ -306,10 +306,10 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E)
         der_logs_ave,
     )
 
-    grad = jax.tree_map(
+    grad = jax.tree_util.tree_map(
         lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
         grad,
         vstate.parameters,
     )
 
-    return Ō, jax.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
+    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)

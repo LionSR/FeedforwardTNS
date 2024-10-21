@@ -29,7 +29,6 @@ from ..linear_operator import LinearOperator, Uninitialized
 
 from .common import check_valid_vector_type
 from .qgt_jacobian_common import (
-    sanitize_diag_shift,
     to_shift_offset,
     rescale,
 )
@@ -40,9 +39,8 @@ def QGTJacobianDense(
     *,
     mode: str | None = None,
     holomorphic: bool | None = None,
-    diag_shift=None,
-    diag_scale=None,
-    rescale_shift=None,
+    diag_shift: float | None = 0.0,
+    diag_scale: float | None = None,
     chunk_size=None,
     **kwargs,
 ) -> "QGTJacobianDenseT":
@@ -84,8 +82,6 @@ def QGTJacobianDense(
     """
     if mode is not None and holomorphic is not None:
         raise ValueError("Cannot specify both `mode` and `holomorphic`.")
-    if rescale_shift is not None and diag_scale is not None:
-        raise ValueError("Cannot specify both `rescale_shift` and `diag_scale`.")
 
     if vstate is None:
         return partial(
@@ -95,11 +91,8 @@ def QGTJacobianDense(
             chunk_size=chunk_size,
             diag_shift=diag_shift,
             diag_scale=diag_scale,
-            rescale_shift=rescale_shift,
             **kwargs,
         )
-
-    diag_shift, diag_scale = sanitize_diag_shift(diag_shift, diag_scale, rescale_shift)
 
     # TODO: Find a better way to handle this case
     from netket.vqs import FullSumState
@@ -128,12 +121,18 @@ def QGTJacobianDense(
 
     shift, offset = to_shift_offset(diag_shift, diag_scale)
 
+    jac_mode = mode
+    if mode == "imag":
+        # Imaginary mode is a specificity of the QGT, but it requires the standard complex-mode
+        # jacobian to be computed.
+        jac_mode = "complex"
+
     jacobians = nkjax_real.jacobian(
         vstate._apply_fun,
         vstate.parameters,
         samples,
         vstate.model_state,
-        mode=mode,
+        mode=jac_mode,
         pdf=pdf,
         chunk_size=chunk_size,
         dense=True,
@@ -141,12 +140,12 @@ def QGTJacobianDense(
     )
 
     if offset is not None:
-        ndims = 1 if mode != "complex" else 2
+        ndims = 1 if (mode != "complex" and mode != "imag") else 2
         jacobians, scale = rescale(jacobians, offset, ndims=ndims)
     else:
         scale = None
 
-    pars_struct = jax.tree_map(lambda x: jax.ShapeDtypeStruct(x.shape, x.dtype), vstate.parameters)
+    pars_struct = jax.tree_util.tree_map(lambda x: jax.ShapeDtypeStruct(x.shape, x.dtype), vstate.parameters)
 
     return QGTJacobianDenseT(
         O=jacobians,
@@ -188,6 +187,8 @@ class QGTJacobianDenseT(LinearOperator):
                   into real and imaginary part.
         - "complex": for complex-valued R->C and C->C Ansätze, splits the complex
                   inputs and outputs into real and imaginary part
+        - "imag": For the imaginary part of the QGT. Solve in this case builds the
+                  purely imaginary hermitian matrix to solve the linear system.
         - "holomorphic": for any Ansätze. Does not split complex values.
         - "auto": autoselect real or complex.
     """
@@ -208,7 +209,8 @@ class QGTJacobianDenseT(LinearOperator):
         if self.scale is not None:
             vec = vec * self.scale
 
-        result = mat_vec(vec, self.O, self.diag_shift)
+        # result = mat_vec(vec, self.O, self.diag_shift)
+        result = mat_vec(vec, self.O, self.diag_shift, imag=(self.mode == "imag"))
 
         if self.scale is not None:
             result = result * self.scale
@@ -269,10 +271,26 @@ class QGTJacobianDenseT(LinearOperator):
 #################################################
 
 
-def mat_vec(v: PyTree, O: PyTree, diag_shift: Scalar) -> PyTree:
-    w = O @ v
-    res = jnp.tensordot(w.conj(), O, axes=w.ndim).conj()
-    return mpi.mpi_sum_jax(res)[0] + diag_shift * v
+def mat_vec(v: PyTree, O: PyTree, diag_shift: Scalar, imag: bool = False) -> PyTree:
+    if not imag:
+        # Matrix vector product of the (real part, or holomorphic) QGT matrix
+        # with a vector. In the standard case, it does the multiplication equivalent
+        # to J_r.T@(J_r@v_r) + J_i.T@(J_i@v_i) + diag_shift*v
+        w = O @ v
+        res = jnp.tensordot(w.conj(), O, axes=w.ndim).conj()
+        return mpi.mpi_sum_jax(res)[0] + diag_shift * v
+    else:
+        # Matrix vector product of the imaginary part of the QGT matrix
+        # with a vector. This is equivalent to
+        # J_r.T@(J_i@v_i) - J_i.T@(J_r@v_r) + diag_shift*v
+
+        Or = jnp.flip(O, axis=1).reshape(-1, O.shape[-1])
+        w = Or @ v
+
+        flip_sign = jnp.array([1, -1]).reshape(1, 2, 1)
+        Ol = (flip_sign * O).reshape(-1, O.shape[-1])
+        res = jnp.tensordot(w.conj(), Ol, axes=w.ndim).conj()
+        return mpi.mpi_sum_jax(res)[0] + diag_shift * v
 
 
 def convert_tree_to_dense_format(vec, mode, *, disable=False):

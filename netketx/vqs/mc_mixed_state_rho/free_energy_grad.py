@@ -108,7 +108,7 @@ def _free_energy_and_grad_nochunking(
     O_loc, der_loc_vals = local_value_and_grad_kernel(rho, parameters, σ, ρσ_σ, local_value_args)
 
     Ō = statistics(O_loc.reshape((n_chains, -1)))
-    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
+    der_loc_vals = jax.tree_util.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the vjp of rho
     _, vjp_fun, *new_model_state = nkjax_real.vjp(

@@ -49,6 +49,7 @@ class Jastrow_nobias(nn.Module):
     The W matrix is stored as a non-symmetric matrix, and symmetrized
     during computation by doing :code:`W = W + W.T` in the computation.
     """
+
     param_dtype: DType = jnp.complex128
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -80,6 +81,7 @@ class Jastrow_vmap(nn.Module):
     The W matrix is stored as a non-symmetric matrix, and symmetrized
     during computation by doing :code:`W = W + W.T` in the computation.
     """
+
     param_dtype: DType = jnp.complex128
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)

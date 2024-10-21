@@ -98,7 +98,7 @@ def _forces_expect_hermitian_nochunking(
     # Compute the statistics of the local values
     Ō = statistics(O_loc.reshape((n_chains, -1)))
     # Normalize force values
-    der_loc_vals = jax.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
+    der_loc_vals = jax.tree_util.tree_map(lambda x: jnp.sum(x, axis=0) / n_samples_diag, der_loc_vals)
 
     # Compute the final force of the operator
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)

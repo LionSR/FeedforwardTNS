@@ -70,7 +70,7 @@ class XY(GraphOperator):
         hilbert: DiscreteHilbert,
         graph: AbstractGraph,
         J: float | Sequence[float] = -1.0,
-        dtype: DType = None,
+        dtype: DType | None = None,
         *,
         acting_on_subspace: list[int] | int = None,
     ):
@@ -113,8 +113,7 @@ class XY(GraphOperator):
                 [0, 0, 2, 0],
                 [0, 2, 0, 0],
                 [0, 0, 0, 0],
-            ],
-            dtype=self.dtype,
+            ]
         )
 
         if isinstance(J, Sequence):

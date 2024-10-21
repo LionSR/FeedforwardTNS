@@ -63,7 +63,7 @@ def expect_and_grad_covariance_chunked(  # noqa: F811
 
 @jax.jit
 def _force_to_grad(Ō_grad, parameters):
-    Ō_grad = jax.tree_map(
+    Ō_grad = jax.tree_util.tree_map(
         lambda x, target: (x if jnp.iscomplexobj(target) else 2 * x.real).astype(target.dtype),
         Ō_grad,
         parameters,
