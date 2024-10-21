@@ -41,7 +41,7 @@ from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_beta, plot_freeEnergy_an
 from .plot_hdf5 import plot_obs_vs_energy, plot_entropy_vs_energy
 from .plot_hdf5 import plot_energy_vs_beta_for_ansatzes, plot_obs_vs_beta_for_ansatzes
 from .plot_hdf5 import plot_obs_vs_energy_for_ansatzes, plot_entropy_vs_energy_for_ansatzes
-from .plot_hdf5 import plot_freeEnergy_and_entropy_vs_beta, plot_freeEnergy_and_entropy_vs_beta_for_ansatzes
+from .plot_hdf5 import plot_freeEnergy_and_entropy_vs_beta_for_ansatzes
 from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_for_ansatzes
 
 from .holomorphic import is_probably_holomorphic

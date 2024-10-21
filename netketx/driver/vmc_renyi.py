@@ -209,6 +209,7 @@ class VMC_Renyi(AbstractVariationalDriver):
             `log_dict`: The dictionary containing all logged data. It must be
                 modified in-place adding new keys.
             `step`: the current step number.
+
         Returns:
             Nothing. The log dictionary should be modified in place.
         """

@@ -15,7 +15,7 @@ include = ["netketx", "plotting_tools"]
 
 [tool.black]
 line-length = 151
-target-version = ['py39', 'py310', 'py311']
+target-version = ['py310', 'py311']
 include = '\.(pyi?|ipynb)$'
 exclude = '''
 /(
@@ -36,3 +36,15 @@ exclude = '''
 target-version = "py310"
 line-length = 88
 exclude = ["Examples/Legacy", "docs/conf.py", "*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "D410"]
+fixable = ["E", "F", "W", "D"]
+ignore = ["E501", "E731", "E721", "E741"]
+#ignore = ["E266"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["E402","F401"]
+"netket/nn/activation.py" = ["F401"]
+"Examples/" = ["F401"]
+"docs/sphinx_extensions/*" = ["UP", "D"]

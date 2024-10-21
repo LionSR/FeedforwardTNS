@@ -1,11 +1,11 @@
-from typing import Any, Union
+from typing import Any
 from collections.abc import Callable
 from functools import partial
 
 import jax
 
 from jax import numpy as jnp
-from jax.tree_util import Partial, tree_map
+from jax.tree_util import tree_map
 
 
 from netket.jax import tree_leaf_iscomplex, eval_shape

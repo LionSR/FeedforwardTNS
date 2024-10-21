@@ -7,7 +7,6 @@ from jax.nn.initializers import normal
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
-from netket import nn as nknn
 
 
 class DiagMPDOLayer(nn.Module):

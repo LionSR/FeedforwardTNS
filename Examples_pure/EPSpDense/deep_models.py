@@ -1,13 +1,12 @@
 import jax.numpy as jnp
 
 from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
-from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
 
 # from deep_eps import EPSFirstLayer, EPSSharedFirstLayer
 # from deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
 # from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
-from typing import Any, Union
+from typing import Any
 from collections.abc import Sequence
 from jax.nn.initializers import normal
 from flax import linen as nn

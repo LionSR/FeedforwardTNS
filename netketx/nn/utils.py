@@ -84,6 +84,7 @@ def to_array(
         chunk_size: Optional integer to specify the largest chunks of samples that
             the model will be evaluated upon. By default it is `None`, and when specified
             samples are split into chunks of at most `chunk_size`.
+
     Returns:
 
     """

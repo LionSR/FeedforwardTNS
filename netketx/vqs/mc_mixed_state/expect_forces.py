@@ -9,7 +9,6 @@ from netket import jax as nkjax
 from netket.stats import Stats, statistics
 from netket.utils import mpi
 from netket.utils.types import PyTree
-from netket.utils.dispatch import dispatch
 
 from netket.operator import (
     DiscreteOperator,

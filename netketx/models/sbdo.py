@@ -10,7 +10,6 @@ from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
-from netketx.nn import custom_log
 
 from math import isqrt
 
