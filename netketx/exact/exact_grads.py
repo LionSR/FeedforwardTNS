@@ -80,7 +80,9 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
         vstate.parameters,
     )
 
-    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad)
+    Ō_grad, _ = mpi.mpi_sum_jax(Ō_grad)
+
+    return Ō, Ō_grad
 
 
 def entropy_grad(vstate: MCMixedState):
@@ -132,7 +134,9 @@ def entropy_grad(vstate: MCMixedState):
         vstate.parameters,
     )
 
-    return jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
+    grad, _ = mpi.mpi_sum_jax(grad)
+
+    return grad
 
 
 # Mixed state, Hermitian operator, Renyi free energy
@@ -222,7 +226,9 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
         vstate.parameters,
     )
 
-    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
+    grad, _ = mpi.mpi_sum_jax(grad)
+
+    return Ō, grad
 
 
 # Mixed state, Hermitian operator, Renyi finite energy
@@ -312,4 +318,6 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E)
         vstate.parameters,
     )
 
-    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grad)
+    grad, _ = mpi.mpi_sum_jax(grad)
+
+    return Ō, grad

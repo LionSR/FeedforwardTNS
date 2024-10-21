@@ -53,7 +53,8 @@ def expect_and_forces_fallback(  # noqa: F811
     warnings.warn(
         f"Ignoring chunk_size={chunk_size} for expect_and_forces method with signature "
         f"({type(vstate)}, {type(operator)}) because no implementation supporting "
-        f"chunking for this signature exists."
+        f"chunking for this signature exists.",
+        stacklevel=2,
     )
 
     return expect_and_forces(vstate, operator, *args, **kwargs)
@@ -139,4 +140,6 @@ def forces_expect_hermitian_chunked(
 
     Ō_grad = vjp_fun_chunked(jnp.conjugate(O_loc) / n_samples)[0]
 
-    return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
+    Ō_grad, _ = mpi.mpi_sum_jax(Ō_grad)
+
+    return Ō, Ō_grad, new_model_state

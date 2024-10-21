@@ -15,6 +15,7 @@ from netket.utils.dispatch import dispatch
 from netket.operator import AbstractOperator
 
 from netketx.vqs import get_local_kernel_arguments, get_local_kernel
+
 from .state import MCStatePsi
 
 
@@ -23,8 +24,9 @@ from .state import MCStatePsi
 def expect_and_forces(
     vstate: MCStatePsi,
     Ô: AbstractOperator,
+    chunk_size: None,
     *,
-    mutable: CollectionFilter,
+    mutable: CollectionFilter = False,
 ) -> tuple[Stats, PyTree]:
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
@@ -89,6 +91,8 @@ def forces_expect_hermitian(
 
     Ō_grad = vjp_fun(jnp.conjugate(O_loc) / n_samples)[0]
 
+    Ō_grad, _ = mpi.mpi_sum_jax(Ō_grad)
+
     new_model_state = new_model_state[0] if is_mutable else None
 
-    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
+    return Ō, Ō_grad, new_model_state

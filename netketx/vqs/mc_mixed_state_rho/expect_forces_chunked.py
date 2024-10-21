@@ -113,4 +113,6 @@ def _forces_expect_hermitian_chunked(
     # Compute the final gradient of the operator
     Ō_grad = tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
 
-    return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], Ō_grad), new_model_state
+    Ō_grad, _ = mpi.mpi_sum_jax(Ō_grad)
+
+    return Ō, Ō_grad, new_model_state

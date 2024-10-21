@@ -95,5 +95,6 @@ def _entropy_grad_nochunking(
         parameters,
     )
 
-    # Sum the gradients across all MPI processes
-    return jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    grads, _ = mpi.mpi_sum_jax(grads)
+
+    return grads, new_model_state

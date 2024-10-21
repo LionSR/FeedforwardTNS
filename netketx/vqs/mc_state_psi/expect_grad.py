@@ -91,8 +91,8 @@ def expect_and_grad_nonherm(
     Ō, Ō_grad, new_model_state = grad_expect_operator_kernel(
         local_estimator_fun,
         vstate._apply_fun,
-        vstate.sampler.machine_pow,
         mutable,
+        vstate.sampler.machine_pow,
         vstate.parameters,
         vstate.model_state,
         σ,
@@ -105,12 +105,12 @@ def expect_and_grad_nonherm(
     return Ō, Ō_grad
 
 
-@partial(jax.jit, static_argnums=(0, 1, 2, 3))
+@partial(jax.jit, static_argnums=(0, 1, 2))
 def grad_expect_operator_kernel(
     local_value_kernel: Callable,
     model_apply_fun: Callable,
-    machine_pow: int,
     mutable: CollectionFilter,
+    machine_pow: int,
     parameters: PyTree,
     model_state: PyTree,
     σ: jnp.ndarray,

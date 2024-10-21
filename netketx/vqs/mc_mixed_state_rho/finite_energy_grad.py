@@ -136,5 +136,6 @@ def _finite_energy_and_grad_nochunking(
         parameters,
     )
 
-    # Return the operator statistics, the gradient, and the new model state
-    return Ō, tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    grads, _ = mpi.mpi_sum_jax(grads)
+
+    return Ō, grads, new_model_state

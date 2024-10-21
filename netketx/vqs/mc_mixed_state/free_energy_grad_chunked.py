@@ -153,5 +153,6 @@ def _free_energy_and_grad_chunked(
         parameters,
     )
 
-    # Return the local energy, the gradients and the new model state
-    return Ō, jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], grads), new_model_state
+    grads, _ = mpi.mpi_sum_jax(grads)
+
+    return Ō, grads, new_model_state
