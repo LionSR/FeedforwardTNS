@@ -58,7 +58,7 @@ def forces_expect_hermitian(
     model_state: PyTree,
     σ: jnp.ndarray,
     local_value_args: PyTree,
-) -> tuple[PyTree, PyTree, PyTree]:
+) -> tuple[PyTree, PyTree]:
     # Define psi(w, σ) = <σ|ψ(w)>
     psi = lambda w, σ: model_apply_fun({"params": w, **model_state}, σ, mutable=mutable)
 
@@ -95,4 +95,4 @@ def forces_expect_hermitian(
 
     new_model_state = new_model_state[0] if is_mutable else None
 
-    return Ō, Ō_grad, new_model_state
+    return (Ō, Ō_grad, new_model_state)

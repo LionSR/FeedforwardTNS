@@ -42,7 +42,7 @@ def expect_and_forces_nochunking(  # noqa: F811
 
 
 # if no implementation exists for batched, run the code unbatched
-@expect_and_forces.dispatch
+@expect_and_forces.dispatch(precedence=-10)
 def expect_and_forces_fallback(  # noqa: F811
     vstate: MCStatePsi,
     operator: AbstractOperator,
@@ -57,7 +57,7 @@ def expect_and_forces_fallback(  # noqa: F811
         stacklevel=2,
     )
 
-    return expect_and_forces(vstate, operator, *args, **kwargs)
+    return expect_and_forces(vstate, operator, None, *args, **kwargs)
 
 
 @expect_and_forces.dispatch

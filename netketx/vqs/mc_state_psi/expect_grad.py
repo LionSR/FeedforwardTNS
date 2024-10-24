@@ -65,10 +65,11 @@ def _force_to_grad(Ō_grad, parameters):
     (MCStatePsi, Squared[AbstractOperator], Literal[False]),
     (MCStatePsi, AbstractOperator, Literal[False]),
 )
-def expect_and_grad_nonherm(
+def expect_and_grad_nonhermitian(
     vstate,
     Ô,
     use_covariance,
+    chunk_size: None,
     *,
     mutable: CollectionFilter,
 ) -> tuple[Stats, PyTree]:
@@ -148,12 +149,14 @@ def grad_expect_operator_kernel(
         parameters,
     )
 
+    Ō_pars_grad, _ = mpi.mpi_sum_jax(Ō_pars_grad)
+
     if is_mutable:
         raise NotImplementedError("gradient of non-hermitian operators over mutable models " "is not yet implemented.")
     new_model_state = None
 
     return (
         Ō_stats,
-        jax.tree_util.tree_map(lambda x: mpi.mpi_mean_jax(x)[0], Ō_pars_grad),
+        Ō_pars_grad,
         new_model_state,
     )
