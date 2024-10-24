@@ -11,7 +11,7 @@
 #SBATCH --open-mode=append
 
 module purge
-module load intel/2023.1.0.x anaconda/3/2023.03 impi/2021.9 mpi4py/3.1.4
+module load intel/2023.1.0.x python-waterboa/2024.06 impi/2021.9
 
 export OMPI_MCA_mca_base_component_show_load_errors=0
 export TASK_ID=$SLURM_ARRAY_TASK_ID
