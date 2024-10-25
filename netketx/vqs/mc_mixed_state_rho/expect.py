@@ -27,9 +27,6 @@ from . import kernels as kernels_mixed
 
 @dispatch
 def get_local_kernel_arguments(vstate: MCMixedStateRho, Ô: DiscreteOperator):  # noqa: F811
-    """
-    Get the local kernel arguments for a given state and operator.
-    """
     check_hilbert(vstate.diagonal.hilbert, Ô.hilbert)
 
     σ = vstate.diagonal.samples

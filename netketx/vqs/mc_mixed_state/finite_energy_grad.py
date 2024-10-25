@@ -19,7 +19,7 @@ from .state import finite_energy_and_grad
 
 # Dispatch function for finite energy and gradient calculation without chunking
 @finite_energy_and_grad.dispatch
-def finite_energy_and_grad_nochunking(
+def finite_energy_and_grad_chunking_unspecified(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
     Etarget: float | int,
@@ -35,7 +35,7 @@ def finite_energy_and_grad_nochunking(
     args = Ô.get_conn_padded(σ)
 
     # Calculate finite energy and gradient
-    Ō, grads, new_model_state = _finite_energy_and_grad_nochunking(
+    Ō, grads, new_model_state = _finite_energy_and_grad_chunking_unspecified(
         Etarget,
         lamda,
         local_value_and_grad_op_op_cost_batch,
@@ -58,7 +58,7 @@ def finite_energy_and_grad_nochunking(
 
 # JIT compiled function for finite energy and gradient calculation without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4, 5))
-def _finite_energy_and_grad_nochunking(
+def _finite_energy_and_grad_chunking_unspecified(
     Etarget: float | int,
     lamda: float | int,
     local_value_and_grad_kernel: Callable,

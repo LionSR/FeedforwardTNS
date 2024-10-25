@@ -19,7 +19,7 @@ from .state import free_energy_and_grad
 
 # Dispatch function for free energy and gradient calculation without chunking
 @free_energy_and_grad.dispatch
-def free_energy_and_grad_nochunking(
+def free_energy_and_grad_chunking_unspecified(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
     beta: float | int,
@@ -34,7 +34,7 @@ def free_energy_and_grad_nochunking(
     args = Ô.get_conn_padded(σ)
 
     # Compute the free energy, gradients and new model state
-    Ō, grads, new_model_state = _free_energy_and_grad_nochunking(
+    Ō, grads, new_model_state = _free_energy_and_grad_chunking_unspecified(
         beta,
         local_value_and_grad_op_op_cost_batch,
         vstate._apply_fun,
@@ -56,7 +56,7 @@ def free_energy_and_grad_nochunking(
 
 # JIT compiled function for free energy and gradient calculation without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3, 4))
-def _free_energy_and_grad_nochunking(
+def _free_energy_and_grad_chunking_unspecified(
     beta: float | int,
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,

@@ -16,7 +16,7 @@ from .state import MCStatePsi
 
 # If batch_size is None, ignore it and remove it from signature
 @expect_and_grad.dispatch
-def expect_and_grad_nochunking(  # noqa: F811
+def expect_and_grad_chunking_unspecified(  # noqa: F811
     vstate: MCStatePsi,
     operator: AbstractOperator,
     use_covariance: Literal[True] | Literal[False],

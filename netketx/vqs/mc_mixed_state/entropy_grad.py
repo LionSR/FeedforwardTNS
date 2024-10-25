@@ -15,7 +15,7 @@ from .state import entropy_grad
 
 
 @entropy_grad.dispatch
-def entropy_grad_nochunking(
+def entropy_grad_chunking_unspecified(
     vstate: MCMixedState,
     chunk_size: None,
     *,
@@ -26,7 +26,7 @@ def entropy_grad_nochunking(
     σ = vstate.diagonal.samples
 
     # Compute the gradient and the new model state
-    grads, new_model_state = _entropy_grad_nochunking(
+    grads, new_model_state = _entropy_grad_chunking_unspecified(
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
         mutable,
@@ -44,7 +44,7 @@ def entropy_grad_nochunking(
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2))
-def _entropy_grad_nochunking(
+def _entropy_grad_chunking_unspecified(
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
     mutable: CollectionFilter,

@@ -19,12 +19,12 @@ from .state import entropy, purity
 
 # Dispatching the entropy function to calculate entropy without chunking
 @entropy.dispatch
-def entropy_nochunking(
+def entropy_chunking_unspecified(
     vstate: MCMixedState,
     chunk_size: None,
 ) -> tuple[Stats, Stats]:
     # Calculate purity statistics
-    purity_stats = _purity_nochunking(
+    purity_stats = _purity_chunking_unspecified(
         purity_value_kernel,
         vstate._apply_fun,
         vstate.parameters,
@@ -44,11 +44,11 @@ def entropy_nochunking(
 
 # Dispatching the purity function to calculate purity without chunking
 @purity.dispatch
-def purity_nochunking(
+def purity_chunking_unspecified(
     vstate: MCMixedState,
     chunk_size: None,
 ) -> Stats:
-    return _purity_nochunking(
+    return _purity_chunking_unspecified(
         purity_value_kernel,
         vstate._apply_fun,
         vstate.parameters,
@@ -59,7 +59,7 @@ def purity_nochunking(
 # Function to calculate purity without chunking
 # Note: This function is compiled just once and reused in every iteration
 @partial(jax.jit, static_argnums=(0, 1))
-def _purity_nochunking(
+def _purity_chunking_unspecified(
     purity_value_kernel: Callable,
     model_apply_fun: Callable,
     parameters: PyTree,

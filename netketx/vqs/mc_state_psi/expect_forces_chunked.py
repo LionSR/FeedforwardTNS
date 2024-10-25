@@ -5,7 +5,6 @@ import warnings
 
 import jax
 from jax import numpy as jnp
-from jax import tree_map
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
 # from netket import jax as nkjax
@@ -31,7 +30,7 @@ from .state import MCStatePsi
 
 # If batch_size is None, ignore it and remove it from signature
 @expect_and_forces.dispatch
-def expect_and_forces_nochunking(  # noqa: F811
+def expect_and_forces_chunking_unspecified(  # noqa: F811
     vstate: MCStatePsi,
     operator: AbstractOperator,
     chunk_size: None,

@@ -59,13 +59,15 @@ def get_local_kernel(vstate: MCStatePsi, Ô: ContinuousOperator, chunk_size: in
 # If batch_size is None, ignore it and remove it from signature so that we fall back
 # to already implemented methods
 @expect.dispatch
-def expect_nochunking(vstate: MCStatePsi, operator: AbstractOperator, chunk_size: None):
-    return expect(vstate, operator)
+def expect_chunking_unspecified(vstate: MCStatePsi, operator: AbstractOperator):
+    return expect(vstate, operator, None)
 
 
 # if no implementation exists for batched, fall back to unbatched methods.
-@expect.dispatch
-def expect_fallback(vstate: MCStatePsi, operator: AbstractOperator, chunk_size):  # noqa: F811
+@expect.dispatch(precedence=-10)
+def expect_fallback(
+    vstate: MCStatePsi, operator: AbstractOperator, chunk_size: int | tuple
+):  # noqa: F811
     warnings.warn(
         f"Ignoring chunk_size={chunk_size} for expect_and_grad method with signature "
         f"({type(vstate)}, {type(operator)}) because no implementation supporting "
@@ -76,7 +78,9 @@ def expect_fallback(vstate: MCStatePsi, operator: AbstractOperator, chunk_size):
 
 
 @expect.dispatch
-def expect_MCStatePsi_operator_chunked(vstate: MCStatePsi, Ô: AbstractOperator, chunk_size: int) -> Stats:  # noqa: F811
+def expect_mcstatepsi_operator_chunked(
+    vstate: MCStatePsi, Ô: AbstractOperator, chunk_size: int
+) -> Stats:  # noqa: F811
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
     local_estimator_fun = get_local_kernel(vstate, Ô, chunk_size)

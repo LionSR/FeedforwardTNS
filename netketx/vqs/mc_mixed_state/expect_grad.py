@@ -11,7 +11,7 @@ from .state import expect_and_grad_operator, expect_and_forces_operator
 
 
 @expect_and_grad_operator.dispatch
-def expect_and_grad_operator_nochunking(
+def expect_and_grad_operator_chunking_unspecified(
     vstate: MCMixedState,
     Ô: DiscreteOperator,
     chunk_size: None,

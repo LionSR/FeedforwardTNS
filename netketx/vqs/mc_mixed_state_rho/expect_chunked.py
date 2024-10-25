@@ -36,7 +36,7 @@ def get_local_kernel(vstate: MCMixedStateRho, Ô: DiscreteOperator, chunk_size:
 # If batch_size is None, ignore it and remove it from signature so that we fall back
 # to already implemented methods
 @expect.dispatch
-def expect_nochunking(vstate: MCMixedStateRho, operator: AbstractOperator, chunk_size: None):
+def expect_chunking_unspecified(vstate: MCMixedStateRho, operator: AbstractOperator, chunk_size: None):
     return expect(vstate, operator)
 
 

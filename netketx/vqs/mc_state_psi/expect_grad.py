@@ -61,9 +61,9 @@ def _force_to_grad(Ō_grad, parameters):
 # Specialized dispatch rule for pure states with squared operators as well as general operators
 # with use_covariance == False (experimental).
 @expect_and_grad.dispatch_multi(
-    (MCStatePsi, Squared[DiscreteOperator], Literal[False]),
-    (MCStatePsi, Squared[AbstractOperator], Literal[False]),
-    (MCStatePsi, AbstractOperator, Literal[False]),
+    (MCStatePsi, Squared[DiscreteOperator]),
+    (MCStatePsi, Squared[AbstractOperator]),
+    (MCStatePsi, AbstractOperator),
 )
 def expect_and_grad_nonhermitian(
     vstate,
@@ -71,7 +71,7 @@ def expect_and_grad_nonhermitian(
     use_covariance,
     chunk_size: None,
     *,
-    mutable: CollectionFilter,
+    mutable: CollectionFilter = False,
 ) -> tuple[Stats, PyTree]:
     if not isinstance(Ô, Squared) and not config.netket_experimental:
         raise RuntimeError(
@@ -89,7 +89,7 @@ def expect_and_grad_nonhermitian(
 
     local_estimator_fun = get_local_kernel(vstate, Ô)
 
-    Ō, Ō_grad, new_model_state = grad_expect_operator_kernel(
+    Ō, Ō_grad, new_model_state = _grad_expect_nonherm_kernel(
         local_estimator_fun,
         vstate._apply_fun,
         mutable,
@@ -107,7 +107,7 @@ def expect_and_grad_nonhermitian(
 
 
 @partial(jax.jit, static_argnums=(0, 1, 2))
-def grad_expect_operator_kernel(
+def _grad_expect_nonherm_kernel(
     local_value_kernel: Callable,
     model_apply_fun: Callable,
     mutable: CollectionFilter,

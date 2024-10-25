@@ -12,7 +12,7 @@ from .state import expect_and_grad_operator, expect_and_forces_operator
 
 # Dispatch function for expectation and gradient operator without chunking
 @expect_and_grad_operator.dispatch
-def expect_and_grad_operator_nochunking(
+def expect_and_grad_operator_chunking_unspecified(
     vstate: MCMixedStateRho,
     Ô: DiscreteOperator,
     chunk_size: None,

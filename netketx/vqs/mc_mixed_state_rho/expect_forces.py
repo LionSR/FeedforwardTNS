@@ -24,7 +24,7 @@ from .kernels import local_value_and_grad_op_op_cost_batch
 
 # Register a new method for the expect_and_forces_operator function
 @expect_and_forces_operator.dispatch
-def expect_and_forces_operator_nochunking(
+def expect_and_forces_operator_chunking_unspecified(
     vstate: MCMixedStateRho,
     Ô: DiscreteOperator,
     chunk_size: None,
@@ -38,7 +38,7 @@ def expect_and_forces_operator_nochunking(
     args = Ô.get_conn_padded(σ)
 
     # Compute the expectation value and its gradient without chunking
-    Ō, Ō_grad, new_model_state = _forces_expect_hermitian_nochunking(
+    Ō, Ō_grad, new_model_state = _forces_expect_hermitian_chunking_unspecified(
         local_value_and_grad_op_op_cost_batch,
         vstate._apply_fun,
         vstate.diagonal._apply_fun,
@@ -58,7 +58,7 @@ def expect_and_forces_operator_nochunking(
 
 # Define a function to compute the expectation value and its gradient without chunking
 @partial(jax.jit, static_argnums=(0, 1, 2, 3))
-def _forces_expect_hermitian_nochunking(
+def _forces_expect_hermitian_chunking_unspecified(
     local_value_and_grad_kernel: Callable,
     model_apply_fun: Callable,
     model_apply_fun_diag: Callable,
