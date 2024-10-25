@@ -20,7 +20,7 @@ def chiral_spin_liquid(L=10, J=1.0, Jc=1.0, total_sz=0.0):
     """
     The Hamiltonian of the chiral spin liquid model on a square lattice
     """
-    hi = nk.hilbert.Spin(s=1 / 2, N=L * L, total_sz=total_sz)
+    hi = nk.hilbert.Spin(s=1 / 2, N=L * L, total_sz=total_sz, inverted_ordering=False)
     lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=False)
 
     sz_sz = np.array(

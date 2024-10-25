@@ -56,7 +56,7 @@ args, task_name, task_name_previous = get_mixed_task_name(args)
 N = args.N
 problem = args.problem
 
-ham, hi, lattice, ham_name = get_ham(args)
+ham, hi, lattice, ham_name = get_ham(args, use_jax_ops=True)
 hi_hi = nk.hilbert.DoubledHilbert(hi)
 
 print(f"## Problem: {problem}")
