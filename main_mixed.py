@@ -14,7 +14,8 @@ else:
     from mpi4py import MPI
 
     rank = MPI.COMM_WORLD.Get_rank()
-    os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
+    if "CUDA_VISIBLE_DEVICES" not in os.environ:
+        os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print(f"GPU in use (rank {rank})")
 
 import netket as nk
@@ -453,7 +454,8 @@ def optimization_mode(args, vs):
         niters = args.niters_continue
 
     start = time.time()
-    gs.run(niters, out=fullfilename, obs=obs, callback=[nkx.callbacks.MonitorAcceptanceRatioMixed, nk.callbacks.InvalidLossStopping(patience=10)])
+    # gs.run(niters, out=fullfilename, obs=obs, callback=[nkx.callbacks.MonitorAcceptanceRatioMixed, nk.callbacks.InvalidLossStopping(patience=10)])
+    gs.run(niters, out=fullfilename, obs=obs, callback=[nkx.callbacks.MonitorAcceptanceRatioMixed])
     end = time.time()
     print("The optimization took", end - start, "seconds")
 
