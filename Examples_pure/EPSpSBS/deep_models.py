@@ -3,8 +3,6 @@
 # from netketx.models import EPSFinalLayer, EPSSharedFinalLayer
 
 from deep_eps import EPSFirstLayer, EPSSharedFirstLayer
-from deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
-from deep_eps import EPSFinalLayer, EPSSharedFinalLayer
 
 from deep_sbs import DiagSBSLayer
 

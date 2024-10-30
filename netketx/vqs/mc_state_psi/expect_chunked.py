@@ -65,9 +65,7 @@ def expect_chunking_unspecified(vstate: MCStatePsi, operator: AbstractOperator):
 
 # if no implementation exists for batched, fall back to unbatched methods.
 @expect.dispatch(precedence=-10)
-def expect_fallback(
-    vstate: MCStatePsi, operator: AbstractOperator, chunk_size: int | tuple
-):  # noqa: F811
+def expect_fallback(vstate: MCStatePsi, operator: AbstractOperator, chunk_size: int | tuple):  # noqa: F811
     warnings.warn(
         f"Ignoring chunk_size={chunk_size} for expect_and_grad method with signature "
         f"({type(vstate)}, {type(operator)}) because no implementation supporting "
@@ -78,9 +76,7 @@ def expect_fallback(
 
 
 @expect.dispatch
-def expect_mcstatepsi_operator_chunked(
-    vstate: MCStatePsi, Ô: AbstractOperator, chunk_size: int
-) -> Stats:  # noqa: F811
+def expect_mcstatepsi_operator_chunked(vstate: MCStatePsi, Ô: AbstractOperator, chunk_size: int) -> Stats:  # noqa: F811
     σ, args = get_local_kernel_arguments(vstate, Ô)
 
     local_estimator_fun = get_local_kernel(vstate, Ô, chunk_size)

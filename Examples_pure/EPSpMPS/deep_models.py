@@ -1,7 +1,6 @@
 import jax.numpy as jnp
 
 from netketx.models import EPSFirstLayer, EPSSharedFirstLayer
-from netketx.models import EPSMiddleLayer, EPSSharedMiddleLayer
 
 from deep_mps import MPSPeriodicLayer, DiagMPSLayer
 

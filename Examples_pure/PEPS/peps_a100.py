@@ -63,7 +63,6 @@ sr = None
 # sr = optimizer.SR(qgt, diag_shift=0.03)
 
 # Model
-from peps_exact import PEPSOpenExact, PEPSOpenExactSVD
 from peps import PEPSOpen
 
 ma_class, ma_name = PEPSOpen, "PEPSOpen"

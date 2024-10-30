@@ -47,6 +47,14 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
     ensure_dir(full_filename)
     with h5py.File(full_filename, "w") as f:
         for key, value in data.items():
+            # Convert object arrays to appropriate types
+            if isinstance(value, np.ndarray) and value.dtype == np.dtype("O"):
+                try:
+                    # Try converting to float array first
+                    value = value.astype(float)
+                except (ValueError, TypeError):
+                    # If that fails, convert to string array
+                    value = np.array(value, dtype=h5py.string_dtype())
             f.create_dataset(key, data=value)
 
 
