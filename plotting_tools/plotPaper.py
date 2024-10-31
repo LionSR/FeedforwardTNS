@@ -784,6 +784,8 @@ def plot_obs_vs_variable_for_ansatzes(
         fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=True)
     elif fig_rowcol == (2, 1):
         fig, axs = plt.subplots(2, 1, figsize=FIG_SIZE_WIDE_21, squeeze=True)
+    elif fig_rowcol == (1, 3):
+        fig, axs = plt.subplots(1, 3, figsize=FIG_SIZE_13, squeeze=True)
 
     if title_str:
         fig.suptitle(f"{title_str}")
@@ -814,6 +816,8 @@ def plot_obs_vs_variable_for_ansatzes(
                         y_data = y_data[::-1]
                     x_data = np.append(x_data, 0)
                     y_data = np.append(y_data, 0)
+                    if "J1.0" in filename and obs_name == "$C_{zz}$":
+                        y_data = -y_data
 
                     ax.plot(x_data, y_data, color=color_exact, linestyle="-", label=f"{label_ref}, {obs_name}")
 
@@ -846,6 +850,8 @@ def plot_obs_vs_variable_for_ansatzes(
             color = color_list[i]
 
             if y is not None:
+                if "J1.0" in filename and y_labels[idx] == "$C_{zz}$":
+                    y_data = -y_data
                 ax.errorbar(x_data, y_data, yerr=y_err_data, color=color, marker=markers[i], alpha=0.7, linestyle="None", label=f"{vqs_name}")
 
             if plot_relative_error:
@@ -854,7 +860,7 @@ def plot_obs_vs_variable_for_ansatzes(
                 ax.set_xlim([var_min / N - 0.05, var_max / N + 0.05])
             else:
                 ax.set_xlim([var_min - 0.05, var_max + 0.05])
-            if fig_rowcol == (1, 2):
+            if fig_rowcol == (1, 2) or fig_rowcol == (1, 3):
                 ax.set_xlabel(x_label, labelpad=0.1)
             ax.set_ylabel(y_labels[idx], labelpad=0.5)
 
