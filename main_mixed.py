@@ -44,6 +44,11 @@ print("Parsed Arguments:\n", args, "\n\n")
 args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
 args.n_chains_per_rank_diag = args.n_chains_per_rank if args.n_chains_diag == 0 else args.n_chains_diag // nk.utils.mpi.n_nodes
 args.n_chains_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
+if nk.utils.mpi.n_nodes > 1 and not args.cpu:
+    if args.n_samples // args.n_chains > 1:
+        args.n_chains_per_rank = args.n_chains_per_rank * nk.utils.mpi.n_nodes
+    if args.n_samples_diag // args.n_chains_diag > 1:
+        args.n_chains_per_rank_diag = args.n_chains_per_rank_diag * nk.utils.mpi.n_nodes
 
 args.n_discard_per_chain = args.n_samples // args.n_chains - 1
 args.n_discard_per_chain_diag = args.n_samples_diag // args.n_chains_diag - 1
