@@ -291,6 +291,12 @@ def optimization_mode(args, vs):
     print("\n### Initial expectation values")
     print(f"Energy={energy}")
 
+    if args.niters_continue > 0:
+        for _ in range(5):
+            with report_time("vs.sample()"):
+                vs.sample()
+                vs.samples.block_until_ready()
+
     # Setting Driver
     print("\n\n## VMC Driver:")
 

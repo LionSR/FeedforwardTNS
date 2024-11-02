@@ -422,6 +422,16 @@ def optimization_mode(args, vs):
         with report_time("vs.entropy_grad()"):
             grad_entropy = vs.entropy_grad()
 
+    if args.niters_continue > 0:
+        for _ in range(10):
+            with report_time("vs.sample()"):
+                vs.sample()
+                vs.samples.block_until_ready()
+            with report_time("vs.sample_diag()"):
+                vs.diagonal.sample()
+                vs.diagonal.samples.block_until_ready()
+
+
     print("\n### Initial expectation values")
     print(f"Energy={energy}")
     if args.monitor_entropy or args.monitor_free_energy or args.monitor_finite_energy:
