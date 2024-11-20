@@ -377,7 +377,8 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
         if y is not None:
             ax.errorbar(data_vqs_energy, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
 
-        ax.set_xlim([np.min(data_vqs_energy) - 0.1, 0])
+        min_energy = np.min(data_vqs_energy[~np.isnan(data_vqs_energy) & ~np.isinf(data_vqs_energy)]) if np.any(np.isnan(data_vqs_energy) | np.isinf(data_vqs_energy)) else np.min(data_vqs_energy)
+        ax.set_xlim([min_energy - 0.1, 0])
         ax.set_ylabel(y_labels[(row, col)])
         ax.set_xlabel(x_labels[row])
         ax.legend(loc="best")
