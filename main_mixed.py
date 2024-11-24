@@ -14,8 +14,10 @@ else:
     from mpi4py import MPI
 
     rank = MPI.COMM_WORLD.Get_rank()
-    if "CUDA_VISIBLE_DEVICES" not in os.environ:
-        os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
+    # if "CUDA_VISIBLE_DEVICES" not in os.environ:
+    #     os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
+    os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+    os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
     print(f"GPU in use (rank {rank})")
 
 import netket as nk

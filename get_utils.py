@@ -240,7 +240,8 @@ def get_optimizer(args):
         solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
         preconditioner = SR(
             # qgt.QGTJacobianDense(holomorphic=True),
-            qgt.QGTJacobianDense(holomorphic=False),
+            # qgt.QGTJacobianDense(holomorphic=False),
+            qgt.QGTJacobianPyTree(holomorphic=False),
             diag_shift=args.diag_shift,
             solver=solver,
         )
