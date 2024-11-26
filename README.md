@@ -10,7 +10,6 @@
 4. [Usage](#usage)
 5. [Example](#example)
 
-
 <a name="description"></a>
 
 ## Description
@@ -24,6 +23,7 @@ The simulator is written in Python and uses Jax, Flax, and the NetKet library. T
 ### Supported Models
 
 The supported models include the following shallow architectures:
+
 - Matrix Product States (MPS) and Matrix Product Density Operators (MPDO)
 - Entangled Plaquette States (EPS) and Entangled Plaquette Density Operators (EPDO)
 - String-Bond States (SBD) and String-Bond Density Operators (SBDO)
@@ -31,6 +31,7 @@ The supported models include the following shallow architectures:
 - Jastrow wavefunctions (JWF) and Jastrow Density Operators (JDO)
 
 And deep architectures:
+
 - Feedforward Tensor Networks (FTN) and Feedforward Tensor Density Operators (FTDO)
 - ...
 
@@ -67,5 +68,3 @@ python examples/simple_network.py
 ```
 
 The codebase is organized into several modules and submodules, each containing related functions and classes. For example, the netketx.models module contains classes for different types of tensor network models. The codebase also includes various utility functions and classes for handling operations such as initialization, gradient computation, and entropy calculation. It also includes a driver for the Variational Monte Carlo method.
-
- 
