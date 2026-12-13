@@ -89,3 +89,71 @@ def test_ground_state_step(kind):
     assert np.isfinite(driver.energy.mean)
     if kind == "csl":
         assert np.isfinite(vs.expect(nkx.operator.obs_chiral(4, hi)).mean)
+
+
+@pytest.mark.parametrize("power", [1, 2])
+def test_raw_sampler_matches_netket(power):
+    """Signed amplitudes and their log moduli must yield identical seeded chains."""
+    hi = nk.hilbert.Spin(0.5, N=6)
+    kw = dict(n_chains=8, machine_pow=power, sweep_size=3)
+    raw = nkx.sampler.MetropolisLocal(hi, **kw)
+    native = nk.sampler.MetropolisLocal(hi, **kw)
+
+    def amplitude(w, x):
+        return x[..., 0] * jnp.exp(w * x.sum(axis=-1))
+
+    def log_abs(w, x):
+        return jnp.log(jnp.abs(amplitude(w, x)))
+
+    def draw(sampler, model):
+        state = sampler.init_state(model, 0.1, seed=3)
+        state = sampler.reset(model, 0.1, state)
+        (samples, log_p), state = sampler.sample(
+            model, 0.1, state=state, chain_length=8, return_log_probabilities=True
+        )
+        np.testing.assert_allclose(log_p, sampler.log_pdf(model)(0.1, samples))
+        return samples, log_p
+
+    (x, p), (y, q) = draw(raw, amplitude), draw(native, log_abs)
+    np.testing.assert_array_equal(x, y)
+    np.testing.assert_allclose(p, q)
+
+
+@pytest.mark.parametrize("log_mode", [True, False])
+def test_legacy_factories_use_global_chain_counts(log_mode):
+    from types import SimpleNamespace
+    from get_utils import get_sampler_mixed, get_sampler_pure
+
+    graph = nk.graph.Square(3, pbc=False)
+    hi = nk.hilbert.Spin(0.5, N=9)
+    args = SimpleNamespace(
+        log_mode=log_mode,
+        n_chains=8,
+        n_chains_diag=16,
+        n_samples=32,
+        n_samples_diag=64,
+        exchange_sampler=False,
+        custom_sampler=False,
+        ham_sampler=False,
+        exact_sampler=False,
+        localpexchange_sampler=False,
+        ham_diagsampler=False,
+    )
+    pure, _ = get_sampler_pure(hi, graph, args)
+    q, p, _ = get_sampler_mixed(hi, nk.hilbert.DoubledHilbert(hi), graph, args)
+    assert (pure.n_chains, q.n_chains, p.n_chains) == (8, 8, 16)
+
+
+
+def test_legacy_replica_keys():
+    hi = nk.hilbert.Spin(0.5, N=9)
+    sampler = nkx.sampler.MetropolisSampler(
+        nk.hilbert.DoubledHilbert(hi), nkx.sampler.rules.CustomLocalRule(), n_chains=64
+    )
+    with jax.debug_key_reuse(True):
+        x = sampler.hilbert.random_state(jax.random.key(12), size=64)
+        y, _ = sampler.rule.transition(sampler, None, None, None, jax.random.key(14), x)
+    changed = np.asarray(y != x)
+    assert set(changed.sum(axis=1)) == {1, 2}
+    paired = changed[changed.sum(axis=1) == 2]
+    np.testing.assert_array_equal(paired[:, :9], paired[:, 9:])

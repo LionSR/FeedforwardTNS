@@ -1,33 +1,15 @@
-from .thermal import HubbardRule, ReplicaRule, renyi_samplers
-from .exact import ExactSampler
+"""Replica proposals for log kernels, plus legacy raw-amplitude adapters."""
 
-from .metropolis import (
-    MetropolisSamplerPsi,
-    # MetropolisSampler,
-    MetropolisLocal,
-    MetropolisExchange,
-    MetropolisRule,
-    # MetropolisSamplerState,
-    MetropolisHamiltonian,
-    # MetropolisGaussian,
-    # MetropolisAdjustedLangevin,
-    # sample_next,
-)
-
-
-# Shorthand
-Metropolis = MetropolisSamplerPsi
-MetropolisSampler = MetropolisSamplerPsi
-# MetropolisNumpy = MetropolisSamplerNumpy
-
-# Replacements for efficiency
-# MetropolisHamiltonian = MetropolisHamiltonianNumpy
-# MetropolisCustom = MetropolisCustomNumpy
-
+from netket.sampler import MetropolisRule
 
 from . import rules
+from .exact import ExactSampler
+from .metropolis import (
+    MetropolisExchange,
+    MetropolisHamiltonian,
+    MetropolisLocal,
+    MetropolisSamplerPsi,
+)
+from .thermal import HubbardRule, ReplicaRule, renyi_samplers
 
-
-from netket.utils import _hide_submodules
-
-_hide_submodules(__name__)
+Metropolis = MetropolisSampler = MetropolisSamplerPsi

@@ -9,16 +9,11 @@ parser = get_parser_pure()
 args = parser.parse_args()
 print("Parsed Arguments:\n", args, "\n\n")
 
+# Let the scheduler select visible GPUs. NetKet handles chains across devices.
 if args.cpu:
-    os.environ["JAX_PLATFORM_NAME"] = "cpu"
-else:
-    os.environ["JAX_PLATFORM_NAME"] = "gpu"
-    from mpi4py import MPI
+    os.environ["JAX_PLATFORMS"] = "cpu"
 
-    rank = MPI.COMM_WORLD.Get_rank()
-    os.environ["CUDA_VISIBLE_DEVICES"] = f"{rank}"
-    print(f"GPU in use (rank {rank})")
-
+import jax
 import netket as nk
 import netketx as nkx
 
@@ -34,14 +29,9 @@ from get_utils import (
 )
 from netketx.utils import report_time, ensure_dir, load_latest_variational_state, get_filename
 
-print(f"MPI Nodes: {nk.utils.mpi.n_nodes}, MPI Rank: {nk.utils.mpi.rank}")
 from netketx.utils.print import mpi_print as print
 
-args.n_chains_per_rank = args.n_chains // nk.utils.mpi.n_nodes
-if nk.utils.mpi.n_nodes > 1 and not args.cpu:
-    if args.n_samples // args.n_chains > 1:
-        args.n_chains_per_rank = args.n_chains_per_rank * nk.utils.mpi.n_nodes
-
+print(f"JAX backend: {jax.default_backend()}, devices: {jax.device_count()}")
 args.n_discard_per_chain = args.n_samples // args.n_chains + 5
 
 args.dtype = nkx.utils.get_dtype(args.dtype)
@@ -201,7 +191,7 @@ def evaluation_mode(args, vs, filename):
             break
         except RuntimeError:
             gc.collect()
-            args.n_chains_per_rank = args.n_chains_per_rank // 2
+            args.n_chains //= 2
             sa_chunk, sa_name_chunk = get_sampler_pure(hi, lattice, args, ham=ham)
             vs.sampler = sa_chunk
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
@@ -248,7 +238,7 @@ def optimization_mode(args, vs):
             break
         except RuntimeError:
             gc.collect()
-            args.n_chains_per_rank = args.n_chains_per_rank // 2
+            args.n_chains //= 2
             sa_chunk, sa_name_chunk = get_sampler_pure(hi, lattice, args, ham=ham)
             vs.sampler = sa_chunk
             print(f"n_chains too large, decrease to {vs.sampler.n_chains}")
