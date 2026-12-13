@@ -170,7 +170,7 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
             (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
             (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
         ]
-    except:
+    except (KeyError, TypeError, IndexError):
         vqs_specs = [
             (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
             (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
@@ -336,7 +336,7 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
             (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
             (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
         ]
-    except:
+    except (KeyError, TypeError, IndexError):
         vqs_specs = [
             (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
             (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),

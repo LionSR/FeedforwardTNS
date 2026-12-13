@@ -4,7 +4,6 @@ import jax.numpy as jnp
 
 # from jax import jit
 from jax import custom_vjp
-from jax.lax import dynamic_slice_in_dim
 
 from math import prod
 

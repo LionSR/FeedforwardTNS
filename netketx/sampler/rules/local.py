@@ -4,7 +4,7 @@ from jax import numpy as jnp
 from netket.hilbert.random import flip_state
 
 from netket.sampler import MetropolisRule
-from netket.sampler.rules import LocalRule
+from netket.sampler.rules import LocalRule as LocalRule
 
 
 class TwoLocalRule(MetropolisRule):

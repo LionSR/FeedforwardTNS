@@ -1,6 +1,6 @@
 # Feedforward Tensor Network States Simulator
 
-**Start with [the executed spin notebook](examples/spin_sbs/SpinSBS.ipynb).** Current NetKet/JAX migration: [Backflow SBS quickstart, tested scope and SR conventions](examples/spin_sbs/README.md). The sections below document the legacy examples.
+**Start with [the executed spin notebook](examples/spin_sbs/SpinSBS.ipynb).** Current NetKet/JAX migration: [Backflow SBS quickstart, tested scope and SR conventions](examples/spin_sbs/README.md). Python 3.14 recommended (3.13 minimum). The historical examples are separate from the tested spin workflow.
 
 ## Table of Contents
 
@@ -39,32 +39,33 @@ And deep architectures:
 
 ## Installation
 
-To install the required dependencies, run the following command:
+Use Python 3.14 and the pinned NetKet development commit in [pyproject.toml](pyproject.toml). The pin tracks the 3.24 development line, not a released 3.24 wheel.
 
-```python
-pip install -e .
-```
-
-<a name="usage"></a>
+~~~sh
+uv venv --python 3.14
+source .venv/bin/activate
+uv pip install -e '.[test,notebook]'
+uv pip check
+~~~
 
 ## Usage
 
-To run the simulator, execute the following commands:
-
-```python
-python main_pure.py
-
-python main_mixed.py
-```
-
-<a name="example"></a>
+~~~sh
+python -m examples.spin_sbs                         # Ground state
+python -m examples.spin_sbs --beta-r 0.4            # Rényi-2
+python -m examples.spin_sbs --beta-r 0.4 --diagnostics
+~~~
 
 ## Example
 
-An example of a simple feedforward tensor network can be found in the 'examples' folder. To run the example, execute the following command:
+The [spin notebook](examples/spin_sbs/SpinSBS.ipynb) and [command-line study](examples/spin_sbs/README.md) use the same Ising driver factory. For legacy workflows, see main_pure.py and main_mixed.py; do not assume old spin-ordering checkpoints are compatible.
 
-```python
-python examples/simple_network.py
-```
+## Development
 
-The codebase is organized into several modules and submodules, each containing related functions and classes. For example, the netketx.models module contains classes for different types of tensor network models. The codebase also includes various utility functions and classes for handling operations such as initialization, gradient computation, and entropy calculation. It also includes a driver for the Variational Monte Carlo method.
+~~~sh
+ruff check netketx tests examples/spin_sbs *.py
+python -m pytest -q
+JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=2 python -m pytest -q
+~~~
+
+The [workflow](.github/workflows/spin-vmc.yml) tests one CPU device on Python 3.13 and two logical CPU devices on 3.14. These checks cover JIT and sharding compatibility, not multi-host performance. Update the NetKet pin deliberately: review upstream breaking changes, rerun both jobs, then compare fixed-seed VMC estimates and warmed timings before adopting a new revision.

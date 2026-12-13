@@ -402,7 +402,7 @@ def optimization_mode(args, vs):
 
     for i in range(2):
         with report_time("vs.entropy_grad()"):
-            grad_entropy = vs.entropy_grad()
+            jax.block_until_ready(vs.entropy_grad())
 
     if args.niters_continue > 0:
         for _ in range(10):

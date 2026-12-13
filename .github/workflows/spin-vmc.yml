@@ -1,0 +1,42 @@
+name: Spin VMC
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.13'
+            devices: 1
+          - python: '3.14'
+            devices: 2
+    env:
+      JAX_PLATFORMS: cpu
+      JAX_NUM_CPU_DEVICES: ${{ matrix.devices }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            netketx
+            tests
+            examples/spin_sbs
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install pinned NetKet development source
+        run: |
+          uv venv --python ${{ matrix.python }}
+          uv pip install -e '.[test]'
+          uv pip check
+      - name: Check package, examples and tests
+        run: |
+          .venv/bin/ruff check netketx tests examples/spin_sbs *.py
+          .venv/bin/ruff format --check tests examples/spin_sbs/*.py netketx/jax netketx/models/{backflow,strings}.py netketx/driver/renyi_sr.py netketx/sampler/thermal.py netketx/vqs/mc_mixed_state/free_energy_grad.py
+      - name: Run numerical regressions
+        run: .venv/bin/python -m pytest -q --tb=short

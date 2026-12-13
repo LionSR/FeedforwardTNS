@@ -144,7 +144,6 @@ def test_legacy_factories_use_global_chain_counts(log_mode):
     assert (pure.n_chains, q.n_chains, p.n_chains) == (8, 8, 16)
 
 
-
 def test_legacy_replica_keys():
     hi = nk.hilbert.Spin(0.5, N=9)
     sampler = nkx.sampler.MetropolisSampler(

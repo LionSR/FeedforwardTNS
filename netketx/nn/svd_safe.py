@@ -11,7 +11,6 @@ import jax.numpy as jnp
 
 # import jax.scipy as jsp
 from jax import custom_vjp
-from jax.lax import dynamic_slice_in_dim
 
 from jax.numpy.linalg import multi_dot
 from .linalg_ops import Hc, T, Cc
