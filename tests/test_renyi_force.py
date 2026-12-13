@@ -81,3 +81,34 @@ def test_phase_force():
         np.testing.assert_allclose(
             grad["angle"], 0.4 * 6 * np.sin(2 * 0.37), atol=1e-12
         )
+
+
+def test_thermal_entropy_on_independent_chains():
+    """The two-layer transfer for noiseless line strings is r² per unequal site."""
+    v = make_driver(
+        L=2,
+        pattern="lines",
+        encoder="bare",
+        bond_dim=2,
+        beta_r=0.4,
+        initial_overlap=0.6,
+        chains=8,
+        samples=128,
+        seed=3,
+        lr=0.002,
+    ).state
+    v.parameters = jax.tree.map(jnp.zeros_like, v.parameters)
+    x, y = jnp.split(v.diagonal.samples, 2, axis=0)
+    ratios = np.asarray(0.6 ** (4 * jnp.sum(x != y, axis=-1)))
+    # LocalEstimatorsBatch uses deviations of the independent chain means,
+    # not statistics()'s adaptive blocking of scalar time series.
+    means = ratios.mean(axis=1)
+    expected = means.mean()
+    error = np.linalg.norm(means - expected) / len(means)
+    for chunk in (None, 8):
+        v.chunk_size_entropy = chunk
+        entropy, purity = v.entropy()
+        np.testing.assert_allclose(v.purity().mean, expected, atol=1e-12)
+        np.testing.assert_allclose(purity.mean, expected, atol=1e-12)
+        np.testing.assert_allclose(entropy.mean, -np.log(expected), atol=1e-12)
+        np.testing.assert_allclose(entropy.error_of_mean, error / expected, rtol=1e-10)
