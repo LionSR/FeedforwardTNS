@@ -1,9 +1,13 @@
+from copy import copy
+
+from flax import serialization
 from flax.core.scope import CollectionFilter
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
 from netket.utils.dispatch import dispatch
 from netket.utils.types import PyTree
 from netket.vqs import MCMixedState as NetKetMixedState
+from netket.vqs.mc.mc_state.state import deserialize_MCState, serialize_MCState
 
 
 class MCMixedState(NetKetMixedState):
@@ -29,7 +33,7 @@ class MCMixedState(NetKetMixedState):
             For a mixed state $\rho$, this is defined as the trace of the density matrix squared
 
         Returns:
-            An estimation of the the purity.
+            An estimation of the purity.
         """
 
         return purity(self, self.chunk_size_entropy)
@@ -71,7 +75,7 @@ class MCMixedState(NetKetMixedState):
         return expect_and_forces_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
 
     # override to use chunks
-    def entropy_grad(self, mutable: CollectionFilter | None = None) -> tuple[Stats, PyTree]:
+    def entropy_grad(self, mutable: CollectionFilter | None = None) -> PyTree:
         r"""Estimates the gradients of the Renyi-2 entropy
 
         Returns:
@@ -126,22 +130,45 @@ class MCMixedState(NetKetMixedState):
         return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable)
 
     def __repr__(self):
+        base = super().__repr__().removesuffix(")")
         return (
-            "MCMixedState("
-            + f"\n  hilbert = {self.hilbert},"
-            + f"\n  sampler = {self.sampler},"
-            + f"\n  n_samples = {self.n_samples},"
-            + f"\n  n_discard_per_chain = {self.n_discard_per_chain},"
-            + f"\n  sampler_state = {self.sampler_state},"
-            + f"\n  sampler_diag = {self.sampler_diag},"
-            + f"\n  n_samples_diag = {self.n_samples_diag},"
-            + f"\n  n_discard_per_chain_diag = {self.n_discard_per_chain_diag},"
-            + f"\n  sampler_state_diag = {self.diagonal.sampler_state},"
-            + f"\n  n_parameters = {self.n_parameters}),"
-            + f"\n  chunk_size = {self.chunk_size}),"
-            + f"\n  chunk_size_grad = {self.chunk_size_grad}),"
-            + f"\n  chunk_size_entropy = {self.chunk_size_entropy})"
+            f"{base},\n  chunk_size = {self.chunk_size},"
+            f"\n  chunk_size_grad = {self.chunk_size_grad},"
+            f"\n  chunk_size_entropy = {self.chunk_size_entropy})"
         )
+
+
+def _serialize_mixed(state):
+    # MCState saves the pre-draw sampler only for a cached batch. NetKet's
+    # mixed serializer always saves pre-draw Q, even after a parameter update.
+    data = serialize_MCState(state)
+    diagonal = serialization.to_state_dict(state.diagonal)
+    del diagonal["variables"]  # P and Q share the model.
+    data["diagonal"] = diagonal
+    data["chunk_size_grad"] = state.chunk_size_grad
+    data["chunk_size_entropy"] = state.chunk_size_entropy
+    for stream, saved in ((state, data), (state.diagonal, diagonal)):
+        saved["cached_length"] = 0 if stream._samples is None else stream._samples.shape[1]
+    return data
+
+
+def _deserialize_mixed(state, data):
+    # Detach P first: restoring Q resets both caches and assigns both models.
+    target = copy(state)
+    target._diagonal = serialization.from_state_dict(
+        state.diagonal, {**data["diagonal"], "variables": data["variables"]}
+    )
+    restored = deserialize_MCState(target, data)
+    restored.chunk_size_grad = data["chunk_size_grad"]
+    restored.chunk_size_entropy = data["chunk_size_entropy"]
+    # Replay cached draws now: a driver can reset before reading either cache.
+    for stream, saved in ((restored, data), (restored.diagonal, data["diagonal"])):
+        if saved["cached_length"]:
+            stream.sample(chain_length=saved["cached_length"])
+    return restored
+
+
+serialization.register_serialization_state(MCMixedState, _serialize_mixed, _deserialize_mixed)
 
 
 @dispatch.abstract
@@ -150,7 +177,7 @@ def purity(vstate: MCMixedState, *args, **kwargs):
         For a mixed state $\rho$, this is defined as the trace of the density matrix squared
 
     Returns:
-        An estimation of the the purity.
+        An estimation of the purity.
     """
 
 

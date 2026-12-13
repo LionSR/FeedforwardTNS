@@ -9,6 +9,8 @@ from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
+from .utils import _unit_cell_period
+
 
 class MPSPeriodic(nn.Module):
     r"""
@@ -28,7 +30,7 @@ class MPSPeriodic(nn.Module):
     """Size of the local degrees of freedom"""
     L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
-    symperiod: bool | None = None
+    symperiod: int | None = None
     """
     Periodicity in the chain of MPS tensors.
     The chain of MPS tensors is constructed as a sequence of identical
@@ -53,15 +55,8 @@ class MPSPeriodic(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # determine shape of unit cell
-        if self.symperiod is None:
-            self._symperiod = L
-        else:
-            self._symperiod = self.symperiod
-
-        if L % self._symperiod == 0 and self._symperiod > 0:
-            unit_cell_shape = (self._symperiod, d, D, D)
-        else:
-            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
+        self._symperiod = _unit_cell_period(L, self.symperiod)
+        unit_cell_shape = (self._symperiod, d, D, D)
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.repeat(

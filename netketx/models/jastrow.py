@@ -34,12 +34,7 @@ class Jastrow(nn.Module):
 
         W, x_in = promote_dtype(W, x_in, dtype=None)
         y = jnp.einsum("...i,ij,...j", x_in, W, x_in)
-        if self.log_mode:
-            return y
-        else:
-            return jnp.exp(y)
-
-        return y
+        return y if self.log_mode else jnp.exp(y)
 
 
 class Jastrow_nobias(nn.Module):
@@ -63,7 +58,7 @@ class Jastrow_nobias(nn.Module):
 
         kernel = self.param("kernel", self.kernel_init, (nv, nv), self.param_dtype)
         kernel = kernel + kernel.T
-        bias = self.param("bias", self.kernel_init, (nv), self.param_dtype)
+        bias = self.param("bias", self.kernel_init, (nv,), self.param_dtype)
 
         y = jnp.einsum("...i,ij,...j", x_in, kernel, x_in)
         y_bias = jnp.einsum("...i,i", x_in, bias)

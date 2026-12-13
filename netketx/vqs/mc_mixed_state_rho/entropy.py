@@ -1,96 +1,48 @@
-from collections.abc import Callable
+"""Raw purity uses all cross pairs of two halves, not matched replica pairs."""
+
 from functools import partial
 
-import netket as nk
-from netket.utils.types import PyTree, Array
-
 import jax
-from jax import numpy as jnp
-from jax import vmap
+import jax.numpy as jnp
+import netket as nk
 
-from netket.stats import Stats
-
-# Is the mpi_statistics function needed?
-# from netket.stats import statistics as mpi_statistics
-
-from .state import MCMixedStateRho
-from .state import entropy, purity
+from .state import MCMixedStateRho, entropy, purity
 
 
-# Calculate entropy without chunking
 @entropy.dispatch
-def entropy_chunking_unspecified(
-    vstate: MCMixedStateRho,
-    chunk_size: None,
-) -> tuple[Stats, Stats]:
-    purity_stats = _purity_chunking_unspecified(
-        purity_value_kernel,
-        vstate._apply_fun,
-        vstate.parameters,
-        vstate.diagonal.samples,
-    )
-    purity_mean = purity_stats.mean
-    entropy_stats = nk.stats.Stats(
-        -jnp.log(purity_mean),
-        purity_stats.error_of_mean / purity_mean,
-        purity_stats.variance / purity_mean,
-        purity_stats.tau_corr,
-        purity_stats.R_hat,
-    )
-    return entropy_stats, purity_stats
+def _entropy(state: MCMixedStateRho, chunk_size: int | None):
+    stats = purity(state, chunk_size)
+    mean = stats.mean
+    return nk.stats.Stats(
+        -jnp.log(mean),
+        stats.error_of_mean / mean,
+        stats.variance / mean,
+        stats.tau_corr,
+        stats.R_hat,
+    ), stats
 
 
-# Calculate purity without chunking
 @purity.dispatch
-def purity_chunking_unspecified(
-    vstate: MCMixedStateRho,
-    chunk_size: None,
-) -> Stats:
-    return _purity_chunking_unspecified(
-        purity_value_kernel,
-        vstate._apply_fun,
-        vstate.parameters,
-        vstate.diagonal.samples,
+def _purity(state: MCMixedStateRho, chunk_size: int | None):
+    return _cross_pairs(
+        state._apply_fun, state.variables, state.diagonal.samples, chunk_size
     )
 
 
-@partial(jax.jit, static_argnums=(0, 1))
-def _purity_chunking_unspecified(
-    purity_value_kernel: Callable,
-    model_apply_fun: Callable,
-    parameters: PyTree,
-    σ0: jnp.ndarray,
-) -> Stats:
-    # Define rho function
-    rho = lambda w, σ: model_apply_fun({"params": w}, σ)
+@partial(jax.jit, static_argnames=("apply", "chunk_size"))
+def _cross_pairs(apply, variables, samples, chunk_size):
+    left, right = jnp.split(samples.reshape(-1, samples.shape[-1]), 2)
 
-    # Reshape σ0 if necessary
-    σ0_shape = σ0.shape
-    if jnp.ndim(σ0) != 2:
-        σ0 = σ0.reshape((-1, σ0_shape[-1]))
+    def row(variables, x, right):
+        def rho(x, y):
+            return apply(variables, jnp.concatenate((x, y), axis=-1))
 
-    σ, σp = jax.numpy.split(σ0, 2, axis=-2)
+        xy = rho(jnp.broadcast_to(x, right.shape), right)
+        ratios = ((xy.conj() / rho(x, x)) * (xy / rho(right, right))).real
+        # Preserve the legacy statistics: chunked rows are reduced in place.
+        return ratios if chunk_size is None else ratios.mean()
 
-    purity = purity_value_kernel(rho, parameters, σ, σp)
-
-    purity_stats = nk.stats.statistics(purity)
-    return purity_stats
-
-
-def purity_value_kernel(
-    rho: Callable,
-    pars: PyTree,
-    σ: Array,
-    σp: Array,
-):
-    def Gamma(rho: Callable, pars: PyTree, x: Array, y: Array):
-        σ_σp = rho(pars, jnp.hstack((x, y)))
-        σp_σ = jnp.conj(σ_σp)
-        σ_σ = rho(pars, jnp.hstack((x, x)))
-        σp_σp = rho(pars, jnp.hstack((y, y)))
-        # return (σp_σ / σ_σ) * (σ_σp / σp_σp)
-        return jnp.real((σp_σ / σ_σ) * (σ_σp / σp_σp))
-
-    f = lambda x, y: Gamma(rho, pars, x, y)
-    mp = vmap(vmap(f, (None, 0)), (0, None))
-    return mp(σ, σp)
+    values = nk.jax.vmap_chunked(row, in_axes=(None, 0, None), chunk_size=chunk_size)(
+        variables, left, right
+    )
+    return nk.stats.statistics(values)

@@ -24,7 +24,7 @@ class UniformExchangeRule(nk.sampler.MetropolisRule):
 class HubbardRule(nk.sampler.MetropolisRule):
     """Uniform edge: exchange one spin species or both with equal probability.
 
-    SpinOrbitalFermions uses two consecutive blocks of N occupations. Equal
+    SpinOrbitalFermions uses two blocks of N occupations, down then up. Equal
     occupations give a self-transition. Never filter to allowed hops: filtering
     would change the proposal ratio on an irregular graph.
     """
@@ -103,7 +103,7 @@ class ReplicaRule(nk.sampler.MetropolisRule):
 
 
 def renyi_samplers(hilbert, graph, *, n_chains=16, sweep_size=None):
-    """Return (Q, P), in get_sampler_mixed order, for a model returning log K."""
+    """Return (Q, P), in get_sampler_mixed order, for a model returning log ρ̃."""
     if (
         isinstance(hilbert, nk.hilbert.SpinOrbitalFermions)
         and hilbert.size == 2 * graph.n_nodes

@@ -12,103 +12,51 @@ from netketx.utils.print import mpi_print as print
 
 
 def get_ham(args, use_jax_ops=False):
-    N = args.N
     problem = args.problem
-    hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=args.totsz)
-    L = isqrt(N) if "2D" in problem else N
-    n_dim = 2 if "2D" in problem else 1
-
-    if problem in ["Ising1D", "Ising2D"]:
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham = nk.operator.Ising(hilbert=hi, graph=lattice, J=args.J, h=args.h)
-        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}h{args.h}N{args.N}"
-        return ham, hi, lattice, ham_name
-
     if problem == "niIsing1D":
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham, hi = nkx.operator.quantum_ising(N, hx=args.hx, hz=args.hz, J=args.J, pbc=args.pbc)
-        ham_name = f"{args.problem}pbc{args.pbc}J{args.J}hx{args.hx}hz{args.hz}N{args.N}"
-    elif problem == "Heis1D":
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
-        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.totsz}J{args.J}N{args.N}"
-    elif problem == "Heis2D":
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, sign_rule=args.sign_rule, J=args.J)
-        ham_name = f"{args.problem}pbc{args.pbc}sign{args.sign_rule}totsz{args.totsz}J{args.J}N{args.N}"
-    elif problem == "XY1D":
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham = nkx.operator.XY(hilbert=hi, graph=lattice)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}N{args.N}"
-    elif problem == "XY2D":
-        lattice = nk.graph.Hypercube(length=L, n_dim=n_dim, pbc=args.pbc)
-        ham = nkx.operator.XY(hilbert=hi, graph=lattice, J=args.J)  # more interesting for -1.0
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}N{args.N}"
-    elif problem == "J1J21D":
-        lattice = nk.graph.Square(length=L, max_neighbor_order=2)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
-    elif problem == "J1J22D":
-        lattice = nk.graph.Square(length=L, max_neighbor_order=2)
-        ham = nk.operator.Heisenberg(hilbert=hi, graph=lattice, J=[args.J1, args.J2], sign_rule=args.sign_rule)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J1{args.J1}J2{args.J2}N{args.N}"
+        params = (args.J, args.hx, args.hz)
+    elif problem.startswith("Ising"):
+        params = (args.J, args.h)
+    elif problem.startswith("J1J2"):
+        params = (args.J1, args.J2)
     elif problem == "CSL2D":
-        ham, hi, lattice = nkx.operator.chiral_spin_liquid(L, J=args.J, Jc=args.Jc, total_sz=args.totsz)
-        ham_name = f"{args.problem}pbc{args.pbc}totsz{args.totsz}J{args.J}Jc{args.Jc}N{args.N}"
-
-    if use_jax_ops:
+        params = (args.J, args.Jc)
+    else:
+        params = (args.J,)
+    ham, hi, lattice, name = nkx.utils.get_ham_notebook(
+        problem, args.N, params, args.pbc, args.totsz, getattr(args, "sign_rule", True)
+    )
+    if use_jax_ops and not isinstance(ham, nk.operator.DiscreteJaxOperator):
         ham = ham.to_jax_operator()
-
-    return ham, hi, lattice, ham_name
+    return ham, hi, lattice, name
 
 
 def get_obs(problem, ham, hi, lattice, obs_fast=False, use_jax_ops=False):
+    """Build only requested observables; avoid quadratic products on the fast path."""
     N = lattice.n_nodes
-    mx_tot = sum([sigmax(hi, i) for i in range(N)])
-    my_tot = sum([sigmay(hi, i, dtype=jnp.complex128) for i in range(N)])
-    mz_tot = sum([sigmaz(hi, i) for i in range(N)])
-    mx_squared = mx_tot * mx_tot
-    my_squared = my_tot * my_tot
-    mz_squared = mz_tot * mz_tot
-    mx_tot_sign = sum([sigmax(hi, i) * (-1) ** i for i in range(N)])
-    my_tot_sign = sum([sigmay(hi, i, dtype=jnp.complex128) * (-1) ** i for i in range(N)])
-    mz_tot_sign = sum([sigmaz(hi, i) * (-1) ** i for i in range(N)])
-    corrxx = sum([sigmax(hi, i) * sigmax(hi, j) for (i, j) in lattice.edges()])
-    corryy = sum([sigmay(hi, i, dtype=jnp.complex128) * sigmay(hi, j, dtype=jnp.complex128) for (i, j) in lattice.edges()])
-    corrzz = sum([sigmaz(hi, i) * sigmaz(hi, j) for (i, j) in lattice.edges()])
-
-    obs_common = {
-        "mx_tot": mx_tot,
-        "mz_tot": mz_tot,
-        "mx_tot_sign": mx_tot_sign,
-        "mz_tot_sign": mz_tot_sign,
-        "corrxx": corrxx,
-        "corrzz": corrzz,
-    }
-
-    if obs_fast:
-        obs = obs_common.copy()
-    elif problem in ["XY1D", "XY2D"]:
-        obs = obs_common.copy()
-        obs.update({"my_tot": my_tot, "my_tot_sign": my_tot_sign, "corryy": corryy})
-        obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
-    elif problem in ["Heis1D", "Heis2D", "J1J22D", "J1J21D"]:
-        obs = obs_common.copy()
-        obs.update({"mx_squared": mx_squared, "mz_squared": mz_squared})
-    elif problem in ["Ising1D", "niIsing1D", "Ising2D"]:
-        obs = obs_common.copy()
-    elif problem in ["CSL2D"]:
-        L = isqrt(N)
-        obs_chiral = nkx.operator.obs_chiral(L, hi)
-        obs = obs_common.copy()
-        obs.update({"obs_chiral": obs_chiral})
-        obs.update({"mx_squared": mx_squared, "my_squared": my_squared, "mz_squared": mz_squared})
-    else:
-        obs = None
-
+    edges = list(lattice.edges())
+    # Use the checkerboard sign on a square, not alternating flattened labels.
+    L = isqrt(N) if problem.endswith("2D") else N
+    signs = [(-1) ** (i // L + i % L) for i in range(N)]
+    obs = {}
+    xy = problem.startswith("XY")
+    chiral = problem == "CSL2D"
+    axes = [("x", sigmax), ("z", sigmaz)]
+    if not obs_fast and (xy or chiral):
+        axes.append(("y", partial(sigmay, dtype=jnp.complex128)))
+    for axis, op in axes:
+        ops = [op(hi, i) for i in range(N)]
+        total = sum(ops)
+        if axis != "y" or xy:
+            obs[f"m{axis}_tot"] = total
+            obs[f"m{axis}_tot_sign"] = sum(sign * o for sign, o in zip(signs, ops, strict=True))
+            obs[f"corr{axis}{axis}"] = sum(ops[i] @ ops[j] for i, j in edges)
+        if not obs_fast and "Ising" not in problem:
+            obs[f"m{axis}_squared"] = total @ total
+    if not obs_fast and chiral:
+        obs["obs_chiral"] = nkx.operator.obs_chiral(L, hi)
     if use_jax_ops:
-        obs = {k: v.to_jax_operator() for k, v in obs.items()}
-
+        return {key: op if isinstance(op, nk.operator.DiscreteJaxOperator) else op.to_jax_operator() for key, op in obs.items()}
     return obs
 
 

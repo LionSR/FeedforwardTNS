@@ -7,16 +7,6 @@ import matplotlib.pyplot as plt
 import json
 from math import isclose
 
-plt.rcParams.update(
-    {
-        "savefig.dpi": 300,
-        "figure.dpi": 300,
-        "font.size": 12,
-        "legend.fontsize": 9,
-        "font.family": "serif",
-        "lines.markersize": 4,
-    }
-)
 alpha = 0.7
 
 FIG_SIZE_22 = (10, 7.5)

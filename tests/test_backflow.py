@@ -97,3 +97,25 @@ def test_renyi_training_step():
     assert np.isfinite(driver.energy.mean)
     updated = driver.state.parameters["projection"]
     assert np.isfinite(updated).all() and not np.array_equal(old, updated)
+
+
+@pytest.mark.parametrize(
+    "encoder",
+    [
+        DenseFeatures(param_dtype=jnp.complex128),
+        GraphFeatures(((0, 1), (1, 2), (2, 3)), param_dtype=jnp.complex128),
+    ],
+)
+def test_complex_encoder(encoder):
+    hi = nk.hilbert.Spin(0.5, N=4)
+    x = hi.random_state(jax.random.key(42), size=5)
+    model = BackflowSBS(hi, strings((2, 2)), 2, encoder, param_dtype=jnp.complex128)
+    params = model.init(jax.random.key(3), x)["params"]
+    assert all(p.dtype == jnp.complex128 for p in jax.tree.leaves(params))
+
+    def loss(params):
+        return model.apply({"params": params}, x).imag.sum()
+
+    grad = jax.jit(jax.grad(loss))(params)
+    assert all(np.isfinite(p).all() for p in jax.tree.leaves(grad))
+    assert any(np.any(p.imag) for p in jax.tree.leaves(grad["encoder"]))

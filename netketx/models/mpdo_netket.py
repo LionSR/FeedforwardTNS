@@ -10,6 +10,8 @@ from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
+from .utils import _unit_cell_period
+
 
 class MPDOPeriodicNK(nn.Module):
     r"""
@@ -29,7 +31,7 @@ class MPDOPeriodicNK(nn.Module):
     """Bond dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    symperiod: bool | None = None
+    symperiod: int | None = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -46,18 +48,11 @@ class MPDOPeriodicNK(nn.Module):
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
-        if self.symperiod is None:
-            self._symperiod = L
+        self._symperiod = _unit_cell_period(L, self.symperiod)
+        if self.diag:
+            unit_cell_shape = (self._symperiod, d, D, Χ)
         else:
-            self._symperiod = self.symperiod
-
-        if L % self._symperiod == 0 and self._symperiod > 0:
-            if self.diag:
-                unit_cell_shape = (self._symperiod, d, D, Χ)
-            else:
-                unit_cell_shape = (self._symperiod, d, D, D, Χ)
-        else:
-            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
+            unit_cell_shape = (self._symperiod, d, D, D, Χ)
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
@@ -146,7 +141,7 @@ class DiagMPDONK(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Bond dimension of the MPDO tensors."""
-    symperiod: bool | None = None
+    symperiod: int | None = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -163,15 +158,8 @@ class DiagMPDONK(nn.Module):
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
 
         # determine shape of unit cell
-        if self.symperiod is None:
-            self._symperiod = L
-        else:
-            self._symperiod = self.symperiod
-
-        if L % self._symperiod == 0 and self._symperiod > 0:
-            unit_cell_shape = (self._symperiod, d, D, Χ)
-        else:
-            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
+        self._symperiod = _unit_cell_period(L, self.symperiod)
+        unit_cell_shape = (self._symperiod, d, D, Χ)
 
         # define diagonal tensors with correct unit cell shape
         iden_tensors = jnp.ones((self._symperiod, d, D, Χ), dtype=self.param_dtype)

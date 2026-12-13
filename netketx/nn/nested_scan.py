@@ -1,11 +1,10 @@
 # Copyright 2022 Google LLC.
 # SPDX-License-Identifier: Apache-2.0
+from functools import partial
 from math import prod
 from collections.abc import Callable, Sequence
 
 from typing import TypeVar
-
-# from typing import ScanFn
 
 import jax
 import jax.numpy as jnp
@@ -24,8 +23,6 @@ def nested_checkpoint_scan(
     length: int | None = None,
     *,
     nested_lengths: Sequence[int],
-    # scan_fn: typing.ScanFn = jax.lax.scan,
-    # scan_fn: ScanFn = jax.lax.scan,
     scan_fn=jax.lax.scan,
     checkpoint_fn: Callable[[Func], Func] = jax.checkpoint,
     reverse: bool = False,
@@ -53,31 +50,35 @@ def nested_checkpoint_scan(
         provided) and the size of the leading axis for all arrays in ``xs``.
       scan_fn: function matching the API of lax.scan
       checkpoint_fn: function matching the API of jax.checkpoint.
+      reverse: scan in reverse order, including across checkpoint boundaries.
 
     Returns:
       Carry and output values.
     """
-    if length is not None and length != prod(nested_lengths):
+    lengths = tuple(nested_lengths)
+    if not lengths or any(n < 0 for n in lengths):
+        raise ValueError("nested_lengths must contain nonnegative scan lengths")
+    if length is not None and length != prod(lengths):
         raise ValueError(f"inconsistent {length=} and {nested_lengths=}")
 
     def nested_reshape(x):
         x = jnp.asarray(x)
-        new_shape = tuple(nested_lengths) + x.shape[1:]
-        return x.reshape(new_shape)
+        return x.reshape(lengths + x.shape[1:])
 
-    sub_xs = jax.tree_util.tree_map(nested_reshape, xs)
-    return _inner_nested_scan(f, init, sub_xs, nested_lengths, scan_fn, checkpoint_fn, reverse=reverse)
+    if reverse:
+        scan_fn = partial(scan_fn, reverse=True)
+    sub_xs = jax.tree.map(nested_reshape, xs)
+    return _inner_nested_scan(f, init, sub_xs, lengths, scan_fn, checkpoint_fn)
 
 
-def _inner_nested_scan(f, init, xs, lengths, scan_fn, checkpoint_fn, reverse=False):
+def _inner_nested_scan(f, init, xs, lengths, scan_fn, checkpoint_fn):
     """Recursively applied scan function."""
     if len(lengths) == 1:
         return scan_fn(f, init, xs, lengths[0])
 
     @checkpoint_fn
     def sub_scans(carry, xs):
-        return _inner_nested_scan(f, carry, xs, lengths[1:], scan_fn, checkpoint_fn, reverse=reverse)
+        return _inner_nested_scan(f, carry, xs, lengths[1:], scan_fn, checkpoint_fn)
 
     carry, out = scan_fn(sub_scans, init, xs, lengths[0])
-    stacked_out = jax.tree_util.tree_map(jnp.concatenate, out)
-    return carry, stacked_out
+    return carry, jax.tree.map(lambda x: jax.lax.collapse(x, 0, 2), out)

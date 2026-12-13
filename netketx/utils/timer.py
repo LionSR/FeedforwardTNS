@@ -1,42 +1,36 @@
-from contextlib import contextmanager
-import time
+"""Elapsed-time helpers for interactive experiments."""
 
-from netketx.utils.print import mpi_print
+from contextlib import contextmanager
+from time import perf_counter
+
+import jax
+
+from .print import mpi_print
 
 
 @contextmanager
 def report_time(name):
-    start = time.time()
+    """Time a block. Synchronize outstanding device work inside the block."""
+    start = perf_counter()
     yield
-    end = time.time()
-    mpi_print(f"Time needed for {name}: {end-start}")
+    mpi_print(f"Time needed for {name}: {perf_counter() - start}")
 
 
-@contextmanager
 def report_time_notebook(func, name):
-    # Warmup round
-    start_warmup = time.time()
-    func()
-    end_warmup = time.time()
-    warmup_time = end_warmup - start_warmup
+    """Run twice, waiting for the result of each call before stopping the clock."""
 
-    # Timing
-    start = time.time()
-    func()
-    end = time.time()
-    actual_time = end - start
+    def measure():
+        start = perf_counter()
+        jax.block_until_ready(func())
+        elapsed, unit = convert_time(perf_counter() - start)
+        return f"{elapsed:.2f}{unit}"
 
-    # Convert times to appropriate units
-    warmup_time, warmup_unit = convert_time(warmup_time)
-    actual_time, actual_unit = convert_time(actual_time)
-
-    print(f"{name}:\n Warmup time = {warmup_time:.2f}{warmup_unit}, Actual time = {actual_time:.2f}{actual_unit}")
+    print(f"{name}:\n Warmup time = {measure()}, Actual time = {measure()}")
 
 
 def convert_time(time_in_seconds):
     if time_in_seconds < 1e-3:
         return time_in_seconds * 1e6, "µs"
-    elif time_in_seconds < 1:
+    if time_in_seconds < 1:
         return time_in_seconds * 1e3, "ms"
-    else:
-        return time_in_seconds, "s"
+    return time_in_seconds, "s"

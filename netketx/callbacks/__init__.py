@@ -3,6 +3,4 @@ from .moniotor_acceptance_ratio import (
     MonitorAcceptanceRatioPure,
 )
 
-from netket.utils import _hide_submodules
-
-_hide_submodules(__name__)
+__all__ = ["MonitorAcceptanceRatioMixed", "MonitorAcceptanceRatioPure"]

@@ -1,10 +1,11 @@
-import mat4py
 import numpy as np
 import h5py
 import os
 
 
 def load_data_from_matlab(filename):
+    import mat4py
+
     data = mat4py.loadmat(filename)
     data_exact = data["data"]
     return data_exact

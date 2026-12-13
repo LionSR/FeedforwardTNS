@@ -1,42 +1,60 @@
-from .jastrow import Jastrow, Jastrow_nobias
+"""Load only the requested model family and its dependencies."""
 
-from .mps import MPSPeriodic, MPSOpen
-from .mps_netket import MPSPeriodicNK
+from importlib import import_module as _import_module
 
-from .mpdo import MPDOPeriodic, MPDOOpen
-from .mpdo_suboptimal import MPDOPeriodic_suboptimal, MPDOOpen_suboptimal
-from .mpdo_netket import MPDOPeriodicNK, DiagMPDONK
-
-from .sbs import SnakeSBS, Lines2DSBS, Lifted2DSBS
-from .sbdo import SnakeSBDO, Lines2DSBDO, Lifted2DSBDO
-
-from .mps import DiagMPS
-from .mpdo import DiagMPDO, DiagMPDO_scan, DiagMPDO_take
-from .sbs import DiagSBS, DiagSBS_take
-from .sbdo import DiagSBDO, DiagSBDO_scan, DiagSBDO_einsum
-
-from .eps import EPS, EPS_shared
-from .epdo import EPDO, EPDO_shared
-
-from .deep_eps import EPSFirstLayer, EPSSharedFirstLayer
-from .deep_eps import EPSMiddleLayer, EPSSharedMiddleLayer
-from .deep_eps import EPSFinalLayer, EPSSharedFinalLayer
-
-from .deep_epdo import EPDOFirstLayer, EPDOSharedFirstLayer
-from .deep_sbdo import DiagSBDOLayer, DiagMPDOLayer
-
-from .rbm import RBM, RBMModPhase, RBMSymm
-from .ndm import NDM, NDMSym, NDMComplex
-
-from .peps import AbstractPEPSOpen, PEPSOpenDummy, PEPSOpen, PEPSOpenExact
-from .pepdo import AbstractPEPDOOpen, PEPDOOpenDummy, PEPDOOpen, PEPDOOpenExact
-
-from .utils import get_orderings_2d_pure, get_orderings_2d_mixed
-from .utils import maybe_broadcast
-
-from netket.utils import _hide_submodules
-
-_hide_submodules(__name__)
-
-from .backflow import BackflowSBS, DenseFeatures, GraphFeatures
+# This stdlib-only function shares its name with the submodule. Bind it once
+# so the package attribute stays callable regardless of import order.
 from .strings import strings
+
+_families = {
+    "jastrow": ("Jastrow", "Jastrow_nobias"),
+    "mps": ("MPSPeriodic", "MPSOpen", "DiagMPS"),
+    "mps_netket": ("MPSPeriodicNK",),
+    "mpdo": ("MPDOPeriodic", "MPDOOpen", "DiagMPDO", "DiagMPDO_scan", "DiagMPDO_take"),
+    "mpdo_suboptimal": ("MPDOPeriodic_suboptimal", "MPDOOpen_suboptimal"),
+    "mpdo_netket": ("MPDOPeriodicNK", "DiagMPDONK"),
+    "sbs": ("SnakeSBS", "Lines2DSBS", "Lifted2DSBS", "DiagSBS", "DiagSBS_take"),
+    "sbdo": (
+        "SnakeSBDO",
+        "Lines2DSBDO",
+        "Lifted2DSBDO",
+        "DiagSBDO",
+        "DiagSBDO_scan",
+        "DiagSBDO_einsum",
+    ),
+    "eps": ("EPS", "EPS_shared"),
+    "epdo": ("EPDO", "EPDO_shared"),
+    "deep_eps": (
+        "EPSFirstLayer",
+        "EPSSharedFirstLayer",
+        "EPSMiddleLayer",
+        "EPSSharedMiddleLayer",
+        "EPSFinalLayer",
+        "EPSSharedFinalLayer",
+    ),
+    "deep_epdo": ("EPDOFirstLayer", "EPDOSharedFirstLayer"),
+    "deep_sbdo": ("DiagSBDOLayer", "DiagMPDOLayer"),
+    "rbm": ("RBM", "RBMModPhase", "RBMSymm"),
+    "ndm": ("NDM", "NDMSym", "NDMComplex"),
+    "peps": ("AbstractPEPSOpen", "PEPSOpenDummy", "PEPSOpen", "PEPSOpenExact"),
+    "pepdo": ("AbstractPEPDOOpen", "PEPDOOpenDummy", "PEPDOOpen", "PEPDOOpenExact"),
+    "utils": ("get_orderings_2d_pure", "get_orderings_2d_mixed", "maybe_broadcast"),
+    "backflow": ("BackflowSBS", "DenseFeatures", "GraphFeatures"),
+}
+_exports = {name: module for module, names in _families.items() for name in names}
+# Preserve the historical wildcard exports (backflow and strings were explicit).
+__all__ = sorted(name for name, module in _exports.items() if module != "backflow")
+
+
+def __getattr__(name):
+    if name == "backflow":
+        return _import_module(".backflow", __name__)
+    if name not in _exports:
+        raise AttributeError(name)
+    value = getattr(_import_module(f".{_exports[name]}", __name__), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | _exports.keys() | {"backflow"})

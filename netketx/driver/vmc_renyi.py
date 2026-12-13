@@ -2,8 +2,7 @@ from netket.utils import struct
 from netket.utils.types import PyTree, Optimizer
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
-from netketx.vqs import MCMixedState
-from netketx.vqs import MCMixedStateRho
+from netketx.vqs import MCMixedState, MCMixedStateRho
 
 from netket.optimizer import (
     identity_preconditioner,
@@ -37,7 +36,8 @@ class VMC_Renyi(AbstractOptimizationDriver):
         monitor_free_energy: If True, the driver monitors the free energy during optimization in beta mode.
         monitor_finite_energy: If True, the driver monitors the finite free energy during optimization in lambda mode.
         variational_state: The variational state that is being optimized.
-        preconditioner: Determines which preconditioner to use for the loss gradient.
+        preconditioner: Callable applied to the loss gradient before the optimizer.
+        callbacks: Persistent NetKet callbacks saved with the driver.
 
     Attributes:
         energy: Returns MCMC statistics for the expectation value of observables in the current state of the driver.
@@ -52,8 +52,8 @@ class VMC_Renyi(AbstractOptimizationDriver):
     _monitor_finite_energy: bool = struct.field(pytree_node=False)
     _multiplier: float
     _Etarget: float | None
-    _energy_stats: Stats | None = None
-    _entropy_stats: Stats | None = None
+    _energy_stats: Stats | None = struct.field(serialize=False, default=None)
+    _entropy_stats: Stats | None = struct.field(serialize=False, default=None)
     _loss_grad: PyTree = struct.field(serialize=False, default=None)
 
     def __init__(
@@ -72,23 +72,9 @@ class VMC_Renyi(AbstractOptimizationDriver):
         monitor_finite_energy: bool = False,
         variational_state: MCMixedState | MCMixedStateRho | None = None,
         preconditioner: PreconditionerT | None = identity_preconditioner,
+        callbacks=(),
         **kwargs,
     ):
-        """
-        Initializes the driver class.
-        Args:
-            hamiltonian: The Hamiltonian of the system.
-            optimizer: Determines how optimization steps are performed given the
-                bare energy gradient.
-
-            variational_state: The variational state that is being optimized.
-            preconditioner: Determines which preconditioner to use for the loss gradient.
-                This must be a tuple of `(object, solver)` as documented in the section
-                `preconditioners` in the documentation. The standard preconditioner
-                included with NetKet is Stochastic Reconfiguration. By default, no
-                preconditioner is used and the bare gradient is passed to the optimizer.
-
-        """
         if variational_state is None:
             variational_state = MCMixedState(*args, **kwargs)
 
@@ -107,18 +93,12 @@ class VMC_Renyi(AbstractOptimizationDriver):
         self._monitor_finite_energy = monitor_finite_energy
         self._monitor_entropy = monitor_entropy
 
-        minimized_quantity_name = (
-            "FreeEnergy"
-            if self._monitor_free_energy
-            else "FreeEnergy" if self._monitor_finite_energy else "Entropy" if entropy_mode else "Energy"
-        )
-
-        super().__init__(variational_state, optimizer, minimized_quantity_name=minimized_quantity_name)
-
-        self._ham = hamiltonian.collect()  # type: DiscreteOperator
-
+        loss_name = "Entropy" if entropy_mode else "Energy"
+        if monitor_free_energy or monitor_finite_energy:
+            loss_name = "FreeEnergy"
+        super().__init__(variational_state, optimizer, minimized_quantity_name=loss_name, callbacks=callbacks)
+        self._ham = hamiltonian.collect()
         self.preconditioner = preconditioner
-
         self._multiplier = multiplier
         self._Etarget = Etarget
 
@@ -149,43 +129,18 @@ class VMC_Renyi(AbstractOptimizationDriver):
             self._entropy_stats, _ = self.state.entropy()
             self._loss_stats = ((self._multiplier**2) / 2 * (self._loss_stats.mean - self._Etarget) ** 2 - self._entropy_stats.mean).real
 
-        # if it's the identity it does self._dp = self._loss_grad
-        self._dp = self.preconditioner(self.state, self._loss_grad, self.step_count)
-
-        # If parameters are real, then take only real part of the gradient (if it's complex)
-        self._dp = tree_cast(self._dp, self.state.parameters)
-
+        update = self.preconditioner(self.state, self._loss_grad, self.step_count)
+        self._dp = tree_cast(update, self.state.parameters)
         return self._loss_stats, self._dp
 
     @property
-    def preconditioner(self):
-        """
-        The preconditioner used to modify the gradient.
-
-        This is a function with the following signature
-
-        .. code-block:: python
-
-            precondtioner(vstate: VariationalState,
-                        grad: PyTree,
-                        step: Scalar | None = None)
-
-        Where the first argument is a variational state, the second argument
-        is the PyTree of the gradient to precondition and the last optional
-        argument is the step, used to change some parameters along the
-        optimisation.
-
-        Often, this is taken to be :func:`nk.optimizer.SR`. If it is set to
-        `None`, then the identity is used.
-        """
+    def preconditioner(self) -> PreconditionerT:
+        """Callable (state, gradient, step); None selects the identity."""
         return self._preconditioner
 
     @preconditioner.setter
     def preconditioner(self, val: PreconditionerT | None):
-        if val is None:
-            val = identity_preconditioner
-
-        self._preconditioner = val
+        self._preconditioner = identity_preconditioner if val is None else val
 
     @property
     def energy(self) -> Stats:
@@ -200,7 +155,7 @@ class VMC_Renyi(AbstractOptimizationDriver):
 
     def _log_additional_data(self, log_dict):
         super()._log_additional_data(log_dict)
-        acceptance = self.state.diagonal.sampler_state.acceptance
+        acceptance = getattr(self.state.diagonal.sampler_state, "acceptance", None)
         if acceptance is not None:
             log_dict["acceptance_diag"] = acceptance
         if self._monitor_entropy or self._monitor_free_energy or self._monitor_finite_energy:

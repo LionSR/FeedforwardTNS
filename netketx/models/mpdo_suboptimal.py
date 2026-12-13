@@ -10,6 +10,8 @@ from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
 
+from .utils import _unit_cell_period
+
 
 class MPDOPeriodic_suboptimal(nn.Module):
     r"""
@@ -36,7 +38,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
-    symperiod: bool | None = None
+    symperiod: int | None = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -56,18 +58,11 @@ class MPDOPeriodic_suboptimal(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # determine shape of unit cell
-        if self.symperiod is None:
-            self._symperiod = L
+        self._symperiod = _unit_cell_period(L, self.symperiod)
+        if self.diag:
+            unit_cell_shape = (self._symperiod, d, D, Χ)
         else:
-            self._symperiod = self.symperiod
-
-        if L % self._symperiod == 0 and self._symperiod > 0:
-            if self.diag:
-                unit_cell_shape = (self._symperiod, d, D, Χ)
-            else:
-                unit_cell_shape = (self._symperiod, d, D, D, Χ)
-        else:
-            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
+            unit_cell_shape = (self._symperiod, d, D, D, Χ)
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
@@ -85,7 +80,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            tensors = jnp.einsum("ijkm,kl->ijklm", self.tensors, jnp.eye(self.kernel.shape[-2]))
+            tensors = jnp.einsum("ijkm,kl->ijklm", self.tensors, jnp.eye(self._D, dtype=self.param_dtype))
         else:
             tensors = self.tensors
 

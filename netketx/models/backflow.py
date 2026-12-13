@@ -9,16 +9,24 @@ from flax import linen as nn
 from netket.hilbert import HomogeneousHilbert
 
 
+def _feature_activation(z):
+    """Split tanh is bounded and non-holomorphic for complex parameters."""
+    if jnp.iscomplexobj(z):
+        return jnp.tanh(z.real) + 1j * jnp.tanh(z.imag)
+    return jnp.tanh(z)
+
+
 class DenseFeatures(nn.Module):
     """Global MLP, one feature vector per physical site."""
 
     width: int = 16
     features: int = 4
+    param_dtype: Any = jnp.float64
 
     @nn.compact
     def __call__(self, x):
-        x = x.astype(jnp.float64)
-        y = nn.tanh(nn.Dense(self.width, param_dtype=x.dtype)(x))
+        x = x.astype(self.param_dtype)
+        y = _feature_activation(nn.Dense(self.width, param_dtype=x.dtype)(x))
         return nn.Dense(x.shape[-1] * self.features, param_dtype=x.dtype)(y).reshape(
             *x.shape, self.features
         )
@@ -30,6 +38,7 @@ class GraphFeatures(nn.Module):
     edges: tuple[tuple[int, int], ...]
     features: int = 4
     depth: int = 2
+    param_dtype: Any = jnp.float64
 
     @nn.compact
     def __call__(self, x):
@@ -37,11 +46,11 @@ class GraphFeatures(nn.Module):
             raise ValueError("GraphFeatures needs edges and positive depth.")
         edges = jnp.asarray(self.edges)
         src, dst = jnp.concatenate((edges, edges[:, ::-1])).T
-        h = x[..., None].astype(jnp.float64)
+        h = x[..., None].astype(self.param_dtype)
         degree = jnp.bincount(dst, length=x.shape[-1]).clip(min=1)
         for _ in range(self.depth):
             neighbors = jnp.zeros_like(h).at[:, dst].add(h[:, src]) / degree[:, None]
-            h = nn.tanh(
+            h = _feature_activation(
                 nn.Dense(self.features, param_dtype=h.dtype)(
                     jnp.concatenate((h, neighbors), axis=-1)
                 )
@@ -82,7 +91,7 @@ def _contract(tensors, *, mixed, closed):
 
 
 class BackflowSBS(nn.Module):
-    """SBS for MCState (kraus_dim=None) or log K for MCMixedState (kraus_dim>=1).
+    """SBS for MCState (kraus_dim=None) or log ρ̃ for MCMixedState (kraus_dim>=1).
 
     The encoder maps [batch, sites] to [batch, sites, features]. It is run once
     per physical configuration, never on a concatenated pair. Strings of the same

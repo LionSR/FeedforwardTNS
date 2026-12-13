@@ -125,7 +125,7 @@ class _EPSFirstLayer(nn.Module):
         x_shape = x.shape
         if jnp.ndim(x) != 2:
             x = x.reshape((-1, x_shape[-1]))
-        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = self.hilbert.states_to_local_indices(x).astype(jnp.int32)
 
         if ndim_kernel == 1:
             inputs = jnp.expand_dims(qn_x, axis=-1)
@@ -182,11 +182,8 @@ class _EPSFirstLayer(nn.Module):
             lhs_dilation=lhs_dilation,
             rhs_dilation=rhs_dilation,
             dimension_numbers=dimension_numbers,
-            preferred_element_type=jnp.float32,
-            # preferred_element_type=jnp.int32,
         )
         idx_patches = jnp.squeeze(idx_patches, axis=-1)
-        idx_patches = idx_patches.astype(jnp.int32)
 
         if ndim_kernel == 1:
             select_all_tensors = select_all_tensors_1d

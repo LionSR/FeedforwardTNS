@@ -24,27 +24,15 @@ def mixed_ordering(a, N):
 
 
 def get_orderings_2d_mixed(N):
-    L = isqrt(N)
-    arr = np.arange(N).reshape((L, L))
-
-    ordering1 = mixed_ordering(snake_ordering(arr.copy()).flatten(), N)
-    ordering2 = mixed_ordering(snake_ordering(arr.copy()).T.flatten(), N)
-    ordering3 = mixed_ordering(np.fliplr(ordering1[:N].reshape(L, L)), N).flatten()
-    ordering4 = mixed_ordering(np.flipud(ordering2[:N].reshape(L, L)), N).flatten()
-
-    return ordering1, ordering2, ordering3, ordering4
+    return tuple(mixed_ordering(path, N) for path in get_orderings_2d_pure(N))
 
 
 def get_orderings_2d_pure(N):
     L = isqrt(N)
-    arr = np.arange(N).reshape((L, L))
-
-    ordering1 = snake_ordering(arr.copy()).flatten()
-    ordering2 = snake_ordering(arr.copy()).T.flatten()
-    ordering3 = np.fliplr(ordering1.reshape(L, L)).flatten()
-    ordering4 = np.flipud(ordering2.reshape(L, L)).flatten()
-
-    return ordering1, ordering2, ordering3, ordering4
+    snake = snake_ordering(np.arange(N).reshape(L, L))
+    return tuple(
+        path.flatten() for path in (snake, snake.T, np.fliplr(snake), np.flipud(snake.T))
+    )
 
 
 def get_orderings_2d_pure_zigzag(N):
@@ -60,12 +48,12 @@ def get_orderings_2d_pure_zigzag(N):
 
 
 def get_orderings_2d_mixed_zigzag(N):
-    L = isqrt(N)
-    arr = np.arange(N).reshape((L, L))
+    return tuple(mixed_ordering(path, N) for path in get_orderings_2d_pure_zigzag(N))
 
-    ordering1 = mixed_ordering(np.ravel(arr[:, ::-1] if L % 2 == 0 else arr), N)
-    ordering2 = mixed_ordering(np.ravel(arr.T[:, ::-1] if L % 2 == 0 else arr.T), N)
-    ordering3 = mixed_ordering(np.ravel(arr[::-1, ::-1]), N)
-    ordering4 = mixed_ordering(np.ravel(arr.T[::-1, ::-1]), N)
 
-    return ordering1, ordering2, ordering3, ordering4
+def _unit_cell_period(length, period):
+    if period is None:
+        period = length
+    if period <= 0 or length % period:
+        raise AssertionError("The MPS period must be a positive divisor of the chain length")
+    return period

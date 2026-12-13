@@ -13,16 +13,6 @@ from math import isclose
 
 from .hdf5_data import read_data_from_hdf5
 
-plt.rcParams.update(
-    {
-        "savefig.dpi": 300,
-        "figure.dpi": 300,
-        "font.size": 12,
-        "legend.fontsize": 9,
-        "font.family": "serif",
-        "lines.markersize": 4,
-    }
-)
 markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
 FIG_SIZE_11 = (5, 4.25)

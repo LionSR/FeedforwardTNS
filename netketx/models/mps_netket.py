@@ -15,17 +15,17 @@
 from typing import Any
 import warnings
 
-import igraph as ig
 from flax import linen as nn
 import jax
 from jax import numpy as jnp
-import numpy as np
 from jax.nn.initializers import normal
 
-from netket.graph import AbstractGraph, Chain
+from netket.graph import AbstractGraph
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
+
+from .utils import _unit_cell_period
 
 
 class MPSPeriodicNK(nn.Module):
@@ -46,7 +46,7 @@ class MPSPeriodicNK(nn.Module):
     """Bond dimension of the MPS tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPS tensors."""
-    symperiod: bool | None = None
+    symperiod: int | None = None
     """
     Periodicity in the chain of MPS tensors.
     The chain of MPS tensors is constructed as a sequence of identical
@@ -63,43 +63,28 @@ class MPSPeriodicNK(nn.Module):
         phys_dim = self.hilbert.local_size
 
         self._L = L
-        self._phys_dim = phys_dim
 
-        # determine transformation from local states to indices
-        local_states = np.array(self.hilbert.local_states)
-        loc_vals_spacing = np.roll(local_states, -1)[0:-1] - local_states[0:-1]
-        if np.max(loc_vals_spacing) == np.min(loc_vals_spacing):
-            self._loc_vals_spacing = jnp.array(loc_vals_spacing[0])
-        else:
-            raise AssertionError("JaxMpsPeriodic can only be used with evenly spaced hilbert local values")
-        self._loc_vals_bias = jnp.min(local_states)
-
-        # check whether graph is periodic chain
-        chain_graph = Chain(self.graph.n_edges).to_igraph()
-        if not ig.Graph(edges=self.graph.edges()).isomorphic(chain_graph):
+        # A periodic chain is a connected cycle. Use the abstract graph API
+        # rather than rebuilding two igraph objects on every setup.
+        if not self.graph.is_connected() or any(
+            len(neighbors) != 2 for neighbors in self.graph.adjacency_list()
+        ):
             warnings.warn(
                 "Warning: graph is not isomorphic to chain with periodic boundary conditions",
                 UserWarning,
             )
 
         # determine shape of unit cell
-        if self.symperiod is None:
-            self._symperiod = L
+        self._symperiod = _unit_cell_period(L, self.symperiod)
+        if self.diag:
+            unit_cell_shape = (self._symperiod, phys_dim, self.bond_dim)
         else:
-            self._symperiod = self.symperiod
-
-        if L % self._symperiod == 0 and self._symperiod > 0:
-            if self.diag:
-                unit_cell_shape = (self._symperiod, phys_dim, self.bond_dim)
-            else:
-                unit_cell_shape = (
-                    self._symperiod,
-                    phys_dim,
-                    self.bond_dim,
-                    self.bond_dim,
-                )
-        else:
-            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
+            unit_cell_shape = (
+                self._symperiod,
+                phys_dim,
+                self.bond_dim,
+                self.bond_dim,
+            )
 
         # define diagonal tensors with correct unit cell shape
         if self.diag:
