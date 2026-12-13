@@ -1,6 +1,6 @@
 from .hamiltonians import quantum_ising, quantum_ising2D, heisenberg1D, heisenberg2D, XY
 
-from .ham_chiral_spin_liquid import chiral_spin_liquid
+from .ham_chiral_spin_liquid import chiral_exchange_weights, chiral_spin_liquid
 from .ham_chiral_spin_liquid import obs_chiral
 
 from .ham_long_range import long_range_Ising1D, long_range_Ising2D
@@ -15,6 +15,7 @@ __all__ = [
     "heisenberg2D",
     "XY",
     "chiral_spin_liquid",
+    "chiral_exchange_weights",
     "obs_chiral",
     "long_range_Ising1D",
     "long_range_Ising2D",

@@ -191,3 +191,23 @@ def test_legacy_replica_keys():
     assert set(changed.sum(axis=1)) == {1, 2}
     paired = changed[changed.sum(axis=1) == 2]
     np.testing.assert_array_equal(paired[:, :9], paired[:, 9:])
+
+
+def test_csl_exchange_weights():
+    """Compare slot counts against JAX connections, not summed matrix elements."""
+    from collections import Counter
+
+    from netketx.operator import chiral_exchange_weights, chiral_spin_liquid
+
+    H, hi, graph = chiral_spin_liquid(4)
+    weights = chiral_exchange_weights(4, graph)
+    assert Counter(weights.values()) == {3: 12, 5: 12, 2: 18}
+    s = hi.random_state(jax.random.key(42), size=10)
+    sp, mel = H.get_conn_padded(s)
+    for x, rows, coeff in zip(
+        np.asarray(s), np.asarray(sp), np.asarray(mel), strict=True
+    ):
+        counts = Counter(
+            tuple(np.flatnonzero(x != y)) for y in rows[coeff != 0] if np.any(x != y)
+        )
+        assert counts == {(i, j): w for (i, j), w in weights.items() if x[i] != x[j]}

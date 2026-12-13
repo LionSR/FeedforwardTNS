@@ -1,5 +1,7 @@
 # Fixed-budget spin SBS on CPU
 
+See also [four native sampler choices on identical frozen states](SAMPLERS.md).
+
 Run from the repository root in the [spin example environment](../README.md).
 These commands print JSON; no training runs on import. The [six records](results.jsonl)
 use Python 3.14.10, NetKet 3.23.1.dev33+gd9ade7da1 and JAX 0.12.1 on one CPU device.
