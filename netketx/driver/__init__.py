@@ -1,5 +1,3 @@
-# from .abstract_variational_driver import AbstractVariationalDriver
-
 from .vmc_renyi import VMC_Renyi
 
 from netket.utils import _hide_submodules

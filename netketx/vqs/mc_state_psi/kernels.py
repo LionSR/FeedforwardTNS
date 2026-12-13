@@ -1,101 +1,52 @@
-"""
-This module implements some common kernels used by MCState and MCMixedState.
-"""
-
-from collections.abc import Callable
-from functools import partial
+"""Raw ratios for NetKet's local-estimator and expectation machinery."""
 
 import jax.numpy as jnp
+from netket import jax as nkjax
+from netket.operator import DiscreteJaxOperator, DiscreteOperator, Squared
+from netket.vqs.mc import get_local_kernel
 
-from netket.utils.types import PyTree, Array
-import netket.jax as nkjax
-from netket.operator import DiscreteJaxOperator
-
-from netket.vqs.mc.kernels import batch_discrete_kernel
-
-
-@batch_discrete_kernel
-def local_value_kernel(psi: Callable, pars: PyTree, σ: Array, args: PyTree):
-    """
-    local_value kernel for MCState and generic operators
-    """
-    σp, mel = args
-    return jnp.sum(mel * psi(pars, σp) / psi(pars, σ))
+from .state import MCStatePsi
 
 
-def local_value_kernel_jax(psi: Callable, pars: PyTree, σ: Array, O: DiscreteJaxOperator):
-    """
-    local_value kernel for MCState for jax-compatible operators
-    """
-    σp, mel = O.get_conn_padded(σ)
-    psi_σ = psi(pars, σ)
-    psi_σp = psi(pars, σp.reshape(-1, σp.shape[-1])).reshape(σp.shape[:-1])
-    return jnp.sum(mel * psi_σp / jnp.expand_dims(psi_σ, -1), axis=-1)
+def local_value_kernel(psi, variables, samples, args, *, chunk_size=None):
+    connected, elements = args
+    # NetKet flattens the chains in samples, but not in the padded connections.
+    sites = samples.shape[-1]
+    evaluate = nkjax.apply_chunked(psi, in_axes=(None, 0), chunk_size=chunk_size)
+    values = evaluate(variables, samples)
+    neighbours = evaluate(variables, connected.reshape(-1, sites))
+    terms = elements.reshape(len(samples), -1) * neighbours.reshape(len(samples), -1)
+    return jnp.sum(terms / values[:, None], axis=-1)
 
 
-def local_value_squared_kernel(psi: Callable, pars: PyTree, σ: Array, args: PyTree):
-    """
-    local_value kernel for MCState and Squared (generic) operators
-    """
-    return jnp.abs(local_value_kernel(psi, pars, σ, args)) ** 2
+def local_value_kernel_jax(psi, variables, samples, op, *, chunk_size=None):
+    def evaluate(variables, batch, op):
+        return local_value_kernel(psi, variables, batch, op.get_conn_padded(batch))
+
+    return nkjax.apply_chunked(
+        evaluate, in_axes=(None, 0, None), chunk_size=chunk_size
+    )(variables, samples, op)
 
 
-# Chunked versions of those kernels are defined below.
+def local_value_squared_kernel(psi, variables, samples, args, *, chunk_size=None):
+    values = local_value_kernel(psi, variables, samples, args, chunk_size=chunk_size)
+    return jnp.abs(values) ** 2
 
 
-def local_value_kernel_chunked(
-    psi: Callable,
-    pars: PyTree,
-    σ: Array,
-    args: PyTree,
-    *,
-    chunk_size: int | None = None,
-):
-    """
-    local_value kernel for MCState and generic operators
-    """
-    σp, mels = args
-
-    if jnp.ndim(σp) != 3:
-        σp = σp.reshape((σ.shape[0], -1, σ.shape[-1]))
-        mels = mels.reshape(σp.shape[:-1])
-
-    psi_chunked = nkjax.vmap_chunked(partial(psi, pars), in_axes=0, chunk_size=chunk_size)
-    N = σ.shape[-1]
-
-    psi_σ = psi_chunked(σ.reshape((-1, N))).reshape(σ.shape[:-1] + (1,))
-    psi_σp = psi_chunked(σp.reshape((-1, N))).reshape(σp.shape[:-1])
-
-    return jnp.sum(mels * psi_σp / psi_σ, axis=-1)
+@get_local_kernel.dispatch_multi(
+    (MCStatePsi, DiscreteOperator), (MCStatePsi, DiscreteOperator, int)
+)
+def _discrete(state, op, chunk_size=None):
+    return local_value_kernel
 
 
-def local_value_kernel_jax_chunked(
-    logpsi: Callable,
-    pars: PyTree,
-    σ: Array,
-    O: DiscreteJaxOperator,
-    *,
-    chunk_size: int | None = None,
-):
-    """
-    local_value kernel for MCState and jax-compatible operators
-    """
-    local_value_kernel = lambda s: local_value_kernel_jax(logpsi, pars, s, O)
-
-    local_value_chunked = nkjax.apply_chunked(local_value_kernel, in_axes=0, chunk_size=chunk_size)
-
-    return local_value_chunked(σ)
+@get_local_kernel.dispatch_multi(
+    (MCStatePsi, DiscreteJaxOperator), (MCStatePsi, DiscreteJaxOperator, int)
+)
+def _jax(state, op, chunk_size=None):
+    return local_value_kernel_jax
 
 
-def local_value_squared_kernel_chunked(
-    psi: Callable,
-    pars: PyTree,
-    σ: Array,
-    args: PyTree,
-    *,
-    chunk_size: int | None = None,
-):
-    """
-    local_value kernel for MCState and Squared (generic) operators
-    """
-    return jnp.abs(local_value_kernel_chunked(psi, pars, σ, args, chunk_size=chunk_size)) ** 2
+@get_local_kernel.dispatch_multi((MCStatePsi, Squared), (MCStatePsi, Squared, int))
+def _squared(state, op, chunk_size=None):
+    return local_value_squared_kernel
