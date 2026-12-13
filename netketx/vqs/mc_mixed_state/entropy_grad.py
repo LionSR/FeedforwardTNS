@@ -4,9 +4,8 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
-from jax import tree_map
+from jax.tree_util import tree_map
 
-from netket.utils import mpi
 from netket import jax as nkjax
 from netket.utils.types import PyTree
 
@@ -60,8 +59,8 @@ def _entropy_grad_chunking_unspecified(
         σσp = σσp.reshape((-1, σσp.shape[-1]))
 
     # Compute the total number of samples
-    n_samples = σσp.shape[0] * mpi.n_nodes
-    n_samples_diag = σ.shape[0] * mpi.n_nodes
+    n_samples = σσp.shape[0]
+    n_samples_diag = σ.shape[0]
 
     # Check if mutable
     is_mutable = mutable is not False
@@ -94,7 +93,5 @@ def _entropy_grad_chunking_unspecified(
         grads,
         parameters,
     )
-
-    grads, _ = mpi.mpi_sum_jax(grads)
 
     return grads, new_model_state

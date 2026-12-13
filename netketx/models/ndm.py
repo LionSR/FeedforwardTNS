@@ -25,7 +25,7 @@ class PureRBM(nn.Module):
 
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
@@ -94,7 +94,7 @@ class MixedRBM(nn.Module):
 
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
@@ -153,7 +153,7 @@ class NDM(nn.Module):
 
     param_dtype: Any = jnp.float64
     """The dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """The feature density for the pure-part of the ansatz.
@@ -237,7 +237,7 @@ class PureRBMComplex(nn.Module):
 
     param_dtype: Any = jnp.complex128
     """The param_dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
@@ -298,7 +298,7 @@ class MixedRBMComplex(nn.Module):
 
     param_dtype: Any = jnp.complex128
     """The param_dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
@@ -349,7 +349,7 @@ class NDMComplex(nn.Module):
 
     param_dtype: Any = jnp.complex128
     """The param_dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """The feature density for the pure-part of the ansatz.
@@ -425,7 +425,7 @@ class PureRBMSymm(nn.Module):
     """
     param_dtype: Any = jnp.float64
     """The param_dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
@@ -512,7 +512,7 @@ class MixedRBMSymm(nn.Module):
     """
     param_dtype: Any = jnp.float64
     """The param_dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """feature density. Number of features equal to alpha * input.shape[-1]"""
@@ -599,7 +599,7 @@ class NDMSym(nn.Module):
     """
     param_dtype: Any = jnp.float64
     """The param_dtype of the weights."""
-    activation: Any = nknn.log_cosh
+    activation: Any = nknn.activation.log_cosh
     """The nonlinear activation function."""
     alpha: float | int = 1
     """The feature density for the pure-part of the ansatz.

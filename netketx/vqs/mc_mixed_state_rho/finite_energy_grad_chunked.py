@@ -3,7 +3,7 @@ from functools import partial
 
 import jax
 import jax.numpy as jnp
-from jax import tree_map
+from jax.tree_util import tree_map
 
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
@@ -11,7 +11,6 @@ from netket import jax as nkjax
 from netketx import jax as nkjax_real
 
 from netket.operator import DiscreteOperator
-from netket.utils import mpi
 from netket.utils.types import PyTree
 from netket.stats import Stats, statistics
 
@@ -94,11 +93,9 @@ def _finite_energy_and_grad_chunked(
     if σσp.ndim >= 3:
         σσp = jax.lax.collapse(σσp, 0, 2)
 
-    # Compute the number of samples per rank and total
-    n_samples_per_rank = σσp.shape[0]
-    n_samples_diag_per_rank = σ.shape[0]
-    n_samples = n_samples_per_rank * mpi.n_nodes
-    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
+    # Use the global sample count
+    n_samples = σσp.shape[0]
+    n_samples_diag = σ.shape[0]
 
     # Compute the vjp of rho_diag
     is_mutable = mutable is not False
@@ -110,7 +107,7 @@ def _finite_energy_and_grad_chunked(
     )
     new_model_state = new_model_state[0] if is_mutable else None
     # Compute average of vjp_fun_diag
-    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag, 1.0 / n_samples_diag))[0]
 
     # Compute local values and gradients of the operator
     local_value_and_grad_vmap = nkjax.vmap_chunked(
@@ -134,7 +131,7 @@ def _finite_energy_and_grad_chunked(
     )
     new_model_state = new_model_state[0] if is_mutable else None
     # Compute average of vjp_fun
-    der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
+    der_logs_ave = vjp_fun(jnp.full(n_samples, 1.0 / n_samples))[0]
 
     # Combine the gradients from the energy and entropy parts
     grads = tree_map(
@@ -150,7 +147,5 @@ def _finite_energy_and_grad_chunked(
         grads,
         parameters,
     )
-
-    grads, _ = mpi.mpi_sum_jax(grads)
 
     return Ō, grads, new_model_state

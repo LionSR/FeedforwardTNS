@@ -7,7 +7,6 @@ from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
-from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics
 from netket.utils.types import PyTree
@@ -82,10 +81,8 @@ def _finite_energy_and_grad_chunking_unspecified(
         σσp = jax.lax.collapse(σσp, 0, 2)
 
     # Compute number of samples
-    n_samples_per_rank = σσp.shape[0]
-    n_samples_diag_per_rank = σ.shape[0]
-    n_samples = n_samples_per_rank * mpi.n_nodes
-    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
+    n_samples = σσp.shape[0]
+    n_samples_diag = σ.shape[0]
 
     # Compute the vjp of logrho_diag
     is_mutable = mutable is not False
@@ -96,7 +93,7 @@ def _finite_energy_and_grad_chunking_unspecified(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag, 1.0 / n_samples_diag))[0]
 
     O_loc, der_loc_vals = local_value_and_grad_kernel(logrho, parameters, σ, log_ρσ_σ, local_value_args)
     Ō = statistics(O_loc.reshape((n_chains, -1)))
@@ -111,7 +108,7 @@ def _finite_energy_and_grad_chunking_unspecified(
     )
     new_model_state = new_model_state[0] if is_mutable else None
     # der_logs_ave = vjp_fun(jnp.ones_like(_) / n_samples)[0]
-    der_logs_ave = vjp_fun(jnp.full(n_samples_per_rank, 1.0 / n_samples))[0]
+    der_logs_ave = vjp_fun(jnp.full(n_samples, 1.0 / n_samples))[0]
 
     # Add energy and entropy gradients together
     grads = jax.tree_util.tree_map(
@@ -127,7 +124,5 @@ def _finite_energy_and_grad_chunking_unspecified(
         grads,
         parameters,
     )
-
-    grads, _ = mpi.mpi_sum_jax(grads)
 
     return Ō, grads, new_model_state

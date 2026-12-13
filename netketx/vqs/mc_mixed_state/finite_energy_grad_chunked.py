@@ -4,11 +4,10 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
-from jax import tree_map
+from jax.tree_util import tree_map
 
 from .state import MCMixedState
 from netket.operator import DiscreteOperator
-from netket.utils import mpi
 from netket import jax as nkjax
 from netket.stats import Stats, statistics
 from netket.utils.types import PyTree
@@ -91,10 +90,8 @@ def _finite_energy_and_grad_chunked(
         σσp = jax.lax.collapse(σσp, 0, 2)
 
     # Calculate the number of samples
-    n_samples_per_rank = σσp.shape[0]
-    n_samples_diag_per_rank = σ.shape[0]
-    n_samples = n_samples_per_rank * mpi.n_nodes
-    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
+    n_samples = σσp.shape[0]
+    n_samples_diag = σ.shape[0]
 
     # Compute the vjp of rho_diag
     is_mutable = mutable is not False
@@ -105,7 +102,7 @@ def _finite_energy_and_grad_chunked(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag, 1.0 / n_samples_diag))[0]
 
     # Compute local values and gradients of the operator in chunks
     local_value_and_grad_vmap = nkjax.vmap_chunked(
@@ -136,7 +133,7 @@ def _finite_energy_and_grad_chunked(
     else:
         raise NotImplementedError
 
-    der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples_per_rank) / n_samples)[0]
+    der_logs_ave = vjp_fun_chunked_σσp(jnp.ones(n_samples) / n_samples)[0]
 
     grads = tree_map(
         lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō.mean - Etarget) * (x - Ō.mean * y),
@@ -150,7 +147,5 @@ def _finite_energy_and_grad_chunked(
         grads,
         parameters,
     )
-
-    grads, _ = mpi.mpi_sum_jax(grads)
 
     return Ō, grads, new_model_state

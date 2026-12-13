@@ -1,32 +1,13 @@
-# from ._version import version as __version__  # noqa: F401
+"""Load features independently: sampling must not import legacy VQS internals."""
 
-# from . import utils
-# from .utils import config
+from importlib import import_module
 
-__all__ = [
-    # "exact",
-    # "graph",
-    "callbacks",
-    # "operator",
-    # "optimizer",
-    "sampler",
-    "utils",
-    "vqs",
-]
-
-from . import jax
-
-from . import (
-    exact,
-    callbacks,
-    operator,
-    models,
-    sampler,
-    vqs,
-    utils,
-    optimizer,
-)
+__all__ = ["callbacks", "sampler", "utils", "vqs"]
 
 
-# Main applications
-from .driver import VMC_Renyi
+def __getattr__(name):
+    if name == "VMC_Renyi":
+        return import_module(".driver", __name__).VMC_Renyi
+    if name in {*__all__, "driver", "exact", "jax", "models", "nn", "operator", "optimizer"}:
+        return import_module(f".{name}", __name__)
+    raise AttributeError(name)

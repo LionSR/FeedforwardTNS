@@ -12,8 +12,8 @@ def generate_powers_of_2(N):
 
 
 def get_ham_notebook(problem, N, params, pbc, totsz=None, sign_rule=True, dtype=jnp.float64):
-    hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=totsz, inverted_ordering=True)
-    # specify `inverted_ordering=True` (this allows you to load NN parameters you have saved in the past)
+    hi = nk.hilbert.Spin(s=1 / 2, N=N, total_sz=totsz)
+    # NetKet now uses +1 for spin up; convert older checkpoints before loading.
     L = isqrt(N) if "2D" in problem else N
     n_dim = 2 if "2D" in problem else 1
 

@@ -15,14 +15,13 @@
 from functools import partial
 
 import jax
+from jax.flatten_util import ravel_pytree
 from jax import numpy as jnp
 from flax import struct
 
 from netket.utils.types import PyTree, Array
-from netket.utils import mpi
 import netket.jax as nkjax
 import netketx.jax as nkjax_real
-from netket.nn import split_array_mpi
 
 from ..linear_operator import LinearOperator, Uninitialized
 
@@ -98,8 +97,8 @@ def QGTJacobianPyTree(
     from netket.vqs import FullSumState
 
     if isinstance(vstate, FullSumState):
-        samples = split_array_mpi(vstate._all_states)
-        pdf = split_array_mpi(vstate.probability_distribution())
+        samples = vstate.hilbert.all_states()
+        pdf = vstate.probability_distribution()
     else:
         samples = vstate.samples
         if samples.ndim >= 3:
@@ -226,7 +225,7 @@ class QGTJacobianPyTreeT(LinearOperator):
 def _matmul(self: QGTJacobianPyTreeT, vec: PyTree | Array) -> PyTree | Array:
     # Turn vector RHS into PyTree
     if hasattr(vec, "ndim"):
-        _, unravel = nkjax.tree_ravel(self._params_structure)
+        _, unravel = ravel_pytree(self._params_structure)
         vec = unravel(vec)
         ravel = True
     else:
@@ -253,7 +252,7 @@ def _matmul(self: QGTJacobianPyTreeT, vec: PyTree | Array) -> PyTree | Array:
 
     # Ravel PyTree back into vector as needed
     if ravel:
-        result, _ = nkjax.tree_ravel(result)
+        result, _ = ravel_pytree(result)
 
     return result
 
@@ -297,13 +296,13 @@ def _to_dense(self: QGTJacobianPyTreeT) -> jnp.ndarray:
     if self.mode == "complex":
         # I want to iterate across the samples and real/imaginary part
         O = jax.tree_util.tree_map(lambda x: x.reshape(-1, *x.shape[2:]), O)
-    O = jax.vmap(lambda l: nkjax.tree_ravel(l)[0])(O)
+    O = jax.vmap(lambda l: ravel_pytree(l)[0])(O)
 
     if self.scale is None:
         diag = jnp.eye(O.shape[1])
     else:
-        scale, _ = nkjax.tree_ravel(self.scale)
+        scale, _ = ravel_pytree(self.scale)
         O = O * scale[jnp.newaxis, :]
         diag = jnp.diag(scale**2)
 
-    return mpi.mpi_sum_jax(O.T.conj() @ O)[0] + self.diag_shift * diag
+    return O.T.conj() @ O + self.diag_shift * diag

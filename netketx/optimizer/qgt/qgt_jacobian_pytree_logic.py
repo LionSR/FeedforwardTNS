@@ -18,7 +18,6 @@ import jax
 import jax.flatten_util
 import jax.numpy as jnp
 
-from netket.utils import mpi
 from netket.utils.types import Array, PyTree, Scalar
 from netket.jax import (
     tree_cast,
@@ -41,7 +40,7 @@ def _vjp(oks: PyTree, w: Array) -> PyTree:
     Compute the vector-matrix product between the vector w and the pytree jacobian oks
     """
     res = jax.tree_util.tree_map(partial(jnp.tensordot, w, axes=w.ndim), oks)
-    return jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], res)  # MPI
+    return res
 
 
 def _mat_vec(v: PyTree, oks: PyTree) -> PyTree:

@@ -66,7 +66,7 @@ def get_parser_mixed():
     )
 
     group.add_argument(
-        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
+        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Force CPU (default); --no-cpu lets JAX choose the backend"
     )
     group.add_argument("--chunk_size", type=int, default=None, dest="chunk_size", help="Chunk size for expectation-value computation (default: None)")
     group.add_argument(
@@ -223,8 +223,8 @@ def get_parser_mixed():
     group.add_argument(
         "--nsamples_diag_eval", type=int, default=2048, dest="n_samples_diag_eval", help="Number of diagonal samples to be used in the evaluate mode"
     )
-    group.add_argument("--nchains", type=int, default=32, dest="n_chains", help="Number of Markov chains per rank")
-    group.add_argument("--nchains_diag", type=int, default=0, dest="n_chains_diag", help="Number of Markov chains per rank")
+    group.add_argument("--nchains", type=int, default=32, dest="n_chains", help="Total number of Markov chains")
+    group.add_argument("--nchains_diag", type=int, default=0, dest="n_chains_diag", help="Total number of Markov chains")
     group.add_argument(
         "--custom_sampler", action=argparse.BooleanOptionalAction, default=True, dest="custom_sampler", help="Use custom MetropolisLocal sampler"
     )
@@ -356,7 +356,7 @@ def get_parser_pure():
         help="Chunk size for expectation value in the evaluation mode (default: None)",
     )
     group.add_argument(
-        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Use CPU for computation (True) or GPU (False, default)"
+        "--cpu", default=True, action=argparse.BooleanOptionalAction, dest="cpu", help="Force CPU (default); --no-cpu lets JAX choose the backend"
     )
 
     # Variational state model parameters
@@ -439,7 +439,7 @@ def get_parser_pure():
     group = parser.add_argument_group("sampler parameters")
     group.add_argument("--nsamples", type=int, default=4096, dest="n_samples", help="Number of samples for the sampler")
     group.add_argument("--nsamples_eval", type=int, default=4096, dest="n_samples_eval", help="Number of samples for the sampler")
-    group.add_argument("--nchains", type=int, default=8, dest="n_chains", help="Number of Markov chains per rank")
+    group.add_argument("--nchains", type=int, default=8, dest="n_chains", help="Total number of Markov chains")
     group.add_argument(
         "--local_sampler", default=True, action=argparse.BooleanOptionalAction, dest="local_sampler", help="Use MetropolisLocal sampler"
     )

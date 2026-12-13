@@ -1,0 +1,73 @@
+"""Check dψ/ψ analytically. Neither the old implementation nor ED is an oracle."""
+
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from netketx import jax as raw
+
+
+@pytest.mark.parametrize(
+    "param,phase", [(0.8, 1.0), (0.8, 1.0 + 0.7j), (0.8 + 0.2j, 1.0 + 0.7j)]
+)
+@pytest.mark.parametrize("conjugate", [False, True])
+def test_raw_pullback(param, phase, conjugate):
+    x = jnp.array([-2.0, -1.0, 1.0, 2.0, 3.0, 4.0])
+    w = jnp.asarray(param)
+    cotangent = x + 0.3j
+
+    def psi(w, x):
+        return 0.3 + phase * w * x
+
+    expected = (cotangent * phase * x / psi(w, x)).sum()
+    if conjugate:
+        expected = expected.conj()
+    value, pull, aux = raw.vjp(
+        lambda w: (psi(w, x), w**2), w, has_aux=True, conjugate=conjugate
+    )
+    np.testing.assert_allclose(value, psi(w, x))
+    np.testing.assert_allclose(aux, w**2)
+    np.testing.assert_allclose(pull(cotangent)[0], expected, atol=1e-12)
+    for forward in [True, False]:
+        back = raw.vjp_chunked(
+            psi,
+            w,
+            x,
+            chunk_size=2,
+            chunk_argnums=1,
+            nondiff_argnums=1,
+            return_forward=forward,
+            conjugate=conjugate,
+        )
+        result = back(cotangent)
+        if forward:
+            y, result = result
+            np.testing.assert_allclose(y, value)
+        np.testing.assert_allclose(result[0], expected, atol=1e-12)
+
+
+@pytest.mark.parametrize("mode", ["real", "complex", "holomorphic"])
+@pytest.mark.parametrize("dense", [True, False])
+def test_raw_jacobian(mode, dense):
+    x = jnp.array([[-2.0], [-1.0], [1.0], [3.0]])
+    phase = 1 if mode == "real" else 1 + 0.3j
+    w = jnp.asarray(0.7 + 0.4j if mode == "holomorphic" else 0.7)
+
+    def apply(variables, x):
+        return 0.25 + variables["params"]["w"] * x[:, 0] * phase
+
+    params = {"w": w}
+    expected = x[:, 0] * phase / apply({"params": params}, x)
+    if mode == "complex":
+        expected = jnp.stack([expected.real, expected.imag], axis=1)
+    for pdf in [None, jnp.array([0.1, 0.2, 0.3, 0.4])]:
+        actual = raw.jacobian(
+            apply, params, x, mode=mode, center=True, chunk_size=2, pdf=pdf, dense=dense
+        )
+        actual = actual[..., 0] if dense else actual["w"]
+        weight = jnp.full(4, 0.25) if pdf is None else pdf
+        avg = jnp.tensordot(weight, expected, axes=1)
+        target = (expected - avg) * jnp.sqrt(weight).reshape(
+            (4,) + (1,) * (expected.ndim - 1)
+        )
+        np.testing.assert_allclose(actual, target, atol=1e-12)

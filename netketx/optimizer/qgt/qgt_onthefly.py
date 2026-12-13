@@ -17,6 +17,7 @@ from functools import partial
 import warnings
 
 import jax
+from jax.flatten_util import ravel_pytree
 from jax import numpy as jnp
 from flax import struct
 
@@ -29,7 +30,6 @@ from netket.errors import (
     NonHolomorphicQGTOnTheFlyDenseRepresentationError,
     HolomorphicUndeclaredWarning,
 )
-from netket.nn import split_array_mpi
 
 from .common import check_valid_vector_type
 from .qgt_onthefly_logic import mat_vec_factory, mat_vec_chunked_factory
@@ -69,8 +69,8 @@ def QGTOnTheFly(vstate=None, *, chunk_size=None, holomorphic: bool | None = None
     from netket.vqs import FullSumState
 
     if isinstance(vstate, FullSumState):
-        samples = split_array_mpi(vstate._all_states)
-        pdf = split_array_mpi(vstate.probability_distribution())
+        samples = vstate.hilbert.all_states()
+        pdf = vstate.probability_distribution()
     else:
         samples = vstate.samples
         if samples.ndim >= 3:
@@ -213,7 +213,7 @@ def onthefly_mat_treevec(S: QGTOnTheFly, vec: PyTree | jnp.ndarray) -> PyTree | 
                              """
             )
 
-        _, unravel = nkjax.tree_ravel(S._params)
+        _, unravel = ravel_pytree(S._params)
         vec = unravel(vec)
         ravel_result = True
     else:
@@ -226,7 +226,7 @@ def onthefly_mat_treevec(S: QGTOnTheFly, vec: PyTree | jnp.ndarray) -> PyTree | 
     res = S._mat_vec(vec, S.diag_shift)
 
     if ravel_result:
-        res, _ = nkjax.tree_ravel(res)
+        res, _ = ravel_pytree(res)
 
     return res
 

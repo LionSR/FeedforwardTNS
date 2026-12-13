@@ -4,9 +4,8 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
-from jax import tree_map
+from jax.tree_util import tree_map
 
-from netket.utils import mpi
 from netket import jax as nkjax
 from netket.utils.types import PyTree
 
@@ -64,11 +63,9 @@ def _entropy_grad_chunked(
     σ: jnp.ndarray,
     σσp: jnp.ndarray,
 ) -> tuple[PyTree, PyTree]:
-    # Compute number of samples per rank and total
-    n_samples_per_rank = σσp.shape[0]
-    n_samples_diag_per_rank = σ.shape[0]
-    n_samples = n_samples_per_rank * mpi.n_nodes
-    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
+    # Use the global sample count
+    n_samples = σσp.shape[0]
+    n_samples_diag = σ.shape[0]
 
     # If mutable is False, compute chunked VJP functions
     if mutable is False:
@@ -97,8 +94,8 @@ def _entropy_grad_chunked(
         raise NotImplementedError
 
     # Compute average derivative of log rhos
-    der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples_per_rank) / n_samples)[0]
-    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag_per_rank).real / n_samples_diag)[0]
+    der_logs_ave = vjp_fun_chunked(jnp.ones(n_samples) / n_samples)[0]
+    der_logs_diag_ave = vjp_fun_diag_chunked(jnp.ones(n_samples_diag).real / n_samples_diag)[0]
 
     # Compute gradients
     grads = tree_map(lambda x, y: 2 * (x - y), der_logs_ave, der_logs_diag_ave)
@@ -109,7 +106,5 @@ def _entropy_grad_chunked(
         grads,
         parameters,
     )
-
-    grads, _ = mpi.mpi_sum_jax(grads)
 
     return grads, new_model_state

@@ -113,7 +113,7 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
             (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
             (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
         ]
-    except:
+    except (KeyError, TypeError, IndexError):
         data_specs = [
             (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"] / N),
             (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
