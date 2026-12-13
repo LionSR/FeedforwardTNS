@@ -174,34 +174,19 @@ def long_range_XY2D(L, hx=1.0, hz=None, J=1.0, alpha=2.0, pbc=False):
 
 
 def long_range_Rydberg1D(N, Omega=1.0, Delta=None, V=1.0, alpha=6.0, pbc=False):
-    """
-    The Hamiltonian of the one-dimensional long-range Rydberg atom array
-    """
-    hi = nk.hilbert.Spin(s=1 / 2, N=N)
-
-    edges = [(i, j) for i in range(N) for j in range(i + 1, N) if distance_1d(i, j, N, pbc) > 0]
-    weights = [1 / distance_1d(i, j, N, pbc) ** alpha for i, j in edges]
-
-    weighted_graph = nk.graph.Graph(edges=edges, edge_colors=weights)
-
-    sigmax_matrix = Omega * sx
-    sigmaz_matrix = None if Delta is None else np.diag(-Delta)
-
-    # what is ni?
-    interaction = V * np.kron(ni, ni)
-
-    site_ops = [sigmax_matrix]
-    if sigmaz_matrix is not None:
-        site_ops.append(sigmaz_matrix)
-
-    ham = nk.operator.GraphOperator(
-        hilbert=hi,
-        graph=weighted_graph,
-        site_ops=site_ops,
-        bond_ops=[interaction],
-    )
-
-    return ham, hi
+    """Ω X − Δ n plus V n_i n_j / r^α, with n = (1 + Z) / 2 and lattice spacing one."""
+    hi = nk.hilbert.Spin(s=0.5, N=N)
+    distance = nk.graph.Chain(N, pbc=pbc).distances_euclidean()
+    detuning = np.broadcast_to(0.0 if Delta is None else Delta, (N,))
+    number = (np.eye(2) + sz) / 2
+    interaction = V * np.kron(number, number)
+    operators = [Omega * sx - delta * number for delta in detuning]
+    sites = [[i] for i in range(N)]
+    for i in range(N):
+        for j in range(i + 1, N):
+            operators.append(interaction / distance[i, j] ** alpha)
+            sites.append([i, j])
+    return nk.operator.LocalOperator(hi, operators, sites), hi
 
 
 def long_range_Rydberg2D(L, Omega=1.0, Delta=1.0, V=1.0, alpha=6, pbc=False):
