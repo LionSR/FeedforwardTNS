@@ -6,46 +6,6 @@ import jax.numpy as jnp
 
 from netket.utils.types import PyTree, Array
 import netket.jax as nkjax
-from netket.operator import DiscreteJaxOperator
-from netket.vqs.mc.kernels import batch_discrete_kernel
-
-
-@batch_discrete_kernel
-def local_value_op_op_cost_batch(logrho: Callable, pars: PyTree, σ: Array, args: PyTree):
-    """
-    local_value kernel for MCMixedState and generic operators
-    """
-    σp, mel = args
-
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
-    σ_σ = jnp.hstack((σ, σ))
-    return jnp.sum(mel * jnp.exp(logrho(pars, σ_σp) - logrho(pars, σ_σ)))
-
-
-def local_value_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, args: PyTree):
-    """
-    local_value kernel for MCMixedState and generic operators
-    """
-    σp, mel = args
-
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
-    σ_σ = jnp.hstack((σ, σ))
-    return jnp.sum(mel * jnp.exp(logrho(pars, σ_σp) - logrho(pars, σ_σ)))
-
-
-def local_value_op_op_cost_jax(logrho: Callable, pars: PyTree, σ: Array, O: DiscreteJaxOperator):
-    """
-    Compute the local value for MCMixedState and generic operators.
-    """
-    σp, mels = O.get_conn_padded(σ)
-
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-    σ_σ = jnp.hstack((σ, σ))
-
-    logrho_σ_σ = logrho(pars, σ_σ)
-    logrho_σ_σp = logrho(pars, σ_σp.reshape(-1, σ_σp.shape[-1])).reshape(σ_σp.shape[:-1])
-
-    return jnp.sum(mels * jnp.exp(logrho_σ_σp - jnp.expand_dims(logrho_σ_σ, -1)), axis=-1)
 
 
 def batch_discrete_op_op_kernel(kernel):
@@ -93,26 +53,7 @@ def local_value_and_grad_op_op_cost(logrho: Callable, pars: PyTree, σ: Array, l
     return O_loc, der_loc_vals
 
 
-@batch_discrete_op_op_kernel
-def local_value_and_grad_op_op_cost_batch(logrho: Callable, pars: PyTree, σ: Array, log_ρσ_σ: Array, args: PyTree):
-    """
-    Compute the local gradient value for MCMixedState and generic operators.
-    """
-    σp, mel = args
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
-
-    log_ρσ_σp, vjp_fun, *new_model_state = nkjax.vjp(
-        logrho,
-        pars,
-        σ_σp,
-        conjugate=True,
-        has_aux=False,
-    )
-    O_locs = mel * jnp.exp(log_ρσ_σp - log_ρσ_σ)
-
-    der_loc_vals = vjp_fun(O_locs)[0]
-    O_loc = jnp.sum(O_locs)
-    return O_loc, der_loc_vals
+local_value_and_grad_op_op_cost_batch = batch_discrete_op_op_kernel(local_value_and_grad_op_op_cost)
 
 
 # local_values

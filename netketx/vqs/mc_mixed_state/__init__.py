@@ -1,8 +1,5 @@
 from .state import MCMixedState
 
-
-from . import expect
-from . import expect_chunked
 from . import entropy
 from . import entropy_grad
 from . import entropy_grad_chunked
