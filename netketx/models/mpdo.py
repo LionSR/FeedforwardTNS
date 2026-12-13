@@ -9,7 +9,8 @@ from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
-from netketx.nn import custom_log
+
+from .utils import _unit_cell_period
 
 
 class MPDOPeriodic(nn.Module):
@@ -39,7 +40,7 @@ class MPDOPeriodic(nn.Module):
     """Size of the local degrees of freedom"""
     L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
-    symperiod: bool | None = None
+    symperiod: int | None = None
     """
     Periodicity in the chain of MPDO tensors.
     The chain of MPDO tensors is constructed as a sequence of identical
@@ -66,15 +67,8 @@ class MPDOPeriodic(nn.Module):
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         # determine shape of unit cell
-        if self.symperiod is None:
-            self._symperiod = L
-        else:
-            self._symperiod = self.symperiod
-
-        if L % self._symperiod == 0 and self._symperiod > 0:
-            unit_cell_shape = (self._symperiod, d, D, D, Χ)
-        else:
-            raise AssertionError("The number of degrees of freedom of the Hilbert space needs to be a multiple of the period of the MPS")
+        self._symperiod = _unit_cell_period(L, self.symperiod)
+        unit_cell_shape = (self._symperiod, d, D, D, Χ)
 
         iden_tensors = jnp.repeat(
             jnp.eye(self.bond_dim, dtype=self.param_dtype)[jnp.newaxis, :, :],
@@ -180,10 +174,7 @@ class MPDOOpen(nn.Module):
         ρ = jax.vmap(self.contract_mpdo)(qn_x)
 
         if self.log_mode:
-            # return jnp.log(ρ.astype(self.param_dtype_cplx))
-            # note that this errors for qgt.OnTheFly because of
-            # TypeError: can't apply forward-mode autodiff (jvp) to a custom_vjp function.
-            return custom_log(ρ)
+            return jnp.log(ρ.astype(self.param_dtype_cplx))
         else:
             return ρ
 

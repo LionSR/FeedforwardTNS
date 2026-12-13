@@ -82,7 +82,7 @@ def _contract(tensors, *, mixed, closed):
 
 
 class BackflowSBS(nn.Module):
-    """SBS for MCState (kraus_dim=None) or log K for MCMixedState (kraus_dim>=1).
+    """SBS for MCState (kraus_dim=None) or log ρ̃ for MCMixedState (kraus_dim>=1).
 
     The encoder maps [batch, sites] to [batch, sites, features]. It is run once
     per physical configuration, never on a concatenated pair. Strings of the same

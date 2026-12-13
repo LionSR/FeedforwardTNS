@@ -84,7 +84,7 @@ class _EPDO(nn.Module):
             x = x.reshape((-1, x_shape[-1]))
         x = x.reshape([-1, N, 2], order="F")
 
-        qn_x = self.hilbert.states_to_local_indices(x)
+        qn_x = self.hilbert.states_to_local_indices(x).astype(jnp.int32)
 
         if ndim_kernel == 1:
             pass
@@ -144,12 +144,7 @@ class _EPDO(nn.Module):
             rhs_dilation=rhs_dilation,
             dimension_numbers=dimension_numbers,
             feature_group_count=2,
-            preferred_element_type=jnp.float32,
-            # preferred_element_type=jnp.int32,
         )
-
-        # idx_patches = jnp.squeeze(idx_patches, axis=-1)
-        idx_patches = idx_patches.astype(jnp.int32)
 
         idx_patches_r = idx_patches[..., 0]
         idx_patches_c = idx_patches[..., 1]
