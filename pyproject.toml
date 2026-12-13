@@ -6,11 +6,22 @@ build-backend = "hatchling.build"
 name = "NetKetX"
 readme = "README.md"
 version = "0.5.5"
-requires-python = ">=3.12"
-dependencies = ["netket>=3.23,<4", "jax>=0.12.1,<0.13", "flax>=0.10.6", "numpy", "h5py", "mat4py", "plum-dispatch>=2,<3"]
+requires-python = ">=3.13"
+dependencies = [
+    "netket @ git+https://github.com/netket/netket.git@d9ade7da1a38e628ecd6ad3f8f0d40683030cf3e",
+    "jax>=0.12.1,<0.13",
+    "flax>=0.12.7",
+    "numpy>=2,<3",
+    "h5py",
+    "mat4py",
+    "plum-dispatch>=2.4,<3",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+test = ["pytest>=8", "ruff==0.17.3"]
 plot = ["matplotlib"]
 notebook = ["matplotlib", "ipykernel", "nbformat", "nbclient"]
 
@@ -18,38 +29,20 @@ notebook = ["matplotlib", "ipykernel", "nbformat", "nbclient"]
 include = ["netketx", "plotting_tools"]
 
 
-[tool.black]
-line-length = 151
-target-version = ['py312']
-include = '\.(pyi?|ipynb)$'
-exclude = '''
-/(
-    \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | _build
-  | buck-out
-  | build
-  | dist
-)/
-'''
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error::DeprecationWarning", "error::FutureWarning"]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py313"
 line-length = 88
-exclude = ["Examples/Legacy", "docs/conf.py", "*.ipynb"]
+extend-exclude = ["*.ipynb"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "D410"]
-fixable = ["E", "F", "W", "D"]
-ignore = ["E501", "E731", "E721", "E741"]
-#ignore = ["E266"]
+select = ["E", "F", "W", "D410", "UP", "TC010"]
+ignore = ["E501", "E731", "E721", "E741", "UP007", "UP035", "UP046", "UP047"]
 
 [tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["E402","F401"]
-"netket/nn/activation.py" = ["F401"]
-"Examples/" = ["F401"]
-"docs/sphinx_extensions/*" = ["UP", "D"]
+"__init__.py" = ["E402", "F401"]
+# These executables select JAX_PLATFORMS before importing NetKet.
+"main_{mixed,pure}.py" = ["E402"]

@@ -44,7 +44,7 @@ def obs_chiral(L, hi):
 
 def chiral_spin_liquid(L=10, J=1.0, Jc=1.0, total_sz=0.0):
     """Return H, spin Hilbert space and graph. Use total_sz=None for all sectors."""
-    hi = nk.hilbert.Spin(s=0.5, N=L * L, total_sz=total_sz, inverted_ordering=False)
+    hi = nk.hilbert.Spin(s=0.5, N=L * L, total_sz=total_sz)
     lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=False)
     heis = nk.operator.GraphOperator(hi, graph=lattice, bond_ops=[_DOT])
     return (J / 4) * heis + (Jc / 8) * obs_chiral(L, hi), hi, lattice

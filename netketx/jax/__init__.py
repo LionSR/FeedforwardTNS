@@ -10,6 +10,7 @@ from math import sqrt
 
 import jax
 import jax.numpy as jnp
+from jax.tree_util import Partial
 from netket import jax as nkjax
 from netket.jax import HashablePartial, jacobian_default_mode as jacobian_default_mode
 
@@ -19,14 +20,15 @@ def _log_value(value):
     return jnp.log(value) if jnp.iscomplexobj(value) else jnp.log(jnp.abs(value))
 
 
+def _pull_log(pull, value, cotangent):
+    return pull(cotangent / value)
+
+
 def vjp(fun, *primals, has_aux=False, conjugate=False):
     """Return raw ψ and the pullback of log ψ, including real-to-complex models."""
     value, pull, *aux = nkjax.vjp(fun, *primals, conjugate=conjugate, has_aux=has_aux)
 
-    def pull_log(cotangent):
-        return pull(cotangent / value)
-
-    return value, pull_log, *aux
+    return value, Partial(_pull_log, pull, value), *aux
 
 
 def _log_apply(fun, *args):
@@ -51,11 +53,12 @@ def vjp_chunked(fun, *primals, return_forward=False, has_aux=False, **kwargs):
     if not return_forward:
         return pull
 
-    def pull_with_value(cotangent):
-        gradients, value = pull(cotangent)
-        return value, gradients
+    return Partial(_pull_with_value, pull)
 
-    return pull_with_value
+
+def _pull_with_value(pull, cotangent):
+    gradients, value = pull(cotangent)
+    return value, gradients
 
 
 @partial(

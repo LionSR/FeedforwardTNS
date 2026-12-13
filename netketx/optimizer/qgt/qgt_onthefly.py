@@ -17,6 +17,7 @@ from functools import partial
 import warnings
 
 import jax
+from jax.flatten_util import ravel_pytree
 from jax import numpy as jnp
 from flax import struct
 
@@ -212,7 +213,7 @@ def onthefly_mat_treevec(S: QGTOnTheFly, vec: PyTree | jnp.ndarray) -> PyTree | 
                              """
             )
 
-        _, unravel = nkjax.tree_ravel(S._params)
+        _, unravel = ravel_pytree(S._params)
         vec = unravel(vec)
         ravel_result = True
     else:
@@ -225,7 +226,7 @@ def onthefly_mat_treevec(S: QGTOnTheFly, vec: PyTree | jnp.ndarray) -> PyTree | 
     res = S._mat_vec(vec, S.diag_shift)
 
     if ravel_result:
-        res, _ = nkjax.tree_ravel(res)
+        res, _ = ravel_pytree(res)
 
     return res
 

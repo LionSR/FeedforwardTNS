@@ -15,6 +15,7 @@
 from functools import partial
 
 import jax
+from jax.flatten_util import ravel_pytree
 from jax import numpy as jnp
 from flax import struct
 
@@ -299,7 +300,7 @@ def convert_tree_to_dense_format(vec, mode, *, disable=False):
     The format is dictated by the sequence of operations chosen by
     `nk.jax.jacobian(..., dense=True)`. As `nk.jax.jacobian` first
     converts the pytree of parameters to real and then concatenates
-    real and imaginary terms with a tree_ravel, we must do the same
+    real and imaginary terms with ravel_pytree, we must do the same
     in here.
     """
     unravel = lambda x: x
@@ -308,6 +309,6 @@ def convert_tree_to_dense_format(vec, mode, *, disable=False):
         if mode != "holomorphic":
             vec, reassemble = nkjax.tree_to_real(vec)
         if not hasattr(vec, "ndim"):
-            vec, unravel = nkjax.tree_ravel(vec)
+            vec, unravel = ravel_pytree(vec)
 
     return vec, lambda x: reassemble(unravel(x))

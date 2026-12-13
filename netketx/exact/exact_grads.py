@@ -7,7 +7,6 @@ import numpy as np
 
 from netket.vqs import MCMixedState
 from netket.operator import DiscreteOperator
-from netket.utils import mpi
 from netket import jax as nkjax
 
 
@@ -80,7 +79,6 @@ def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
         vstate.parameters,
     )
 
-    Ō_grad, _ = mpi.mpi_sum_jax(Ō_grad)
 
     return Ō, Ō_grad
 
@@ -134,7 +132,6 @@ def entropy_grad(vstate: MCMixedState):
         vstate.parameters,
     )
 
-    grad, _ = mpi.mpi_sum_jax(grad)
 
     return grad
 
@@ -226,7 +223,6 @@ def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
         vstate.parameters,
     )
 
-    grad, _ = mpi.mpi_sum_jax(grad)
 
     return Ō, grad
 
@@ -318,6 +314,5 @@ def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E)
         vstate.parameters,
     )
 
-    grad, _ = mpi.mpi_sum_jax(grad)
 
     return Ō, grad
