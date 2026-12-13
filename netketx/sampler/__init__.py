@@ -1,3 +1,4 @@
+from .thermal import HubbardRule, ReplicaRule, renyi_samplers
 from .exact import ExactSampler
 
 from .metropolis import (

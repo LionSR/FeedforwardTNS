@@ -37,3 +37,6 @@ from .utils import maybe_broadcast
 from netket.utils import _hide_submodules
 
 _hide_submodules(__name__)
+
+from .backflow import BackflowSBS, DenseFeatures, GraphFeatures
+from .strings import strings
