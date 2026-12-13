@@ -35,6 +35,11 @@ def _log_apply(fun, *args):
     return _log_value(fun(*args))
 
 
+def log_apply_fun(apply_fun):
+    """Adapt a raw amplitude for NetKet AD, with a stable JIT cache key."""
+    return HashablePartial(_log_apply, apply_fun)
+
+
 def _log_with_value(fun, *args):
     value = fun(*args)
     return _log_value(value), value
@@ -78,7 +83,7 @@ def jacobian(
 ):
     """Use NetKet's Jacobian, retaining the legacy QGT square-root weighting."""
     jac = nkjax.jacobian(
-        HashablePartial(_log_apply, apply_fun),
+        log_apply_fun(apply_fun),
         params,
         samples,
         model_state,
