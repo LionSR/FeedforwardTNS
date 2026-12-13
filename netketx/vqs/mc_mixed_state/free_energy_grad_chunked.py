@@ -151,5 +151,4 @@ def _free_energy_and_grad_chunked(
         parameters,
     )
 
-
     return Ō, grads, new_model_state

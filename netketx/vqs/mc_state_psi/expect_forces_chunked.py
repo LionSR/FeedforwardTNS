@@ -12,7 +12,6 @@ from netketx import jax as nkjax
 
 from netket.operator import AbstractOperator
 from netket.stats import Stats, statistics
-from netket.utils import mpi
 from netket.utils.types import PyTree
 
 # from netket.vqs import expect_and_forces
@@ -108,7 +107,7 @@ def forces_expect_hermitian_chunked(
         σ = jax.lax.collapse(σ, 0, 2)
 
     # Get number of samples
-    n_samples = σ.shape[0] * mpi.n_nodes
+    n_samples = σ.shape[0]
 
     O_loc = local_value_kernel_chunked(
         psi,
@@ -138,7 +137,5 @@ def forces_expect_hermitian_chunked(
         raise NotImplementedError
 
     Ō_grad = vjp_fun_chunked(jnp.conjugate(O_loc) / n_samples)[0]
-
-    Ō_grad, _ = mpi.mpi_sum_jax(Ō_grad)
 
     return Ō, Ō_grad, new_model_state

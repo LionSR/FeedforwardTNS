@@ -7,7 +7,6 @@ from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 
 from netket import jax as nkjax
 from netket.stats import Stats, statistics
-from netket.utils import mpi
 from netket.utils.types import PyTree
 
 from netket.operator import (
@@ -74,8 +73,7 @@ def _forces_expect_hermitian_chunking_unspecified(
     if σ.ndim >= 3:
         σ = jax.lax.collapse(σ, 0, 2)
 
-    n_samples_diag_per_rank = σ.shape[0]
-    n_samples_diag = n_samples_diag_per_rank * mpi.n_nodes
+    n_samples_diag = σ.shape[0]
 
     # Compute the vjp of logrho_diag
     is_mutable = mutable is not False
@@ -86,7 +84,7 @@ def _forces_expect_hermitian_chunking_unspecified(
         has_aux=is_mutable,
     )
     new_model_state = new_model_state[0] if is_mutable else None
-    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag_per_rank, 1.0 / n_samples_diag))[0]
+    der_logs_diag_ave = vjp_fun_diag(jnp.full(n_samples_diag, 1.0 / n_samples_diag))[0]
 
     # compute the local value and gradient
     O_loc, der_loc_vals = local_value_and_grad_kernel(logrho, parameters, σ, log_ρσ_σ, local_value_args)
@@ -95,7 +93,5 @@ def _forces_expect_hermitian_chunking_unspecified(
 
     # Compute gradient of the expectation value
     Ō_grad = jax.tree_util.tree_map(lambda x, y: x - Ō.mean * y, der_loc_vals, der_logs_diag_ave)
-
-    Ō_grad, _ = mpi.mpi_sum_jax(Ō_grad)
 
     return Ō, Ō_grad, new_model_state

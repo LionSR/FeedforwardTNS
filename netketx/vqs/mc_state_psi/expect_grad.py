@@ -9,7 +9,6 @@ from flax.core.scope import CollectionFilter, DenyList  # noqa: F401
 from netket import jax as nkjax
 from netket import config
 from netket.stats import Stats
-from netket.utils import mpi
 from netket.utils.types import PyTree
 
 
@@ -149,7 +148,6 @@ def _grad_expect_nonherm_kernel(
         parameters,
     )
 
-    Ō_pars_grad, _ = mpi.mpi_sum_jax(Ō_pars_grad)
 
     if is_mutable:
         raise NotImplementedError("gradient of non-hermitian operators over mutable models " "is not yet implemented.")
