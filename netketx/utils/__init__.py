@@ -1,26 +1,39 @@
-from .misc import get_filename, get_ham_name
-from .misc import get_dtype, get_dtype_reverse
+"""Load I/O, plotting, legacy initializers and notebook helpers only on demand."""
 
-from .timer import report_time, report_time_notebook
-
-from .eigenvalues import ground_state_energy
+from importlib import import_module
 
 from .file_ops import ensure_dir, find_matching_file
-from .load_state import load_latest_variational_state
+from .misc import get_dtype, get_dtype_reverse, get_filename, get_ham_name
+from .print import mpi_print
+from .timer import report_time, report_time_notebook
 
-from .load_exact import load_data_from_matlab, load_data_from_hdf5, get_exact_groundstate
-from .load_exact import load_ED_data, load_itensors_data, load_QMC_data
-
-from .hdf5_data import save_data_vqs_to_hdf5
-from .hdf5_data import write_data_to_hdf5, read_data_from_hdf5
-
-from .param_init import traverse_dict
-from .param_init import create_iden_tensors_mixed, create_iden_tensors_pure
-from .param_init import identity_initializer
-from .param_init import load_from_smaller_model_pure, load_from_smaller_model_mixed
-
-# Plot modules import matplotlib and set plotting defaults. Keep them out of VMC.
-_PLOTS = {
+_EXPORTS = {
+    "eigenvalues": ("ground_state_energy",),
+    "load_state": ("load_latest_variational_state",),
+    "load_exact": (
+        "load_data_from_matlab",
+        "load_data_from_hdf5",
+        "get_exact_groundstate",
+        "load_ED_data",
+        "load_itensors_data",
+        "load_QMC_data",
+    ),
+    "hdf5_data": ("save_data_vqs_to_hdf5", "write_data_to_hdf5", "read_data_from_hdf5"),
+    "param_init": (
+        "traverse_dict",
+        "create_iden_tensors_mixed",
+        "create_iden_tensors_pure",
+        "identity_initializer",
+        "load_from_smaller_model_pure",
+        "load_from_smaller_model_mixed",
+    ),
+    "holomorphic": ("is_probably_holomorphic",),
+    "notebook": (
+        "get_ham_notebook",
+        "get_sampler_mixed_notebook",
+        "get_sampler_pure_notebook",
+        "generate_powers_of_2",
+    ),
     "plot_logger": (
         "plot_logger_energy",
         "plot_logger_renyi",
@@ -60,23 +73,24 @@ _PLOTS = {
 }
 
 
+_MODULE = {name: module for module, names in _EXPORTS.items() for name in names}
+__all__ = [
+    "get_filename",
+    "get_ham_name",
+    "get_dtype",
+    "get_dtype_reverse",
+    "ensure_dir",
+    "find_matching_file",
+    "mpi_print",
+    "report_time",
+    "report_time_notebook",
+    *(name for name, module in _MODULE.items() if not module.startswith("plot_")),
+]
+
+
 def __getattr__(name):
-    from importlib import import_module
-    for module, names in _PLOTS.items():
-        if name in names:
-            value = getattr(import_module(f".{module}", __name__), name)
-            globals()[name] = value
-            return value
-    raise AttributeError(name)
-
-
-from .holomorphic import is_probably_holomorphic
-
-from .notebook import get_ham_notebook, get_sampler_mixed_notebook, get_sampler_pure_notebook
-from .notebook import generate_powers_of_2
-
-from .print import mpi_print
-
-from netket.utils import _hide_submodules
-
-_hide_submodules(__name__)
+    if name not in _MODULE:
+        raise AttributeError(name)
+    value = getattr(import_module(f".{_MODULE[name]}", __name__), name)
+    globals()[name] = value
+    return value

@@ -2,16 +2,6 @@ import matplotlib.pyplot as plt
 
 from .file_ops import ensure_dir
 
-plt.rcParams.update(
-    {
-        "savefig.dpi": 300,
-        "figure.dpi": 300,
-        "font.size": 12,
-        "legend.fontsize": 10,
-        "font.family": "serif",
-        "lines.markersize": 4,
-    }
-)
 
 FIG_SIZE_13 = (10, 3.75)
 

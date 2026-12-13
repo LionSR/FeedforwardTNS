@@ -23,7 +23,7 @@ print(result["energy"])   # Energy per spin and its chain-based standard error
 
 ## What the state represents
 
-[BackflowSBS](../../netketx/models/backflow.py) returns log amplitudes for ground states. With a Kraus dimension it returns log R on concatenated configurations (s, s′), where R = Ψ Ψ†. Each string visit has an independent ancillary index. The encoder sees a single physical configuration, never the ancillas or the other replica. This makes R positive semidefinite by construction. The physical density operator is R / tr R; sampler ratios and normalized expectations need no explicit trace.
+[BackflowSBS](../../netketx/models/backflow.py) returns log amplitudes for ground states. With a Kraus dimension it returns $\log \tilde\rho(s,s')$ on the concatenated configurations $(s,s')$, where $\tilde\rho=\Psi\Psi^\dagger$. Each string visit has an independent ancillary index. The encoder sees a single physical configuration, never the ancillas or the other replica. This makes $\tilde\rho$ positive semidefinite by construction. The physical density operator is $\rho=\tilde\rho/\operatorname{tr}\tilde\rho$; sampler ratios and normalized expectations need no explicit trace.
 
 - **Encoder**: bare tensors, a global MLP, or graph message passing. Compute one correction per site and reuse it across visits.
 - **Geometry**: [strings](../../netketx/models/strings.py) generates lines, diagonals, plaquettes and snakes. The example uses an open square lattice and virtual traces for plaquette loops. The model accepts arbitrary tuples of site paths. Strings of the same length are batched.
@@ -33,11 +33,11 @@ print(result["energy"])   # Energy per spin and its chain-based standard error
 
 The Hamiltonian uses Pauli spins with nearest-neighbor coupling −1 and transverse field 3. Ground-state VMC uses NetKet VMC_SR with the on-the-fly NTK. Use --sgd for plain SGD instead of SR in either mode.
 
-Thermal VMC minimizes βR E + ln tr(ρ²). The [samplers](../../netketx/sampler/thermal.py) target P(s) proportional to R(s,s) and Q(s,s′) proportional to |R(s,s′)|². Q starts on the diagonal and mixes one-copy and joint proposals. The gradient uses P and Q, but the effective SR metric pairs distinct diagonal chains from P × P, following [Lu, Giudice & Cirac, Appendix A](https://arxiv.org/abs/2401.14243v2).
+Thermal VMC minimizes βR E + ln tr(ρ²). The [samplers](../../netketx/sampler/thermal.py) target $P(s)\propto\tilde\rho(s,s)$ and $Q(s,s')\propto |\tilde\rho(s,s')|^2$. Q starts on the diagonal and mixes one-copy and joint proposals. The gradient uses P and Q, but the effective SR metric pairs distinct diagonal chains from P × P, following [Lu, Giudice & Cirac, Appendix A](https://arxiv.org/abs/2401.14243v2).
 
 The [thermal force](../../netketx/vqs/mc_mixed_state/free_energy_grad.py) uses NetKet pullbacks. For each physical sample, only the numerator of the local energy is differentiated. The trace derivative is subtracted once, after averaging. The connected term is reduced inside the pullback instead of storing a gradient for every draw. Set `driver.state.chunk_size_grad = 16` before training to trade speed for smaller working buffers; this does not change the chain count or the number of draws.
 
-[renyi_sr](../../netketx/driver/renyi_sr.py) returns a NetKet SR preconditioner. NetKet constructs the centered real Jacobian X of log |R| divided by the square root of the pair count, handles PyTrees and solves the smaller system using Cholesky with a pseudoinverse fallback. When there are fewer pairs than parameters, the adapter uses the Woodbury identity for a general force g and positive shift ε:
+[renyi_sr](../../netketx/driver/renyi_sr.py) returns a NetKet SR preconditioner. NetKet constructs the centered real Jacobian X of $\log |\tilde\rho|$ divided by the square root of the pair count, handles PyTrees and solves the smaller system using Cholesky with a pseudoinverse fallback. When there are fewer pairs than parameters, the adapter uses the Woodbury identity for a general force g and positive shift ε:
 
     y = solve(X Xᵀ + ε I, X g)
     update = (g − Xᵀ y) / ε
@@ -54,7 +54,7 @@ python -m examples.spin_sbs --beta-r 0.4 --diagnostics --log-prefix thermal
 These options use [NetKet’s MCMC, callback and observable tools](https://www.netket.org/posts/07-netket322/). Diagnostics run **after** fixed-budget validation on a probe, not on training chains. They report the initial warm-up and long-chain R-hat separately. Read the recommended sweep size on stderr: NetKet can change its sampling interval during the check. A single monitored channel cannot certify convergence.
 
 - Ground state: warm up and check Z at site 0. Independently estimate the energy to an absolute tolerance of 0.005 per site, with an iteration cap and a flag for whether it was met. V-score and total energy variance use NetKet’s covariance-aware nonlinear estimators. AutoChunkSize is opt-in. To compare to an even-parity projection of a trained state, use the example below. Do not select one parity sector for a full thermal ensemble.
-- Thermal state: monitor Z on the physical diagonal P and the product Z₀ Z′₀ on the doubled Q chain. Q is sampled with a plain MCState on the doubled Hilbert space, **not** by evaluating the physical Hamiltonian in the diagonal MCState. Physical off-diagonal terms require R(s′,s)/R(s,s). A pure-state subsystem Rényi entropy is not the thermal purity gradient. The thermal driver has a separate gradient chunk size; the ground-state auto-tuner does not tune it.
+- Thermal state: monitor Z on the physical diagonal P and the product Z₀ Z′₀ on the doubled Q chain. Q is sampled with a plain MCState on the doubled Hilbert space, **not** by evaluating the physical Hamiltonian in the diagonal MCState. Physical off-diagonal terms require $\tilde\rho(s',s)/\tilde\rho(s,s)$. A pure-state subsystem Rényi entropy is not the thermal purity gradient. The thermal driver has a separate gradient chunk size; the ground-state auto-tuner does not tune it.
 - The time series counts seconds from the first logged update. Optional JsonLog append mode stores step metrics, including both acceptance rates for mixed states. Use a distinct prefix per independent run. Appending a log does not restore parameters or sampler state. GPU solvers, MLflow and scheduler-specific callbacks are optional upstream facilities, not required by the CPU example.
 
 ~~~python
@@ -66,7 +66,7 @@ even = representation.project(state, label="+1")
 print(even.expect(H))
 ~~~
 
-The optional thermal measurement `state.entropy()` returns entropy in nats and purity. For the log kernel it pairs independent halves of the diagonal chains, evaluating |R(s,t)|² / [R(s,s) R(t,t)] once per pair. Its cost is linear rather than quadratic in retained draws. This changes the finite-sample estimator and can increase variance. NetKet applies the delta method to the chain means for −ln Γ. Use at least four diagonal chains, even in number. This estimate is unreliable if rare overlaps dominate, especially near the identity. It is not part of the free-energy gradient.
+The optional thermal measurement `state.entropy()` returns Rényi entropy $S_2$ in nats and purity $\mathcal P$. For the log kernel it pairs independent halves of the diagonal chains, evaluating $|\tilde\rho(s,t)|^2/[\tilde\rho(s,s)\tilde\rho(t,t)]$ once per pair. Its cost is linear rather than quadratic in retained draws. This changes the finite-sample estimator and can increase variance. NetKet applies the delta method to the chain means for $-\ln\mathcal P$. Use at least four diagonal chains, even in number. This estimate is unreliable if rare overlaps dominate, especially near the identity. It is not part of the free-energy gradient.
 
 ## Reproduce the study
 

@@ -4,16 +4,6 @@ import matplotlib.cm as cm
 
 from .file_ops import ensure_dir
 
-plt.rcParams.update(
-    {
-        "savefig.dpi": 300,
-        "figure.dpi": 300,
-        "font.size": 12,
-        "legend.fontsize": 9,
-        "font.family": "serif",
-        "lines.markersize": 4,
-    }
-)
 markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
 FIG_SIZE_11 = (5, 4.25)

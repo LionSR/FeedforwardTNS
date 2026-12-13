@@ -9,70 +9,29 @@ def traverse_dict(d, parent_key=""):
 
     for key, value in d.items():
         full_key = f"{parent_key}.{key}" if parent_key else key
-        if isinstance(value, flax.core.FrozenDict):
+        if isinstance(value, (dict, flax.core.FrozenDict)):
             traverse_dict(value, full_key)
         elif isinstance(value, Array):
             print(f"{full_key}: {value.shape}")
 
 
-# def create_iden_tensors_pure(D_old, D_new, shape, param_dtype):
-#     iden_tensors_old = jnp.repeat(jnp.eye(D_old, dtype=param_dtype)[jnp.newaxis, :, :], np.prod(shape), axis=0)
-#     iden_tensors_old = iden_tensors_old.reshape(*shape, D_old, D_old)
-#     iden_tensors_new = jnp.repeat(jnp.eye(D_new, dtype=param_dtype)[jnp.newaxis, :, :], np.prod(shape), axis=0)
-#     iden_tensors_new = iden_tensors_new.reshape(*shape, D_new, D_new)
-#     return iden_tensors_old, iden_tensors_new
-
-
-# def create_iden_tensors_mixed(D_old, D_new, Χ, shape, param_dtype):
-#     iden_tensors_old = jnp.repeat(jnp.eye(D_old, dtype=param_dtype)[jnp.newaxis, :, :], np.prod(shape) * Χ, axis=0)
-#     iden_tensors_old = iden_tensors_old.reshape(*shape, D_old, D_old, Χ)
-#     iden_tensors_new = jnp.repeat(jnp.eye(D_new, dtype=param_dtype)[jnp.newaxis, :, :], np.prod(shape) * Χ, axis=0)
-#     iden_tensors_new = iden_tensors_new.reshape(*shape, D_new, D_new, Χ)
-#     return iden_tensors_old, iden_tensors_new
+def _identity(D, shape, dtype, n_dim):
+    # Four legs are grouped as (north, west) and (south, east). A border
+    # has a spectator leg before its two identity legs.
+    width = D**2 if n_dim == 4 else D
+    eye = jnp.eye(width, dtype=dtype).reshape((D,) * (4 if n_dim == 4 else 2))
+    return jnp.broadcast_to(eye, (*shape, *(D,) * n_dim))
 
 
 def create_iden_tensors_pure(D_old, D_new, shape, param_dtype, n_dim=2):
-    if n_dim == 4:
-        num_iden_old = np.prod(shape)
-        iden_tensors_old = jnp.repeat(jnp.eye(D_old**2, dtype=param_dtype)[jnp.newaxis, :, :], num_iden_old, axis=0)
-
-        num_iden_new = np.prod(shape)
-        iden_tensors_new = jnp.repeat(jnp.eye(D_new**2, dtype=param_dtype)[jnp.newaxis, :, :], num_iden_new, axis=0)
-    else:
-        num_iden_old = np.prod(shape) * D_old ** (n_dim - 2)
-        iden_tensors_old = jnp.eye(D_old, dtype=param_dtype)[jnp.newaxis, :, :]
-        iden_tensors_old = jnp.repeat(iden_tensors_old, num_iden_old, axis=0)
-
-        num_iden_new = np.prod(shape) * D_new ** (n_dim - 2)
-        iden_tensors_new = jnp.eye(D_new, dtype=param_dtype)[jnp.newaxis, :, :]
-        iden_tensors_new = jnp.repeat(iden_tensors_new, num_iden_new, axis=0)
-
-    iden_tensors_old = iden_tensors_old.reshape(*shape, *(D_old,) * n_dim)
-    iden_tensors_new = iden_tensors_new.reshape(*shape, *(D_new,) * n_dim)
-
-    return iden_tensors_old, iden_tensors_new
+    return tuple(_identity(D, shape, param_dtype, n_dim) for D in (D_old, D_new))
 
 
 def create_iden_tensors_mixed(D_old, D_new, Χ, shape, param_dtype, n_dim=2):
-    if n_dim == 4:
-        num_iden_old = Χ * np.prod(shape)
-        iden_tensors_old = jnp.repeat(jnp.eye(D_old**2, dtype=param_dtype)[jnp.newaxis, :, :], num_iden_old, axis=0)
-
-        num_iden_new = Χ * np.prod(shape)
-        iden_tensors_new = jnp.repeat(jnp.eye(D_new**2, dtype=param_dtype)[jnp.newaxis, :, :], num_iden_new, axis=0)
-    else:
-        num_iden_old = Χ * np.prod(shape) * D_old ** (n_dim - 2)
-        iden_tensors_old = jnp.eye(D_old, dtype=param_dtype)[jnp.newaxis, :, :]
-        iden_tensors_old = jnp.repeat(iden_tensors_old, num_iden_old, axis=0)
-
-        num_iden_new = Χ * np.prod(shape) * D_new ** (n_dim - 2)
-        iden_tensors_new = jnp.eye(D_new, dtype=param_dtype)[jnp.newaxis, :, :]
-        iden_tensors_new = jnp.repeat(iden_tensors_new, num_iden_new, axis=0)
-
-    iden_tensors_old = iden_tensors_old.reshape(*shape, *(D_old,) * n_dim, Χ)
-    iden_tensors_new = iden_tensors_new.reshape(*shape, *(D_new,) * n_dim, Χ)
-
-    return iden_tensors_old, iden_tensors_new
+    # MPDO and PEPDO add a flattened repeated-eye offset and then move
+    # the Kraus dimension by reshape. Match that legacy offset exactly.
+    return tuple(_identity(D, (*shape, Χ), param_dtype, n_dim).reshape(*shape, *(D,) * n_dim, Χ)
+                 for D in (D_old, D_new))
 
 
 def identity_initializer(args, vs_parameters):

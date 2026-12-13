@@ -1,5 +1,5 @@
 import os
-from copy import deepcopy
+import jax
 import h5py
 import numpy as np
 
@@ -8,11 +8,13 @@ from .misc import get_dtype_reverse
 
 
 def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
+    if jax.process_index() != 0:
+        return None
     if data_vqs is None or ("beta" in data_vqs.keys() and len(data_vqs["beta"]) == 0):
         print("No data to save")
         return None
 
-    data = deepcopy(data_vqs)
+    data = dict(data_vqs)
 
     # Identify keys with 'Mean' and 'Sigma'
     keys_with_mean_sigma = [
@@ -59,19 +61,13 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
 
 
 def write_data_to_hdf5(data, attributes, filename, dir_name="Data"):
-    try:
-        from mpi4py import MPI
+    if jax.process_index() != 0:
+        return None
 
-        if MPI.COMM_WORLD.Get_rank() != 0:
-            return None
-    except ImportError:
-        pass
-
-    data = deepcopy(data)
     # Determine the full filename
     full_filename = os.path.join(dir_name, filename + ".h5")
 
-    # Open the file in write mode
+    ensure_dir(full_filename)
     with h5py.File(full_filename, "w") as hf:
         # Iterate over the items in the dictionary
         for key, sub_dict in data.items():
