@@ -1,6 +1,6 @@
 # Spin backflow SBS
 
-Open [SpinSBS.ipynb](SpinSBS.ipynb) for two live VMC calculations and a plot of the [recorded CPU study](results.jsonl). Run the following from the repository root, not the notebook directory. The current target is **Python 3.14** (minimum 3.13), [NetKet 3.24 development](https://github.com/netket/netket/commit/d9ade7da1a38e628ecd6ad3f8f0d40683030cf3e), JAX/jaxlib 0.12.1 and Flax 0.12.12. The Git build reports 3.23.1.dev33+gd9ade7da1. The archived 39 comparison records retain their original NetKet 3.23.0 metadata.
+Open [SpinSBS.ipynb](SpinSBS.ipynb) for two live VMC calculations and a plot of the [recorded CPU study](results.jsonl). Run the following from the repository root, not the notebook directory. The current target is **Python 3.14**, [NetKet 3.24 development](https://github.com/netket/netket/commit/d9ade7da1a38e628ecd6ad3f8f0d40683030cf3e), JAX/jaxlib 0.12.1 and Flax 0.12.12. The Git build reports 3.23.1.dev33+gd9ade7da1. The archived 39 comparison records retain their original NetKet 3.23.0 metadata.
 
 ~~~sh
 uv venv --python 3.14
