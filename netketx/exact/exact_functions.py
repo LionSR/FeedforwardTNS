@@ -1,117 +1,73 @@
-import numpy as np
-import netket as nk
+"""Legacy mixed-state objectives for supplied matrices, including raw states."""
 
-from jax import numpy as jnp
+import jax.numpy as jnp
+import netket as nk
+import numpy as np
 
 
 def central_diff_grad(func, x, eps, *args, dtype=None):
-    """ """
-    if dtype is None:
-        dtype = x.dtype
-
-    grad = np.zeros(len(x), dtype=nk.jax.maybe_promote_to_complex(x.dtype, func(x, *args).dtype))
-    epsd = np.zeros(len(x), dtype=dtype)
-    epsd[0] = eps
+    """Central differences, using the conjugate Wirtinger derivative for complex x."""
+    result_type = nk.jax.maybe_promote_to_complex(
+        x.dtype, np.asarray(func(x, *args)).dtype
+    )
+    grad = np.empty(len(x), dtype=result_type)
+    step = np.zeros(len(x), dtype=x.dtype if dtype is None else dtype)
     for i in range(len(x)):
-        assert not np.any(np.isnan(x + epsd))
-        grad_r = 0.5 * (func(x + epsd, *args) - func(x - epsd, *args))
-        if nk.jax.is_complex(x):
-            grad_i = 0.5 * (func(x + 1j * epsd, *args) - func(x - 1j * epsd, *args))
-            grad[i] = 0.5 * grad_r + 0.5j * grad_i
+        step[i] = eps
+        real = (func(x + step, *args) - func(x - step, *args)) / (2 * eps)
+        if nk.jax.is_complex_dtype(x.dtype):
+            imag = (func(x + 1j * step, *args) - func(x - 1j * step, *args)) / (2 * eps)
+            grad[i] = (real + 1j * imag) / 2
         else:
-            # grad_i = 0.0
-            grad[i] = grad_r
-
-        assert not np.isnan(grad[i])
-        grad[i] /= eps
-        epsd = np.roll(epsd, 1)
+            grad[i] = real
+        step[i] = 0
     return grad
 
 
-def expect_exact(x, unravel, vstate, H_dense):
-    """
-    Exact expectation value of the operator Ô
-    """
-    vstate.parameters = unravel(x)
-    rho = vstate.to_matrix(normalize=True)
-    expval = jnp.real(jnp.trace(jnp.dot(H_dense, rho)))
-    return expval
+def _trace_product(a, b):
+    return jnp.einsum("ij,ji->", a, b)
 
 
-def entropy_exact(x, unravel, vstate):
-    """
-    Exact entropy of the variational state
-    """
-    vstate.parameters = unravel(x)
-    rho = vstate.to_matrix(normalize=True)
-    extropy = -jnp.log(jnp.real(jnp.trace(jnp.dot(rho, rho))))
-    return extropy
-
-
-def free_energy_exact(x, unravel, vstate, H_dense, beta):
-    """
-    Exact free energy of the variational state
-    """
-    vstate.parameters = unravel(x)
-    rho = vstate.to_matrix(normalize=True)
-    energy = np.real(jnp.trace(jnp.dot(H_dense, rho)))
-    purity = np.real(jnp.trace(jnp.dot(rho, rho)))
-    entropy = -np.log(purity)
-    free_energy = beta * energy - entropy
-    return free_energy
-
-
-def finite_energy_exact(x, unravel, vstate, H_dense, E, lamda):
-    """
-    Exact finite energy of the variational state
-    """
-    vstate.parameters = unravel(x)
-    rho = vstate.to_matrix(normalize=True)
-    energy = np.real(jnp.trace(jnp.dot(H_dense, rho)))
-    purity = np.real(jnp.trace(jnp.dot(rho, rho)))
-    entropy = -np.log(purity)
-    finite_energy = (lamda**2) / 2 * (energy - E) ** 2 - entropy
-    return finite_energy
+def _entropy(rho):
+    purity = _trace_product(rho, rho).real
+    return -jnp.log(purity), purity
 
 
 def expect_exact_vstate(vstate, H_dense):
-    """
-    Compute the exact expectation value of the operator Ô
-    """
-    rho = vstate.to_matrix(normalize=True)
-    expval = jnp.real(jnp.trace(jnp.dot(H_dense, rho)))
-    return expval
+    return _trace_product(H_dense, vstate.to_matrix(normalize=True)).real
 
 
 def entropy_exact_vstate(vstate):
-    """
-    Compute the exact entropy of the variational state
-    """
-    rho = vstate.to_matrix(normalize=True)
-    purity = np.real(jnp.trace(jnp.dot(rho, rho)))
-    entropy = -np.log(purity)
-    return entropy, purity
+    """Return the Rényi-2 entropy and purity."""
+    return _entropy(vstate.to_matrix(normalize=True))
 
 
 def free_energy_exact_vstate(vstate, H_dense, invT):
-    """
-    Compute the exact free energy of the variational state
-    """
     rho = vstate.to_matrix(normalize=True)
-    purity = np.real(jnp.trace(jnp.dot(rho, rho)))
-    entropy = -np.log(purity)
-    expval = jnp.trace(jnp.dot(H_dense, rho))
-    free_energy = np.real(invT * expval - entropy)
-    return free_energy
+    return (invT * _trace_product(H_dense, rho)).real - _entropy(rho)[0]
 
 
 def finite_energy_exact_vstate(vstate, H_dense, E, lamda):
-    """
-    Compute the exact finite energy of the variational state
-    """
     rho = vstate.to_matrix(normalize=True)
-    purity = np.real(jnp.trace(jnp.dot(rho, rho)))
-    entropy = -np.log(purity)
-    expval = jnp.trace(jnp.dot(H_dense, rho))
-    finite_energy = np.real((lamda**2) / 2 * (expval - E) ** 2 - entropy)
-    return finite_energy
+    energy = _trace_product(H_dense, rho)
+    return (0.5 * lamda**2 * (energy - E) ** 2).real - _entropy(rho)[0]
+
+
+def expect_exact(x, unravel, vstate, H_dense):
+    vstate.parameters = unravel(x)
+    return expect_exact_vstate(vstate, H_dense)
+
+
+def entropy_exact(x, unravel, vstate):
+    vstate.parameters = unravel(x)
+    return entropy_exact_vstate(vstate)[0]
+
+
+def free_energy_exact(x, unravel, vstate, H_dense, beta):
+    vstate.parameters = unravel(x)
+    return free_energy_exact_vstate(vstate, H_dense, beta)
+
+
+def finite_energy_exact(x, unravel, vstate, H_dense, E, lamda):
+    vstate.parameters = unravel(x)
+    return finite_energy_exact_vstate(vstate, H_dense, E, lamda)

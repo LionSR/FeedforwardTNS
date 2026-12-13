@@ -5,6 +5,8 @@ from itertools import combinations
 import netket as nk
 import numpy as np
 
+from .hamiltonians import _DOT, _X, _Y, _Z
+
 
 def plaquette_triangles(L):
     """Four counterclockwise triples per plaquette, site (x, y) = x*L + y."""
@@ -16,13 +18,6 @@ def plaquette_triangles(L):
             yield from combinations((i, i + L, i + L + 1, i + 1), 3)
 
 
-# Build the two local matrices once, not six products of extensive operators
-# per triangle. All sites use the same local spin basis.
-_X = np.array([[0, 1], [1, 0]])
-_Y = np.array([[0, -1j], [1j, 0]])
-_Z = np.diag([1, -1])
-_PAULI = (_X, _Y, _Z)
-_DOT = sum(np.kron(a, a) for a in _PAULI).real
 _CHI = sum(
     np.kron(a, np.kron(b, c) - np.kron(c, b))
     for a, b, c in ((_X, _Y, _Z), (_Y, _Z, _X), (_Z, _X, _Y))

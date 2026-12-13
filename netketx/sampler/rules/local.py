@@ -1,126 +1,50 @@
+"""Local moves for single and doubled Hilbert spaces."""
+
 import jax
-from jax import numpy as jnp
-
+import jax.numpy as jnp
 from netket.hilbert.random import flip_state
-
 from netket.sampler import MetropolisRule
 from netket.sampler.rules import LocalRule as LocalRule
 
 
 class TwoLocalRule(MetropolisRule):
-    r"""
-    A custom transition rule for Metropolis sampling with two flips each step.
-    """
+    """Flip two randomly chosen sites per chain."""
 
     def transition(self, sampler, machine, parameters, state, key, σ):
-        # Deduce the number of MCMC chains from input shape
-        n_chains = σ.shape[0]
-
-        # Load the Hilbert space of the sampler
-        hilb = sampler.hilbert
-
-        # Split the rng key into 2: one for each random operation
-        key_indx, key_flip = jax.random.split(key, 2)
-
-        # Pick two random sites on every chain
-        indxs = jax.random.randint(key_indx, shape=(n_chains, 2), minval=0, maxval=hilb.size)
-
-        # flip those sites
-        σp, _ = flip_state(hilb, key_flip, σ, indxs)
-
-        # If this transition had a correcting factor L, it's possible
-        # to return it as a vector in the second value
-        return σp, None
+        index_key, flip_key = jax.random.split(key)
+        sites = jax.random.randint(index_key, (len(σ), 2), 0, sampler.hilbert.size)
+        proposed, _ = flip_state(sampler.hilbert, flip_key, σ, sites)
+        return proposed, None
 
     def __repr__(self):
         return "TwoLocalRule"
 
 
 class CustomLocalRule(MetropolisRule):
-    r"""
-    A custom transition rule for Metropolis sampling that introduces a conditional choice between
-    one flip or two simultaneous flips with equal probability.
+    """Mix one random flip with flips at corresponding sites in both replicas."""
 
-    This transition acts locally on one local degree of freedom :math:`s_i`,
-    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s_N`,
-    where :math:`s^\prime_i \neq s_i`.
+    def _local(self, sampler, machine, parameters, state, key, σ):
+        return LocalRule().transition(sampler, machine, parameters, state, key, σ)[0]
 
-    The transition probability associated with this sampler is a combination of two cases,
-    each of which is decomposed into two steps:
-
-    1. One of the site indices :math:`i = 1\dots N` is chosen
-    with uniform probability.
-    2. Among all the possible (:math:`m`) values that :math:`s_i` can take,
-    one of them is chosen with uniform probability.
-
-    The rule randomly selects between the cases of one flip and two simultaneous flips.
-    """
-
-    def transition(rule, sampler, machine, parameters, state, key, σ):
-        key1, key2, key3, key4, key5, key6 = jax.random.split(key, 6)
-        n_chains = σ.shape[0]
-        hilb = sampler.hilbert
-
-        # Flip indices for s and ss
-        indxs = jax.random.randint(key1, shape=(n_chains,), minval=0, maxval=hilb.size)
-        indxs_s = jax.random.randint(key2, shape=(n_chains,), minval=0, maxval=hilb.size // 2)
-
-        # Perform flips for s and ss
-        σp_s, _ = flip_state(hilb, key3, σ, indxs)
-        σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
-        σp_ss, _ = flip_state(hilb, key6, σp_ss, indxs_s + hilb.size // 2)
-
-        # Condition for choosing between s and ss
-        condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
-        # Combine s and ss results based on condition
-        σp = jnp.where(condition[:, None], σp_s, σp_ss)
-
-        return σp, None
+    def transition(self, sampler, machine, parameters, state, key, σ):
+        local_key, site_key, first_key, second_key, choice_key = jax.random.split(
+            key, 5
+        )
+        local = self._local(sampler, machine, parameters, state, local_key, σ)
+        hilbert = sampler.hilbert
+        n = hilbert.size // 2
+        sites = jax.random.randint(site_key, (len(σ),), 0, n)
+        paired, _ = flip_state(hilbert, first_key, σ, sites)
+        paired, _ = flip_state(hilbert, second_key, paired, sites + n)
+        use_local = jax.random.bernoulli(choice_key, shape=(len(σ), 1))
+        return jnp.where(use_local, local, paired), None
 
     def __repr__(self):
-        return "CustomLocalRule"
+        return type(self).__name__
 
 
-class CustomTwoLocalRule(MetropolisRule):
-    r"""
-    A custom transition rule for Metropolis sampling that introduces a conditional choice between
-    one flip with two spins or two simultaneous flips with one spin each, with equal probability.
+class CustomTwoLocalRule(CustomLocalRule):
+    """Mix two random flips with flips at corresponding sites in both replicas."""
 
-    This transition acts locally on one local degree of freedom :math:`s_i`,
-    and proposes a new state: :math:`s_1 \dots s^\prime_i \dots s_N`,
-    where :math:`s^\prime_i \neq s_i`.
-
-    The transition probability associated with this sampler is a combination of two cases,
-    each of which is decomposed into two steps:
-
-    1. One of the site indices :math:`i = 1\dots N` is chosen
-    with uniform probability.
-    2. Among all the possible (:math:`m`) values that :math:`s_i` can take,
-    one of them is chosen with uniform probability.
-
-    The rule randomly selects between the cases of one flip with two spins and two simultaneous flips with one spin each.
-    """
-
-    def transition(rule, sampler, machine, parameters, state, key, σ):
-        key1, key2, key3, key4, key5, key6 = jax.random.split(key, 6)
-        n_chains = σ.shape[0]
-        hilb = sampler.hilbert
-
-        # Flip indices for s and ss
-        indxs = jax.random.randint(key1, shape=(n_chains, 2), minval=0, maxval=hilb.size)
-        indxs_s = jax.random.randint(key2, shape=(n_chains,), minval=0, maxval=hilb.size // 2)
-
-        # Perform flips for s and ss
-        σp_s, _ = flip_state(hilb, key3, σ, indxs)
-        σp_ss, _ = flip_state(hilb, key4, σ, indxs_s)
-        σp_ss, _ = flip_state(hilb, key6, σp_ss, indxs_s + hilb.size // 2)
-
-        # Condition for choosing between s and ss
-        condition = jax.random.randint(key5, shape=(n_chains,), minval=0, maxval=2)
-        # Combine s and ss results based on condition
-        σp = jnp.where(condition[:, None], σp_s, σp_ss)
-
-        return σp, None
-
-    def __repr__(self):
-        return "CustomTwoLocalRule"
+    def _local(self, sampler, machine, parameters, state, key, σ):
+        return TwoLocalRule().transition(sampler, machine, parameters, state, key, σ)[0]

@@ -21,5 +21,8 @@ from .metropolis import _log_model
 
 
 class ExactSampler(nks.ExactSampler):
+    def log_pdf(self, model):
+        return super().log_pdf(_log_model(model))
+
     def _reset(self, machine, parameters, state):
         return super()._reset(wrap_afun(_log_model(machine)), parameters, state)

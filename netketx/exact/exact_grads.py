@@ -1,318 +1,75 @@
+"""Legacy mixed-state gradients. Differentiate the normalized objective once."""
+
 import jax
 import jax.numpy as jnp
-from jax.tree_util import tree_map
-from functools import partial
-
 import numpy as np
-
-from netket.vqs import MCMixedState
 from netket.operator import DiscreteOperator
-from netket import jax as nkjax
+from netket.vqs import MCMixedState
+
+
+def _pairs(σp, σ):
+    return jnp.concatenate((σp, jnp.broadcast_to(σ, σp.shape)), axis=-1)
 
 
 def local_values_op_op_cost_exact(logpsi, pars, σ, σp, mel):
-    """
-    local_value kernel for MCMixedState and generic operators
-    """
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(0, None))(σp, σ)
-    return mel * jnp.exp(logpsi(pars, σ_σp))
+    """Unnormalized connected terms for a log kernel."""
+    return mel * jnp.exp(logpsi(pars, _pairs(σp, σ)))
+
+
+def _differentiate(vstate, diagonal, connected, replicas, cost):
+    from netketx.vqs import MCMixedStateRho
+
+    raw = isinstance(vstate, MCMixedStateRho)
+
+    def objective(params):
+        variables = {**vstate.model_state, "params": params}
+
+        def kernel(samples):
+            value = vstate._apply_fun(variables, samples)
+            return value if raw else jnp.exp(value)
+
+        trace = kernel(diagonal).sum()
+        energy = 0.0
+        if connected is not None:
+            pairs, mels = connected
+            energy = jnp.sum(mels * jax.vmap(kernel)(pairs)) / trace
+        loss = cost(jnp.real(energy))
+        if replicas is not None:
+            rho = kernel(replicas) / trace
+            loss = loss + jnp.log(jnp.vdot(rho, rho).real)
+        return loss, energy
+
+    # JAX returns d/dx - i d/dy; the legacy complex API uses d/dz*.
+    grad, energy = jax.grad(objective, has_aux=True)(vstate.parameters)
+    grad = jax.tree.map(lambda g: g.conj() / 2 if jnp.iscomplexobj(g) else g, grad)
+    return energy, grad
+
+
+def _gradient(vstate, operator, cost, *, include_entropy=True):
+    σ = vstate.diagonal.hilbert.all_states()
+    connected = None
+    if operator is not None:
+        σp, mels = operator.get_conn_padded(np.asarray(σ))
+        connected = _pairs(σp, σ[:, None, :]), mels
+    replicas = vstate.hilbert.all_states() if include_entropy else None
+    return _differentiate(vstate, _pairs(σ, σ), connected, replicas, cost)
 
 
 def expect_and_grad(vstate: MCMixedState, Ô: DiscreteOperator):
-    """
-    Monte Carlo approximations to the expectation value and gradient of the operator Ô of the variational state vstate
-    """
-
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    # logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
-
-    local_values_vmap_exact = jax.vmap(
-        partial(local_values_op_op_cost_exact, logpsi),
-        in_axes=(None, 0, 0, 0),
-        out_axes=0,
-    )
-
-    σ = vstate.diagonal.hilbert.all_states()
-    σp, mels = Ô.get_conn_padded(np.asarray(σ.reshape((-1, σ.shape[-1]))))
-
-    O_locs = local_values_vmap_exact(vstate.parameters, σ, σp, mels)
-
-    O_locs_sum = jnp.sum(O_locs)
-    ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
-    Ō = O_locs_sum / ρss_sum
-
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-
-    _, vjp_fun = nkjax.vjp(
-        lambda w: vstate._apply_fun({"params": w}, σ_σp),
-        vstate.parameters,
-        conjugate=True,
-    )
-
-    der_loc_vals = vjp_fun(O_locs / ρss_sum)[0]
-
-    der_loc_vals = jax.tree_util.tree_map(
-        lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
-        der_loc_vals,
-        vstate.parameters,
-    )
-
-    _, vjp_fun_diag = nkjax.vjp(
-        lambda w: jnp.exp(vstate.diagonal._apply_fun({"params": w}, σ)),
-        vstate.parameters,
-        conjugate=True,
-    )
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
-
-    der_logs_diag_ave = jax.tree_util.tree_map(
-        lambda x, target: x / 2 if jnp.iscomplexobj(target) else x,
-        der_logs_diag_ave,
-        vstate.parameters,
-    )
-
-    # add two terms together
-    Ō_grad = tree_map(lambda x, y: x - Ō * y, der_loc_vals, der_logs_diag_ave)
-
-    Ō_grad = jax.tree_util.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        Ō_grad,
-        vstate.parameters,
-    )
-
-
-    return Ō, Ō_grad
+    """Return the expectation and its gradient for a Hermitian observable."""
+    return _gradient(vstate, Ô, lambda energy: energy, include_entropy=False)
 
 
 def entropy_grad(vstate: MCMixedState):
-    """
-    Monte Carlo approximation to the gradient of the entropy of the variational state vstate
-    """
-    σ = vstate.diagonal.hilbert.all_states()
-    σσp = vstate.hilbert.all_states()
-    rho_σσp = jnp.exp(vstate.log_value(σσp))
-    rho_σpσ = jnp.conj(rho_σσp)
-    ρ_σσp_squared = jnp.exp(vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp)))
-    ρ_σσp_squared_sum = jnp.sum(ρ_σσp_squared)
-    ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
-
-    _, vjp_fun = nkjax.vjp(
-        lambda w: jnp.exp(vstate._apply_fun({"params": w}, σσp)),
-        vstate.parameters,
-        conjugate=False,
-    )
-
-    der_logs_ave = vjp_fun(rho_σpσ / ρ_σσp_squared_sum)[0]
-
-    der_logs_ave = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_logs_ave,
-        vstate.parameters,
-    )
-
-    _, vjp_fun_diag = nkjax.vjp(
-        lambda w: jnp.exp(vstate.diagonal._apply_fun({"params": w}, σ)),
-        vstate.parameters,
-        conjugate=False,
-    )
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
-
-    der_logs_diag_ave = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_logs_diag_ave,
-        vstate.parameters,
-    )
-
-    # add two terms together
-    grad = tree_map(lambda y, z: 2 * (y - z), der_logs_ave, der_logs_diag_ave)
-    # note that the sign is chosen such that it can be used for entropy maximaization
-
-    grad = jax.tree_util.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        grad,
-        vstate.parameters,
-    )
+    """Gradient of negative Rényi-2 entropy, for entropy maximization."""
+    return _gradient(vstate, None, lambda _: 0.0)[1]
 
 
-    return grad
-
-
-# Mixed state, Hermitian operator, Renyi free energy
 def free_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, beta):
-    """
-    Monte Carlo approximation to the free energy and the gradients of the free energy of the variational state vstate
-    """
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    # logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
-
-    local_values_vmap_exact = jax.vmap(
-        partial(local_values_op_op_cost_exact, logpsi),
-        in_axes=(None, 0, 0, 0),
-        out_axes=0,
-    )
-
-    σ = vstate.diagonal.hilbert.all_states()
-    σp, mels = Ô.get_conn_padded(np.asarray(σ.reshape((-1, σ.shape[-1]))))
-
-    O_locs = local_values_vmap_exact(vstate.parameters, σ, σp, mels)
-
-    O_locs_sum = jnp.sum(O_locs)
-    ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
-    Ō = O_locs_sum / ρss_sum
-
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-
-    _, vjp_fun = nkjax.vjp(
-        lambda w: vstate._apply_fun({"params": w}, σ_σp),
-        vstate.parameters,
-        conjugate=False,
-    )
-
-    der_loc_vals = vjp_fun(O_locs / ρss_sum)[0]
-
-    der_loc_vals = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_loc_vals,
-        vstate.parameters,
-    )
-
-    _, vjp_fun_diag = nkjax.vjp(
-        lambda w: jnp.exp(vstate.diagonal._apply_fun({"params": w}, σ)),
-        vstate.parameters,
-        conjugate=False,
-    )
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
-
-    der_logs_diag_ave = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_logs_diag_ave,
-        vstate.parameters,
-    )
-
-    σ = vstate.diagonal.hilbert.all_states()
-    σσp = vstate.hilbert.all_states()
-    rho_σσp = jnp.exp(vstate.log_value(σσp))
-    rho_σpσ = jnp.conj(rho_σσp)
-    ρ_σσp_squared = jnp.exp(vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp)))
-    ρ_σσp_squared_sum = jnp.sum(ρ_σσp_squared)
-
-    _, vjp_fun = nkjax.vjp(
-        lambda w: jnp.exp(vstate._apply_fun({"params": w}, σσp)),
-        vstate.parameters,
-        conjugate=False,
-    )
-
-    der_logs_ave = vjp_fun(rho_σpσ / ρ_σσp_squared_sum)[0]
-
-    der_logs_ave = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_logs_ave,
-        vstate.parameters,
-    )
-
-    # add two parts (energy, entropy) together
-    grad = tree_map(
-        lambda x, y, z: beta * (x - Ō * y) + 2 * (z - y),
-        der_loc_vals,
-        der_logs_diag_ave,
-        der_logs_ave,
-    )
-
-    grad = jax.tree_util.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        grad,
-        vstate.parameters,
-    )
+    """Return energy and the gradient of beta times energy minus entropy."""
+    return _gradient(vstate, Ô, lambda energy: beta * energy)
 
 
-    return Ō, grad
-
-
-# Mixed state, Hermitian operator, Renyi finite energy
 def finite_energy_and_grad(vstate: MCMixedState, Ô: DiscreteOperator, lamda, E):
-    """
-    Monte Carlo approximation to the finite energy and the gradients of the finite energy of the variational state vstate
-    """
-    logpsi = lambda w, σ: vstate._apply_fun({"params": w}, σ)
-    # logpsi_diag = lambda w, σ: vstate.diagonal._apply_fun({"params": w}, σ)
-
-    local_values_vmap_exact = jax.vmap(
-        partial(local_values_op_op_cost_exact, logpsi),
-        in_axes=(None, 0, 0, 0),
-        out_axes=0,
-    )
-
-    σ = vstate.diagonal.hilbert.all_states()
-    σp, mels = Ô.get_conn_padded(np.asarray(σ.reshape((-1, σ.shape[-1]))))
-
-    O_locs = local_values_vmap_exact(vstate.parameters, σ, σp, mels)
-
-    O_locs_sum = jnp.sum(O_locs)
-    ρss_sum = jnp.sum(jnp.exp(vstate.diagonal.log_value(σ)))
-    Ō = O_locs_sum / ρss_sum
-
-    σ_σp = jax.vmap(lambda σp, σ: jnp.hstack((σp, σ)), in_axes=(1, None), out_axes=1)(σp, σ)
-
-    _, vjp_fun = nkjax.vjp(
-        lambda w: vstate._apply_fun({"params": w}, σ_σp),
-        vstate.parameters,
-        conjugate=False,
-    )
-
-    der_loc_vals = vjp_fun(O_locs / ρss_sum)[0]
-
-    der_loc_vals = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_loc_vals,
-        vstate.parameters,
-    )
-
-    _, vjp_fun_diag = nkjax.vjp(
-        lambda w: jnp.exp(vstate.diagonal._apply_fun({"params": w}, σ)),
-        vstate.parameters,
-        conjugate=False,
-    )
-    der_logs_diag_ave = vjp_fun_diag(jnp.ones_like(_).real / ρss_sum)[0]
-
-    der_logs_diag_ave = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_logs_diag_ave,
-        vstate.parameters,
-    )
-
-    σ = vstate.diagonal.hilbert.all_states()
-    σσp = vstate.hilbert.all_states()
-    rho_σσp = jnp.exp(vstate.log_value(σσp))
-    rho_σpσ = jnp.conj(rho_σσp)
-    ρ_σσp_squared = jnp.exp(vstate.log_value(σσp) + jnp.conj(vstate.log_value(σσp)))
-    ρ_σσp_squared_sum = jnp.sum(ρ_σσp_squared)
-
-    _, vjp_fun = nkjax.vjp(
-        lambda w: jnp.exp(vstate._apply_fun({"params": w}, σσp)),
-        vstate.parameters,
-        conjugate=False,
-    )
-
-    der_logs_ave = vjp_fun(rho_σpσ / ρ_σσp_squared_sum)[0]
-
-    der_logs_ave = jax.tree_util.tree_map(
-        lambda x, target: jnp.conj(x) / 2 if jnp.iscomplexobj(target) else x,
-        der_logs_ave,
-        vstate.parameters,
-    )
-
-    # add two parts (energy, entropy) together
-    grad = tree_map(
-        lambda x, y, z: 2 * (z - y) + lamda**2 * (Ō - E) * (x - Ō * y),
-        der_loc_vals,
-        der_logs_diag_ave,
-        der_logs_ave,
-    )
-
-    grad = jax.tree_util.tree_map(
-        lambda x, target: (x if jnp.iscomplexobj(target) else x.real).astype(target.dtype),
-        grad,
-        vstate.parameters,
-    )
-
-
-    return Ō, grad
+    """Return energy and the gradient of the penalized objective."""
+    return _gradient(vstate, Ô, lambda energy: 0.5 * lamda**2 * (energy - E) ** 2)

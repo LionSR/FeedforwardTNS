@@ -8,7 +8,20 @@ from .ham_long_range import long_range_XY1D, long_range_XY2D
 from .ham_long_range import long_range_Rydberg1D, long_range_Rydberg2D
 from .ham_long_range import long_range_heisenberg1D, long_range_heisenberg2D
 
-
-from netket.utils import _hide_submodules
-
-_hide_submodules(__name__)
+__all__ = [
+    "quantum_ising",
+    "quantum_ising2D",
+    "heisenberg1D",
+    "heisenberg2D",
+    "XY",
+    "chiral_spin_liquid",
+    "obs_chiral",
+    "long_range_Ising1D",
+    "long_range_Ising2D",
+    "long_range_XY1D",
+    "long_range_XY2D",
+    "long_range_Rydberg1D",
+    "long_range_Rydberg2D",
+    "long_range_heisenberg1D",
+    "long_range_heisenberg2D",
+]
