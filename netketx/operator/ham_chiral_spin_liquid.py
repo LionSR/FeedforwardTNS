@@ -1,109 +1,50 @@
-from netket.operator.spin import sigmax, sigmay, sigmaz
+"""Open square lattice, Glasser et al., Phys. Rev. X 8, 011006 (2018), Eq. (35)."""
+
+from itertools import combinations
+
 import netket as nk
 import numpy as np
 
 
-sx = sigmax
-sy = sigmay
-sz = sigmaz
+def plaquette_triangles(L):
+    """Four counterclockwise triples per plaquette, site (x, y) = x*L + y."""
+    if L < 2:
+        raise ValueError("The chiral square lattice requires L >= 2.")
+    for x in range(L - 1):
+        for y in range(L - 1):
+            i = x * L + y
+            yield from combinations((i, i + L, i + L + 1, i + 1), 3)
+
+
+# Build the two local matrices once, not six products of extensive operators
+# per triangle. All sites use the same local spin basis.
+_X = np.array([[0, 1], [1, 0]])
+_Y = np.array([[0, -1j], [1j, 0]])
+_Z = np.diag([1, -1])
+_PAULI = (_X, _Y, _Z)
+_DOT = sum(np.kron(a, a) for a in _PAULI).real
+_CHI = sum(
+    np.kron(a, np.kron(b, c) - np.kron(c, b))
+    for a, b, c in ((_X, _Y, _Z), (_Y, _Z, _X), (_Z, _X, _Y))
+)
 
 
 def Si_dot_Sj_cross_Sk(hi, i, j, k):
-    return (
-        sx(hi, i) * (sy(hi, j) * sz(hi, k) - sz(hi, j) * sy(hi, k))
-        + sy(hi, i) * (sz(hi, j) * sx(hi, k) - sx(hi, j) * sz(hi, k))
-        + sz(hi, i) * (sx(hi, j) * sy(hi, k) - sy(hi, j) * sx(hi, k))
-    )
-
-
-def chiral_spin_liquid(L=10, J=1.0, Jc=1.0, total_sz=0.0):
-    """
-    The Hamiltonian of the chiral spin liquid model on a square lattice
-    """
-    hi = nk.hilbert.Spin(s=1 / 2, N=L * L, total_sz=total_sz, inverted_ordering=False)
-    lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=False)
-
-    sz_sz = np.array(
-        [
-            [1, 0, 0, 0],
-            [0, -1, 0, 0],
-            [0, 0, -1, 0],
-            [0, 0, 0, 1],
-        ]
-    )
-    exchange = np.array(
-        [
-            [0, 0, 0, 0],
-            [0, 0, 2, 0],
-            [0, 2, 0, 0],
-            [0, 0, 0, 0],
-        ]
-    )
-    heis_term = sz_sz + exchange
-
-    ham_heis = nk.operator.GraphOperator(hi, bond_ops=[heis_term], graph=lattice)
-
-    triangle_listA = []
-    triangle_listB = []
-    triangle_listC = []
-    triangle_listD = []
-    for i in range(0, L - 1):
-        for j in range(L - 1):
-            triangle_i = i * 4 + j
-            triangle_listA.append([triangle_i + 1, triangle_i + L, triangle_i + L + 1])
-            triangle_listB.append([triangle_i, triangle_i + L, triangle_i + L + 1])
-            triangle_listC.append([triangle_i, triangle_i + L + 1, triangle_i + 1])
-            triangle_listD.append([triangle_i, triangle_i + L, triangle_i + 1])
-
-    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listA])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
-
-    triangle_listA = [[i * 4 + j + 1, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
-    triangle_listB = [[i * 4 + j, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
-    triangle_listC = [[i * 4 + j, i * 4 + j + L + 1, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
-    triangle_listD = [[i * 4 + j, i * 4 + j + L, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
-
-    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listA])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
-
-    ham = J / 4 * ham_heis + Jc / 8 * ham_tri
-    return ham, hi, lattice
+    """Legacy normalization: the triple product of Pauli matrices, not S."""
+    return nk.operator.LocalOperator(hi, _CHI, [i, j, k])
 
 
 def obs_chiral(L, hi):
-    """
-    Observables for the chiral terms on a square lattice
-    """
+    """Sum of oriented Pauli triples. Divide by 8 for spin-1/2 chirality."""
+    if hi.size != L * L:
+        raise ValueError("Hilbert space size must equal L**2.")
+    triples = list(plaquette_triangles(L))
+    return nk.operator.LocalOperator(hi, [_CHI] * len(triples), triples)
 
-    triangle_listA = []
-    triangle_listB = []
-    triangle_listC = []
-    triangle_listD = []
-    for i in range(0, L - 1):
-        for j in range(L - 1):
-            triangle_i = i * 4 + j
-            triangle_listA.append([triangle_i + 1, triangle_i + L, triangle_i + L + 1])
-            triangle_listB.append([triangle_i, triangle_i + L, triangle_i + L + 1])
-            triangle_listC.append([triangle_i, triangle_i + L + 1, triangle_i + 1])
-            triangle_listD.append([triangle_i, triangle_i + L, triangle_i + 1])
 
-    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listA])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
-
-    triangle_listA = [[i * 4 + j + 1, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
-    triangle_listB = [[i * 4 + j, i * 4 + j + L, i * 4 + j + L + 1] for i in range(0, L - 1) for j in range(L - 1)]
-    triangle_listC = [[i * 4 + j, i * 4 + j + L + 1, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
-    triangle_listD = [[i * 4 + j, i * 4 + j + L, i * 4 + j + 1] for i in range(0, L - 1) for j in range(L - 1)]
-
-    ham_tri = sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listA])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listB])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listC])
-    ham_tri += sum([Si_dot_Sj_cross_Sk(hi, i, j, k) for i, j, k in triangle_listD])
-
-    return ham_tri
+def chiral_spin_liquid(L=10, J=1.0, Jc=1.0, total_sz=0.0):
+    """Return H, spin Hilbert space and graph. Use total_sz=None for all sectors."""
+    hi = nk.hilbert.Spin(s=0.5, N=L * L, total_sz=total_sz, inverted_ordering=False)
+    lattice = nk.graph.Hypercube(length=L, n_dim=2, pbc=False)
+    heis = nk.operator.GraphOperator(hi, graph=lattice, bond_ops=[_DOT])
+    return (J / 4) * heis + (Jc / 8) * obs_chiral(L, hi), hi, lattice
