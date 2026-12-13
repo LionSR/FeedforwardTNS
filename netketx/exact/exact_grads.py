@@ -1,6 +1,6 @@
 import jax
 import jax.numpy as jnp
-from jax import tree_map
+from jax.tree_util import tree_map
 from functools import partial
 
 import numpy as np

@@ -19,10 +19,8 @@ from jax import numpy as jnp
 from flax import struct
 
 from netket.utils.types import Scalar, PyTree
-from netket.utils import mpi
 import netket.jax as nkjax
 import netketx.jax as nkjax_real
-from netket.nn import split_array_mpi
 
 # might be replaced by the netket version
 from ..linear_operator import LinearOperator, Uninitialized
@@ -98,8 +96,8 @@ def QGTJacobianDense(
     from netket.vqs import FullSumState
 
     if isinstance(vstate, FullSumState):
-        samples = split_array_mpi(vstate._all_states)
-        pdf = split_array_mpi(vstate.probability_distribution())
+        samples = vstate.hilbert.all_states()
+        pdf = vstate.probability_distribution()
     else:
         samples = vstate.samples
         if samples.ndim >= 3:
@@ -260,7 +258,7 @@ class QGTJacobianDenseT(LinearOperator):
 
         # concatenate samples with real/Imaginary dimension
         O = O.reshape(-1, O.shape[-1])
-        return mpi.mpi_sum_jax(O.conj().T @ O)[0] + self.diag_shift * diag
+        return O.conj().T @ O + self.diag_shift * diag
 
     def __repr__(self):
         return f"QGTJacobianDense(diag_shift={self.diag_shift}, " f"scale={self.scale}, mode={self.mode})"
@@ -278,7 +276,7 @@ def mat_vec(v: PyTree, O: PyTree, diag_shift: Scalar, imag: bool = False) -> PyT
         # to J_r.T@(J_r@v_r) + J_i.T@(J_i@v_i) + diag_shift*v
         w = O @ v
         res = jnp.tensordot(w.conj(), O, axes=w.ndim).conj()
-        return mpi.mpi_sum_jax(res)[0] + diag_shift * v
+        return res + diag_shift * v
     else:
         # Matrix vector product of the imaginary part of the QGT matrix
         # with a vector. This is equivalent to
@@ -290,7 +288,7 @@ def mat_vec(v: PyTree, O: PyTree, diag_shift: Scalar, imag: bool = False) -> PyT
         flip_sign = jnp.array([1, -1]).reshape(1, 2, 1)
         Ol = (flip_sign * O).reshape(-1, O.shape[-1])
         res = jnp.tensordot(w.conj(), Ol, axes=w.ndim).conj()
-        return mpi.mpi_sum_jax(res)[0] + diag_shift * v
+        return res + diag_shift * v
 
 
 def convert_tree_to_dense_format(vec, mode, *, disable=False):

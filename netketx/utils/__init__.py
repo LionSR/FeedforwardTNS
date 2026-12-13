@@ -19,30 +19,56 @@ from .param_init import create_iden_tensors_mixed, create_iden_tensors_pure
 from .param_init import identity_initializer
 from .param_init import load_from_smaller_model_pure, load_from_smaller_model_mixed
 
-from .plot_logger import plot_logger_energy, plot_logger_renyi
+# Plot modules import matplotlib and set plotting defaults. Keep them out of VMC.
+_PLOTS = {
+    "plot_logger": (
+        "plot_logger_energy",
+        "plot_logger_renyi",
+    ),
+    "plot_data": (
+        "dict_lists_to_dict_arrays",
+        "dict_tree_lists_to_dict_tree_arrays",
+        "dict_tree_arrays_to_dict_tree_means",
+        "append_dict_tree_values",
+        "plot_data_vs_beta",
+        "plot_data_vs_beta_for_ansatzes",
+        "plot_data_vs_energy",
+        "get_data_for_all_beta_log",
+        "get_data_for_all_beta_eval",
+    ),
+    "plot_opt": (
+        "plot_optimization_mixed",
+        "plot_optimization_pure",
+        "plot_optimization_for_all_beta",
+        "plot_energy_optimization_for_ansatzes",
+    ),
+    "plot_hdf5": (
+        "get_method_details",
+        "plot_energy_vs_beta",
+        "plot_obs_vs_beta",
+        "plot_freeEnergy_and_entropy_vs_beta",
+        "plot_obs_vs_energy",
+        "plot_entropy_vs_energy",
+        "plot_energy_vs_beta_for_ansatzes",
+        "plot_obs_vs_beta_for_ansatzes",
+        "plot_obs_vs_energy_for_ansatzes",
+        "plot_entropy_vs_energy_for_ansatzes",
+        "plot_freeEnergy_and_entropy_vs_beta_for_ansatzes",
+        "create_methods_comparison_plots",
+        "create_methods_comparison_plots_for_ansatzes",
+    ),
+}
 
-from .plot_data import (
-    dict_lists_to_dict_arrays,
-    dict_tree_lists_to_dict_tree_arrays,
-    dict_tree_arrays_to_dict_tree_means,
-)
-from .plot_data import append_dict_tree_values
-from .plot_data import plot_data_vs_beta, plot_data_vs_beta_for_ansatzes
-from .plot_data import plot_data_vs_energy
-from .plot_data import get_data_for_all_beta_log, get_data_for_all_beta_eval
 
+def __getattr__(name):
+    from importlib import import_module
+    for module, names in _PLOTS.items():
+        if name in names:
+            value = getattr(import_module(f".{module}", __name__), name)
+            globals()[name] = value
+            return value
+    raise AttributeError(name)
 
-from .plot_opt import plot_optimization_mixed, plot_optimization_pure
-from .plot_opt import plot_optimization_for_all_beta
-from .plot_opt import plot_energy_optimization_for_ansatzes
-
-from .plot_hdf5 import get_method_details
-from .plot_hdf5 import plot_energy_vs_beta, plot_obs_vs_beta, plot_freeEnergy_and_entropy_vs_beta
-from .plot_hdf5 import plot_obs_vs_energy, plot_entropy_vs_energy
-from .plot_hdf5 import plot_energy_vs_beta_for_ansatzes, plot_obs_vs_beta_for_ansatzes
-from .plot_hdf5 import plot_obs_vs_energy_for_ansatzes, plot_entropy_vs_energy_for_ansatzes
-from .plot_hdf5 import plot_freeEnergy_and_entropy_vs_beta_for_ansatzes
-from .plot_hdf5 import create_methods_comparison_plots, create_methods_comparison_plots_for_ansatzes
 
 from .holomorphic import is_probably_holomorphic
 

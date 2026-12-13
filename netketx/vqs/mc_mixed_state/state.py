@@ -1,111 +1,18 @@
-import jax
-import jax.numpy as jnp
 from flax.core.scope import CollectionFilter
-
-from netket import jax as nkjax
-
-from netket.stats import Stats
 from netket.operator import DiscreteOperator
-from netket.utils.types import PyTree
+from netket.stats import Stats
 from netket.utils.dispatch import dispatch
-
-from netket.vqs import MCMixedState as MCMixedStateNK
-from netket.vqs import MCState
-
-from netket.sampler import Sampler
+from netket.utils.types import PyTree
+from netket.vqs import MCMixedState as NetKetMixedState
 
 
-def apply_diagonal(bare_afun, w, x, *args, **kwargs):
-    x = jnp.hstack((x, x))
-    return bare_afun(w, x, *args, **kwargs)
+class MCMixedState(NetKetMixedState):
+    """NetKet mixed state with separately chunked Rényi estimators."""
 
-
-class MCMixedState(MCMixedStateNK):
-    """A class representing a Monte Carlo mixed state of real parameters."""
-
-    def __init__(
-        self,
-        sampler,
-        model=None,
-        *,
-        sampler_diag: Sampler | None = None,
-        n_samples_diag: int | None = None,
-        n_samples_per_rank_diag: int | None = None,
-        n_discard_per_chain_diag: int | None = None,
-        chunk_size: int | None = None,
-        chunk_size_grad: int | None = None,
-        chunk_size_entropy: int | None = None,
-        seed=None,
-        sampler_seed: int | None = None,
-        variables=None,
-        **kwargs,
-    ):
-        """Initializes the MCMixedStateRho.
-
-        Args:
-            sampler: The sampler.
-            model: The model. If not provided, you must provide init_fun and apply_fun.
-            sampler_diag: The sampler for the diagonal.
-            n_samples_diag: The total number of samples across chains and processes when sampling the diagonal of the density matrix.
-            n_samples_per_rank_diag: The total number of samples across chains on one process when sampling the diagonal.
-            n_discard_per_chain_diag: Number of discarded samples at the beginning of each monte-carlo chain used when sampling
-            the diagonal of the density matrix for observables.
-            seed: RNG seed used to generate a set of parameters (only if parameters is not passed). Defaults to a random one.
-            sampler_seed: RNG seed used to initialise the sampler. Defaults to a random one.
-            variables: Optional PyTree of weights from which to start.
-            **kwargs: Additional keyword arguments.
-        """
-        seed, seed_diag = jax.random.split(nkjax.PRNGKey(seed))
-        if sampler_seed is None:
-            sampler_seed_diag = None
-        else:
-            sampler_seed, sampler_seed_diag = jax.random.split(nkjax.PRNGKey(sampler_seed))
-
-        self._diagonal = None
-
-        hilbert_physical = sampler.hilbert.physical
-
-        super().__init__(
-            sampler,
-            model,
-            **kwargs,
-            sampler_diag=sampler_diag,
-            n_samples_diag=n_samples_diag,
-            n_samples_per_rank_diag=n_samples_per_rank_diag,
-            n_discard_per_chain_diag=n_discard_per_chain_diag,
-            seed=seed,
-            sampler_seed=sampler_seed,
-            variables=variables,
-        )
-
+    def __init__(self, sampler, model=None, *, chunk_size_grad=None, chunk_size_entropy=None, **kwargs):
+        super().__init__(sampler, model, **kwargs)
         self.chunk_size_grad = chunk_size_grad
         self.chunk_size_entropy = chunk_size_entropy
-
-        if sampler_diag is None:
-            sampler_diag = sampler.replace(hilbert=hilbert_physical)
-
-        sampler_diag = sampler_diag.replace(machine_pow=1)
-
-        diagonal_apply_fun = nkjax.HashablePartial(apply_diagonal, self._apply_fun)
-
-        for kw in [
-            "n_samples",
-            "n_discard_per_chain",
-        ]:
-            if kw in kwargs:
-                kwargs.pop(kw)
-
-        self._diagonal = MCState(
-            sampler_diag,
-            apply_fun=diagonal_apply_fun,
-            n_samples=n_samples_diag,
-            n_samples_per_rank=n_samples_per_rank_diag,
-            n_discard_per_chain=n_discard_per_chain_diag,
-            variables=self.variables,
-            seed=seed_diag,
-            sampler_seed=sampler_seed_diag,
-            **kwargs,
-        )
 
     def entropy(self) -> tuple[Stats, Stats]:
         r"""An estimate of the Renyi-2 entropy.

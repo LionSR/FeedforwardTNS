@@ -1,3 +1,4 @@
+from netket.utils import struct
 from netket.utils.types import PyTree, Optimizer
 from netket.operator import DiscreteOperator
 from netket.stats import Stats
@@ -11,13 +12,13 @@ from netket.optimizer import (
 
 from netket.jax import tree_cast
 
-from netket.driver.abstract_variational_driver import AbstractVariationalDriver
+from netket.driver import AbstractOptimizationDriver
 
 
-class VMC_Renyi(AbstractVariationalDriver):
+class VMC_Renyi(AbstractOptimizationDriver):
     """
     VMC_Renyi is a Variational Monte Carlo driver for optimizing mixed states
-    using the Renyi entropy. This class extends the AbstractVariationalDriver class
+    using the Renyi entropy. This class extends the AbstractOptimizationDriver class
     and is designed to handle various optimization scenarios depending
     on the selected mode, such as optimizing the energy, entropy, or free energy.
     Additionally, this class supports monitoring of the entropy and free energy
@@ -42,6 +43,18 @@ class VMC_Renyi(AbstractVariationalDriver):
         energy: Returns MCMC statistics for the expectation value of observables in the current state of the driver.
         preconditioner: The preconditioner used to modify the gradient.
     """
+
+    _ham: DiscreteOperator = struct.field(pytree_node=False, serialize=False)
+    _preconditioner: PreconditionerT = struct.field(pytree_node=False, serialize=False)
+    _mode: str = struct.field(pytree_node=False)
+    _monitor_entropy: bool = struct.field(pytree_node=False)
+    _monitor_free_energy: bool = struct.field(pytree_node=False)
+    _monitor_finite_energy: bool = struct.field(pytree_node=False)
+    _multiplier: float
+    _Etarget: float | None
+    _energy_stats: Stats | None = None
+    _entropy_stats: Stats | None = None
+    _loss_grad: PyTree = struct.field(serialize=False, default=None)
 
     def __init__(
         self,
@@ -79,21 +92,16 @@ class VMC_Renyi(AbstractVariationalDriver):
         if variational_state is None:
             variational_state = MCMixedState(*args, **kwargs)
 
-        self._energy_mode = energy_mode
-        self._entropy_mode = entropy_mode
-        self._beta_mode = beta_mode
-        self._lamda_mode = lamda_mode
-
-        if self._beta_mode:
+        if beta_mode:
             self._mode = "beta"
-        elif self._lamda_mode:
+        elif lamda_mode:
             self._mode = "lamda"
-        elif self._entropy_mode:
+        elif entropy_mode:
             self._mode = "entropy"
-        elif self._energy_mode:
+        elif energy_mode:
             self._mode = "energy"
         else:
-            print("Error: No mode is selected!")
+            raise ValueError("Select beta_mode, lamda_mode, entropy_mode or energy_mode.")
 
         self._monitor_free_energy = monitor_free_energy
         self._monitor_finite_energy = monitor_finite_energy
@@ -102,7 +110,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         minimized_quantity_name = (
             "FreeEnergy"
             if self._monitor_free_energy
-            else "FreeEnergy" if self._monitor_finite_energy else "Entropy" if self._entropy_mode else "Energy"
+            else "FreeEnergy" if self._monitor_finite_energy else "Entropy" if entropy_mode else "Energy"
         )
 
         super().__init__(variational_state, optimizer, minimized_quantity_name=minimized_quantity_name)
@@ -111,21 +119,11 @@ class VMC_Renyi(AbstractVariationalDriver):
 
         self.preconditioner = preconditioner
 
-        self._dp: PyTree = None
-        self._S = None
         self._multiplier = multiplier
-
         self._Etarget = Etarget
-        self._entropy_stats = 0
 
-    def _forward_and_backward(self) -> PyTree:  # pragma: no cover
-        """
-        Performs a number of VMC optimization steps.
-
-        Args:
-            n_steps (int): Number of steps to perform.
-        """
-
+    def compute_loss_and_update(self):
+        """Return sampled statistics and the preconditioned VMC gradient."""
         self.state.reset()
 
         mode = self._mode
@@ -157,7 +155,7 @@ class VMC_Renyi(AbstractVariationalDriver):
         # If parameters are real, then take only real part of the gradient (if it's complex)
         self._dp = tree_cast(self._dp, self.state.parameters)
 
-        return self._dp
+        return self._loss_stats, self._dp
 
     @property
     def preconditioner(self):
@@ -195,20 +193,19 @@ class VMC_Renyi(AbstractVariationalDriver):
         Return MCMC statistics for the expectation value of observables in the
         current state of the driver.
         """
-        return self._loss_stats
+        return self._energy_stats
 
     def __repr__(self):
         return f"VMC_Renyi(\n  step_count = {self.step_count},\n  state = {self.state})"
 
-    def _log_additional_data(self, log_dict, step):
+    def _log_additional_data(self, log_dict):
         """
-        Method to be implemented in sub-classes of AbstractVariationalDriver to
+        Method to be implemented in sub-classes of AbstractOptimizationDriver to
         log additional data at every step.
         This method is called at every iteration when executing with `run`.
         Args:
             `log_dict`: The dictionary containing all logged data. It must be
                 modified in-place adding new keys.
-            `step`: the current step number.
 
         Returns:
             Nothing. The log dictionary should be modified in place.

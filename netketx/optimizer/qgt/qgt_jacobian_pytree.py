@@ -19,10 +19,8 @@ from jax import numpy as jnp
 from flax import struct
 
 from netket.utils.types import PyTree, Array
-from netket.utils import mpi
 import netket.jax as nkjax
 import netketx.jax as nkjax_real
-from netket.nn import split_array_mpi
 
 from ..linear_operator import LinearOperator, Uninitialized
 
@@ -98,8 +96,8 @@ def QGTJacobianPyTree(
     from netket.vqs import FullSumState
 
     if isinstance(vstate, FullSumState):
-        samples = split_array_mpi(vstate._all_states)
-        pdf = split_array_mpi(vstate.probability_distribution())
+        samples = vstate.hilbert.all_states()
+        pdf = vstate.probability_distribution()
     else:
         samples = vstate.samples
         if samples.ndim >= 3:
@@ -306,4 +304,4 @@ def _to_dense(self: QGTJacobianPyTreeT) -> jnp.ndarray:
         O = O * scale[jnp.newaxis, :]
         diag = jnp.diag(scale**2)
 
-    return mpi.mpi_sum_jax(O.T.conj() @ O)[0] + self.diag_shift * diag
+    return O.T.conj() @ O + self.diag_shift * diag

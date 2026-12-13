@@ -1,13 +1,18 @@
 [build-system]
-requires = ["hatchling>=1.8.0", "hatch-vcs", "h5py", "mat4py", "netket", "flax>=0.7.1"]
+requires = ["hatchling>=1.8.0", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
 name = "NetKetX"
 readme = "README.md"
 version = "0.5.5"
-requires-python = ">=3.10"
-dependencies = ["h5py", "mat4py", "plum-dispatch>2, <3"]
+requires-python = ">=3.12"
+dependencies = ["netket>=3.23,<4", "jax>=0.12.1,<0.13", "flax>=0.10.6", "numpy", "h5py", "mat4py", "plum-dispatch>=2,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+plot = ["matplotlib"]
+notebook = ["matplotlib", "ipykernel", "nbformat", "nbclient"]
 
 [tool.hatch.build]
 include = ["netketx", "plotting_tools"]
@@ -15,7 +20,7 @@ include = ["netketx", "plotting_tools"]
 
 [tool.black]
 line-length = 151
-target-version = ['py310', 'py311']
+target-version = ['py312']
 include = '\.(pyi?|ipynb)$'
 exclude = '''
 /(

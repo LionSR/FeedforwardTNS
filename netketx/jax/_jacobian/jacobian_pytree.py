@@ -21,7 +21,8 @@ import jax.numpy as jnp
 # import numpy as np
 
 from netket import jax as nkjax
-from netket.utils.types import Array, Callable, PyTree
+from collections.abc import Callable
+from netket.utils.types import Array, PyTree
 
 
 def _single_sample(forward_fn):

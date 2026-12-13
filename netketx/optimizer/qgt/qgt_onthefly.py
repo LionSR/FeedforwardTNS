@@ -29,7 +29,6 @@ from netket.errors import (
     NonHolomorphicQGTOnTheFlyDenseRepresentationError,
     HolomorphicUndeclaredWarning,
 )
-from netket.nn import split_array_mpi
 
 from .common import check_valid_vector_type
 from .qgt_onthefly_logic import mat_vec_factory, mat_vec_chunked_factory
@@ -69,8 +68,8 @@ def QGTOnTheFly(vstate=None, *, chunk_size=None, holomorphic: bool | None = None
     from netket.vqs import FullSumState
 
     if isinstance(vstate, FullSumState):
-        samples = split_array_mpi(vstate._all_states)
-        pdf = split_array_mpi(vstate.probability_distribution())
+        samples = vstate.hilbert.all_states()
+        pdf = vstate.probability_distribution()
     else:
         samples = vstate.samples
         if samples.ndim >= 3:

@@ -18,9 +18,8 @@ import math
 import jax
 import jax.numpy as jnp
 
-from netket.stats import subtract_mean, sum as sum_mpi
-from netket.utils import mpi
-from netket.utils.types import Array, Callable, PyTree
+from collections.abc import Callable
+from netket.utils.types import Array, PyTree
 from netket.jax import (
     tree_to_real,
     vmap_chunked,
@@ -299,13 +298,13 @@ def jacobian(
     jacobians = vmap_chunked(jacobian_fun, in_axes=(None, None, 0), chunk_size=chunk_size)(f, params, samples)
 
     if pdf is None:
-        sqrt_n_samp = math.sqrt(samples.shape[0] * mpi.n_nodes)  # maintain weak type
+        sqrt_n_samp = math.sqrt(samples.shape[0])  # maintain weak type
         if center:
-            jacobians = jax.tree_util.tree_map(lambda x: subtract_mean(x, axis=0) / sqrt_n_samp, jacobians)
+            jacobians = jax.tree_util.tree_map(lambda x: (x - jnp.mean(x, axis=0)) / sqrt_n_samp, jacobians)
 
     else:
         if center:
-            jacobians_avg = jax.tree_util.tree_map(partial(sum_mpi, axis=0), _multiply_by_pdf(jacobians, pdf))
+            jacobians_avg = jax.tree_util.tree_map(partial(jnp.sum, axis=0), _multiply_by_pdf(jacobians, pdf))
             jacobians = jax.tree_util.tree_map(lambda x, y: x - y, jacobians, jacobians_avg)
 
         jacobians = _multiply_by_pdf(jacobians, jnp.sqrt(pdf))

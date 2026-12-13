@@ -15,8 +15,6 @@
 import jax
 from jax.tree_util import Partial
 from functools import partial
-from netket.stats import subtract_mean
-from netket.utils import mpi
 from netket.jax import tree_conj, tree_axpy
 from netket.jax import (
     scanmap,
@@ -47,15 +45,14 @@ def _mat_vec(jvp_fn, _, v, diag_shift, pdf=None):
     w = w / _
 
     if pdf is None:
-        w = w * (1.0 / (w.size * mpi.n_nodes))
-        w = subtract_mean(w)  # w/ MPI
+        w = w * (1.0 / (w.size))
+        w = w - w.mean()
     else:
-        w = pdf * (w - mpi.mpi_sum_jax(pdf @ w)[0])
+        w = pdf * (w - pdf @ w)
     # Oᴴw = (wᴴO)ᴴ = (w* O)* since 1D arrays are not transposed
     # vjp_fn packages output into a length-1 tuple
     (res,) = tree_conj(vjp_fn(w.conjugate() / _))
 
-    res = jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], res)
 
     return tree_axpy(diag_shift, v, res)  # res + diag_shift * v
 
@@ -117,18 +114,18 @@ def _OH_w(forward_fn, params, samples, w):
 def _Odagger_DeltaO_v(forward_fn, params, samples, v, pdf=None):
     w = _O_jvp(forward_fn, params, samples, v)
     if pdf is None:
-        w = w * (1.0 / (samples.shape[0] * samples.shape[1] * mpi.n_nodes))
+        w = w * (1.0 / (samples.shape[0] * samples.shape[1]))
         w_, chunk_fn = unchunk(w)
-        w = chunk_fn(subtract_mean(w_))  # w/ MPI
+        w = chunk_fn(w_ - w_.mean())
     else:
         w_, chunk_fn = unchunk(w)
         # here we assume pdf is chunked,
         # which we undo as the flat vector is needed here
         pdf_, _ = unchunk(pdf)
-        w_ = pdf_ * (w_ - mpi.mpi_sum_jax(pdf_ @ w_)[0])
+        w_ = pdf_ * (w_ - pdf_ @ w_)
         w = chunk_fn(w_)
     res = _OH_w(forward_fn, params, samples, w)
-    return jax.tree_util.tree_map(lambda x: mpi.mpi_sum_jax(x)[0], res)  # MPI
+    return res
 
 
 # @partial(jax.jit, static_argnums=1)
