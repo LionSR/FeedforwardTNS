@@ -230,18 +230,11 @@ def get_optimizer(args):
         print("Using SGD with Stochastic Reconfiguration preconditioner")
         op = optax.sgd(lr_schedule)
 
-        if args.log_mode:
-            from netket.optimizer import SR, qgt
-        else:
-            from netketx.optimizer import SR, qgt
-
-        # preconditioner = SR(solver=nk.optimizer.solver.cholesky)
-        # preconditioner = SR(qgt.QGTJacobianDense, diag_shift=args.diag_shift)
+        qgt = nk.optimizer.qgt if args.log_mode else nkx.optimizer.qgt
         solver = partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5)
-        preconditioner = SR(
-            # qgt.QGTJacobianDense(holomorphic=True),
-            # qgt.QGTJacobianDense(holomorphic=False),
-            qgt.QGTJacobianPyTree(holomorphic=False),
+        preconditioner = nk.optimizer.SR(
+            qgt=qgt.QGTJacobianPyTree,
+            holomorphic=False,
             diag_shift=args.diag_shift,
             solver=solver,
         )

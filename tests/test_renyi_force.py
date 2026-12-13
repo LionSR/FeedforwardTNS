@@ -46,11 +46,15 @@ def test_renyi_force(chunk):
         purity_ratio = (jnp.abs(r(w, q) / q0) ** 2).mean() / z**2
         return beta * e + jnp.log(purity_ratio)
 
+    loc = ((elements * r(params, pairs)).sum(-1) / p0).reshape(p.shape[:-1])
+    reference = nk.stats.statistics(loc)
+    np.testing.assert_allclose(
+        nk.vqs.expect(v, h, chunk).mean, reference.mean, atol=1e-12
+    )
+
     v.chunk_size_grad = chunk
     for beta in (0.0, 0.4):
         stats, grad = v.free_energy_and_grad(h, beta)
-        loc = ((elements * r(params, pairs)).sum(-1) / p0).reshape(p.shape[:-1])
-        reference = nk.stats.statistics(loc)
         np.testing.assert_allclose(stats.mean, reference.mean, atol=1e-12)
         np.testing.assert_allclose(
             stats.error_of_mean, reference.error_of_mean, atol=1e-12

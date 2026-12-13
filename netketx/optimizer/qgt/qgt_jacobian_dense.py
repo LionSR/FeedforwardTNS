@@ -42,7 +42,7 @@ def QGTJacobianDense(
     diag_scale: float | None = None,
     chunk_size=None,
     **kwargs,
-) -> "QGTJacobianDenseT":
+) -> QGTJacobianDenseT:
     """
     Semi-lazy representation of an S Matrix where the Jacobian O_k is precomputed
     and stored as a dense matrix.

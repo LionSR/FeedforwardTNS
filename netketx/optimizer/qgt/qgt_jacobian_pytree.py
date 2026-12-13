@@ -42,7 +42,7 @@ def QGTJacobianPyTree(
     diag_scale: float | None = None,
     chunk_size=None,
     **kwargs,
-) -> "QGTJacobianPyTreeT":
+) -> QGTJacobianPyTreeT:
     """
     Semi-lazy representation of an S Matrix where the Jacobian O_k is precomputed
     and stored as a PyTree.

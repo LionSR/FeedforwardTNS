@@ -1,6 +1,6 @@
 # Feedforward Tensor Network States Simulator
 
-**Start with [the executed spin notebook](examples/spin_sbs/SpinSBS.ipynb).** Current NetKet/JAX migration: [Backflow SBS quickstart, tested scope and SR conventions](examples/spin_sbs/README.md). Python 3.14 recommended (3.13 minimum). The historical examples are separate from the tested spin workflow.
+**Start with [the executed spin notebook](examples/spin_sbs/SpinSBS.ipynb).** Current NetKet/JAX migration: [Backflow SBS quickstart, tested scope and SR conventions](examples/spin_sbs/README.md). Python 3.14 or later. The historical examples are separate from the tested spin workflow.
 
 ## Table of Contents
 
@@ -68,4 +68,4 @@ python -m pytest -q
 JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=2 python -m pytest -q
 ~~~
 
-The [workflow](.github/workflows/spin-vmc.yml) tests one CPU device on Python 3.13 and two logical CPU devices on 3.14. These checks cover JIT and sharding compatibility, not multi-host performance. Update the NetKet pin deliberately: review upstream breaking changes, rerun both jobs, then compare fixed-seed VMC estimates and warmed timings before adopting a new revision.
+The [workflow](.github/workflows/spin-vmc.yml) runs on Python 3.14 with two logical CPU devices. These checks cover JIT and sharding compatibility, not multi-host performance. Update the NetKet pin deliberately: review upstream breaking changes, rerun the CPU job, then compare fixed-seed VMC estimates and warmed timings before adopting a new revision.
