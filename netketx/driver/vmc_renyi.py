@@ -199,17 +199,10 @@ class VMC_Renyi(AbstractOptimizationDriver):
         return f"VMC_Renyi(\n  step_count = {self.step_count},\n  state = {self.state})"
 
     def _log_additional_data(self, log_dict):
-        """
-        Method to be implemented in sub-classes of AbstractOptimizationDriver to
-        log additional data at every step.
-        This method is called at every iteration when executing with `run`.
-        Args:
-            `log_dict`: The dictionary containing all logged data. It must be
-                modified in-place adding new keys.
-
-        Returns:
-            Nothing. The log dictionary should be modified in place.
-        """
+        super()._log_additional_data(log_dict)
+        acceptance = self.state.diagonal.sampler_state.acceptance
+        if acceptance is not None:
+            log_dict["acceptance_diag"] = acceptance
         if self._monitor_entropy or self._monitor_free_energy or self._monitor_finite_energy:
             log_dict["Entropy"] = self._entropy_stats
 

@@ -64,3 +64,40 @@ def test_public_imports():
     import netketx as nkx
 
     assert callable(nkx.optimizer.SR) and callable(nkx.utils.get_dtype)
+
+
+@pytest.mark.parametrize("beta_r", [None, 0.4])
+def test_native_diagnostics(beta_r, tmp_path):
+    import json
+    from examples.spin_sbs import experiment
+
+    prefix = tmp_path / "vmc"
+    row = experiment(
+        L=2,
+        encoder="bare",
+        beta_r=beta_r,
+        steps=2,
+        chains=8,
+        samples=64,
+        validation=256,
+        diagnostics=True,
+        log_prefix=prefix,
+        auto_chunk=beta_r is None,
+    )
+    assert row["wallclock_s"][0] == 0 <= row["wallclock_s"][1]
+    log = json.loads(prefix.with_suffix(".log").read_text())
+    assert {"Energy", "acceptance", "wallclock"} <= log.keys()
+    diag = row["diagnostics"]
+    if beta_r is None:
+        assert {
+            "psi_z0",
+            "adaptive_energy_per_site",
+            "variance",
+            "vscore",
+        } == diag.keys()
+        assert np.isfinite(diag["vscore"]["mean"])
+        assert diag["vscore"]["se"] >= 0
+    else:
+        assert "acceptance_diag" in log
+        assert {"P_z0", "Q_z0_z0prime"} == diag.keys()
+    json.dumps(row, allow_nan=False)

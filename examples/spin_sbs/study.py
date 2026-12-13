@@ -21,7 +21,7 @@ def summarize(values):
     )
 
 
-def measure(state, *, seed, n_samples, L, discard=32):
+def measure(state, *, seed, n_samples, L, discard=32, diagnostics=False):
     """Freeze parameters, start fresh chains, measure three quantities with one H evaluation."""
     mixed = isinstance(state, nk.vqs.MCMixedState)
     options = dict(
@@ -66,6 +66,11 @@ def measure(state, *, seed, n_samples, L, discard=32):
         )
     else:
         result["variance_per_site"] = float(energy.var() / L**2)
+    if diagnostics:
+        from .diagnostics import diagnose
+
+        with redirect_stdout(sys.stderr):
+            result["diagnostics"] = diagnose(probe, ham, seed=seed + 1)
     return result
 
 
@@ -86,6 +91,9 @@ def experiment(
     initial_overlap=None,
     minsr=True,
     benchmark=0,
+    diagnostics=False,
+    auto_chunk=False,
+    log_prefix=None,
 ):
     """One fixed-budget experiment. History is pre-update, validation is post-update."""
     if steps < 1 or chains < 2 or validation % chains or validation < 2 * chains:
@@ -112,6 +120,10 @@ def experiment(
     )
     with redirect_stdout(sys.stderr):
         driver = make_driver(**config)
+    if benchmark and (diagnostics or auto_chunk or log_prefix):
+        raise ValueError(
+            "Benchmark runs exclude adaptive diagnostics, tuning and file logging."
+        )
     if benchmark:
         from .timing import benchmark as time_updates
 
@@ -121,11 +133,33 @@ def experiment(
         )
 
     log = nk.logging.RuntimeLog()
-    driver.run(n_iter=steps, out=log, show_progress=False)
+    if auto_chunk and beta_r is not None:
+        raise ValueError(
+            "AutoChunkSize tunes ground-state VMC; set chunk_size_grad for Rényi."
+        )
+    outputs = [log]
+    if log_prefix is not None:
+        outputs.append(nk.logging.JsonLog(log_prefix, mode="append", save_params=False))
+    callback = nk.callbacks.AutoChunkSize() if auto_chunk else None
+    with redirect_stdout(sys.stderr):
+        driver.run(n_iter=steps, out=outputs, show_progress=False, callback=callback)
     history = np.asarray(log["Energy"].Mean).real / L**2
     if not np.isfinite(history).all():
         raise FloatingPointError("Training energy is nonfinite.")
-    obs = measure(driver.state, seed=seed + 100000, n_samples=validation, L=L)
+    obs = measure(
+        driver.state,
+        seed=seed + 100000,
+        n_samples=validation,
+        L=L,
+        diagnostics=diagnostics,
+    )
+    if diagnostics:
+        elapsed = np.asarray(log["wallclock"].value)
+        obs["wallclock_s"] = (elapsed - elapsed[0]).tolist()
+    if auto_chunk:
+        config["auto_chunk"] = True
+    if diagnostics:
+        config["diagnostics"] = True
     return dict(
         config=dict(**config, steps=steps, validation=validation),
         netket=nk.__version__,

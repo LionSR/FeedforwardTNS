@@ -35,7 +35,22 @@ def main():
         default=0,
         help="Time BLOCKS groups of --steps updates instead of measuring a frozen state.",
     )
+    parser.add_argument(
+        "--diagnostics",
+        action="store_true",
+        help="Run fresh-chain NetKet diagnostics after validation.",
+    )
+    parser.add_argument(
+        "--auto-chunk",
+        action="store_true",
+        help="Tune NetKet ground-state chunk sizes before training.",
+    )
+    parser.add_argument(
+        "--log-prefix", help="Append NetKet per-step logs to PREFIX.log for one run."
+    )
     args = vars(parser.parse_args())
+    if args["log_prefix"] and len(args["encoder"]) * len(args["seed"]) != 1:
+        parser.error("Use a separate log prefix for each run.")
     seeds = args.pop("seed")
     for encoder in args.pop("encoder"):
         for seed in seeds:

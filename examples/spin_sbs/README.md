@@ -1,11 +1,11 @@
 # Spin backflow SBS
 
-Open [SpinSBS.ipynb](SpinSBS.ipynb) for two live VMC calculations and a plot of the [recorded CPU study](results.jsonl). Run the following from the repository root, not the notebook directory. Tested on Python 3.12 with NetKet 3.23.0, JAX/jaxlib 0.12.1 and Flax 0.12.12.
+Open [SpinSBS.ipynb](SpinSBS.ipynb) for two live VMC calculations and a plot of the [recorded CPU study](results.jsonl). Run the following from the repository root, not the notebook directory. The current target is **Python 3.14** (minimum 3.13), [NetKet 3.24 development](https://github.com/netket/netket/commit/d9ade7da1a38e628ecd6ad3f8f0d40683030cf3e), JAX/jaxlib 0.12.1 and Flax 0.12.12. The Git build reports 3.23.1.dev33+gd9ade7da1. The archived 39 comparison records retain their original NetKet 3.23.0 metadata.
 
 ~~~sh
-uv venv --python 3.12
+uv venv --python 3.14
 source .venv/bin/activate
-uv pip install -e '.[test,notebook]' netket==3.23.0 jax==0.12.1
+uv pip install -e '.[test,notebook]'
 python -m pytest -q tests
 python -m examples.spin_sbs                         # Ground state
 python -m examples.spin_sbs --beta-r 0.4            # Rényi-2
@@ -43,6 +43,30 @@ The [thermal force](../../netketx/vqs/mc_mixed_state/free_energy_grad.py) uses N
     update = (g − Xᵀ y) / ε
 
 The optimizer supplies the learning rate and minus sign. The force need not lie in the row space of X. This adapter materializes X, needs an even number of diagonal chains and supports the real Ising case only. Complex mixed-state SR and distributed training are not validated.
+
+## Native diagnostics and scaling
+
+~~~sh
+python -m examples.spin_sbs --diagnostics --auto-chunk
+python -m examples.spin_sbs --beta-r 0.4 --diagnostics --log-prefix thermal
+~~~
+
+These options use [NetKet’s MCMC, callback and observable tools](https://www.netket.org/posts/07-netket322/). Diagnostics run **after** fixed-budget validation on a probe, not on training chains. They report the initial warm-up and long-chain R-hat separately. Read the recommended sweep size on stderr: NetKet can change its sampling interval during the check. A single monitored channel cannot certify convergence.
+
+- Ground state: warm up and check Z at site 0. Independently estimate the energy to an absolute tolerance of 0.005 per site, with an iteration cap and a flag for whether it was met. V-score and total energy variance use NetKet’s covariance-aware nonlinear estimators. AutoChunkSize is opt-in. To compare to an even-parity projection of a trained state, use the example below. Do not select one parity sector for a full thermal ensemble.
+- Thermal state: monitor Z on the physical diagonal P and the product Z₀ Z′₀ on the doubled Q chain. Q is sampled with a plain MCState on the doubled Hilbert space, **not** by evaluating the physical Hamiltonian in the diagonal MCState. Physical off-diagonal terms require R(s′,s)/R(s,s). A pure-state subsystem Rényi entropy is not the thermal purity gradient. The thermal driver has a separate gradient chunk size; the ground-state auto-tuner does not tune it.
+- The time series counts seconds from the first logged update. Optional JsonLog append mode stores step metrics, including both acceptance rates for mixed states. Use a distinct prefix per independent run. Appending a log does not restore parameters or sampler state. GPU solvers, MLflow and scheduler-specific callbacks are optional upstream facilities, not required by the CPU example.
+
+~~~python
+import netket as nk
+
+# state is the converged ground-state MCState, H the Ising operator.
+representation = nk.symmetry.spin_flip_representation(state.hilbert)
+even = representation.project(state, label="+1")
+print(even.expect(H))
+~~~
+
+The optional thermal measurement `state.entropy()` returns entropy in nats and purity. For the log kernel it pairs independent halves of the diagonal chains, evaluating |R(s,t)|² / [R(s,s) R(t,t)] once per pair. Its cost is linear rather than quadratic in retained draws. This changes the finite-sample estimator and can increase variance. NetKet applies the delta method to the chain means for −ln Γ. Use at least four diagonal chains, even in number. This estimate is unreliable if rare overlaps dominate, especially near the identity. It is not part of the free-energy gradient.
 
 ## Reproduce the study
 
