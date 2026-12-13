@@ -3,6 +3,7 @@
 import netket as nk
 import netketx as nkx
 
+from netketx.driver.renyi_sr import renyi_sr
 from netketx.models import BackflowSBS, DenseFeatures, GraphFeatures, strings
 
 
@@ -76,16 +77,11 @@ def make_driver(
         n_discard_per_chain_diag=5,
         **options,
     )
-    preconditioner = None
-    if minsr:
-        from netketx.driver.renyi_sr import RenyiMinSR
-
-        preconditioner = RenyiMinSR(shift)
     return nkx.VMC_Renyi(
         ham,
         opt,
         variational_state=state,
         beta_mode=True,
         multiplier=beta_r,
-        preconditioner=preconditioner,
+        preconditioner=renyi_sr(shift) if minsr else None,
     )
