@@ -4,6 +4,8 @@
 
 [Sampler comparison](mixing.pdf) · [Code](samplers.py) · [Model-specific weights](../../../netketx/operator/ham_chiral_spin_liquid.py)
 
+[Long-chain follow-up](SLOW_MODES.md): 2,048 kept sweeps per chain test whether these improvements extend beyond the sign of a single observable. The [weighted sampler factory](../../../netketx/sampler/spin.py) accepts a graph-independent mapping from pairs to weights; the slot counts belong to the Hamiltonian, not to the sampler.
+
 ## Matched snapshots
 
 [Run](samplers.py) from the FeedforwardTNS root with Python 3.14.10, NetKet

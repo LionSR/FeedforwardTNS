@@ -12,29 +12,10 @@ import jax
 import netket as nk
 import numpy as np
 
-from netketx.operator import chiral_spin_liquid, obs_chiral
-from netketx.operator import chiral_exchange_weights
+from netketx.operator import chiral_exchange_weights, chiral_spin_liquid, obs_chiral
+from netketx.sampler import weighted_spin_exchange
 
 from .csl import L, components, measure, train, validation_state
-
-
-def weighted_exchange(hi, graph):
-    """Condition the open L×L spin-½ CSL's JAX proposal on a non-self swap.
-
-    For this NN graph, plaquette indexing and J = Jχ = 1, each unlike pair
-    has w(i,j) = 1_NN(i,j) + #incident triangles populated slots. Supply
-    sorted (n_bonds, 2) clusters and (n_bonds,) float weights. NetKet masks
-    equal spins and adds log[M(x)/M(y)] for x → y, with M the eligible
-    weight sum (positive throughout the Sz = 0 sector).
-    """
-    weights = chiral_exchange_weights(L, graph)
-    bonds = list(weights)
-    return nk.sampler.MetropolisExchange(
-        hi,
-        clusters=bonds,
-        probabilities=[float(weights[edge]) for edge in bonds],
-        n_chains=16,
-    )
 
 
 def movement(probe, initial):
@@ -115,17 +96,17 @@ def compare(*, global_flip=False):
         exchange=nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16),
         hamiltonian=nk.sampler.MetropolisHamiltonian(hi, ham, n_chains=16),
     )
-    samplers = dict(training, weighted=weighted_exchange(hi, graph))
+    weights = chiral_exchange_weights(L, graph)
     if global_flip:
-        # One global proposal per sweep on average. The proposal is an
-        # involution in Sz=0, not an assumption that the state is symmetric.
-        prob = 1 / hi.size
-        weighted = samplers["weighted"]
-        rule = nk.sampler.rules.MultipleRules(
-            (weighted.rule, nk.sampler.rules.GlobalSpinFlipRule()), (1 - prob, prob)
-        )
         samplers = {
-            "weighted_flip": nk.sampler.MetropolisSampler(hi, rule, n_chains=16)
+            "weighted_flip": weighted_spin_exchange(
+                hi, weights, flip_probability=1 / hi.size, n_chains=16
+            )
+        }
+    else:
+        samplers = {
+            **training,
+            "weighted": weighted_spin_exchange(hi, weights, n_chains=16),
         }
     for trained, sampler in training.items():
         state, _ = train(ham, graph, sampler, use_graph=True)

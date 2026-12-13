@@ -1,6 +1,6 @@
 # Fixed-budget spin SBS on CPU
 
-See also [four native sampler choices on identical frozen states](SAMPLERS.md).
+See also [four native sampler choices on identical frozen states](SAMPLERS.md) and [long-chain tests of signed and even observables](SLOW_MODES.md).
 
 Run from the repository root in the [spin example environment](../README.md).
 These commands print JSON; no training runs on import. The [six records](results.jsonl)
