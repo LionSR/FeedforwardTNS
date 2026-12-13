@@ -144,6 +144,41 @@ def test_legacy_factories_use_global_chain_counts(log_mode):
     assert (pure.n_chains, q.n_chains, p.n_chains) == (8, 8, 16)
 
 
+@pytest.mark.parametrize("log_mode", [True, False])
+def test_legacy_sr_step(log_mode):
+    from types import SimpleNamespace
+    from get_utils import get_optimizer
+
+    args = SimpleNamespace(
+        log_mode=log_mode,
+        use_sr=True,
+        diag_shift=0.17,
+        lr=0.03,
+        use_scheduler=False,
+        sgd=False,
+        niters=1,
+        niters_load_from=None,
+    )
+    _, sr, *_ = get_optimizer(args)
+    hi = nk.hilbert.Spin(0.5, N=4)
+    sampler = (nk if log_mode else nkx).sampler.MetropolisLocal(hi, n_chains=4)
+    state = nk.vqs.MCState if log_mode else nkx.vqs.MCStatePsi
+
+    def apply(variables, x):
+        z = variables["params"]["w"] * x[..., 0]
+        return z if log_mode else jnp.exp(z)
+
+    v = state(
+        sampler,
+        apply_fun=apply,
+        variables={"params": {"w": jnp.array(0.2)}},
+        n_samples=16,
+        seed=7,
+    )
+    expected = 1 / (jnp.var(v.samples[..., 0]) + args.diag_shift)
+    np.testing.assert_allclose(sr(v, {"w": jnp.array(1.0)}, 0)["w"], expected)
+
+
 def test_legacy_replica_keys():
     hi = nk.hilbert.Spin(0.5, N=9)
     sampler = nkx.sampler.MetropolisSampler(
