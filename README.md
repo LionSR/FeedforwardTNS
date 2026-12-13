@@ -1,6 +1,6 @@
 # Feedforward Tensor Network States Simulator
 
-## Authors: [Author Names]
+**Start with [the executed spin notebook](examples/spin_sbs/SpinSBS.ipynb).** Current NetKet/JAX migration: [Backflow SBS quickstart, tested scope and SR conventions](examples/spin_sbs/README.md). The sections below document the legacy examples.
 
 ## Table of Contents
 
