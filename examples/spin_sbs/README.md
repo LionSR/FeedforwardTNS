@@ -35,6 +35,8 @@ The Hamiltonian uses Pauli spins with nearest-neighbor coupling −1 and transve
 
 Thermal VMC minimizes βR E + ln tr(ρ²). The [samplers](../../netketx/sampler/thermal.py) target P(s) proportional to R(s,s) and Q(s,s′) proportional to |R(s,s′)|². Q starts on the diagonal and mixes one-copy and joint proposals. The gradient uses P and Q, but the effective SR metric pairs distinct diagonal chains from P × P, following [Lu, Giudice & Cirac, Appendix A](https://arxiv.org/abs/2401.14243v2).
 
+The [thermal force](../../netketx/vqs/mc_mixed_state/free_energy_grad.py) uses NetKet pullbacks. For each physical sample, only the numerator of the local energy is differentiated. The trace derivative is subtracted once, after averaging. The connected term is reduced inside the pullback instead of storing a gradient for every draw. Set `driver.state.chunk_size_grad = 16` before training to trade speed for smaller working buffers; this does not change the chain count or the number of draws.
+
 [renyi_sr](../../netketx/driver/renyi_sr.py) returns a NetKet SR preconditioner. NetKet constructs the centered real Jacobian X of log |R| divided by the square root of the pair count, handles PyTrees and solves the smaller system using Cholesky with a pseudoinverse fallback. When there are fewer pairs than parameters, the adapter uses the Woodbury identity for a general force g and positive shift ε:
 
     y = solve(X Xᵀ + ε I, X g)
