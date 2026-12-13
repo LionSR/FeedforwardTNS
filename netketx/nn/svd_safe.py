@@ -56,7 +56,10 @@ def svd(A, epsilon=DEFAULT_EPS):
         2D array. shape (k,n) where k = min(m,n) and (m,n) = A.shape
     """
     assert epsilon > 0
-    return jnp.linalg.svd(A, full_matrices=False)
+    # A plain tuple: the custom VJP rule below must return the same pytree
+    # structure, and jnp.linalg.svd returns an SVDResult namedtuple.
+    U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
+    return U, S, Vh
 
 
 def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
