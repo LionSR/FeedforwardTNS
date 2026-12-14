@@ -177,11 +177,15 @@ def patch_amplitudes(site_tensors, qn, top, bottom, patch=(1, 1)):
     height, width = patch
     sites = select(site_tensors, qn)
     strips = site_tensors.shape[0] - height + 1
-    amplitudes = jax.vmap(lambda *strip: _strip_amplitudes(*strip, width))(
-        top[:strips],
-        jnp.stack([sites[row : row + strips] for row in range(height)], axis=1),
-        jnp.stack([site_tensors[row : row + strips] for row in range(height)], axis=1),
-        bottom[height - 1 :],
+    # One strip at a time: holding the strips of all rows at once dominates the memory.
+    amplitudes = jax.lax.map(
+        lambda strip: _strip_amplitudes(*strip, width),
+        (
+            top[:strips],
+            jnp.stack([sites[row : row + strips] for row in range(height)], axis=1),
+            jnp.stack([site_tensors[row : row + strips] for row in range(height)], axis=1),
+            bottom[height - 1 :],
+        ),
     )
     # State axes come out column by column; reorder them row by row.
     order = [2 + column * height + row for row in range(height) for column in range(width)]
