@@ -6,8 +6,9 @@
 and float64. Build ``libgesvda_ffi.so`` with ``build.sh`` first; ``GESVDA_LIB`` may point elsewhere.
 
 gesvda is NVIDIA's approximate SVD for tall matrices: it diagonalises ``A^T A`` internally, so its
-accuracy matches the Gram-matrix eigh route (``svd_type="eigh"``) rather than a QR-based SVD. Use
-``residuals(x)`` to read back the per-matrix Frobenius residual and convergence flag it reports.
+accuracy matches the Gram-matrix eigh route (``svd_type="eigh"``) rather than a QR-based SVD; in float32
+the singular vectors of clustered singular values are only accurate to about 1e-3, so prefer float64.
+Use ``residuals(x)`` to read back the per-matrix Frobenius residual and convergence flag it reports.
 """
 
 from __future__ import annotations

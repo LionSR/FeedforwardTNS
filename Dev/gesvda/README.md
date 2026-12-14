@@ -11,9 +11,10 @@ What it is and is not: gesvda approximates the SVD by diagonalising `A^T A`, so 
 Gram-matrix route `svd_type="eigh"` (singular values below `sqrt(eps) * s_1` are noise) and it is about
 4–40× slower than that route (A100, float64, 1024 matrices: 66 / 107 / 129 ms for 32×128 / 72×432 /
 128×1024 against 1.8 / 13 / 29 ms for Gram eigh), while 20–50× faster than the looping `jnp.linalg.svd`.
-In float32 its singular values are accurate to about 3e-8 (it accumulates internally in higher
-precision), better than any float32 route in JAX. Measurements and the full comparison are in
-`Dev/svd_bench/bench_svd_alt.py` and the report linked from PR #7.
+In float32 the singular values stay accurate to about 1e-4, but the singular vectors are those of
+`A^T A` in single precision: for a well-separated spectrum the reconstruction is exact to rounding, for
+a dense spectrum (Gaussian 32×128) it is off by about 1e-3. Use float64. Measurements and the full
+comparison are in `Dev/svd_bench/bench_svd_alt.py` and the report linked from PR #7.
 
 ```sh
 module load gcc/12 cuda/13.2            # any CUDA >= 11.x with a C++17 host compiler
