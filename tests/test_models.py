@@ -462,6 +462,56 @@ def test_peps(dtype):
             hi, bond_dim=2, c=2, svd_type=svd_type, param_dtype=dtype
         )
         np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
+    # The same function, so the same gradient, also through the logarithm.
+    for log_mode in (False, True):
+        got, wanted = (
+            jax.grad(total(m.clone(log_mode=log_mode), x))(params)
+            for m in (model, exact)
+        )
+        scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
+        jax.tree.map(
+            lambda a, b: np.testing.assert_allclose(a, b, atol=1e-8 * scale),
+            got,
+            wanted,
+        )
+
+
+def total(model, x):
+    """A real number that depends on every amplitude."""
+
+    def loss(params):
+        out = model.apply(params, x)
+        return jnp.sum(out.real) + jnp.sum(out.imag)
+
+    return loss
+
+
+@pytest.mark.parametrize("c", [1, 2, 3])
+def test_truncated_peps_gradient(c):
+    """Truncating, exactly filled and padded boundary bonds on a 6 x 6 lattice.
+
+    With c = 3 the bond after the first row (4) is below the limit (6) and is
+    padded; the second row is then truncated from 12 to 6.
+    """
+    hi = nk.hilbert.Spin(0.5, 36)
+    model = nkx.models.PEPSOpen(hi, bond_dim=2, c=c, svd_type="builtin")
+    params, x, _ = setup(model, 36, batch=2)
+    loss = total(model, x)
+    rng = np.random.default_rng(3)
+    direction = jax.tree.map(lambda p: jnp.asarray(rng.normal(size=p.shape)), params)
+
+    def moved(h):
+        return jax.tree.map(lambda p, d: p + h * d, params, direction)
+
+    # The amplitude must not depend on how the decomposition fills a null space.
+    np.testing.assert_allclose(loss(moved(1e-9)), loss(params), rtol=1e-6)
+    slope = (loss(moved(1e-6)) - loss(moved(-1e-6))) / 2e-6
+    gradient = jax.grad(loss)(params)
+    along = sum(
+        jnp.sum(g * d)
+        for g, d in zip(jax.tree.leaves(gradient), jax.tree.leaves(direction))
+    )
+    np.testing.assert_allclose(along, slope, rtol=1e-5)
 
 
 def test_pepdo():
@@ -495,6 +545,13 @@ def test_pepdo():
     # c * bond_dim**2 = 16: the boundary bonds are not truncated.
     model = nkx.models.PEPDOOpen(hi, bond_dim=2, kraus_dim=K, c=4)
     np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
+    model = model.clone(svd_type="builtin")
+    np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
+    got, wanted = (jax.grad(total(m, x))(params) for m in (model, exact))
+    scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-7 * scale), got, wanted
+    )
 
 
 @pytest.mark.parametrize("alpha, beta", [(1, 1), (2, 3)])

@@ -74,22 +74,30 @@ def _truncate(boundary, max_bond, svd_type):
     def pad(a, *sizes):
         return jnp.pad(a, [(0, size - n) for n, size in zip(a.shape, sizes)])
 
+    def support(S, Vh):
+        # A bond below ``max_bond`` is padded with zeros, which leaves singular
+        # values that vanish. Their right vectors are arbitrary and would enter
+        # the next truncation as if they carried weight, so they are dropped.
+        keep = S > S[0] * len(S) * jnp.finfo(S.dtype).eps
+        return jnp.where(keep.reshape(-1, *(1,) * (Vh.ndim - 1)), Vh, 0)
+
     two = jnp.einsum("mo,mnk->onk", left, middle[0])
     U, S, Vh = svd(two, [0], [1, 2])
     D, bond = U.shape[0], Vh.shape[1]
     left = pad((U * S).T, max_bond, D)
-    carry = pad(Vh, max_bond, bond, D)
+    carry = pad(support(S, Vh), max_bond, bond, D)
 
     @jax.checkpoint
     def step(carry, site):
         two = jnp.einsum("mio,ijk->mojk", carry, site)
         U, S, Vh = svd_truncated(two, [0, 1], [2, 3], max_bond)
-        return Vh, jnp.einsum("moi,i->mio", U, S)
+        return support(S, Vh), jnp.einsum("moi,i->mio", U, S)
 
     carry, compressed = jax.lax.scan(step, carry, middle[1:])
 
     two = jnp.einsum("mo,nmk->onk", right, carry)
     U, S, Vh = svd(two, [0], [1, 2])
+    Vh = support(S, Vh)
     right = pad((U * S).T, max_bond, D)
     last = pad(Vh.swapaxes(0, 1), max_bond, max_bond, D)
     return left, right, jnp.concatenate((compressed, last[None]))
