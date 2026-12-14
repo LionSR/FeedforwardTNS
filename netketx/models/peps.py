@@ -80,8 +80,7 @@ class AbstractPEPSOpen(nn.Module, ABC):
 
         T = T.at[1:-1, 0, :, :, 0, :, :].set(upright(self.left_border, 3))
         T = T.at[1:-1, L - 1, :, :, :, 0, :].set(upright(self.right_border, 3))
-        T = T.at[1:-1, 1:-1].set(upright(self.grid, 4))
-        return T
+        return T.at[1:-1, 1:-1].set(upright(self.grid, 4))
 
     def __call__(self, x):
         labels, batch_shape = local_indices(self.hilbert, x)

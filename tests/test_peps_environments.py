@@ -41,7 +41,7 @@ def _amplitudes(tensors, qn, chi, patch=(1, 1)):
 
 
 @pytest.mark.parametrize(
-    "L,D,patch",
+    ("L", "D", "patch"),
     [
         (4, 2, (1, 1)),
         (4, 3, (1, 1)),

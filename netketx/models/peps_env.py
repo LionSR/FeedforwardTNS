@@ -104,7 +104,11 @@ def _column(rows, physical=False, to_left=False):
     vertical = "cdefg"[: rows + 1]
     states = "PQRS"[:rows] if physical else ""
     sites = [
-        states[row : row + 1] + vertical[row] + old[1 + row] + new[1 + row] + vertical[row + 1]
+        states[row : row + 1]
+        + vertical[row]
+        + old[1 + row]
+        + new[1 + row]
+        + vertical[row + 1]
         for row in range(rows)
     ]
     column = ["ax" + vertical[0], *sites, "by" + vertical[-1]]
@@ -143,12 +147,18 @@ def _strip_amplitudes(top, sites, site_tensors, bottom, width):
 
     def patch(left, right, *block):
         for top_site, *replaced, bottom_site in block:
-            left = jnp.einsum(_column(rows, physical=True), left, top_site, *replaced, bottom_site)
+            left = jnp.einsum(
+                _column(rows, physical=True), left, top_site, *replaced, bottom_site
+            )
         return jnp.tensordot(left, right, rows + 2)
 
     positions = L - width + 1
     block = tuple(
-        (top[c : c + positions], *site_tensors[:, c : c + positions], bottom[c : c + positions])
+        (
+            top[c : c + positions],
+            *site_tensors[:, c : c + positions],
+            bottom[c : c + positions],
+        )
         for c in range(width)
     )
     return jax.vmap(patch)(lefts[:positions], rights[width - 1 :], *block)
@@ -183,12 +193,16 @@ def patch_amplitudes(site_tensors, qn, top, bottom, patch=(1, 1)):
         (
             top[:strips],
             jnp.stack([sites[row : row + strips] for row in range(height)], axis=1),
-            jnp.stack([site_tensors[row : row + strips] for row in range(height)], axis=1),
+            jnp.stack(
+                [site_tensors[row : row + strips] for row in range(height)], axis=1
+            ),
             bottom[height - 1 :],
         ),
     )
     # State axes come out column by column; reorder them row by row.
-    order = [2 + column * height + row for row in range(height) for column in range(width)]
+    order = [
+        2 + column * height + row for row in range(height) for column in range(width)
+    ]
     return amplitudes.transpose(0, 1, *order)
 
 
@@ -222,7 +236,9 @@ def patch_terms(operator, L):
         (row, column), (last_row, last_column) = cells[0], cells[-1]
         patch = (last_row - row + 1, last_column - column + 1)
         if len(sites) > 2 or (len(sites) == 2 and patch not in ((1, 2), (2, 1))):
-            raise NotImplementedError(f"A term on sites {tuple(sites)} is not a nearest-neighbour patch.")
+            raise NotImplementedError(
+                f"A term on sites {tuple(sites)} is not a nearest-neighbour patch."
+            )
         # Put the sites of the term in row-major order.
         n = len(sites)
         axes = [*order, *(n + order)]
@@ -258,7 +274,9 @@ def local_energy(site_tensors, qn, chi, terms):
         for row in range(height):
             for column in range(width):
                 current = current * d + qn[row : row + rows, column : column + columns]
-        elements = jnp.take_along_axis(matrices, current[..., None, None], axis=-2)[..., 0, :]
+        elements = jnp.take_along_axis(matrices, current[..., None, None], axis=-2)[
+            ..., 0, :
+        ]
         psi = jnp.take_along_axis(amplitudes, current[..., None], axis=-1)[..., 0]
         total = total + jnp.sum(jnp.sum(elements * amplitudes, axis=-1) / psi)
     return total

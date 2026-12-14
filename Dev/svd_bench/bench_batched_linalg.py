@@ -13,6 +13,7 @@ cuSOLVER call per matrix above 32x32, and the time jumps by orders of magnitude 
 """
 
 import argparse
+import contextlib
 import time
 from importlib import metadata
 
@@ -64,18 +65,22 @@ def main():
     parser.add_argument("--dtype", default="float64", choices=["float32", "float64"])
     parser.add_argument("--c", type=int, default=2, help="Dmax = c * D")
     parser.add_argument("--Dmin", type=int, default=2)
-    parser.add_argument("--Dmax", type=int, default=8, help="largest PEPS bond dimension D")
+    parser.add_argument(
+        "--Dmax", type=int, default=8, help="largest PEPS bond dimension D"
+    )
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--skip-svd", action="store_true", help="only time eigh and QR")
     args = parser.parse_args()
 
     on_gpu = jax.default_backend() != "cpu"
-    print(f"jax {jax.__version__}, backend {jax.default_backend()}, devices {jax.devices()}")
+    print(
+        f"jax {jax.__version__}, backend {jax.default_backend()}, devices {jax.devices()}"
+    )
     for package in ("nvidia-cusolver-cu12", "nvidia-cusolver-cu13", "nvidia-cusolver"):
-        try:
-            print(f"{package} {metadata.version(package)}  (batched eigh needs >= 11.7.1)")
-        except metadata.PackageNotFoundError:
-            pass
+        with contextlib.suppress(metadata.PackageNotFoundError):
+            print(
+                f"{package} {metadata.version(package)}  (batched eigh needs >= 11.7.1)"
+            )
 
     methods = {"eigh(A A^T)": gram_eigh, "qr": qr}
     if on_gpu:
@@ -96,11 +101,13 @@ def main():
         notes = []
         for name, fn in methods.items():
             seconds, error = time_call(fn, a, args.repeats)
-            cells.append(f"{'n/a':>12}" if seconds is None else f"{seconds * 1e3:12.2f}")
+            cells.append(
+                f"{'n/a':>12}" if seconds is None else f"{seconds * 1e3:12.2f}"
+            )
             if error:
                 notes.append(f"   {name}: {error}")
         print(f"{D:>2} {f'{n}x{n * D}':>12} " + " ".join(cells))
-        if D == args.Dmin:
+        if args.Dmin == D:
             for note in notes:
                 print(note)
 
