@@ -86,25 +86,36 @@ def _contract_patches(module, name, inputs, out_shape):
     """Contract each plaquette of ``inputs`` with the layer tensor ``name``.
 
     ``inputs`` is [batch, *lattice, features] and the tensor of a plaquette
-    has shape ``out_shape + (features**k,)``. Returns the plaquette shape and
-    [batch, plaquettes, *out_shape].
+    has shape ``out_shape + (features**k,)``, its last axis indexed by the
+    Kronecker product of the k feature vectors of the plaquette. Returns the
+    plaquette shape and [batch, plaquettes, *out_shape].
+
+    The product is never built in full: the first and the second half of the
+    feature vectors are multiplied out separately and the tensor is contracted
+    between them as a bilinear form. Forward and reverse mode then work on
+    arrays of size features**(k/2) per sample instead of features**k.
     """
     sites = plaquette_sites(module, inputs.shape[1:-1])
     plaquettes = sites.shape[: len(module.filter_shape)]
     size = prod(module.filter_shape)
-    patches = kron_rows(feature_patches(inputs, sites.reshape(-1, size)))
+    patches = feature_patches(inputs, sites.reshape(-1, size))
+    left, right = (
+        kron_rows(patches[..., : size // 2, :]),
+        kron_rows(patches[..., size // 2 :, :]),
+    )
 
-    shape = (*out_shape, patches.shape[-1])
+    split = (*out_shape, left.shape[-1], right.shape[-1])
+    shape = (*out_shape, left.shape[-1] * right.shape[-1])
     if module.shared_weights:
-        # One tensor for every sample and plaquette: a single matrix product.
-        tensors = module.param(name, module.kernel_init, shape, module.param_dtype)
-        return plaquettes, jnp.tensordot(patches, tensors + 1, axes=(-1, -1))
-    shape = (*plaquettes, *shape)
+        subscripts = "bpl,...lr,bpr->bp..."
+    else:
+        subscripts = "bpl,p...lr,bpr->bp..."
+        shape, split = (*plaquettes, *shape), (-1, *split)
     tensors = module.param(name, module.kernel_init, shape, module.param_dtype) + 1
-    tensors = tensors.reshape(-1, *shape[len(plaquettes) :])
-    # One tensor per plaquette: multiply and sum, which fuses into one loop.
-    patches = patches.reshape(*patches.shape[:2], *(1,) * len(out_shape), -1)
-    return plaquettes, jnp.sum(patches * tensors, axis=-1)
+    out = jnp.einsum(
+        subscripts, left, tensors.reshape(split), right, optimize="optimal"
+    )
+    return plaquettes, out
 
 
 class _EPSMiddleLayer(nn.Module):

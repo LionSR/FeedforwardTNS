@@ -7,6 +7,7 @@ import jax.numpy as jnp
 import netket as nk
 import numpy as np
 import pytest
+from flax import linen as nn
 
 import netketx as nkx
 from netketx.models import _chain, _plaquette
@@ -358,6 +359,60 @@ def test_entangled_plaquettes(k, shared, mixed):
         np.prod([factor(b, r, c) for r in range(3) for c in range(3)]) for b in labels
     ]
     check(model, params, x, expected)
+
+
+class DeepEPS(nn.Module):
+    """Three plaquette layers over a chain: 8 sites -> 6 -> 4 -> 2 plaquettes."""
+
+    hilbert: nk.hilbert.Spin
+    shared: bool = False
+    log_mode: bool = False
+
+    @nn.compact
+    def __call__(self, x):
+        m = nkx.models
+        first, middle, final = (
+            (m.EPSSharedFirstLayer, m.EPSSharedMiddleLayer, m.EPSSharedFinalLayer)
+            if self.shared
+            else (m.EPSFirstLayer, m.EPSMiddleLayer, m.EPSFinalLayer)
+        )
+        h = first(hilbert=self.hilbert, bond_dim_out=2, filter_shape=(3,))(x)
+        h = middle(bond_dim_out=2, filter_shape=(3,))(h)
+        return final(filter_shape=(3,), log_mode=self.log_mode)(h)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_deep_entangled_plaquettes(shared):
+    model = DeepEPS(nk.hilbert.Spin(0.5, 8), shared=shared)
+    params, x, labels = setup(model, 8)
+    prefix = "EPSShared" if shared else "EPS"
+    first, middle, final = (
+        np.asarray(params["params"][f"{prefix}{layer}Layer_0"][f"EPS_{layer.lower()}"])
+        + 1
+        for layer in ("First", "Middle", "Final")
+    )
+    if shared:
+        first, middle, final = first[None], middle[None], final[None]
+
+    def window(features, p):
+        """Kronecker product of the three feature vectors of plaquette p.
+
+        The entries are stored feature-major and read back entry-major.
+        """
+        rows = features[p : p + 3].T.reshape(3, -1)
+        return np.kron(rows[0], np.kron(rows[1], rows[2]))
+
+    def amplitude(s):
+        h = [
+            first[p % len(first), int("".join(map(str, s[p : p + 3])), 2)]
+            for p in range(6)
+        ]
+        h = [middle[p % len(middle)] @ window(np.array(h), p) for p in range(4)]
+        return np.prod(
+            [final[p % len(final)] @ window(np.array(h), p) for p in range(2)]
+        )
+
+    check(model, params, x, [amplitude(s[0]) for s in labels])
 
 
 def dense_peps(sites, s):

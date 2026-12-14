@@ -145,6 +145,8 @@ def feature_patches(inputs, sites):
 
 def kron_rows(vectors):
     """Kronecker product of the rows: [..., k, c] -> [..., c**k]."""
+    if vectors.shape[-2] == 0:
+        return jnp.ones((*vectors.shape[:-2], 1), vectors.dtype)
     out = vectors[..., -1, :]
     # Prepend one factor at a time, so the long axis stays the inner one.
     for i in reversed(range(vectors.shape[-2] - 1)):
