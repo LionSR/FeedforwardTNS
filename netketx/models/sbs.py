@@ -1,23 +1,51 @@
-from typing import Any
 from functools import partial
-
-from flax import linen as nn
+from math import isqrt
+from typing import Any
 
 import jax.numpy as jnp
-
-from jax import vmap
+import numpy as np
+from flax import linen as nn
 from jax.nn.initializers import normal
-from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
-from netket.jax import dtype_complex
+from netket.utils.types import Array, DType, NNInitFunc
 
-from .mps import MPSPeriodic, MPSOpen
-from .utils import get_orderings_2d_pure
+from ._chain import (
+    closed_chain,
+    concatenate,
+    contract_strings,
+    diagonal_chain,
+    every_string,
+    open_chain,
+)
+from .mps import MPSOpen, MPSPeriodic
+from .utils import get_orderings_2d_pure, local_indices
 
-from math import isqrt
+
+def _rows(L):
+    """Sites of each row of an L x L lattice in row-major order, [L, L]."""
+    return np.arange(L * L).reshape(L, L)
+
+
+def lifted_strings(module, L, names):
+    """Stacked chains of ``module`` vmapped over L strings, one set per name.
+
+    The parameters keep the layout of ``nn.vmap``: one collection per name
+    with a leading string axis.
+    """
+    strings = nn.vmap(
+        module,
+        variable_axes={"params": 0},
+        split_rngs={"params": True},
+        in_axes=(),
+        axis_size=L,
+        methods=["chain"],
+    )
+    return concatenate([strings(name=name).chain() for name in names])
 
 
 class Lifted2DSBS(nn.Module):
+    """One MPS per row and per column, with parameters stacked along the strings."""
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
@@ -35,34 +63,23 @@ class Lifted2DSBS(nn.Module):
 
     @nn.compact
     def __call__(self, x):
-        N, d, D = self.hilbert.size, self.local_size, self.bond_dim
-        L = isqrt(N)
-        ma_class = partial(
+        L = isqrt(self.hilbert.size)
+        module = partial(
             MPSPeriodic if self.pbc else MPSOpen,
             hilbert=self.hilbert,
             L=L,
-            bond_dim=D,
-            local_size=d,
+            bond_dim=self.bond_dim,
+            local_size=self.local_size,
             param_dtype=self.param_dtype,
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
         )
-        VmapSBS_horizontal = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
-        VmapSBS_vertical = nn.vmap(ma_class, variable_axes={"params": 0}, split_rngs={"params": True}, in_axes=1)
-
-        x = jnp.atleast_2d(x)
-        x_shape = x.shape
-        x = x.reshape(x_shape[0], L, L)
-        x_transposed = x.transpose((0, 2, 1))
-
-        ψs_horizontal = VmapSBS_horizontal(name="sbs_horizontal")(x)
-        ψs_vertical = VmapSBS_vertical(name="sbs_vertical")(x_transposed)
-        if self.log_mode:
-            log_ψ = jnp.sum(ψs_horizontal, axis=0) + jnp.sum(ψs_vertical, axis=0)
-            return log_ψ
-        else:
-            ψ = jnp.prod(ψs_horizontal, axis=0) * jnp.prod(ψs_vertical, axis=0)
-            return ψ
+        tensors = lifted_strings(module, L, ("sbs_horizontal", "sbs_vertical"))
+        labels, batch_shape = local_indices(self.hilbert, x)
+        paths = np.concatenate((_rows(L), _rows(L).T))
+        kernel = closed_chain if self.pbc else open_chain
+        ψ = contract_strings(kernel, tensors, labels[:, paths], log=self.log_mode)
+        return ψ.reshape(batch_shape)
 
 
 class Lines2DSBS(nn.Module):
@@ -70,7 +87,7 @@ class Lines2DSBS(nn.Module):
     The LinesSBSOpen class represents a String Bond State (SBS) model.
     It combines multiple MPSOpen/MPSPeriodic instances, each corresponding to a
     horizontal and vertical string of sites, and computes the
-    resulting state as a sum of the individual MPSOpen/MPSPeriodic states.
+    resulting state as a product of the individual MPSOpen/MPSPeriodic states.
     """
 
     hilbert: HomogeneousHilbert
@@ -89,55 +106,29 @@ class Lines2DSBS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        N, d, D = self.hilbert.size, self.local_size, self.bond_dim
-        L = isqrt(N)
-        self._N, self._d, self._D, self._L = N, d, D, L
-        ma_class = MPSPeriodic if self.pbc else MPSOpen
-
-        self.horizontal_mps_list = [
-            ma_class(
-                hilbert=self.hilbert,
-                L=L,
-                bond_dim=D,
-                local_size=d,
-                param_dtype=self.param_dtype,
-                kernel_init=self.kernel_init,
-                log_mode=self.log_mode,
-            )
-            for _ in range(L)
-        ]
-        self.vertical_mps_list = [
-            ma_class(
-                hilbert=self.hilbert,
-                L=L,
-                bond_dim=D,
-                local_size=d,
-                param_dtype=self.param_dtype,
-                kernel_init=self.kernel_init,
-                log_mode=self.log_mode,
-            )
-            for _ in range(L)
-        ]
+        self._L = L = isqrt(self.hilbert.size)
+        module = partial(
+            MPSPeriodic if self.pbc else MPSOpen,
+            hilbert=self.hilbert,
+            L=L,
+            bond_dim=self.bond_dim,
+            local_size=self.local_size,
+            param_dtype=self.param_dtype,
+            kernel_init=self.kernel_init,
+            log_mode=self.log_mode,
+        )
+        self.horizontal_mps_list = [module() for _ in range(L)]
+        self.vertical_mps_list = [module() for _ in range(L)]
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x)
-        x_shape = x.shape
-        x = x.reshape(x_shape[0], self._L, self._L)
-
-        if self.log_mode:
-            log_ψ = 0.0
-            for mps, idx in zip(self.horizontal_mps_list, range(self._L)):
-                log_ψ += mps(x[:, :, idx])
-            for mps, idx in zip(self.vertical_mps_list, range(self._L)):
-                log_ψ += mps(x[:, idx, :])
-            return log_ψ
-        else:
-            ψ = 1.0
-            for mps, idx in zip(self.horizontal_mps_list, range(self._L)):
-                ψ *= mps(x[:, :, idx])
-            for mps, idx in zip(self.vertical_mps_list, range(self._L)):
-                ψ *= mps(x[:, idx, :])
-            return ψ
+        labels, batch_shape = local_indices(self.hilbert, x)
+        # The "horizontal" strings historically run along the columns.
+        paths = np.concatenate((_rows(self._L).T, _rows(self._L)))
+        strings = (*self.horizontal_mps_list, *self.vertical_mps_list)
+        tensors = [m.chain() for m in strings]
+        kernel = closed_chain if self.pbc else open_chain
+        ψ = contract_strings(kernel, tensors, labels[:, paths], log=self.log_mode)
+        return ψ.reshape(batch_shape)
 
 
 class SnakeSBS(nn.Module):
@@ -145,7 +136,7 @@ class SnakeSBS(nn.Module):
     The SnakeSBS class represents a String Bond State (SBS) model.
     It combines multiple MPSOpen/Periodic instances, each corresponding to a
     different snake ordering of sites, and computes the
-    resulting state as a sum of the individual MPSOpen/Periodic states.
+    resulting state as a product of the individual MPSOpen/Periodic states.
     """
 
     hilbert: HomogeneousHilbert
@@ -153,7 +144,7 @@ class SnakeSBS(nn.Module):
     bond_dim: int
     """Bond dimension of the MPS tensors."""
     num_strings: int
-    """The number of snake orderings (MPSOpen instances) to use."""
+    """The number of snake orderings (MPSOpen instances) to use, at most four."""
     pbc: bool = False
     """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
@@ -164,14 +155,12 @@ class SnakeSBS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        N = self.hilbert.size
-        D = self.bond_dim
-        ma_class = MPSPeriodic if self.pbc else MPSOpen
-
+        self.orderings = get_orderings_2d_pure(self.hilbert.size)
+        module = MPSPeriodic if self.pbc else MPSOpen
         self.mps_list = [
-            ma_class(
+            module(
                 hilbert=self.hilbert,
-                bond_dim=D,
+                bond_dim=self.bond_dim,
                 param_dtype=self.param_dtype,
                 kernel_init=self.kernel_init,
                 log_mode=self.log_mode,
@@ -179,27 +168,19 @@ class SnakeSBS(nn.Module):
             for _ in range(self.num_strings)
         ]
 
-        self.orderings = get_orderings_2d_pure(N)
-
     def __call__(self, x):
-        x = jnp.atleast_2d(x)
-
-        if self.log_mode:
-            log_ψ = 0.0
-            for mps, ordering in zip(self.mps_list, self.orderings):
-                log_ψ += mps(x[:, ordering])
-            return log_ψ
-        else:
-            ψ = 1.0
-            for mps, ordering in zip(self.mps_list, self.orderings):
-                ψ *= mps(x[:, ordering])
-            return ψ
+        labels, batch_shape = local_indices(self.hilbert, x)
+        paths = np.stack(self.orderings[: self.num_strings])
+        tensors = [m.chain() for m in self.mps_list[: len(paths)]]
+        kernel = closed_chain if self.pbc else open_chain
+        ψ = contract_strings(kernel, tensors, labels[:, paths], log=self.log_mode)
+        return ψ.reshape(batch_shape)
 
 
 class DiagSBS(nn.Module):
     """
     The DiagSBS class represents a String Bond State (SBS) model with diagonal tensors.
-    It uses multiple strings and diagonal MPDO tensors to compute the state.
+    Every string visits all sites in the same order.
     """
 
     hilbert: HomogeneousHilbert
@@ -207,7 +188,7 @@ class DiagSBS(nn.Module):
     num_strings: int = 2
     """The number of strings"""
     bond_dim: float | int = 2
-    """Bond dimension of the MPDO tensors."""
+    """Bond dimension of the MPS tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
@@ -216,79 +197,26 @@ class DiagSBS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        self._N, self._d, self._D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
-        self.param_dtype_cplx = dtype_complex(self.param_dtype)
-
-        iden_tensors = jnp.ones((self.num_strings, self._N, self._d, self._D), dtype=self.param_dtype)
-        self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype) + iden_tensors
-
-        # self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, N, d, D), self.param_dtype)
-
-    def __call__(self, x: Array):
-        x = jnp.atleast_2d(x)
-        qn_x = self.hilbert.states_to_local_indices(x)
-
-        def select_tensor(tensor, index):
-            return tensor[index, :]
-
-        def select_all_tensors(all_tensors, indices):
-            return vmap(select_tensor)(all_tensors, indices)
-
-        selected_tensors = vmap(vmap(select_all_tensors, (0, None)), (None, 0))(self.all_tensors, qn_x)
-        ψs = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
-
-        if self.log_mode:
-            ψs = ψs.astype(self.param_dtype_cplx)
-            log_ψ = jnp.sum(jnp.log(ψs), axis=-1)
-            return log_ψ
-        else:
-            ψ = jnp.prod(ψs, axis=-1)
-            return ψ
-
-
-class DiagSBS_take(nn.Module):
-    """
-    The DiagSBS class represents a String Bond State (SBS) model with diagonal tensors.
-    It uses multiple strings and diagonal MPDO tensors to compute the state.
-    """
-
-    hilbert: HomogeneousHilbert
-    """Hilbert space on which the state is defined."""
-    num_strings: int = 2
-    """The number of strings"""
-    bond_dim: float | int = 2
-    """Bond dimension of the MPDO tensors."""
-    param_dtype: DType = jnp.float64
-    """The dtype of the parameters."""
-    kernel_init: NNInitFunc = normal(stddev=0.01)
-    """Initializer for the parameters."""
-    log_mode: bool = False
-    """Whether to compute the log of the wavefunction."""
-
-    def setup(self):
-        self._N, self._d, self._D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
-        self.param_dtype_cplx = dtype_complex(self.param_dtype)
-
-        iden_tensors = jnp.ones((self.num_strings, self._N, self._d, self._D), dtype=self.param_dtype)
-        self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype) + iden_tensors
-
-        # self.all_tensors = self.param("tensors", self.kernel_init, (self.num_strings, self._N, self._d, self._D), self.param_dtype)
+        shape = (
+            self.num_strings,
+            self.hilbert.size,
+            self.hilbert.local_size,
+            self.bond_dim,
+        )
+        self.all_tensors = (
+            self.param("tensors", self.kernel_init, shape, self.param_dtype) + 1
+        )
 
     def __call__(self, x: Array):
-        x = jnp.atleast_2d(x)
-        qn_x = self.hilbert.states_to_local_indices(x)
+        labels, batch_shape = local_indices(self.hilbert, x)
+        ψ = contract_strings(
+            diagonal_chain,
+            self.all_tensors,
+            every_string(labels, self.num_strings),
+            log=self.log_mode,
+        )
+        return ψ.reshape(batch_shape)
 
-        def select_tensor(tensor, indices):
-            return jnp.take(tensor, indices, axis=1)
 
-        selected_tensors = vmap(select_tensor, (1, 1), 2)(self.all_tensors, qn_x)
-
-        ψs = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
-
-        if self.log_mode:
-            ψs = ψs.astype(self.param_dtype_cplx)
-            log_ψ = jnp.sum(jnp.log(ψs), axis=0)
-            return log_ψ
-        else:
-            ψ = jnp.prod(ψs, axis=0)
-            return ψ
+class DiagSBS_take(DiagSBS):
+    """Same state and parameters as :class:`DiagSBS`."""

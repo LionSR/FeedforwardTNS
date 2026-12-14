@@ -1,15 +1,18 @@
 from typing import Any
 
 from flax import linen as nn
-import jax
 from jax import numpy as jnp
 from jax.nn.initializers import normal
-
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
-from netket.jax import dtype_complex
 
-from .utils import _unit_cell_period
+from ._chain import (
+    closed_chain,
+    contract,
+    diagonal_chain,
+    open_chain,
+)
+from .utils import _unit_cell_period, local_indices
 
 
 class MPSPeriodic(nn.Module):
@@ -38,7 +41,7 @@ class MPSPeriodic(nn.Module):
     number of physical degrees of freedom.
     """
     unroll: int = 1
-    """the number of scan iterations to unroll within a single iteration of a loop."""
+    """Unused: the contraction chooses how many sites to advance per scan step."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -47,58 +50,22 @@ class MPSPeriodic(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
-        if self.L is not None:
-            L = self.L
-        self._L, self._d, self._D = L, d, D
+        d, D = self.hilbert.local_size, self.bond_dim
+        self._L = self.hilbert.size if self.L is None else self.L
+        self._symperiod = _unit_cell_period(self._L, self.symperiod)
+        shape = (self._symperiod, d, D, D)
+        self.tensors = self.param(
+            "tensors", self.kernel_init, shape, self.param_dtype
+        ) + jnp.eye(D, dtype=self.param_dtype)
 
-        self.param_dtype_cplx = dtype_complex(self.param_dtype)
-
-        # determine shape of unit cell
-        self._symperiod = _unit_cell_period(L, self.symperiod)
-        unit_cell_shape = (self._symperiod, d, D, D)
-
-        # define diagonal tensors with correct unit cell shape
-        iden_tensors = jnp.repeat(
-            jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :],
-            self._symperiod * d,
-            axis=0,
-        )
-        iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D)
-
-        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+    def chain(self):
+        """Site tensors of the whole chain, [L, d, D, D]."""
+        return jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x)
-
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
-
-        qn_x = self.hilbert.states_to_local_indices(x)
-        # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
-
-        ψ = jax.vmap(self.contract_mps, in_axes=(0, None))(qn_x, all_tensors)
-        ψ = ψ.reshape(x_shape[:-1])
-
-        if self.log_mode:
-            return jnp.log(ψ.astype(self.param_dtype_cplx))
-        else:
-            return ψ
-
-    def contract_mps(self, qn, all_tensors):
-        edge = jnp.eye(self._D, dtype=self.param_dtype)
-
-        @jax.checkpoint
-        def scan_func(edge, pair):
-            tensor, qn = pair
-            edge = edge @ tensor[qn, :]
-            return edge, None
-
-        edge, _ = jax.lax.scan(scan_func, edge, (all_tensors, qn), unroll=self.unroll)
-
-        return jnp.trace(edge)
+        labels, batch_shape = local_indices(self.hilbert, x)
+        ψ = contract(closed_chain, self.chain(), labels, log=self.log_mode)
+        return ψ.reshape(batch_shape)
 
 
 class MPSOpen(nn.Module):
@@ -106,9 +73,9 @@ class MPSOpen(nn.Module):
     An open Matrix Product State (MPS) for a quantum state of discrete
     degrees of freedom, wrapped as Jax machine.
     The MPS is defined as
-    .. math:: \Psi(s_1,\dots s_N) = \mathrm{Tr} \left[ A[s_1]\dots A[s_N] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    .. math:: \Psi(s_1,\dots s_N) = l[s_1] A[s_2]\dots A[s_{N-1}] r[s_N] ,
+    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_i]` is a matrix
+    of dimension (bdim,bdim) and :math:`l[s_1]`, :math:`r[s_N]` are vectors.
     """
 
     hilbert: HomogeneousHilbert
@@ -120,7 +87,7 @@ class MPSOpen(nn.Module):
     L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
     unroll: int = 1
-    """the number of scan iterations to unroll within a single iteration of a loop."""
+    """Unused: the contraction chooses how many sites to advance per scan step."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -129,64 +96,30 @@ class MPSOpen(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
-        if self.L is not None:
-            L = self.L
-        self._L, self._d, self._D = L, d, D
-        self.param_dtype_cplx = dtype_complex(self.param_dtype)
+        d, D = self.hilbert.local_size, self.bond_dim
+        L = self.hilbert.size if self.L is None else self.L
+        init, dtype = self.kernel_init, self.param_dtype
+        self.left_tensors = self.param("left_tensors", init, (d, D), dtype) + 1
+        self.right_tensors = self.param("right_tensors", init, (d, D), dtype) + 1
+        self.middle_tensors = self.param(
+            "middle_tensors", init, (L - 2, d, D, D), dtype
+        ) + jnp.eye(D, dtype=dtype)
 
-        iden_boundary_tensor = jnp.ones((d, D), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D), self.param_dtype) + iden_boundary_tensor
-
-        # determine shape of unit cell
-        unit_cell_shape = (L - 2, d, D, D)
-
-        iden_tensors = jnp.repeat(
-            jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, :, :],
-            (L - 2) * d,
-            axis=0,
-        )
-        iden_tensors = iden_tensors.reshape(L - 2, d, D, D)
-        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+    def chain(self):
+        """Boundary vectors [d, D] around the bulk tensors [L - 2, d, D, D]."""
+        return self.left_tensors, self.middle_tensors, self.right_tensors
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x)
-        x_shape = x.shape
-        if x.ndim > 2:
-            x = jax.lax.collapse(x, 0, 2)
-        qn_x = self.hilbert.states_to_local_indices(x)
-
-        ψ = jax.vmap(self.contract_mps)(qn_x)
-        ψ = ψ.reshape(x_shape[:-1])
-
-        if self.log_mode:
-            return jnp.log(ψ.astype(self.param_dtype_cplx))
-        else:
-            return ψ
-
-    def contract_mps(self, qn):
-        edge = self.left_tensors[qn[0], :]
-
-        @jax.checkpoint
-        def scan_func(edge, pair):
-            tensor, qn = pair
-            edge = edge @ tensor[qn, :]
-            return edge, None
-
-        edge, _ = jax.lax.scan(scan_func, edge, (self.middle_tensors, qn[1:-1]), unroll=self.unroll)
-        psi = self.right_tensors[qn[-1], :] @ edge
-        return psi
+        labels, batch_shape = local_indices(self.hilbert, x)
+        ψ = contract(open_chain, self.chain(), labels, log=self.log_mode)
+        return ψ.reshape(batch_shape)
 
 
 class DiagMPS(nn.Module):
     r"""
-    A diagonal Matrix Product State (MPS) for a quantum state of discrete
-    degrees of freedom, wrapped as Jax machine.
-    The MPS is defined as
-    .. math:: \Psi(s_1,\dots s_N) = \mathrm{Tr} \left[ A[s_1]\dots A[s_N] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1]` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    A Matrix Product State with diagonal matrices,
+    .. math:: \Psi(s_1,\dots s_N) = \sum_a \prod_i A_i[s_i]_a ,
+    for arbitrary local quantum numbers :math:`s_i`.
     """
 
     hilbert: HomogeneousHilbert
@@ -201,27 +134,12 @@ class DiagMPS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        self._L, self._d, self._D = self.L, self.local_size, self.bond_dim
-        self.param_dtype_cplx = dtype_complex(self.param_dtype)
-
-        unit_cell_shape = (self._L, self._d, self._D)
-        iden_tensors = jnp.ones(unit_cell_shape, dtype=self.param_dtype)
-        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        shape = (self.hilbert.size, self.hilbert.local_size, self.bond_dim)
+        self.tensors = (
+            self.param("tensors", self.kernel_init, shape, self.param_dtype) + 1
+        )
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x)
-        qn_x = self.hilbert.states_to_local_indices(x)
-
-        def select_tensor(tensor, index):
-            return tensor[index, :]
-
-        def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
-
-        selected_tensors = jax.vmap(select_all_tensors, (None, 0))(self.tensors, qn_x)
-        ψ = jnp.sum(jnp.prod(selected_tensors, axis=-2), axis=-1)
-
-        if self.log_mode:
-            return jnp.log(ψ.astype(self.param_dtype_cplx))
-        else:
-            return ψ
+        labels, batch_shape = local_indices(self.hilbert, x)
+        ψ = contract(diagonal_chain, self.tensors, labels, log=self.log_mode)
+        return ψ.reshape(batch_shape)

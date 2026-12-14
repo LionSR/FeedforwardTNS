@@ -413,6 +413,28 @@ class NDMComplex(nn.Module):
             return jnp.exp(log_ρ)
 
 
+def _symm_features(symmetries, alpha):
+    """Features per symmetry such that there are alpha * n_sites hidden units."""
+    n_symm, n_sites = np.asarray(symmetries).shape
+    features = int(alpha * n_sites / n_symm)
+    if alpha > 0 and features == 0:
+        raise ValueError(
+            f"NDMSym: alpha={alpha} is too small for {n_symm} permutations, "
+            f"alpha ≥ {n_symm / n_sites} is needed."
+        )
+    return features
+
+
+def _symm_layer(layer, σ):
+    """Apply a ``DenseSymm`` layer to [..., n_sites]: returns [..., features, n_symm].
+
+    The layer wants [batch, in_features, n_sites], so the single input feature
+    and, for one configuration, the batch axis are added here.
+    """
+    out = layer(σ.reshape(-1, 1, σ.shape[-1]))
+    return out.reshape(*σ.shape[:-1], *out.shape[-2:])
+
+
 class PureRBMSymm(nn.Module):
     """
     Encodes the pure state |ψ><ψ|, because it acts on row and column
@@ -435,8 +457,6 @@ class PureRBMSymm(nn.Module):
     """if True adds a bias to the input not passed through the nonlinear layer."""
     precision: Any = None
     """Numerical precision of the computation see `jax.lax.Precision` for details."""
-    log_mode: bool = False
-    """Whether to return the log of the density matrix."""
 
     kernel_init: NNInitFunc = default_kernel_init
     """Initializer for the Dense layer matrix."""
@@ -445,44 +465,22 @@ class PureRBMSymm(nn.Module):
     visible_bias_init: NNInitFunc = default_kernel_init
     """Initializer for the visible bias."""
 
-    def setup(self):
-        self.n_symm, self.n_sites = np.asarray(self.symmetries).shape
-        self.features = int(self.alpha * self.n_sites / self.n_symm)
-        if self.alpha > 0 and self.features == 0:
-            raise ValueError(
-                f"RBMSymm: alpha={self.alpha} is too small " f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
-            )
-
     @nn.compact
-    def __call__(self, σr_in, σc_in, symmetric=True):
-        σr = σr_in
-        if σr.ndim < 3:
-            σr = jnp.expand_dims(σr, -2)
-        σc = σc_in
-        if σc.ndim < 3:
-            σc = jnp.expand_dims(σc, -2)
-
+    def __call__(self, σr, σc, symmetric=True):
         W = nknn.DenseSymm(
             name="Dense",
             mode="matrix",
             symmetries=self.symmetries,
-            features=self.features,
+            features=_symm_features(self.symmetries, self.alpha),
             param_dtype=self.param_dtype,
             use_bias=self.use_hidden_bias,
             kernel_init=self.kernel_init,
             bias_init=self.hidden_bias_init,
             precision=self.precision,
         )
-        if self.log_mode:
-            xr = self.activation(W(σr))
-            xc = self.activation(W(σc))
-        else:
-            xr = jnp.cosh(W(σr))
-            xc = jnp.cosh(W(σc))
-        xr = xr.reshape(-1, self.features * self.n_symm)
-        xr = xr.sum(axis=-1)
-        xc = xc.reshape(-1, self.features * self.n_symm)
-        xc = xc.sum(axis=-1)
+        # One hidden unit per feature and symmetry: [..., features, n_symm].
+        xr = self.activation(_symm_layer(W, σr)).sum(axis=(-1, -2))
+        xc = self.activation(_symm_layer(W, σc)).sum(axis=(-1, -2))
 
         if symmetric:
             y = xr + xc
@@ -490,11 +488,12 @@ class PureRBMSymm(nn.Module):
             y = xr - xc
 
         if self.use_visible_bias:
+            # A symmetric visible bias has the same value on every site.
             v_bias = self.param("visible_bias", self.visible_bias_init, (1,), self.param_dtype)
             if symmetric:
-                out_bias = v_bias[0] * jnp.sum(σr_in + σc_in, axis=-1)
+                out_bias = v_bias[0] * jnp.sum(σr + σc, axis=-1)
             else:
-                out_bias = v_bias[0] * jnp.sum(σr_in - σc_in, axis=-1)
+                out_bias = v_bias[0] * jnp.sum(σr - σc, axis=-1)
             y = y + out_bias
 
         return 0.5 * y
@@ -520,65 +519,46 @@ class MixedRBMSymm(nn.Module):
     """if True uses a bias in the dense layer (hidden layer bias)."""
     precision: Any = None
     """numerical precision of the computation see `jax.lax.Precision`for details."""
-    log_mode: bool = False
-    """Whether to return the log of the density matrix."""
 
     kernel_init: NNInitFunc = default_kernel_init
     """Initializer for the Dense layer matrix."""
     bias_init: NNInitFunc = zeros
     """Initializer for the hidden bias."""
 
-    def setup(self):
-        self.n_symm, self.n_sites = np.asarray(self.symmetries).shape
-        self.features = int(self.alpha * self.n_sites / self.n_symm)
-        if self.alpha > 0 and self.features == 0:
-            raise ValueError(
-                f"RBMSymm: alpha={self.alpha} is too small " f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
-            )
-
     @nn.compact
-    def __call__(self, σr_in, σc_in):
+    def __call__(self, σr, σc):
+        features = _symm_features(self.symmetries, self.alpha)
         U_S = nknn.DenseSymm(
             name="Symm",
             mode="matrix",
             symmetries=self.symmetries,
-            features=self.features,
+            features=features,
             param_dtype=self.param_dtype,
             use_bias=False,
             kernel_init=self.kernel_init,
             precision=self.precision,
-            log_mode=self.log_mode,
         )
         U_A = nknn.DenseSymm(
             name="ASymm",
             mode="matrix",
             symmetries=self.symmetries,
-            features=self.features,
+            features=features,
             param_dtype=self.param_dtype,
             use_bias=False,
             kernel_init=self.kernel_init,
             precision=self.precision,
-            log_mode=self.log_mode,
         )
-
-        σr = σr_in
-        if σr.ndim < 3:
-            σr = jnp.expand_dims(σr, -2)
-        σc = σc_in
-        if σc.ndim < 3:
-            σc = jnp.expand_dims(σc, -2)
-
-        y = U_S(0.5 * (σr + σc)) + 1j * U_A(0.5 * (σr - σc))
-        y = y.reshape(-1, self.n_symm, self.features)
+        # One ancilla per feature and symmetry: [..., features, n_symm].
+        y = _symm_layer(U_S, 0.5 * (σr + σc)) + 1j * _symm_layer(U_A, 0.5 * (σr - σc))
 
         if self.use_bias:
             bias = self.param(
                 "bias",
                 self.bias_init,
-                (int(self.features),),
+                (features,),
                 nkjax.dtype_real(self.param_dtype),
             )
-            y = y + bias
+            y = y + bias[:, None]
 
         y = self.activation(y)
         return y.sum(axis=(-1, -2))

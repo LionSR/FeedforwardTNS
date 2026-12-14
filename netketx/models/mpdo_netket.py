@@ -1,16 +1,18 @@
 from typing import Any
 
 from flax import linen as nn
-import jax
 from jax import numpy as jnp
-
 from jax.nn.initializers import normal
-
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
-from netket.jax import dtype_complex
 
-from .utils import _unit_cell_period
+from ._chain import closed_chain_mixed, contract, diagonal_chain_mixed, identity_offset
+from .utils import _unit_cell_period, local_indices_mixed
+
+
+def _tile(tensors, length):
+    """Repeat the unit cell [period, ...] along the chain: [length, ...]."""
+    return jnp.tile(tensors, (length // len(tensors),) + (1,) * (tensors.ndim - 1))
 
 
 class MPDOPeriodicNK(nn.Module):
@@ -21,6 +23,8 @@ class MPDOPeriodicNK(nn.Module):
     .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
     for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
     of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+
+    Always returns the logarithm of the density matrix element.
     """
 
     hilbert: HomogeneousHilbert
@@ -28,7 +32,7 @@ class MPDOPeriodicNK(nn.Module):
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
-    """Bond dimension of the MPDO tensors."""
+    """Kraus dimension of the MPDO tensors."""
     diag: bool = False
     """Whether or not to use diagonal matrices in the MPDO tensors."""
     symperiod: int | None = None
@@ -39,100 +43,36 @@ class MPDOPeriodicNK(nn.Module):
     number of physical degrees of freedom.
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """the initializer for the MPS weights."""
+    """the initializer for the MPDO weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
-        self._L, self._d, self._D, self._Χ = L, d, D, Χ
-
-        # determine shape of unit cell
-        self._symperiod = _unit_cell_period(L, self.symperiod)
+        d, D, Χ = self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        period = _unit_cell_period(self.hilbert.size, self.symperiod)
         if self.diag:
-            unit_cell_shape = (self._symperiod, d, D, Χ)
+            # Only the diagonals of the matrices are stored.
+            shape, offset = (period, d, D, Χ), 1
         else:
-            unit_cell_shape = (self._symperiod, d, D, D, Χ)
-
-        # define diagonal tensors with correct unit cell shape
-        if self.diag:
-            iden_tensors = jnp.ones((self._symperiod, d, D, Χ), dtype=self.param_dtype)
-        else:
-            iden_tensors = jnp.repeat(
-                jnp.eye(self.bond_dim, dtype=self.param_dtype)[jnp.newaxis, :, :],
-                self._symperiod * d * Χ,
-                axis=0,
-            )
-            iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D, Χ)
-
-        self.kernel = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
-
-    def __call__(self, x):
-        # expand diagonal to square matrices if diagonal mps
-        if self.diag:
-            params = jnp.einsum("ijkm,kl->ijklm", self.kernel, jnp.eye(self.kernel.shape[-2]))
-        else:
-            params = self.kernel
-
-        # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(params, (self._L // self._symperiod, 1, 1, 1, 1))
-
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
-
-        σr, σc = jax.numpy.split(x, 2, axis=-1)
-        qn_r = self.hilbert.states_to_local_indices(σr)
-        qn_c = self.hilbert.states_to_local_indices(σc)
-
-        def select_tensor(tensor, index):
-            return tensor[index, :]
-
-        def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
-
-        selected_tensors_r = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_r)
-        selected_tensors_c = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_c)
-
-        def contract_tensors(up_tensor, down_tensor):
-            return jnp.einsum("ijk,lmk->iljm", up_tensor, jnp.conj(down_tensor))
-
-        def contract_all_tensors(all_tensors_r, all_tensors_c):
-            return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
-
-        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
-        contracted_tensors = contracted_tensors.reshape([-1, self._L, self._D**2, self._D**2])
-
-        edges = jnp.repeat(
-            jnp.eye(self._D**2, dtype=self.param_dtype)[jnp.newaxis, :, :],
-            contracted_tensors.shape[0],
-            axis=0,
+            shape = (period, d, D, D, Χ)
+            offset = identity_offset(shape[2:], D, self.param_dtype)
+        self.kernel = (
+            self.param("tensors", self.kernel_init, shape, self.param_dtype) + offset
         )
 
-        def contract_mpdo(tensors, edge):
-            def multiply_tensors(left_tensor, right_tensor):
-                return jnp.einsum("ij,jk->ik", left_tensor, right_tensor), None
-
-            edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
-
-            return jnp.trace(edge)
-
-        ρ = jax.vmap(contract_mpdo)(contracted_tensors, edges)
-        ρ = ρ.astype(dtype_complex(self.param_dtype))
-        return jnp.log(ρ)
+    def __call__(self, x):
+        s, t, batch_shape = local_indices_mixed(self.hilbert, x)
+        kernel = diagonal_chain_mixed if self.diag else closed_chain_mixed
+        tensors = _tile(self.kernel, self.hilbert.size)
+        return contract(kernel, tensors, s, t, log=True).reshape(batch_shape)
 
 
 class DiagMPDONK(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) for a quantum mixed state of discrete
-    degrees of freedom, wrapped as Jax machine.
-    The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \mathrm{Tr} \left[ A[s_1,s_1']\dots A[s_N, s_N'] \right] ,
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A[s_1, s_1']` is a matrix
-    of dimension (bdim,bdim), depending on the value of the local quantum number :math:`s_i`.
+    An MPDO of diagonal matrices: the element is the product over the sites of
+    :math:`\sum_k A[s_i, m, k] A^*[s_i', n, k]`, summed over both bonds m and n.
+
+    Always returns the logarithm of the density matrix element.
     """
 
     hilbert: HomogeneousHilbert
@@ -140,7 +80,7 @@ class DiagMPDONK(nn.Module):
     bond_dim: int
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
-    """Bond dimension of the MPDO tensors."""
+    """Kraus dimension of the MPDO tensors."""
     symperiod: int | None = None
     """
     Periodicity in the chain of MPDO tensors.
@@ -149,66 +89,19 @@ class DiagMPDONK(nn.Module):
     number of physical degrees of freedom.
     """
     kernel_init: NNInitFunc = normal(stddev=0.01)
-    """the initializer for the MPS weights."""
+    """the initializer for the MPDO weights."""
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
     def setup(self):
-        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
-        self._L, self._d, self._D, self._Χ = L, d, D, Χ
-
-        # determine shape of unit cell
-        self._symperiod = _unit_cell_period(L, self.symperiod)
-        unit_cell_shape = (self._symperiod, d, D, Χ)
-
-        # define diagonal tensors with correct unit cell shape
-        iden_tensors = jnp.ones((self._symperiod, d, D, Χ), dtype=self.param_dtype)
-        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
-
-    def __call__(self, x):
-        # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
-
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
-        σr, σc = jax.numpy.split(x, 2, axis=-1)
-        qn_r = self.hilbert.states_to_local_indices(σr)
-        qn_c = self.hilbert.states_to_local_indices(σc)
-
-        def select_tensor(tensor, index):
-            return tensor[index, :]
-
-        def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
-
-        selected_tensors_r = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_r)
-        selected_tensors_c = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn_c)
-
-        def contract_tensors(up_tensor, down_tensor):
-            return jnp.einsum("ik,lk->il", up_tensor, jnp.conj(down_tensor))
-
-        def contract_all_tensors(all_tensors_r, all_tensors_c):
-            return jax.vmap(contract_tensors)(all_tensors_r, all_tensors_c)
-
-        contracted_tensors = jax.vmap(contract_all_tensors)(selected_tensors_r, selected_tensors_c)
-
-        edges = jnp.repeat(
-            jnp.ones((self._D, self._D), dtype=self.param_dtype)[jnp.newaxis, :, :],
-            contracted_tensors.shape[0],
-            axis=0,
+        period = _unit_cell_period(self.hilbert.size, self.symperiod)
+        shape = (period, self.hilbert.local_size, self.bond_dim, self.kraus_dim)
+        self.tensors = (
+            self.param("tensors", self.kernel_init, shape, self.param_dtype) + 1
         )
 
-        def contract_mpdo(tensors, edge):
-            def multiply_tensors(left_tensor, right_tensor):
-                return jnp.multiply(left_tensor, right_tensor), None
-
-            edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
-            return jnp.sum(edge)
-
-        ρ = jax.vmap(contract_mpdo)(contracted_tensors, edges)
-        ρ = ρ.astype(dtype_complex(self.param_dtype))
-        return jnp.log(ρ)
+    def __call__(self, x):
+        s, t, batch_shape = local_indices_mixed(self.hilbert, x)
+        tensors = _tile(self.tensors, self.hilbert.size)
+        ρ = contract(diagonal_chain_mixed, tensors, s, t, log=True)
+        return ρ.reshape(batch_shape)

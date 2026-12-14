@@ -1,59 +1,62 @@
 """
-SVD with backwards formula for complex matrices and safe inverse,
-"safe" in light of degenerate or vanishing singular values
+SVD from the eigendecomposition of a Gram matrix, with a derivative for real
+and complex matrices that uses a safe inverse, "safe" in light of degenerate
+or vanishing singular values
 
 with various convenience wrappers
 """
 
 from functools import partial
+from math import prod
 
+import jax
 import jax.numpy as jnp
 
-# from jax import jit
-from jax import custom_vjp
-
-from jax.numpy.linalg import multi_dot
-from .linalg_ops import Hc, T, Cc
-from .linalg_ops import _safe_inverse, fill_diagonal
-
-from math import prod
+from .svd_safe import svd_tangent
 
 DEFAULT_EPS = 1e-12
 
 
 def svd_eigh_impl(matrix, epsilon=DEFAULT_EPS):
-    assert matrix.shape[0] <= matrix.shape[1]
+    """Factors (U, S, Vh) of ``matrix`` from ``eigh`` of its smaller Gram matrix.
 
-    # Compute the eigenvalues and eigenvectors of AA^T
-    E, U = jnp.linalg.eigh(matrix @ matrix.T)
+    The eigenvectors give the singular vectors on the short side and the
+    matrix maps them to those on the long side. Squaring the matrix halves the
+    precision: singular values below about sqrt(machine epsilon) times the
+    largest one cannot be told from zero. They are returned as exact zeros,
+    together with zero vectors on the long side.
+    """
+    m, n = matrix.shape
+    short = matrix if m <= n else matrix.conj().T
+    E, W = jnp.linalg.eigh(short @ short.conj().T)
+    E, W = E[::-1], W[:, ::-1]
 
-    # Sort eigenvalues in descending order
-    # idx = jnp.argsort(E)[::-1]
-    # S = jnp.sqrt(E[idx])
-    # U = U[:, idx]
-    # Vh = (matrix.T @ U) / S
-    # return U, S, Vh.T
+    keep = E > E[0] * len(E) * jnp.finfo(E.dtype).eps
+    S = jnp.sqrt(jnp.where(keep, E, 0))
+    S_inv = jnp.where(keep, 1 / jnp.where(keep, S, 1), 0)
+    X = (short.conj().T @ W) * S_inv
 
-    # Compute Vt using the relation AV = UΣ
-    S = jnp.sqrt(E[::-1])
-    U = U[:, ::-1]
-    S_inv = 1 / S
-    # S_inv = _safe_inverse(S, DEFAULT_EPS)
-    S_inv = jnp.nan_to_num(S_inv)
-    S = jnp.nan_to_num(S)
-    U = jnp.nan_to_num(U)
-    Vh = (matrix.T @ U) * S_inv
-    # Vh = jnp.nan_to_num(Vh)
-    return U, S, Vh.T
-
-    # Vh = (U / S).T @ matrix
-    # return U, S, Vh
+    U, V = (W, X) if m <= n else (X, W)
+    return U, S, V.conj().T
 
 
-@partial(custom_vjp, nondiff_argnums=(1,))
+@partial(jax.custom_jvp, nondiff_argnums=(1,))
 def svd_eigh(A, epsilon=DEFAULT_EPS):
+    """Like `svd_safe.svd`, computed with `svd_eigh_impl`.
+
+    The derivative is the same linear JVP rule, so forward and reverse mode
+    both work. It describes the factors up to the phase of each pair of
+    singular vectors, which is all that a product of the factors depends on.
+    """
     assert epsilon > 0
     return svd_eigh_impl(A)
+
+
+@svd_eigh.defjvp
+def _svd_eigh_jvp(epsilon, primals, tangents):
+    (A,), (dA,) = primals, tangents
+    factors = svd_eigh(A, epsilon)
+    return factors, svd_tangent(A, dA, factors, epsilon)
 
 
 def svd_truncated_static_eigh(A, chi_max, epsilon=DEFAULT_EPS):
@@ -132,95 +135,3 @@ def tensor_svd_truncated_eigh(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAULT_
     Vh = jnp.reshape(Vh_mat, [k] + vh_leg_dims)
 
     return U, S, Vh
-
-
-def _svd_fwd_jakob(A, epsilon):
-    assert epsilon > 0
-    U, S, Vh = svd_eigh(A)
-    res = (U, S, Vh, A)
-    return (U, S, Vh), res
-
-
-# potential improvements with https://github.com/google/jax/pull/13147 and https://github.com/google/jax/pull/13205
-def _svd_bwd_jakob(epsilon, res, g):
-    assert epsilon > 0
-    dU, dS, dVh = g
-    U, S, Vh, A = res
-
-    # avoid re-computation of the following in multiple steps
-    Uc = Cc(U)
-    Ut = T(U)
-    Vt = Cc(Vh)
-    Vt_dV = jnp.dot(Vt, Hc(dVh))
-    S_squared = S**2
-    S_inv = _safe_inverse(S, epsilon)
-
-    # matrices in the AD formula
-    I = jnp.eye(len(S))
-    F = _safe_inverse(S_squared[None, :] - S_squared[:, None], epsilon)
-    F = F - I * F  # zeroes on the diagonal
-    J = F * (jnp.dot(Ut, dU))
-    K = F * Vt_dV
-    L = I * Vt_dV
-
-    # cc of projectors onto orthogonal complement of U (V)
-    m, n = A.shape
-    Pc_U_perp = jnp.eye(m) - jnp.dot(Uc, Ut)
-    Pc_V_perp = jnp.eye(n) - jnp.dot(T(Vh), Vt)
-
-    # AD formula
-    dA = (
-        jnp.dot(Uc * dS, Vt)
-        + multi_dot([Uc, (J + Hc(J)) * S, Vt])
-        + multi_dot([Uc * S, K + Hc(K), Vt])
-        + 0.5 * multi_dot([Uc * S_inv, L - Hc(L), Vt])
-        + multi_dot([Pc_U_perp, dU * S_inv, Vt])
-        + multi_dot([Uc * S_inv, dVh, Pc_V_perp])
-    )
-
-    return (dA,)
-
-
-def _svd_fwd_cas(A, epsilon):
-    assert epsilon > 0
-    U, S, Vh = svd_eigh(A)
-    res = (U, S, Vh)
-    return (U, S, Vh), res
-
-
-def _svd_bwd_cas(epsilon, res, grads):
-    dU, dS, dV = grads
-    U, S, Vh = res
-
-    V = Vh.conj().T
-    Ut = U.T
-
-    M = U.shape[0]
-    N = V.shape[0]
-    NS = len(S)
-    F = S - S[:, None]
-    F = _safe_inverse(F, epsilon)
-    F = fill_diagonal(F, 0)
-
-    G = S + S[:, None]
-    G = _safe_inverse(G, epsilon)
-    G = fill_diagonal(G, 0)
-
-    S_inv = _safe_inverse(S, epsilon)
-
-    UdU = Ut @ dU
-    VdV = Vh @ dV.T
-
-    Su = (F + G) * (UdU - UdU.T) / 2
-    Sv = (F - G) * (VdV - VdV.T) / 2
-
-    dA = U @ (Su + Sv + jnp.diag(dS)) @ Vh
-    if M > NS:
-        dA = dA + (jnp.eye(M, dtype=dU.dtype) - U @ Ut) @ (dU * S_inv) @ Vh
-    if N > NS:
-        dA = dA + U * S_inv @ dV @ (jnp.eye(N, dtype=dU.dtype) - V @ jnp.conj(V).T)
-    return (dA,)
-
-
-# svd_eigh.defvjp(_svd_fwd_jakob, _svd_bwd_jakob)
-svd_eigh.defvjp(_svd_fwd_cas, _svd_bwd_cas)
