@@ -6,6 +6,8 @@ import jax.numpy as jnp
 import netket as nk
 from netket.optimizer.qgt.qgt_jacobian import QGTJacobian_DefaultConstructor
 
+from netketx.vqs import MCMixedStateRho
+
 
 def positive_shift(shift: float) -> float:
     if not 0 < shift < inf:
@@ -15,8 +17,6 @@ def positive_shift(shift: float) -> float:
 
 def _paired_qgt(state, **kwargs):
     """Use independent P × P chains, not the Q samples of the doubled state."""
-    from netketx.vqs import MCMixedStateRho
-
     if isinstance(state, MCMixedStateRho):
         raise TypeError("Paired SR requires a log kernel, not raw amplitudes.")
     samples = state.diagonal.samples
