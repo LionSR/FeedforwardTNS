@@ -1,6 +1,7 @@
-from netket.vqs import MCState as MCState
-from netketx import nn
 import jax.numpy as jnp
+from netket.vqs import MCState as MCState
+
+from netketx import nn
 
 
 class MCStatePsi(MCState):

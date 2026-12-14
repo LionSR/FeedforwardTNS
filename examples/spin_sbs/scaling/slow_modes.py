@@ -128,7 +128,7 @@ def compare(sweeps=2048, *, fit=None, seeds=SEEDS):
     if sweeps < 256:
         raise ValueError("Use at least 256 kept sweeps per chain")
     ham, graph, chiral = problem()
-    if CHUNK <= max(ham.max_conn_size, chiral.max_conn_size):
+    if max(ham.max_conn_size, chiral.max_conn_size) >= CHUNK:
         raise ValueError("Use a chunk larger than the padded connectivity")
     weights = chiral_exchange_weights(L, graph)
     samplers = {"hamiltonian": training_samplers(ham, graph)["hamiltonian"]}

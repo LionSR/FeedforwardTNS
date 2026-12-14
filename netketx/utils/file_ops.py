@@ -1,7 +1,7 @@
 """Paths for legacy checkpoints and study records."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 def ensure_dir(filename):

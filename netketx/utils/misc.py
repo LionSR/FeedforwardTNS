@@ -1,5 +1,5 @@
-import numpy as np
 import jax.numpy as jnp
+import numpy as np
 
 
 def get_filename(ham_name, task_name, ma_name, sa_name, op_name):

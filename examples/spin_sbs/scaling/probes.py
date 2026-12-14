@@ -1,12 +1,12 @@
 """Validate native samplers on frozen graph-SBS fits; shared by the comparisons."""
 
-from contextlib import redirect_stdout
-from hashlib import sha256
 import json
 import sys
+from contextlib import redirect_stdout
+from hashlib import sha256
 
-from flax.serialization import to_bytes
 import numpy as np
+from flax.serialization import to_bytes
 
 from .csl import L, train, training_samplers, validation_state
 

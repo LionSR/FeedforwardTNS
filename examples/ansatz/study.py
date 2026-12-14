@@ -1,7 +1,7 @@
 """Train any netketx ansatz with the spin-SBS driver and validation protocol."""
 
-from contextlib import redirect_stdout
 import sys
+from contextlib import redirect_stdout
 
 from examples.spin_sbs.ising import driver_for, system
 from examples.spin_sbs.study import fit

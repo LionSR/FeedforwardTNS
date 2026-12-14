@@ -1,6 +1,7 @@
 """Ansatz models against independent NumPy contractions on small lattices."""
 
 from functools import partial
+from operator import itemgetter
 
 import jax
 import jax.numpy as jnp
@@ -188,7 +189,7 @@ def test_string_bond(name, pbc, mixed):
     for collection, index, path in strings(name, kind, unit, L):
         stored = params["params"][collection]
         if index is not None:
-            stored = jax.tree.map(lambda a: a[index], stored)
+            stored = jax.tree.map(itemgetter(index), stored)
         tensors = mps_tensors(stored)
         expected *= [reference(*tensors, *(s[path] for s in b)) for b in labels]
     check(model, params, x, expected)
@@ -210,7 +211,7 @@ def test_diagonal_string_bond(mixed):
 
 
 @pytest.mark.parametrize(
-    "kernel, shapes, arity",
+    ("kernel", "shapes", "arity"),
     [
         (_chain.open_chain, [(2, D), (4, 2, D, D), (2, D)], 1),
         (_chain.closed_chain, [(6, 2, D, D)], 1),
@@ -268,11 +269,11 @@ def test_gradient_through_checkpointed_sweep(log_mode):
     grad = jax.grad(loss)(params)
     slope = sum(map(jnp.vdot, jax.tree.leaves(grad), jax.tree.leaves(direction)))
     h = 1e-6
-    step = [
-        loss(jax.tree.map(lambda p, v: p + sign * h * v, params, direction))
-        for sign in (1, -1)
-    ]
-    np.testing.assert_allclose(slope, (step[0] - step[1]) / (2 * h), rtol=1e-6)
+
+    def shifted(step):
+        return loss(jax.tree.map(lambda p, v: p + step * v, params, direction))
+
+    np.testing.assert_allclose(slope, (shifted(h) - shifted(-h)) / (2 * h), rtol=1e-6)
 
 
 class Plaquettes:
@@ -287,7 +288,7 @@ class Plaquettes:
 
 
 @pytest.mark.parametrize(
-    "shape, plaquettes",
+    ("shape", "plaquettes"),
     [
         ((7,), Plaquettes((3,))),
         ((7,), Plaquettes((3,), strides=2, padding="SAME")),
@@ -468,11 +469,8 @@ def test_peps(dtype):
                 for m in (model, exact)
             )
             scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
-            jax.tree.map(
-                lambda a, b: np.testing.assert_allclose(a, b, atol=1e-8 * scale),
-                got,
-                wanted,
-            )
+            close = partial(np.testing.assert_allclose, atol=1e-8 * scale)
+            jax.tree.map(close, got, wanted)
 
 
 def total(model, x):
@@ -568,7 +566,7 @@ def test_pepdo():
         )
 
 
-@pytest.mark.parametrize("alpha, beta", [(1, 1), (2, 3)])
+@pytest.mark.parametrize(("alpha", "beta"), [(1, 1), (2, 3)])
 def test_symmetric_ndm_is_ndm_with_tied_weights(alpha, beta):
     """``NDMSym`` is ``NDM`` whose hidden units are translated copies of each other."""
     n = 4

@@ -93,7 +93,8 @@ def test_minsr_step(beta_r):
     info = d.info if beta_r is None else d.preconditioner.info
     assert not info["solver_failed"]
     after = d.state.parameters["projection"]
-    assert np.isfinite(after).all() and not np.array_equal(before, after)
+    assert np.isfinite(after).all()
+    assert not np.array_equal(before, after)
 
 
 @pytest.mark.parametrize("beta_r", [None, 0.4])

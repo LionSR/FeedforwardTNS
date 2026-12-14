@@ -11,15 +11,16 @@ from netketx.vqs import MCMixedState
 
 
 @pytest.mark.parametrize(
-    "parser,tail",
+    ("parser", "tail"),
     [(get_parser_pure, ["RBM"]), (get_parser_mixed, ["--energy_mode", "NDM"])],
 )
 def test_plain_sgd_cannot_override_sr(parser, tail):
     p = parser()
     assert get_optimizer(p.parse_args(tail))[2].startswith("Adam")
     _, preconditioner, name, _ = get_optimizer(p.parse_args(["--sgd", *tail]))
-    assert preconditioner is None and name.startswith("SGD")
-    with pytest.raises(ValueError, match="--use_sr.*--sgd"):
+    assert preconditioner is None
+    assert name.startswith("SGD")
+    with pytest.raises(ValueError, match=r"--use_sr.*--sgd"):
         get_optimizer(p.parse_args(["--use_sr", "--sgd", *tail]))
 
 
@@ -28,7 +29,8 @@ def test_mixed_task_without_multiplier(mode):
     args = get_parser_mixed().parse_args([f"--{mode}_mode", "NDM"])
     args, current, previous = get_mixed_task_name(args)
     assert current == previous == mode.upper()
-    assert args.multiplier == 0.0 and args.E is None
+    assert args.multiplier == 0.0
+    assert args.E is None
 
 
 def test_legacy_total_energy_units():

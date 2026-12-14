@@ -1,7 +1,7 @@
 """Small, reproducible spin-SBS experiments. All physics is sampled, including validation."""
 
-from contextlib import redirect_stdout
 import sys
+from contextlib import redirect_stdout
 
 import jax
 import netket as nk

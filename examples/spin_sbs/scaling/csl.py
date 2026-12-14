@@ -1,9 +1,9 @@
 """One fixed-budget complex ground-state run for Glasser et al., Eq. (35)."""
 
 import argparse
-from contextlib import redirect_stdout
 import json
 import sys
+from contextlib import redirect_stdout
 
 import jax
 import jax.numpy as jnp

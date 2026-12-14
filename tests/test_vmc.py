@@ -14,7 +14,8 @@ from netketx.operator.ham_chiral_spin_liquid import plaquette_triangles
 def test_plaquettes(L):
     seen = set()
     for t in plaquette_triangles(L):
-        assert min(t) >= 0 and max(t) < L**2
+        assert min(t) >= 0
+        assert max(t) < L**2
         assert frozenset(t) not in seen
         seen.add(frozenset(t))
         (x, y), (a, b), (c, d) = [divmod(i, L) for i in t]
@@ -44,7 +45,8 @@ def test_replica_moves(kind):
     # Replaying the same random permutation must undo it, including on unequal copies.
     np.testing.assert_array_equal(propose(zp), z)
     changed = np.any(np.asarray(zp != z).reshape(256, 2, hi.size), axis=2)
-    assert np.any(changed.all(1)) and np.any(changed.sum(1) == 1)
+    assert np.any(changed.all(1))
+    assert np.any(changed.sum(1) == 1)
     if kind == "hubbard":
         sums = np.asarray(zp).reshape(-1, 2, g.n_nodes).sum(-1)
         assert np.all(sums == (7, 6))
@@ -122,6 +124,7 @@ def test_raw_sampler_matches_netket(power):
 @pytest.mark.parametrize("log_mode", [True, False])
 def test_legacy_factories_use_global_chain_counts(log_mode):
     from types import SimpleNamespace
+
     from get_utils import get_sampler_mixed, get_sampler_pure
 
     graph = nk.graph.Square(3, pbc=False)
@@ -147,6 +150,7 @@ def test_legacy_factories_use_global_chain_counts(log_mode):
 @pytest.mark.parametrize("log_mode", [True, False])
 def test_legacy_sr_step(log_mode):
     from types import SimpleNamespace
+
     from get_utils import get_optimizer
 
     args = SimpleNamespace(

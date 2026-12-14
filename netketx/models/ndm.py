@@ -1,18 +1,15 @@
 from typing import Any
 
-import numpy as np
-
 import jax
-from jax import numpy as jnp
+import numpy as np
 from flax import linen as nn
-from jax.nn.initializers import zeros, normal
-
-from netket.utils import HashableArray
-from netket.utils.types import NNInitFunc
-from netket.utils.group import PermutationGroup
-
+from jax import numpy as jnp
+from jax.nn.initializers import normal, zeros
 from netket import jax as nkjax
 from netket import nn as nknn
+from netket.utils import HashableArray
+from netket.utils.group import PermutationGroup
+from netket.utils.types import NNInitFunc
 
 default_kernel_init = normal(stddev=0.01)
 
@@ -64,10 +61,7 @@ class PureRBM(nn.Module):
         xr = self.activation(W(σr)).sum(axis=-1)
         xc = self.activation(W(σc)).sum(axis=-1)
 
-        if symmetric:
-            y = xr + xc
-        else:
-            y = xr - xc
+        y = xr + xc if symmetric else xr - xc
 
         if self.use_visible_bias:
             v_bias = self.param(
@@ -221,12 +215,13 @@ class NDM(nn.Module):
             bias_init=self.bias_init,
             precision=self.precision,
         )
-        log_ρ = ψ_S(σr, σc, symmetric=True) + 1j * ψ_A(σr, σc, symmetric=False) + Π(σr, σc)
+        log_ρ = (
+            ψ_S(σr, σc, symmetric=True) + 1j * ψ_A(σr, σc, symmetric=False) + Π(σr, σc)
+        )
 
         if self.log_mode:
             return log_ρ
-        else:
-            return jnp.exp(log_ρ)
+        return jnp.exp(log_ρ)
 
 
 class PureRBMComplex(nn.Module):
@@ -409,8 +404,7 @@ class NDMComplex(nn.Module):
 
         if self.log_mode:
             return log_ρ
-        else:
-            return jnp.exp(log_ρ)
+        return jnp.exp(log_ρ)
 
 
 def _symm_features(symmetries, alpha):
@@ -482,14 +476,13 @@ class PureRBMSymm(nn.Module):
         xr = self.activation(_symm_layer(W, σr)).sum(axis=(-1, -2))
         xc = self.activation(_symm_layer(W, σc)).sum(axis=(-1, -2))
 
-        if symmetric:
-            y = xr + xc
-        else:
-            y = xr - xc
+        y = xr + xc if symmetric else xr - xc
 
         if self.use_visible_bias:
             # A symmetric visible bias has the same value on every site.
-            v_bias = self.param("visible_bias", self.visible_bias_init, (1,), self.param_dtype)
+            v_bias = self.param(
+                "visible_bias", self.visible_bias_init, (1,), self.param_dtype
+            )
             if symmetric:
                 out_bias = v_bias[0] * jnp.sum(σr + σc, axis=-1)
             else:
@@ -650,9 +643,10 @@ class NDMSym(nn.Module):
             bias_init=self.bias_init,
             precision=self.precision,
         )
-        log_ρ = ψ_S(σr, σc, symmetric=True) + 1j * ψ_A(σr, σc, symmetric=False) + Π(σr, σc)
+        log_ρ = (
+            ψ_S(σr, σc, symmetric=True) + 1j * ψ_A(σr, σc, symmetric=False) + Π(σr, σc)
+        )
 
         if self.log_mode:
             return log_ρ
-        else:
-            return jnp.exp(log_ρ)
+        return jnp.exp(log_ρ)

@@ -2,11 +2,10 @@
 
 import jax.numpy as jnp
 import netket as nk
-import netketx as nkx
 
+import netketx as nkx
 from netketx.driver.renyi_sr import positive_shift, renyi_sr
 from netketx.models import BackflowSBS, DenseFeatures, GraphFeatures, strings
-
 
 FIELD = 3.0
 
