@@ -1,9 +1,10 @@
 """One model and Hamiltonian setup for ground-state and Rényi runs."""
 
+import jax.numpy as jnp
 import netket as nk
 import netketx as nkx
 
-from netketx.driver.renyi_sr import renyi_sr
+from netketx.driver.renyi_sr import positive_shift, renyi_sr
 from netketx.models import BackflowSBS, DenseFeatures, GraphFeatures, strings
 
 
@@ -14,6 +15,26 @@ def system(L):
     graph = nk.graph.Square(L, pbc=False)
     hi = nk.hilbert.Spin(0.5, N=graph.n_nodes)
     return graph, hi, nk.operator.Ising(hi, graph, J=-1, h=FIELD)
+
+
+class _CheckSR(nk.callbacks.AbstractCallback):
+    """Stop before applying a failed update. Read a flag, not the kernel."""
+
+    def before_parameter_update(self, step, log_data, driver):
+        info = (
+            driver.preconditioner.info
+            if isinstance(driver, nkx.VMC_Renyi)
+            else driver.info
+        )
+        if info["solver_failed"]:
+            raise FloatingPointError(f"SR solve failed at step {step}: {info}")
+
+
+def _solve_ntk(kernel, rhs):
+    # VMC_SR already shifted the kernel. Check the vector without keeping
+    # another copy of the kernel alive across the factorization.
+    update, _ = nk.optimizer.solver.cholesky(kernel, rhs)
+    return update, {"solver_failed": ~jnp.all(jnp.isfinite(update))}
 
 
 def make_driver(
@@ -62,7 +83,9 @@ def make_driver(
                 ham,
                 opt,
                 variational_state=state,
-                diag_shift=shift,
+                diag_shift=positive_shift(shift),
+                linear_solver=_solve_ntk,
+                callbacks=(_CheckSR(),),
                 use_ntk=True,
                 on_the_fly=True,
                 mode="real",
@@ -84,4 +107,5 @@ def make_driver(
         beta_mode=True,
         multiplier=beta_r,
         preconditioner=renyi_sr(shift) if minsr else None,
+        callbacks=(_CheckSR(),) if minsr else (),
     )
