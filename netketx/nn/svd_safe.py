@@ -60,7 +60,13 @@ def svd(A, epsilon=DEFAULT_EPS):
 
 @svd.defjvp
 def _svd_jvp(epsilon, primals, tangents):
-    """First-order change of the factors.
+    (A,), (dA,) = primals, tangents
+    factors = svd(A, epsilon)
+    return factors, svd_tangent(A, dA, factors, epsilon)
+
+
+def svd_tangent(A, dA, factors, epsilon=DEFAULT_EPS):
+    """First-order change (dU, dS, dVh) of the SVD ``factors`` of A along dA.
 
     With dP = U^H dA V, the singular values change by the real diagonal of dP
     and the vectors rotate by anti-Hermitian matrices,
@@ -74,9 +80,10 @@ def _svd_jvp(epsilon, primals, tangents):
     as in `jax.numpy.linalg.svd` it is fixed by W_V[i, i] = 0. Each inverse is
     a safe one, so equal or vanishing singular values give zero instead of a
     division by zero.
+
+    The map is linear in dA, which lets JAX transpose it for reverse mode.
     """
-    (A,), (dA,) = primals, tangents
-    U, S, Vh = svd(A, epsilon)
+    U, S, Vh = factors
     Uh, V = U.conj().T, Vh.conj().T
     s = S.astype(A.dtype)
 
@@ -93,16 +100,15 @@ def _svd_jvp(epsilon, primals, tangents):
     dU = U @ (gap * (dP * s + s[:, None] * dPh) + jnp.diag(phase))
     dV = V @ (gap * (s[:, None] * dP + dPh * s))
 
-    # The part of the change that leaves the span of the singular vectors.
-    m, n = A.shape
-    if m > n:
-        dAV = dA @ V
-        dU = dU + (dAV - U @ (Uh @ dAV)) * s_inv
-    if n > m:
-        dAhU = dA.conj().T @ U
-        dV = dV + (dAhU - V @ (Vh @ dAhU)) * s_inv
+    # The part of the change that leaves the span of the singular vectors. It
+    # vanishes on a side whose vectors span the whole space; they do not for a
+    # rectangular matrix, nor where `svd_eigh` returns zero vectors.
+    dAV = dA @ V
+    dU = dU + (dAV - U @ (Uh @ dAV)) * s_inv
+    dAhU = dA.conj().T @ U
+    dV = dV + (dAhU - V @ (Vh @ dAhU)) * s_inv
 
-    return (U, S, Vh), (dU, dS, dV.conj().T)
+    return dU, dS, dV.conj().T
 
 
 def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
