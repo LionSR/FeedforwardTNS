@@ -205,8 +205,14 @@ def get_parser_mixed():
 
     # lamda mode
     group.add_argument("--lamda", type=float, default=1001, dest="lamda", help="Lagrange multiplier value")
-    group.add_argument("--energy_density", type=float, default=5, dest="energy", help="Negative targeted energy density")
-    group.add_argument("--ten_energy_density", type=float, default=5, dest="ten_energy_density", help="Negative 10 times targeted energy density")
+    group.add_argument(
+        "--energy_density", type=float, default=5, dest="energy",
+        help="Legacy negative total target energy, used only if --ten_energy_density <= 0.",
+    )
+    group.add_argument(
+        "--ten_energy_density", type=float, default=5, dest="ten_energy_density",
+        help="For positive x set E_target = -x*N/10. Otherwise use --energy_density.",
+    )
     group.add_argument(
         "--monitor_finite_energy",
         default=False,
