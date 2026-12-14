@@ -75,7 +75,7 @@ For legacy workflows, see main_pure.py and main_mixed.py; do not assume old spin
 ## Development
 
 ~~~sh
-uvx pre-commit install      # ruff check --fix and ruff format on every commit
+uvx pre-commit install      # ruff on every commit; a commit stops when the hooks fix files
 ruff check . && ruff format --check .
 python -m pytest -q
 JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=2 python -m pytest -q
