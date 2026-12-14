@@ -31,7 +31,7 @@ def svd_eigh_impl(matrix, epsilon=DEFAULT_EPS):
     E, W = jnp.linalg.eigh(short @ short.conj().T)
     E, W = E[::-1], W[:, ::-1]
 
-    keep = E > E[0] * len(E) * jnp.finfo(E.dtype).eps
+    keep = E[0] * len(E) * jnp.finfo(E.dtype).eps < E
     S = jnp.sqrt(jnp.where(keep, E, 0))
     S_inv = jnp.where(keep, 1 / jnp.where(keep, S, 1), 0)
     X = (short.conj().T @ W) * S_inv

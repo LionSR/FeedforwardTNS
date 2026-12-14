@@ -1,9 +1,10 @@
 import re
+
 import flax
 
-from .file_ops import find_matching_file
-
 from netketx.utils.print import mpi_print as print
+
+from .file_ops import find_matching_file
 
 
 def load_latest_variational_state(variational_state, base_filename, dir_name="Data"):
@@ -21,6 +22,5 @@ def load_latest_variational_state(variational_state, base_filename, dir_name="Da
             int(continued_niters.group(1)) if continued_niters else 0
         )
         return total_continued_niters, variational_state
-    else:
-        print("File does not exist")
-        return -1, variational_state
+    print("File does not exist")
+    return -1, variational_state

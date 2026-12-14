@@ -1,11 +1,12 @@
-from .misc import get_filename
-from .file_ops import ensure_dir, find_matching_file
-from .plot_data import dict_tree_lists_to_dict_tree_arrays
+import json
+from math import isclose
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-import json
-from math import isclose
+from .file_ops import ensure_dir, find_matching_file
+from .misc import get_filename
+from .plot_data import dict_tree_lists_to_dict_tree_arrays
 
 alpha = 0.7
 
@@ -13,7 +14,16 @@ FIG_SIZE_22 = (10, 7.5)
 FIG_SIZE_32 = (10, 11)
 
 
-def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exact=None, title_str="", filename=None, dir_name="Data"):
+def plot_optimization_pure(
+    data,
+    N,
+    ma_name_short=None,
+    Egs_exact=None,
+    Ngs_exact=None,
+    title_str="",
+    filename=None,
+    dir_name="Data",
+):
     fig, axs = plt.subplots(3, 2, figsize=FIG_SIZE_32)
     fig.suptitle(title_str)
 
@@ -26,9 +36,19 @@ def plot_optimization_pure(data, N, ma_name_short=None, Egs_exact=None, Ngs_exac
             (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"]["real"] / N),
             # (1, 1, data["my_tot"]["iters"], data["my_tot"]["Mean"]["real"] / N),
             (1, 1, data["mz_tot"]["iters"], data["mz_tot"]["Mean"]["real"] / N),
-            (1, 0, data["mx_tot_sign"]["iters"], data["mx_tot_sign"]["Mean"]["real"] / N),
+            (
+                1,
+                0,
+                data["mx_tot_sign"]["iters"],
+                data["mx_tot_sign"]["Mean"]["real"] / N,
+            ),
             # (1, 0, data["my_tot_sign"]["iters"], data["my_tot_sign"]["Mean"]["real"] / N),
-            (1, 0, data["mz_tot_sign"]["iters"], data["mz_tot_sign"]["Mean"]["real"] / N),
+            (
+                1,
+                0,
+                data["mz_tot_sign"]["iters"],
+                data["mz_tot_sign"]["Mean"]["real"] / N,
+            ),
             (2, 0, data["Energy"]["iters"], data["Energy"]["R_hat"]),
             (2, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
         ]
@@ -103,7 +123,7 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
             (0, 1, data["acceptance"]["iters"], data["acceptance"]["value"]),
             (0, 1, data["acceptance_diag"]["iters"], data["acceptance_diag"]["value"]),
         ]
-    except (KeyError, TypeError, IndexError):
+    except KeyError, TypeError, IndexError:
         data_specs = [
             (1, 0, data["Energy"]["iters"], data["Energy"]["Mean"] / N),
             (1, 1, data["mx_tot"]["iters"], data["mx_tot"]["Mean"] / N),
@@ -121,10 +141,14 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
     ]
 
     if has_free_energy:
-        data_specs.extend([(2, 0, data["FreeEnergy"]["iters"], data["FreeEnergy"]["value"] / N)])
+        data_specs.extend(
+            [(2, 0, data["FreeEnergy"]["iters"], data["FreeEnergy"]["value"] / N)]
+        )
         format_specs.extend([(2, 0, "black", r"$\beta F(\rho)/N$", None)])
     if has_entropy:
-        data_specs.extend([(2, 1, data["Entropy"]["iters"], data["Entropy"]["Mean"] / N)])
+        data_specs.extend(
+            [(2, 1, data["Entropy"]["iters"], data["Entropy"]["Mean"] / N)]
+        )
         format_specs.extend([(2, 1, "orange", r"$S(\rho)/N$", None)])
 
     if has_free_energy and has_entropy:
@@ -146,7 +170,16 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
 
     # Process the specific case for the subplot at position (1, 1) separately
     ax = axs[0, 0]
-    ax.plot(data["Energy"]["iters"], data["Energy"]["R_hat"], color="grey", marker="s", markersize=1, alpha=alpha, linestyle="None", label=None)
+    ax.plot(
+        data["Energy"]["iters"],
+        data["Energy"]["R_hat"],
+        color="grey",
+        marker="s",
+        markersize=1,
+        alpha=alpha,
+        linestyle="None",
+        label=None,
+    )
     ax.set_ylabel(r"$R_{hat}$")
     ax.set_xlabel("Iterations")
 
@@ -156,7 +189,9 @@ def plot_optimization_mixed(data, N, title_str="", filename=None, dir_name="Data
         fig.savefig(f"{dir_name}/{filename}.pdf")
 
 
-def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_name, dir_name="Data"):
+def plot_optimization_for_all_beta(
+    N, invT_list, ham_name, ma_name, sa_name, op_name, dir_name="Data"
+):
     multiplier = invT_list[0]
     hundred_beta = False
     ten_beta = False
@@ -173,14 +208,16 @@ def plot_optimization_for_all_beta(N, invT_list, ham_name, ma_name, sa_name, op_
             task_name = f"BETA{multiplier:.1f}"
 
         filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
-        full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
+        full_filename_matched, filename_matched = find_matching_file(
+            dir_name, filename, ".log"
+        )
         # full_filename = os.path.join(dir_name, filename + ".log")
         print(filename_matched)
         if full_filename_matched:
             try:
-                data = json.load(open(full_filename_matched))
+                data = json.loads(Path(full_filename_matched).read_text())
             except (json.JSONDecodeError, FileNotFoundError) as e:
-                print(f"Error loading file {filename_matched}: {str(e)}")
+                print(f"Error loading file {filename_matched}: {e!s}")
                 continue
             data = dict_tree_lists_to_dict_tree_arrays(data)
             title_str = f"{ham_name}, {task_name}\n {ma_name}"
@@ -203,12 +240,14 @@ def plot_energy_optimization_for_ansatzes(
     plot_error=False,
 ):
     # Ensure both data_vqs_list and label_list are lists or tuples
-    data_vqs_list = data_vqs_list if isinstance(data_vqs_list, (list, tuple)) else [data_vqs_list]
+    data_vqs_list = (
+        data_vqs_list if isinstance(data_vqs_list, (list, tuple)) else [data_vqs_list]
+    )
     label_list = label_list if isinstance(label_list, (list, tuple)) else [label_list]
 
     if plot_error and Egs_exact is None:
         print("Egs_exact is required to plot error")
-        return None
+        return
 
     fig, ax = plt.subplots()
     if title:
@@ -237,16 +276,33 @@ def plot_energy_optimization_for_ansatzes(
 
         ax.errorbar(energy["iters"], y, yerr=yerr, label=data_name)
     if Egs_exact is not None:
-        ax.axhline(y=Egs_exact / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="k", label="Exact GS")
+        ax.axhline(
+            y=Egs_exact / (N if N else 1),
+            xmin=0,
+            xmax=energy["iters"][-1],
+            linewidth=2,
+            color="k",
+            label="Exact GS",
+        )
 
     if E_ref is not None and label_ref:
-        ax.axhline(y=E_ref / (N if N else 1), xmin=0, xmax=energy["iters"][-1], linewidth=2, color="grey", linestyle="-", label=label_ref)
+        ax.axhline(
+            y=E_ref / (N if N else 1),
+            xmin=0,
+            xmax=energy["iters"][-1],
+            linewidth=2,
+            color="grey",
+            linestyle="-",
+            label=label_ref,
+        )
 
     if ylim:
         ax.set_ylim(ylim)
 
     ax.set_xlabel("Iterations")
-    ax.set_ylabel("$(E-E_{gs})/N$" if plot_error else "Energy Density" if N else "Energy")
+    ax.set_ylabel(
+        "$(E-E_{gs})/N$" if plot_error else "Energy Density" if N else "Energy"
+    )
     ax.legend(frameon=False)
 
     if plot_error:

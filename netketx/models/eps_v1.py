@@ -1,22 +1,18 @@
 from collections.abc import Sequence
-import jax.numpy as jnp
-from jax import lax
-from jax import vmap
-from flax import linen as nn
-from jax.nn.initializers import normal
-from netket.utils.types import DType, Array, NNInitFunc
-from netket.hilbert import HomogeneousHilbert
-from netket.jax import dtype_complex
-
 from math import isqrt, prod
 
-from jax import eval_shape
-from jax.core import ShapedArray
+import jax.numpy as jnp
+from flax import linen as nn
 
 # Need to know the spatial output shape of a standard convolution to
 # create the unshared EntanglePlaquettes kernel.
-
-from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
+from flax.linen.linear import _conv_dimension_numbers, canonicalize_padding
+from jax import eval_shape, lax, vmap
+from jax.core import ShapedArray
+from jax.nn.initializers import normal
+from netket.hilbert import HomogeneousHilbert
+from netket.jax import dtype_complex
+from netket.utils.types import Array, DType, NNInitFunc
 
 from .utils import maybe_broadcast
 
@@ -55,7 +51,6 @@ class _EPS(nn.Module):
           "locally connected layer", "unshared EntanglePlaquettes", or "local EntanglePlaquettes".
 
         """
-        ...
 
     @nn.compact
     def __call__(self, x: Array):
@@ -65,9 +60,12 @@ class _EPS(nn.Module):
         bond_dim_out = 1
 
         if isinstance(self.filter_shape, int):
-            raise TypeError("Expected Conv filter_shape to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.filter_shape}.")
-        else:
-            filter_shape = tuple(self.filter_shape)
+            raise TypeError(
+                "Expected Conv filter_shape to be a"
+                " tuple/list of integers (eg.: [3, 3]) but got"
+                f" {self.filter_shape}."
+            )
+        filter_shape = tuple(self.filter_shape)
         ndim_kernel = len(filter_shape)
         kernel_total_size = prod(filter_shape)
 
@@ -89,9 +87,15 @@ class _EPS(nn.Module):
 
         padding_lax = canonicalize_padding(self.padding, len(filter_shape))
         if padding_lax == "CIRCULAR":
-            filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
+            filter_shape_dilated = [
+                (k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)
+            ]
             zero_pad: list[tuple[int, int]] = [(0, 0)]
-            pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
+            pads = (
+                zero_pad
+                + [((k - 1) // 2, k // 2) for k in filter_shape_dilated]
+                + [(0, 0)]
+            )
             inputs = jnp.pad(inputs, pads, mode="wrap")
             padding_lax = "VALID"
 
@@ -122,7 +126,9 @@ class _EPS(nn.Module):
         # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
         # EPS_tensors = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
         iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
-        EPS_tensors = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
+        EPS_tensors = (
+            self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
+        )
 
         patches = lax.conv_general_dilated_patches(
             inputs,
@@ -159,11 +165,8 @@ class _EPS(nn.Module):
 
         if self.log_mode:
             ψs = ψs.astype(dtype_complex(self.param_dtype))
-            log_ψ = jnp.sum(jnp.log(ψs), axis=axis)
-            return log_ψ
-        else:
-            ψ = jnp.prod(ψs, axis=axis)
-            return ψ
+            return jnp.sum(jnp.log(ψs), axis=axis)
+        return jnp.prod(ψs, axis=axis)
 
 
 class EPS(_EPS):

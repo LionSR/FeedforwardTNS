@@ -21,7 +21,7 @@ dependencies = [
 allow-direct-references = true
 
 [project.optional-dependencies]
-test = ["pytest>=8", "ruff==0.17.3"]
+test = ["pytest>=8", "ruff==0.17.7"]
 plot = ["matplotlib"]
 notebook = ["matplotlib", "ipykernel", "nbformat", "nbclient"]
 
@@ -36,13 +36,49 @@ filterwarnings = ["error::DeprecationWarning", "error::FutureWarning"]
 [tool.ruff]
 target-version = "py314"
 line-length = 88
-extend-exclude = ["*.ipynb"]
+# Legacy drivers, replaced by the registry-based driver after #5 merges.
+extend-exclude = ["main_pure.py", "main_mixed.py", "get_utils.py", "args_parsers.py"]
+# pre-commit passes file names explicitly, which bypasses excludes otherwise.
+force-exclude = true
+
+[tool.ruff.format]
+docstring-code-format = true
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "D410", "UP", "TC010"]
-ignore = ["E501", "E731", "E721", "E741", "UP007", "UP035", "UP046", "UP047"]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # import order
+    "UP",           # pyupgrade to Python 3.14
+    "B",            # bugbear
+    "C4",           # comprehensions
+    "SIM",          # simplifications
+    "RET",          # returns
+    "PIE",
+    "PERF",
+    "PT",           # pytest style
+    "PLE",          # pylint errors
+    "RUF",
+    "D410",
+    "TC010",
+]
+ignore = [
+    "E501",    # the formatter owns line length
+    "E731",
+    "E741",    # physics names such as l
+    "B905",    # zip(strict=...) would change behaviour on uneven inputs
+    "B912",
+    "C408",    # dict(key=value) is the house style for records
+    "RUF001",  # Greek letters are intentional
+    "RUF002",
+    "RUF003",
+    "RUF005",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["netketx", "examples"]
 
 [tool.ruff.lint.per-file-ignores]
-"__init__.py" = ["E402", "F401"]
-# These executables select JAX_PLATFORMS before importing NetKet.
-"main_{mixed,pure}.py" = ["E402"]
+# Lazy loaders compute __all__ from their export tables.
+"__init__.py" = ["E402", "F401", "PLE0604", "PLE0605"]
+# Notebooks import after adjusting sys.path.
+"*.ipynb" = ["E402"]

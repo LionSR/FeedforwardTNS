@@ -4,8 +4,8 @@ Without names, every ansatz of the selected kind runs. One JSON record per run.
 """
 
 import argparse
-from itertools import product
 import json
+from itertools import product
 
 from .study import experiment
 from .zoo import MIXED, PURE

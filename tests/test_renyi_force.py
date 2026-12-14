@@ -67,6 +67,7 @@ def test_renyi_force(chunk):
 def test_phase_force():
     """For a phase on one spin, d⟨−3X⟩/dα = 6 sin(2α) on every draw."""
     from flax import linen as nn
+
     from netketx.sampler import renyi_samplers
     from netketx.vqs import MCMixedState
 

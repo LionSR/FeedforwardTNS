@@ -15,15 +15,13 @@
 from typing import Any
 
 import numpy as np
-
-from jax import numpy as jnp
 from flax import linen as nn
+from jax import numpy as jnp
 from jax.nn.initializers import normal
-
-from netket.utils import HashableArray
-from netket.utils.types import NNInitFunc
-from netket.utils.group import PermutationGroup
 from netket import nn as nknn
+from netket.utils import HashableArray
+from netket.utils.group import PermutationGroup
+from netket.utils.types import NNInitFunc
 
 default_kernel_init = normal(stddev=0.01)
 
@@ -88,8 +86,7 @@ class RBM(nn.Module):
             y = x
         if self.log_mode:
             return y
-        else:
-            return jnp.exp(y)
+        return jnp.exp(y)
 
 
 class RBMModPhase(nn.Module):
@@ -138,10 +135,7 @@ class RBMModPhase(nn.Module):
             kernel_init=self.kernel_init,
             bias_init=self.hidden_bias_init,
         )(x)
-        if self.log_mode:
-            re = self.activation(re)
-        else:
-            re = jnp.cosh(re)
+        re = self.activation(re) if self.log_mode else jnp.cosh(re)
         re = jnp.sum(re, axis=-1)
 
         im = nn.Dense(
@@ -152,16 +146,12 @@ class RBMModPhase(nn.Module):
             kernel_init=self.kernel_init,
             bias_init=self.hidden_bias_init,
         )(x)
-        if self.log_mode:
-            im = self.activation(im)
-        else:
-            im = jnp.cosh(im)
+        im = self.activation(im) if self.log_mode else jnp.cosh(im)
         im = jnp.sum(im, axis=-1)
 
         if self.log_mode:
             return re + 1j * im
-        else:
-            return jnp.exp(re + 1j * im)
+        return jnp.exp(re + 1j * im)
 
 
 class RBMSymm(nn.Module):
@@ -198,7 +188,8 @@ class RBMSymm(nn.Module):
         self.features = int(self.alpha * self.n_sites / self.n_symm)
         if self.alpha > 0 and self.features == 0:
             raise ValueError(
-                f"RBMSymm: alpha={self.alpha} is too small " f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
+                f"RBMSymm: alpha={self.alpha} is too small "
+                f"for {self.n_symm} permutations, alpha ≥ {self.n_symm / self.n_sites} is needed."
             )
 
     @nn.compact
@@ -223,7 +214,9 @@ class RBMSymm(nn.Module):
         x = jnp.sum(x, axis=-1)
 
         if self.use_visible_bias:
-            v_bias = self.param("visible_bias", self.visible_bias_init, (1,), self.param_dtype)
+            v_bias = self.param(
+                "visible_bias", self.visible_bias_init, (1,), self.param_dtype
+            )
             out_bias = v_bias[0] * jnp.sum(x_in, axis=-1)
             y = x + out_bias
         else:
@@ -231,5 +224,4 @@ class RBMSymm(nn.Module):
 
         if self.log_mode:
             return y
-        else:
-            return jnp.exp(y)
+        return jnp.exp(y)

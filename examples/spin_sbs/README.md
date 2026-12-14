@@ -20,7 +20,7 @@ Use the same environment as your notebook kernel. The CLI writes one JSON record
 from examples.spin_sbs import experiment
 
 result = experiment(L=3, encoder="graph", beta_r=0.4, steps=60)
-print(result["energy"])   # Energy per spin and its chain-based standard error
+print(result["energy"])  # Energy per spin and its chain-based standard error
 ~~~
 
 ## What the state represents
