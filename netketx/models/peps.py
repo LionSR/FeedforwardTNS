@@ -1,87 +1,73 @@
 from abc import ABC, abstractmethod
-
 from typing import Any
-
-from flax import linen as nn
-import jax
-from jax import numpy as jnp
-
-from jax.nn.initializers import normal
-
-from netket.hilbert import HomogeneousHilbert
-from netket.utils.types import NNInitFunc
-from netket.jax import dtype_complex
 
 from math import isqrt
 
-from netketx.nn import tensor_svd, tensor_svd_truncated
-from netketx.nn import tensor_svd_eigh, tensor_svd_truncated_eigh
+import jax
+from flax import linen as nn
+from jax import numpy as jnp
+from jax.nn.initializers import normal
+from netket.hilbert import HomogeneousHilbert
+from netket.utils.types import NNInitFunc
+
+from ._chain import finish, identity_offset
+from ._peps import Sites, contract
+from .utils import local_indices
 
 DEFAULT_EPS = 1e-12
 
 
-def select_tensor(tensor, index):
-    return tensor[index, ...]
-
-
 class AbstractPEPSOpen(nn.Module, ABC):
+    """A PEPS on an open L x L lattice; subclasses choose how to contract it.
+
+    Every site tensor is stored relative to the identity between its
+    horizontal (corners, left and right borders: vertical) pair of bonds.
+    """
+
     hilbert: HomogeneousHilbert
     bond_dim: int
     c: int = 2
+    """The boundary bond dimension is ``c * bond_dim``."""
     eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
 
     def setup(self):
-        N, d, D = self.hilbert.size, self.hilbert.local_size, self.bond_dim
-        self._N, self._d, self._D = N, d, D
+        d, D = self.hilbert.local_size, self.bond_dim
+        L = self._L = isqrt(self.hilbert.size)
         self._Dmax = self.c * D
-        L = isqrt(N)
-        self._L = L
 
-        self.param_dtype_cplx = dtype_complex(self.param_dtype)
+        def site_tensors(name, shape, n=D):
+            offset = identity_offset(shape, n, self.param_dtype)
+            return self.param(name, self.kernel_init, shape, self.param_dtype) + offset
 
-        corner_shape = (d, D, D)
-        iden_corner = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], d, axis=0)
-        iden_corner = iden_corner.reshape(corner_shape)
-        self.left_up_corner = self.param("left_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
-        self.right_up_corner = self.param("right_up_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
-        self.left_dn_corner = self.param("left_dn_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
-        self.right_dn_corner = self.param("right_dn_corner", self.kernel_init, corner_shape, self.param_dtype) + iden_corner
+        corner = (d, D, D)
+        self.left_up_corner = site_tensors("left_up_corner", corner)
+        self.right_up_corner = site_tensors("right_up_corner", corner)
+        self.left_dn_corner = site_tensors("left_dn_corner", corner)
+        self.right_dn_corner = site_tensors("right_dn_corner", corner)
 
-        border_shape = (L - 2, d, D, D, D)
-        iden_border = jnp.repeat(jnp.eye(D, dtype=self.param_dtype)[jnp.newaxis, ...], (L - 2) * d * D, axis=0)
-        iden_border = iden_border.reshape(border_shape)
-        self.up_border = self.param("up_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
-        self.dn_border = self.param("dn_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
-        self.left_border = self.param("left_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
-        self.right_border = self.param("right_border", self.kernel_init, border_shape, self.param_dtype) + iden_border
+        border = (L - 2, d, D, D, D)
+        self.up_border = site_tensors("up_border", border)
+        self.dn_border = site_tensors("dn_border", border)
+        self.left_border = site_tensors("left_border", border)
+        self.right_border = site_tensors("right_border", border)
 
-        grid_shape = (L - 2, L - 2, d, D, D, D, D)
-        iden_grid = jnp.repeat(jnp.eye(D**2, dtype=self.param_dtype)[jnp.newaxis, :, :], (L - 2) * (L - 2) * d, axis=0)
-        iden_grid = iden_grid.reshape(grid_shape)
-        self.grid = self.param("grid", self.kernel_init, grid_shape, self.param_dtype) + iden_grid
+        self.grid = site_tensors("grid", (L - 2, L - 2, d, D, D, D, D), D * D)
 
     def __call__(self, x):
-        x = jnp.atleast_2d(x)
-        x_shape = x.shape
-        if x.ndim > 2:
-            x = jax.lax.collapse(x, 0, 2)
-        qn_x = self.hilbert.states_to_local_indices(x)
-        qn_x = qn_x.reshape((-1, self._L, self._L))
+        labels, batch_shape = local_indices(self.hilbert, x)
+        ψ = jax.vmap(self.contract_peps)(labels.reshape(-1, self._L, self._L))
+        return finish(ψ, 0.0, self.log_mode).reshape(batch_shape)
 
-        ψ = jax.vmap(self.contract_peps)(qn_x)
-        ψ = ψ.reshape(x_shape[:-1])
-
-        if self.log_mode:
-            return jnp.log(ψ.astype(self.param_dtype_cplx))
-        else:
-            return ψ
+    def sites(self):
+        """The site tensors, grouped by their position on the lattice."""
+        return _sites(self)
 
     @abstractmethod
     def contract_peps(self, qn):
-        pass
+        """Amplitude of the configuration ``qn`` [L, L]."""
 
 
 class PEPSOpenDummy(AbstractPEPSOpen):
@@ -90,185 +76,34 @@ class PEPSOpenDummy(AbstractPEPSOpen):
 
 
 class PEPSOpen(AbstractPEPSOpen):
+    """Boundary-MPS contraction with bonds truncated to ``c * bond_dim``."""
+
     svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
 
     def contract_peps(self, qn):
-        D = self._D
-        Dmax = self._Dmax
-
-        # Choose the appropriate tensor_svd function based on svd_type
-        if self.svd_type == "eigh":
-            tensor_svd_func = tensor_svd_eigh
-            tensor_svd_truncated_func = tensor_svd_truncated_eigh
-        elif self.svd_type == "builtin":
-            tensor_svd_func = tensor_svd
-            tensor_svd_truncated_func = tensor_svd_truncated
-        else:
-            raise ValueError(f"Invalid svd_type: {self.svd_type}")
-
-        boundary_left_up = self.left_up_corner[qn[0, 0], ...]
-        boundary_left_dn = self.left_dn_corner[qn[-1, 0], ...]
-        boundary_right_up = self.right_up_corner[qn[0, -1], ...]
-        boundary_right_dn = self.right_dn_corner[qn[-1, -1], ...]
-
-        boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
-        boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border, qn[-1, 1:-1])
-
-        @jax.checkpoint
-        def contract_corner_tensors(border_selected, boundary):
-            boundary = jnp.einsum("lio,ml->mio", border_selected, boundary)
-            boundary = boundary.reshape([-1, D])
-            return boundary
-
-        @jax.checkpoint
-        def select_and_contract_middle_mpo_mps_tensor(grid_tensor, grid_index, boundary_tensor):
-            grid_tensor_selected = grid_tensor[grid_index, ...]
-            contracted = jnp.einsum("lijk,mnl->minjk", grid_tensor_selected, boundary_tensor)
-            contracted_shape = contracted.shape
-            D = contracted_shape[-1]
-            contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], D])
-            return contracted
-
-        @jax.checkpoint
-        def contract_and_pad_left_corner(boundary_tensor1, boundary_tensor2):
-            Dp = boundary_tensor2.shape[1]
-            boundary_two = jnp.einsum("mo,mnk->onk", boundary_tensor1, boundary_tensor2)
-            U, S, Vh = tensor_svd_func(boundary_two, [0], [1, 2])
-            boundary1_nopad = jnp.einsum("om,m->mo", U, S)
-            boundary1_padded = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            boundary1_padded = jax.lax.dynamic_update_slice(boundary1_padded, boundary1_nopad, (0, 0))
-            boundary2_padded = jnp.zeros((Dmax, Dp, D), dtype=self.param_dtype)
-            boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, Vh, (0, 0, 0))
-            return boundary1_padded, boundary2_padded
-
-        @jax.checkpoint
-        def contract_and_pad_right_corner(carry_end, boundary):
-            boundary_two = jnp.einsum("mo,nmk->onk", boundary, carry_end)
-            U, S, Vh = tensor_svd_func(boundary_two, [0], [1, 2])
-            boundary_nopad = jnp.einsum("om,m->mo", U, S)
-            boundary_padded = jnp.zeros((Dmax, D), dtype=self.param_dtype)
-            boundary_padded = jax.lax.dynamic_update_slice(boundary_padded, boundary_nopad, (0, 0))
-            boundary2 = jnp.swapaxes(Vh, 0, 1)
-            boundary2_padded = jnp.zeros((Dmax, Dmax, D), dtype=self.param_dtype)
-            boundary2_padded = jax.lax.dynamic_update_slice(boundary2_padded, boundary2, (0, 0, 0))
-            return boundary_padded, boundary2_padded
-
-        @jax.checkpoint
-        def scan_fn(carry, inputs):
-            carry_next = inputs
-            carry_two = jnp.einsum("mio,ijk->mojk", carry, carry_next)
-            U_carry, S_carry, carry_next_truncated = tensor_svd_truncated_func(carry_two, [0, 1], [2, 3], Dmax)
-            carry_truncated = jnp.einsum("moi,i->mio", U_carry, S_carry)
-            return carry_next_truncated, carry_truncated
-
-        for idx in range(self._L // 2 - 1):
-            idx_up, idx_dn = idx, -idx - 1
-            left_border_up_selected = self.left_border[idx_up, qn[idx_up + 1, 0], ...]
-            left_border_dn_selected = self.left_border[idx_dn, qn[idx_dn - 1, 0], ...]
-            right_border_up_selected = self.right_border[idx_up, qn[idx_up + 1, -1], ...]
-            right_border_dn_selected = self.right_border[idx_dn, qn[idx_dn - 1, -1], ...]
-
-            boundary_left_up = contract_corner_tensors(left_border_up_selected, boundary_left_up)
-            boundary_left_dn = contract_corner_tensors(left_border_dn_selected, boundary_left_dn)
-            boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
-            boundary_right_dn = contract_corner_tensors(right_border_dn_selected, boundary_right_dn)
-
-            boundary_middle_up_tensors = jax.vmap(select_and_contract_middle_mpo_mps_tensor, in_axes=(0, 0, 0))(
-                self.grid[idx_up, ...], qn[idx_up + 1, 1:-1], boundary_middle_up
-            )
-            boundary_middle_dn_tensors = jax.vmap(select_and_contract_middle_mpo_mps_tensor, in_axes=(0, 0, 0))(
-                self.grid[idx_dn, ...], qn[idx_dn - 1, 1:-1], boundary_middle_dn
-            )
-
-            boundary_left_up2 = boundary_middle_up_tensors[0, ...]
-            boundary_left_dn2 = boundary_middle_dn_tensors[0, ...]
-
-            boundary_left_up, boundary_left_up2_padded = contract_and_pad_left_corner(boundary_left_up, boundary_left_up2)
-            boundary_left_dn, boundary_left_dn2_padded = contract_and_pad_left_corner(boundary_left_dn, boundary_left_dn2)
-
-            carry_end_up, boundary_middle_up_shifted = jax.lax.scan(scan_fn, boundary_left_up2_padded, boundary_middle_up_tensors[1:, ...])
-            carry_end_dn, boundary_middle_dn_shifted = jax.lax.scan(scan_fn, boundary_left_dn2_padded, boundary_middle_dn_tensors[1:, ...])
-
-            boundary_right_up, boundary_right_up2_padded = contract_and_pad_right_corner(carry_end_up, boundary_right_up)
-            boundary_right_dn, boundary_right_dn2_padded = contract_and_pad_right_corner(carry_end_dn, boundary_right_dn)
-
-            boundary_right_up2_padded = jnp.expand_dims(boundary_right_up2_padded, axis=0)
-            boundary_right_dn2_padded = jnp.expand_dims(boundary_right_dn2_padded, axis=0)
-            boundary_middle_up = jnp.concatenate([boundary_middle_up_shifted, boundary_right_up2_padded], axis=0)
-            boundary_middle_dn = jnp.concatenate([boundary_middle_dn_shifted, boundary_right_dn2_padded], axis=0)
-
-        left_edge = jnp.einsum("ml,il->mi", boundary_left_dn, boundary_left_up)
-        right_edge = jnp.einsum("ml,il->mi", boundary_right_dn, boundary_right_up)
-
-        @jax.checkpoint
-        def scan_func(edge, pair):
-            tensor_up, tensor_dn = pair
-            triangle_tensor = jnp.einsum("mi,ijl->mjl", edge, tensor_up)
-            edge = jnp.einsum("mjl,mnl->nj", triangle_tensor, tensor_dn)
-            return edge, None
-
-        edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
-
-        psi = jnp.einsum("mi,mi->", edge, right_edge)
-        return psi
+        return contract(_pick, self.sites(), (qn,), self._Dmax, self.svd_type)
 
 
 class PEPSOpenExact(AbstractPEPSOpen):
+    """Exact contraction: the boundary bonds grow with every row."""
+
     def contract_peps(self, qn):
-        D = self._D
+        return contract(_pick, self.sites(), (qn,))
 
-        boundary_left_up = self.left_up_corner[qn[0, 0], ...]
-        boundary_left_dn = self.left_dn_corner[qn[-1, 0], ...]
-        boundary_right_up = self.right_up_corner[qn[0, -1], ...]
-        boundary_right_dn = self.right_dn_corner[qn[-1, -1], ...]
 
-        boundary_middle_up = jax.vmap(select_tensor)(self.up_border, qn[0, 1:-1])
-        boundary_middle_dn = jax.vmap(select_tensor)(self.dn_border, qn[-1, 1:-1])
+def _pick(tensor, index):
+    return tensor[index]
 
-        @jax.checkpoint
-        def contract_corner_tensors(border_selected, boundary):
-            boundary = jnp.einsum("ml,lio->mio", boundary, border_selected)
-            boundary = boundary.reshape([-1, D])
-            return boundary
 
-        @jax.checkpoint
-        def contract_middle_mpo_mps_tensor(mpo_tensor, mps_tensor):
-            # contracted = jnp.einsum("ijkl,mni->jmknl", mpo_tensor, mps_tensor)
-            contracted = jnp.einsum("lijk,mnl->minjk", mpo_tensor, mps_tensor)
-            contracted_shape = contracted.shape
-            contracted = contracted.reshape([contracted_shape[0] * contracted_shape[1], contracted_shape[2] * contracted_shape[3], -1])
-            return contracted
-
-        for idx in range(self._L // 2 - 1):
-            idx_up, idx_dn = idx, -idx - 1
-
-            left_border_up_selected = self.left_border[idx_up, qn[idx_up + 1, 0], ...]
-            left_border_dn_selected = self.left_border[idx_dn, qn[idx_dn - 1, 0], ...]
-            right_border_up_selected = self.right_border[idx_up, qn[idx_up + 1, -1], ...]
-            right_border_dn_selected = self.right_border[idx_dn, qn[idx_dn - 1, -1], ...]
-
-            boundary_left_up = contract_corner_tensors(left_border_up_selected, boundary_left_up)
-            boundary_left_dn = contract_corner_tensors(left_border_dn_selected, boundary_left_dn)
-            boundary_right_up = contract_corner_tensors(right_border_up_selected, boundary_right_up)
-            boundary_right_dn = contract_corner_tensors(right_border_dn_selected, boundary_right_dn)
-
-            grid_middle_up_selected = jax.vmap(select_tensor)(self.grid[idx_up, :], qn[idx_up + 1, 1:-1])
-            grid_middle_dn_selected = jax.vmap(select_tensor)(self.grid[idx_dn, :], qn[idx_dn - 1, 1:-1])
-
-            boundary_middle_up = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_up_selected, boundary_middle_up)
-            boundary_middle_dn = jax.vmap(contract_middle_mpo_mps_tensor)(grid_middle_dn_selected, boundary_middle_dn)
-
-        left_edge = jnp.einsum("ml,il->mi", boundary_left_dn, boundary_left_up)
-        right_edge = jnp.einsum("ml,il->mi", boundary_right_dn, boundary_right_up)
-
-        @jax.checkpoint
-        def scan_func(edge, pair):
-            tensor_up, tensor_dn = pair
-            triangle_tensor = jnp.einsum("mi,ijl->mjl", edge, tensor_up)
-            edge = jnp.einsum("mjl,mnl->nj", triangle_tensor, tensor_dn)
-            return edge, None
-
-        edge, _ = jax.lax.scan(scan_func, left_edge, (boundary_middle_up, boundary_middle_dn))
-
-        psi = jnp.einsum("mi,mi->", edge, right_edge)
-        return psi
+def _sites(module):
+    return Sites(
+        module.left_up_corner,
+        module.right_up_corner,
+        module.left_dn_corner,
+        module.right_dn_corner,
+        module.up_border,
+        module.dn_border,
+        module.left_border,
+        module.right_border,
+        module.grid,
+    )
