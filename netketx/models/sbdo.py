@@ -18,7 +18,7 @@ from ._chain import (
 )
 from .mpdo import MPDOOpen, MPDOPeriodic
 from .sbs import _rows, lifted_strings
-from .utils import get_orderings_2d_pure, local_indices_mixed
+from .utils import local_indices_mixed, snake_orderings
 
 
 class Lifted2DSBDO(nn.Module):
@@ -30,8 +30,6 @@ class Lifted2DSBDO(nn.Module):
     """Bond dimension of the MPS tensors."""
     kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     pbc: bool = False
     """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
@@ -50,7 +48,6 @@ class Lifted2DSBDO(nn.Module):
             L=L,
             bond_dim=self.bond_dim,
             kraus_dim=self.kraus_dim,
-            local_size=self.local_size,
             param_dtype=self.param_dtype,
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
@@ -79,8 +76,6 @@ class Lines2DSBDO(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     pbc: bool = False
     """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
@@ -98,7 +93,6 @@ class Lines2DSBDO(nn.Module):
             L=L,
             bond_dim=self.bond_dim,
             kraus_dim=self.kraus_dim,
-            local_size=self.local_size,
             param_dtype=self.param_dtype,
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
@@ -146,7 +140,7 @@ class SnakeSBDO(nn.Module):
 
     def setup(self):
         # Both copies follow the same path through the physical lattice.
-        self.orderings = get_orderings_2d_pure(self.hilbert.size)
+        self.orderings = snake_orderings(self.hilbert.size)
         module = MPDOPeriodic if self.pbc else MPDOOpen
         self.mpdo_list = [
             module(
@@ -171,7 +165,7 @@ class SnakeSBDO(nn.Module):
         return ρ.reshape(batch_shape)
 
 
-class DiagSBDO_einsum(nn.Module):
+class DiagSBDO(nn.Module):
     r"""
     A String Bond Density Operator (SBDO) model with diagonal tensors.
     """
@@ -191,9 +185,6 @@ class DiagSBDO_einsum(nn.Module):
     log_mode: bool = False
     """whether to return the log of the density matrix."""
 
-    _unit_offset = False
-    """Whether the tensors are stored relative to one rather than 1 / D^2."""
-
     def setup(self):
         shape = (
             self.num_strings,
@@ -202,9 +193,9 @@ class DiagSBDO_einsum(nn.Module):
             self.bond_dim,
             self.kraus_dim,
         )
-        offset = 1.0 if self._unit_offset else 1 / self.bond_dim**2
         self.all_tensors = (
-            self.param("tensors", self.kernel_init, shape, self.param_dtype) + offset
+            self.param("tensors", self.kernel_init, shape, self.param_dtype)
+            + 1 / self.bond_dim**2
         )
 
     def __call__(self, x):
@@ -217,12 +208,3 @@ class DiagSBDO_einsum(nn.Module):
             log=self.log_mode,
         )
         return ρ.reshape(batch_shape)
-
-
-class DiagSBDO_scan(DiagSBDO_einsum):
-    """The same contraction with tensors stored relative to one instead of 1 / D^2."""
-
-    _unit_offset = True
-
-
-DiagSBDO = DiagSBDO_einsum

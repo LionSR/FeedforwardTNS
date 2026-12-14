@@ -63,14 +63,6 @@ class _EPS(nn.Module):
         ψs = select(tensors.reshape(-1, d**size), index)
         return combine(ψs, self.log_mode).reshape(batch_shape)
 
-    def __str__(self):
-        attributes = [a for a in vars(self) if not a.startswith("_")]
-        return (
-            "EPS(\n    # attributes\n"
-            + "\n".join(f"    {a} = {getattr(self, a)}" for a in attributes)
-            + "\n)"
-        )
-
 
 class EPS(_EPS):
     """Entangled plaquette state with one tensor per plaquette."""

@@ -13,8 +13,6 @@ from ._chain import finish, identity_offset
 from ._peps import Sites, contract
 from .utils import local_indices
 
-DEFAULT_EPS = 1e-12
-
 
 class AbstractPEPSOpen(nn.Module, ABC):
     """A PEPS on an open L x L lattice; subclasses choose how to contract it.
@@ -27,7 +25,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
     bond_dim: int
     c: int = 2
     """The boundary bond dimension is ``c * bond_dim``."""
-    eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -67,11 +64,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
     @abstractmethod
     def contract_peps(self, qn):
         """Amplitude of the configuration ``qn`` [L, L]."""
-
-
-class PEPSOpenDummy(AbstractPEPSOpen):
-    def contract_peps(self, qn):
-        return 0
 
 
 class PEPSOpen(AbstractPEPSOpen):
