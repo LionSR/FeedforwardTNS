@@ -495,3 +495,66 @@ def test_pepdo():
     # c * bond_dim**2 = 16: the boundary bonds are not truncated.
     model = nkx.models.PEPDOOpen(hi, bond_dim=2, kraus_dim=K, c=4)
     np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
+
+
+@pytest.mark.parametrize("alpha, beta", [(1, 1), (2, 3)])
+def test_symmetric_ndm_is_ndm_with_tied_weights(alpha, beta):
+    """``NDMSym`` is ``NDM`` whose hidden units are translated copies of each other."""
+    n = 4
+    hi = nk.hilbert.Spin(0.5, n)
+    group = nk.graph.Chain(n).translation_group()
+    perms = np.asarray(group)
+    model = nkx.models.NDMSym(symmetries=group, alpha=alpha, beta=beta)
+
+    states = np.asarray(hi.all_states())
+    rows, cols = (
+        np.repeat(states, len(states), axis=0),
+        np.tile(states, (len(states), 1)),
+    )
+    x = jnp.asarray(np.concatenate([rows, cols], axis=-1))
+    params = model.init(jax.random.key(0), x)
+    noise = np.random.default_rng(0)
+    params = jax.tree.map(
+        lambda p: p + 0.3 * noise.normal(size=p.shape).astype(p.dtype), params
+    )
+
+    def dense(kernel):
+        """Unit (f, g) reads the sites through permutation g: [n, features * n_symm]."""
+        return np.asarray(kernel)[:, 0][:, perms].reshape(-1, n).T
+
+    def tied(p):
+        out = {}
+        for name in ("PureSymm", "PureASymm"):
+            out[name] = {
+                "Dense": {
+                    "kernel": dense(p[name]["Dense"]["kernel"]),
+                    "bias": np.repeat(p[name]["Dense"]["bias"], len(perms)),
+                },
+                "visible_bias": np.full(n, p[name]["visible_bias"][0]),
+            }
+        out["Mixed"] = {
+            "Symm": {"kernel": dense(p["Mixed"]["Symm"]["kernel"])},
+            "ASymm": {"kernel": dense(p["Mixed"]["ASymm"]["kernel"])},
+            "bias": np.repeat(p["Mixed"]["bias"], len(perms)),
+        }
+        return {"params": out}
+
+    expected = nkx.models.NDM(alpha=alpha, beta=beta).apply(tied(params["params"]), x)
+    check(model, params, x, expected)
+    # A single configuration and extra batch axes are evaluated alike.
+    log = model.clone(log_mode=True)
+    np.testing.assert_allclose(log.apply(params, x[3]), np.log(expected[3]), rtol=1e-10)
+    np.testing.assert_allclose(
+        np.exp(log.apply(params, x.reshape(16, 16, -1))),
+        expected.reshape(16, 16),
+        rtol=1e-10,
+    )
+
+    rho = np.asarray(model.apply(params, x)).reshape(len(states), len(states))
+    np.testing.assert_allclose(rho, rho.conj().T, rtol=1e-10)
+    assert np.linalg.eigvalsh(rho).min() > -1e-10 * np.abs(rho).max()
+    # Translating both configurations leaves the matrix element unchanged.
+    shifted = np.concatenate([rows[:, perms[1]], cols[:, perms[1]]], axis=-1)
+    np.testing.assert_allclose(
+        model.apply(params, jnp.asarray(shifted)), rho.reshape(-1)
+    )
