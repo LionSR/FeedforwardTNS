@@ -6,6 +6,7 @@ import pytest
 from jax.flatten_util import ravel_pytree
 
 from examples.spin_sbs import make_driver
+from examples.spin_sbs.ising import _solve_ntk
 from netketx.driver.renyi_sr import renyi_sr
 
 
@@ -39,16 +40,21 @@ def test_renyi_sr_matches_netket(draws):
     np.testing.assert_allclose(
         ravel_pytree(actual)[0], ravel_pytree(expected)[0], atol=1e-9, rtol=1e-9
     )
+    residual = ravel_pytree(qgt @ actual)[0] - ravel_pytree(force)[0]
+    np.testing.assert_allclose(
+        sr.info["residual"], jnp.linalg.norm(residual), atol=1e-12
+    )
+    np.testing.assert_allclose(
+        sr.info["relative_residual"],
+        jnp.linalg.norm(residual) / jnp.linalg.norm(ravel_pytree(force)[0]),
+        atol=1e-12,
+    )
+    assert sr.info["residual"] < 1e-9
+    assert not sr.info["solver_failed"]
 
 
-def test_shift():
-    with pytest.raises(ValueError):
-        renyi_sr(0)
-
-
-@pytest.mark.parametrize("beta_r", [None, 0.4])
-def test_minsr_step(beta_r):
-    d = make_driver(
+def _driver(beta_r, shift=0.05):
+    return make_driver(
         L=3,
         pattern="lines",
         encoder="graph",
@@ -59,11 +65,53 @@ def test_minsr_step(beta_r):
         seed=3,
         lr=1e-4,
         minsr=True,
+        shift=shift,
     )
+
+
+@pytest.mark.parametrize("shift", [0.0, np.nan, np.inf])
+def test_shift(shift):
+    with pytest.raises(ValueError, match="positive diagonal shift"):
+        renyi_sr(shift)
+    with pytest.raises(ValueError, match="positive diagonal shift"):
+        _driver(None, shift)
+
+
+@pytest.mark.parametrize("pivot", [0.0, -1.0])
+def test_failed_ntk_cholesky(pivot):
+    kernel = jnp.diag(jnp.array([1.0, pivot]))
+    result, info = jax.jit(_solve_ntk)(kernel, jnp.ones(2))
+    assert info["solver_failed"]
+    assert not jnp.isfinite(result).all()
+
+
+@pytest.mark.parametrize("beta_r", [None, 0.4])
+def test_minsr_step(beta_r):
+    d = _driver(beta_r)
     before = d.state.parameters["projection"]
     d.run(n_iter=1, show_progress=False)
+    info = d.info if beta_r is None else d.preconditioner.info
+    assert not info["solver_failed"]
     after = d.state.parameters["projection"]
     assert np.isfinite(after).all() and not np.array_equal(before, after)
+
+
+@pytest.mark.parametrize("beta_r", [None, 0.4])
+def test_failed_solve_does_not_update_parameters(monkeypatch, beta_r):
+    from examples.spin_sbs import ising
+
+    def failed(kernel, rhs, *, x0=None):
+        return jnp.full_like(rhs, jnp.nan), {"solver_failed": jnp.array(True)}
+
+    monkeypatch.setattr(ising, "_solve_ntk", failed)
+    d = _driver(beta_r)
+    if beta_r is not None:
+        d.preconditioner.solver = failed
+    before = ravel_pytree(d.state.parameters)[0]
+    with pytest.raises(FloatingPointError, match="SR solve failed"):
+        d.run(n_iter=1, show_progress=False)
+    assert d.step_count == 0
+    np.testing.assert_array_equal(ravel_pytree(d.state.parameters)[0], before)
 
 
 def test_paired_metric_matches_centered_log_derivatives():

@@ -39,12 +39,16 @@ Thermal VMC minimizes βR E + ln tr(ρ²). The [samplers](../../netketx/sampler/
 
 The [thermal force](../../netketx/vqs/mc_mixed_state/free_energy_grad.py) uses NetKet pullbacks. For each physical sample, only the numerator of the local energy is differentiated. The trace derivative is subtracted once, after averaging. The connected term is reduced inside the pullback instead of storing a gradient for every draw. Set `driver.state.chunk_size_grad = 16` before training to trade speed for smaller working buffers; this does not change the chain count or the number of draws.
 
-[renyi_sr](../../netketx/driver/renyi_sr.py) returns a NetKet SR preconditioner. NetKet constructs the centered real Jacobian X of $\log |\tilde\rho|$ divided by the square root of the pair count, handles PyTrees and solves the smaller system using Cholesky with a pseudoinverse fallback. When there are fewer pairs than parameters, the adapter uses the Woodbury identity for a general force g and positive shift ε:
+[renyi_sr](../../netketx/driver/renyi_sr.py) returns a NetKet SR preconditioner. NetKet constructs the centered real Jacobian X of $\log |\tilde\rho|$ divided by the square root of the pair count, handles PyTrees and solves the smaller system using Cholesky without a pseudoinverse retry. When there are fewer pairs than parameters, the adapter uses the Woodbury identity for a general force g and positive shift ε:
 
     y = solve(X Xᵀ + ε I, X g)
     update = (g − Xᵀ y) / ε
 
 The optimizer supplies the learning rate and minus sign. The force need not lie in the row space of X. This adapter materializes X, needs an even number of diagonal chains and supports the real Ising case only. Complex mixed-state SR and distributed training are not validated.
+
+Both Ising SR paths use NetKet's Cholesky solver with a finite positive shift. The ground-state driver flags a nonfinite update in `driver.info`. The paired solver also measures the norm of the **original** shifted system residual, $\|(X^\mathsf{T} X + \epsilon I)u-g\|_2$, after reconstruction. `driver.preconditioner.info` reports `residual`, `relative_residual` (absolute at zero force) and `solver_failed`. It flags a breakdown if the residual is nonfinite or no better than a zero update, except for an exact solve. Passing this check does **not** certify good conditioning or accuracy.
+
+The Ising factory attaches a NetKet callback that checks the scalar flag before each parameter update. This introduces a synchronization, not a transfer of the kernel or Jacobian. A failed solve raises before the optimizer runs. Callers using `renyi_sr` directly should inspect `info`. There is no implicit choice of a second algorithm or a different shift.
 
 ## Native diagnostics and scaling
 

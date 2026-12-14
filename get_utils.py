@@ -1,6 +1,6 @@
 import netket as nk
 import netketx as nkx
-from math import isqrt
+from math import isfinite, isqrt
 import jax.numpy as jnp
 from netket.operator.spin import sigmax, sigmay, sigmaz
 import optax
@@ -161,6 +161,10 @@ def get_sampler_pure(hi, lattice, args, ham=None):
 
 
 def get_optimizer(args):
+    """Use Adam unless SR-preconditioned SGD or plain SGD is requested."""
+    if args.use_sr and args.sgd:
+        raise ValueError("--use_sr already uses SGD; omit --sgd to keep SR.")
+
     if args.use_scheduler:
         print(f"Using scheduler with {args.niters // 2} decay steps")
         modulus_schedule = optax.warmup_cosine_decay_schedule(
@@ -188,17 +192,16 @@ def get_optimizer(args):
         )
 
         op_name = f"SGDlr{args.lr}SRds{args.diag_shift}"
+    elif args.sgd:
+        print("Using SGD optimizer")
+        op = optax.sgd(lr_schedule)
+        preconditioner = None
+        op_name = f"SGDlr{args.lr}"
     else:
         print("Using Adam optimizer")
         op = optax.adam(lr_schedule)
         preconditioner = None
         op_name = f"Adamlr{args.lr}"
-
-    if args.sgd:
-        print("Using SGD optimizer")
-        op = optax.sgd(lr_schedule)
-        preconditioner = None
-        op_name = f"SGDlr{args.lr}"
 
     op_name_load_from = None
     if args.niters_load_from:
@@ -467,6 +470,12 @@ def get_model_mixed(hi, args):
 
 
 def get_mixed_task_name(args):
+    if sum((args.entropy_mode, args.beta_mode, args.lamda_mode, args.energy_mode)) != 1:
+        raise ValueError("Select exactly one mixed-state mode.")
+
+    task_name_previous = None
+    args.multiplier = 0.0
+    args.E = None
     if args.entropy_mode:
         print("## Mode: entropy maximization")
         task_name = "ENTROPY"
@@ -480,20 +489,23 @@ def get_mixed_task_name(args):
         elif args.tenbeta_previous > 0:
             args.multiplier_previous = args.tenbeta_previous / 10.0
             task_name_previous = f"BETA{args.multiplier_previous:.1f}"
-        else:
-            task_name_previous = task_name
     elif args.lamda_mode:
         print("## Mode: FreeEnergy(LAMDA) minimization")
+        if not isfinite(args.lamda) or not isfinite(args.ten_energy_density):
+            raise ValueError("--lamda and --ten_energy_density must be finite.")
         args.multiplier = args.lamda
         if args.ten_energy_density > 0.0:
             args.E_density = -args.ten_energy_density / 10.0
-            args.E = -args.ten_energy_density / 10.0 * args.N
+            args.E = args.E_density * args.N
         else:
+            # The legacy --energy_density fallback supplies a negated total.
             args.E_density = -args.energy / args.N
             args.E = -args.energy
+        if not isfinite(args.E):
+            raise ValueError("The target energy must be finite.")
         task_name = f"LAMDA{args.multiplier}Edensity{args.E_density}"
     elif args.energy_mode:
         print("## Mode: Energy minimization")
         task_name = "ENERGY"
 
-    return args, task_name, task_name_previous
+    return args, task_name, task_name_previous or task_name

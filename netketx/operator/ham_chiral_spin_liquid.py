@@ -1,5 +1,6 @@
 """Open square lattice, Glasser et al., Phys. Rev. X 8, 011006 (2018), Eq. (35)."""
 
+from collections import Counter
 from itertools import combinations
 
 import netket as nk
@@ -16,6 +17,22 @@ def plaquette_triangles(L):
         for y in range(L - 1):
             i = x * L + y
             yield from combinations((i, i + L, i + L + 1, i + 1), 3)
+
+
+def chiral_exchange_weights(L: int, graph) -> dict[tuple[int, int], int]:
+    """Count exchange slots of the square CSL without constructing operator rows.
+
+    Use the open nearest-neighbor graph returned by `chiral_spin_liquid`.
+    For nonzero Heisenberg and chiral terms each bond contributes one slot
+    per unlike pair and each triangle contributes one per unlike edge.
+    With the term decomposition here, weighting native ExchangeRule by these
+    counts gives the Hamiltonian proposal conditioned on changing spins.
+    This counts slots, not the magnitude of the summed matrix element.
+    """
+    weights = Counter(tuple(sorted(edge)) for edge in graph.edges())
+    for triangle in plaquette_triangles(L):
+        weights.update(combinations(sorted(triangle), 2))
+    return dict(sorted(weights.items()))
 
 
 _CHI = sum(

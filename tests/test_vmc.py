@@ -191,3 +191,46 @@ def test_legacy_replica_keys():
     assert set(changed.sum(axis=1)) == {1, 2}
     paired = changed[changed.sum(axis=1) == 2]
     np.testing.assert_array_equal(paired[:, :9], paired[:, 9:])
+
+
+def test_csl_exchange_weights():
+    """Compare slot counts against JAX connections, not summed matrix elements."""
+    from collections import Counter
+
+    from netketx.operator import chiral_exchange_weights, chiral_spin_liquid
+
+    H, hi, graph = chiral_spin_liquid(4)
+    weights = chiral_exchange_weights(4, graph)
+    assert Counter(weights.values()) == {3: 12, 5: 12, 2: 18}
+    s = hi.random_state(jax.random.key(42), size=10)
+    sp, mel = H.get_conn_padded(s)
+    for x, rows, coeff in zip(
+        np.asarray(s), np.asarray(sp), np.asarray(mel), strict=True
+    ):
+        counts = Counter(
+            tuple(np.flatnonzero(x != y)) for y in rows[coeff != 0] if np.any(x != y)
+        )
+        assert counts == {(i, j): w for (i, j), w in weights.items() if x[i] != x[j]}
+
+
+def test_weighted_flip_respects_spin_sector():
+    from netketx.sampler import weighted_spin_exchange
+
+    weights = {(0, 1): 1, (1, 2): 2, (2, 3): 3}
+    hi = nk.hilbert.Spin(0.5, N=4, total_sz=0)
+    sampler = weighted_spin_exchange(hi, weights, flip_probability=0.25, n_chains=16)
+    x = hi.random_state(jax.random.key(42), size=16)
+    model = nk.models.RBM()
+    variables = model.init(jax.random.key(1), x)
+    state = sampler.init_state(model, variables, seed=10)
+    y, correction = sampler.rule.transition(
+        sampler, model, variables, state, jax.random.key(21), x
+    )
+    np.testing.assert_array_equal(y.sum(axis=-1), 0)
+    flips = np.all(y == -x, axis=-1)
+    assert 0 < flips.sum() < 16
+    np.testing.assert_array_equal(correction[flips], 0)
+    with pytest.raises(ValueError, match="zero-magnetization"):
+        weighted_spin_exchange(
+            nk.hilbert.Spin(0.5, N=4, total_sz=1), weights, flip_probability=0.25
+        )

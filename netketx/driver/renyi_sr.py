@@ -1,12 +1,24 @@
 """NetKet SR with the real-spin metric of Lu, Giudice & Cirac, Appendix A."""
 
+from math import inf
+
 import jax.numpy as jnp
 import netket as nk
 from netket.optimizer.qgt.qgt_jacobian import QGTJacobian_DefaultConstructor
 
+from netketx.vqs import MCMixedStateRho
+
+
+def positive_shift(shift: float) -> float:
+    if not 0 < shift < inf:
+        raise ValueError("SR needs a finite, strictly positive diagonal shift.")
+    return shift
+
 
 def _paired_qgt(state, **kwargs):
     """Use independent P × P chains, not the Q samples of the doubled state."""
+    if isinstance(state, MCMixedStateRho):
+        raise TypeError("Paired SR requires a log kernel, not raw amplitudes.")
     samples = state.diagonal.samples
     if samples.shape[0] % 2 or samples.shape[0] < 2:
         raise ValueError("Effective SR needs an even number of diagonal chains.")
@@ -33,16 +45,31 @@ def _paired_qgt(state, **kwargs):
 def _solve(qgt, force, *, x0=None):
     """Use the smaller system. A general Rényi force need not lie in range(Xᵀ)."""
     x, shift = qgt.O, qgt.diag_shift
-    solve = nk.optimizer.solver.cholesky_with_fallback
+    solve = nk.optimizer.solver.cholesky
     if x.shape[1] <= x.shape[0]:
-        return solve(qgt, force)
-    kernel = x @ x.T + shift * jnp.eye(x.shape[0], dtype=x.dtype)
-    y, info = solve(kernel, x @ force)
-    return (force - x.T @ y) / shift, info
+        update, _ = solve(qgt, force)
+    else:
+        kernel = (x @ x.T).at[jnp.diag_indices(x.shape[0])].add(shift)
+        y, _ = solve(kernel, x @ force)
+        update = (force - x.T @ y) / shift
+
+    # Check the reconstructed update, not just the dual solve. NetKet applies
+    # the shifted metric via X and Xᵀ without forming a parameter matrix.
+    residual = jnp.linalg.norm(qgt @ update - force)
+    norm = jnp.linalg.norm(force)
+    # With a zero force the exact solution and its absolute residual are zero.
+    relative = residual / jnp.where(norm == 0, 1, norm)
+    # Failure to beat a zero update is a breakdown, not an accuracy tolerance.
+    failed = ~((residual == 0) | (residual < norm))
+    return update, {
+        "residual": residual,
+        "relative_residual": relative,
+        "solver_failed": failed,
+    }
 
 
 def renyi_sr(diag_shift: float = 0.05) -> nk.optimizer.SR:
-    """Precondition the existing two-distribution gradient, not a local-energy force."""
-    if diag_shift <= 0:
-        raise ValueError("Effective SR needs a strictly positive diagonal shift.")
-    return nk.optimizer.SR(qgt=_paired_qgt, solver=_solve, diag_shift=diag_shift)
+    """Precondition the two-distribution gradient; SR.info reports ‖S update − g‖₂."""
+    return nk.optimizer.SR(
+        qgt=_paired_qgt, solver=_solve, diag_shift=positive_shift(diag_shift)
+    )
