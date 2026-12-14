@@ -1,17 +1,15 @@
+import json
+from copy import deepcopy
+from math import isclose
+from pathlib import Path
+
+import matplotlib.cm as cm
+import matplotlib.pyplot as plt
 import numpy as np
 
-from .misc import get_filename
 from .file_ops import ensure_dir, find_matching_file
-
-import matplotlib.pyplot as plt
-import matplotlib.cm as cm
-
-from copy import deepcopy
-
-import json
-from math import isclose
-
 from .hdf5_data import read_data_from_hdf5
+from .misc import get_filename
 
 markers = ["o", "s", "^", "D", "v", "P", "*", "X"]
 
@@ -67,7 +65,9 @@ def append_dict_tree_values(main_dict_tree, append_dict_tree):
             main_dict_tree[key] = deepcopy(value)
 
 
-def get_data_for_all_beta_log(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dir_name="Data"):
+def get_data_for_all_beta_log(
+    invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dir_name="Data"
+):
     data_vqs = {"name": ma_name_short, "N": N, "beta": []}
 
     multiplier = invT_list[0]
@@ -86,12 +86,14 @@ def get_data_for_all_beta_log(invT_list, ma_name_short, N, ham_name, ma_name, sa
             task_name = f"BETA{multiplier:.1f}"
 
         filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
-        full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".log")
+        full_filename_matched, filename_matched = find_matching_file(
+            dir_name, filename, ".log"
+        )
         if full_filename_matched is not None:
             print(filename_matched)
             try:
-                data = json.load(open(full_filename_matched))
-            except (FileNotFoundError, json.JSONDecodeError):
+                data = json.loads(Path(full_filename_matched).read_text())
+            except FileNotFoundError, json.JSONDecodeError:
                 print(f"Error loading file {filename_matched}")
                 continue
             data = dict_tree_lists_to_dict_tree_arrays(data)
@@ -103,7 +105,9 @@ def get_data_for_all_beta_log(invT_list, ma_name_short, N, ham_name, ma_name, sa
     return data_vqs
 
 
-def get_data_for_all_beta_eval(invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dir_name="Data"):
+def get_data_for_all_beta_eval(
+    invT_list, ma_name_short, N, ham_name, ma_name, sa_name, op_name, dir_name="Data"
+):
     data_vqs = {"name": ma_name_short, "N": N, "beta": []}
 
     multiplier = invT_list[0]
@@ -122,10 +126,12 @@ def get_data_for_all_beta_eval(invT_list, ma_name_short, N, ham_name, ma_name, s
             task_name = f"BETA{multiplier:.1f}"
 
         filename = get_filename(ham_name, task_name, ma_name, sa_name, op_name)
-        full_filename_matched, filename_matched = find_matching_file(dir_name, filename, ".h5")
+        full_filename_matched, filename_matched = find_matching_file(
+            dir_name, filename, ".h5"
+        )
         if full_filename_matched is not None:
             print(filename_matched)
-            data, attrs = read_data_from_hdf5(filename_matched)
+            data, _attrs = read_data_from_hdf5(filename_matched)
             append_dict_tree_values(data_vqs, data)
             data_vqs["beta"].append(invT_list[ind])
         else:
@@ -133,10 +139,17 @@ def get_data_for_all_beta_eval(invT_list, ma_name_short, N, ham_name, ma_name, s
     return data_vqs
 
 
-def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=None, dir_name="DataLog_Beta"):
+def plot_data_vs_beta(
+    data_vqs,
+    data_ref,
+    Egs_exact,
+    title_str=None,
+    filename=None,
+    dir_name="DataLog_Beta",
+):
     if data_vqs is None or len(data_vqs["beta"]) == 0:
         print("No data to plot")
-        return None
+        return
 
     N = int(data_vqs["N"])
     N_exact = int(data_ref["N"])
@@ -151,30 +164,89 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
         fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)
 
     fig.suptitle(f"{title_str}")
-    y_labels = {(0, 0): r"$\langle H \rangle/N$", (0, 1): r"$\langle O \rangle/N$", (1, 0): r"$\beta F(\rho)/N$", (1, 1): r"$S(\rho)/N$"}
+    y_labels = {
+        (0, 0): r"$\langle H \rangle/N$",
+        (0, 1): r"$\langle O \rangle/N$",
+        (1, 0): r"$\beta F(\rho)/N$",
+        (1, 1): r"$S(\rho)/N$",
+    }
     x_labels = [r"$\beta_R$"] * 4
 
     try:
         vqs_specs = [
-            (0, 0, data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
-            (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
-            (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
+            (
+                0,
+                0,
+                data_vqs["Energy"]["Mean"]["real"] / N,
+                data_vqs["Energy"]["Sigma"] / N,
+                cm.Blues,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mx_tot"]["Mean"]["real"] / N,
+                data_vqs["mx_tot"]["Sigma"] / N,
+                cm.Reds,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mz_tot"]["Mean"]["real"] / N,
+                data_vqs["mz_tot"]["Sigma"] / N,
+                cm.Greens,
+            ),
         ]
-    except (KeyError, TypeError, IndexError):
+    except KeyError, TypeError, IndexError:
         vqs_specs = [
-            (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
-            (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
-            (0, 1, data_vqs["mz_tot"]["Mean"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
+            (
+                0,
+                0,
+                data_vqs["Energy"]["Mean"] / N,
+                data_vqs["Energy"]["Sigma"] / N,
+                cm.Blues,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mx_tot"]["Mean"] / N,
+                data_vqs["mx_tot"]["Sigma"] / N,
+                cm.Reds,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mz_tot"]["Mean"] / N,
+                data_vqs["mz_tot"]["Sigma"] / N,
+                cm.Greens,
+            ),
         ]
 
     if has_free_energy:
         try:
-            vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
+            vqs_specs.append(
+                (1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys)
+            )
         except KeyError:
-            vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
+            vqs_specs.append(
+                (
+                    1,
+                    0,
+                    data_vqs["FreeEnergy"]["Mean"] / N,
+                    data_vqs["FreeEnergy"]["Sigma"] / N,
+                    cm.Greys,
+                )
+            )
 
     if has_entropy:
-        vqs_specs.append((1, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges))
+        vqs_specs.append(
+            (
+                1,
+                1,
+                data_vqs["Entropy"]["Mean"] / N,
+                data_vqs["Entropy"]["Sigma"] / N,
+                cm.Oranges,
+            )
+        )
 
     ref_specs = [
         (0, 0, data_ref["energy"] / N_exact, cm.Blues),
@@ -189,14 +261,37 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
     if data_ref:
         for row, col, y, y_color in ref_specs:
             ax = axs[row, col]
-            ax.plot(data_ref["beta"], np.real(y), color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+            ax.plot(
+                data_ref["beta"],
+                np.real(y),
+                color=y_color(0.8),
+                linestyle="-",
+                label=f"ED($N$={N_exact})",
+            )
 
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
         if y is not None and yerr is not None:
-            ax.errorbar(data_vqs["beta"], np.real(y), yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+            ax.errorbar(
+                data_vqs["beta"],
+                np.real(y),
+                yerr=yerr,
+                color=y_color(0.5),
+                marker="s",
+                alpha=0.5,
+                linestyle="None",
+                label=vqs_name,
+            )
         elif y is not None:
-            ax.plot(data_vqs["beta"], np.real(y), color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+            ax.plot(
+                data_vqs["beta"],
+                np.real(y),
+                color=y_color(0.5),
+                marker="s",
+                alpha=0.5,
+                linestyle="None",
+                label=vqs_name,
+            )
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(y_labels[(row, col)])
@@ -204,7 +299,14 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
         ax.legend(loc="best")
 
     if Egs_exact is not None:
-        axs[0, 0].axhline(y=Egs_exact / N, xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+        axs[0, 0].axhline(
+            y=Egs_exact / N,
+            xmin=0,
+            xmax=np.max(data_vqs["beta"]) + 1,
+            linewidth=2,
+            color="black",
+            label=f"GS($N$={N})",
+        )
 
     if has_free_energy:
         try:
@@ -217,7 +319,12 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
 
     if has_entropy:
         axs[1, 1].axhline(
-            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$"
+            y=np.log(2),
+            xmin=np.min(data_vqs["beta"]) - 1,
+            xmax=np.max(data_vqs["beta"]) + 1,
+            linewidth=1.5,
+            color="brown",
+            label=r"$\ln(2)$",
         )
         axs[1, 1].set_ylim([0, np.log(2) + 0.1])
 
@@ -227,12 +334,25 @@ def plot_data_vs_beta(data_vqs, data_ref, Egs_exact, title_str=None, filename=No
         fig.savefig(f"{dir_name}/{filename}_vsBETA.pdf")
 
 
-def plot_data_vs_beta_for_ansatzes(data_vqs_list, label_vqs_list, data_ref, Egs_exact, title_str=None, filename=None, dir_name="Data_Beta"):
+def plot_data_vs_beta_for_ansatzes(
+    data_vqs_list,
+    label_vqs_list,
+    data_ref,
+    Egs_exact,
+    title_str=None,
+    filename=None,
+    dir_name="Data_Beta",
+):
     N_exact = data_ref["N"]
 
     fig, axs = plt.subplots(2, 2, figsize=FIG_SIZE_22)
     fig.suptitle(f"{title_str}")
-    sub_titles = [r"$\langle H \rangle/N$", r"$\langle O \rangle/N$", r"$\beta F(\rho)/N$", r"$S(\rho)/N$"]
+    sub_titles = [
+        r"$\langle H \rangle/N$",
+        r"$\langle O \rangle/N$",
+        r"$\beta F(\rho)/N$",
+        r"$S(\rho)/N$",
+    ]
     x_labels = [r"$\beta_R$", None, r"$\beta_R$", None]
 
     color_maps = [cm.Blues, cm.Reds, cm.Oranges, cm.Greens]
@@ -243,17 +363,27 @@ def plot_data_vs_beta_for_ansatzes(data_vqs_list, label_vqs_list, data_ref, Egs_
         for i, data_vqs in enumerate(data_vqs_list):
             N = data_vqs["N"]
             plots = [
-                (data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N),
-                (data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N),
+                (
+                    data_vqs["Energy"]["Mean"]["real"] / N,
+                    data_vqs["Energy"]["Sigma"] / N,
+                ),
+                (
+                    data_vqs["mx_tot"]["Mean"]["real"] / N,
+                    data_vqs["mx_tot"]["Sigma"] / N,
+                ),
             ]
 
             if "FreeEnergy" in data_vqs:
                 plots.append((data_vqs["FreeEnergy"]["value"] / N, None))
 
             if "Entropy" in data_vqs:
-                plots.append((data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N))
+                plots.append(
+                    (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N)
+                )
 
-            color = color_maps[idx](0.3 + 0.7 * (i / (num_curves - 1)))  # Gradual color change within [0.3, 1.0] range of the colormap
+            color = color_maps[idx](
+                0.3 + 0.7 * (i / (num_curves - 1))
+            )  # Gradual color change within [0.3, 1.0] range of the colormap
             ax.errorbar(
                 data_vqs["beta"],
                 plots[idx][0],
@@ -265,7 +395,9 @@ def plot_data_vs_beta_for_ansatzes(data_vqs_list, label_vqs_list, data_ref, Egs_
                 label=label_vqs_list[i],
             )
 
-        exact_color = color_maps[idx](0.7)  # Use 0.7 as the color intensity for exact curves
+        exact_color = color_maps[idx](
+            0.7
+        )  # Use 0.7 as the color intensity for exact curves
         exact_plots = [
             (data_ref["energy"] / N_exact, Egs_exact / N),
             (data_ref["mx"] / N_exact, None),
@@ -273,21 +405,45 @@ def plot_data_vs_beta_for_ansatzes(data_vqs_list, label_vqs_list, data_ref, Egs_
             (data_ref["entropy"] / N_exact, None),
         ]
 
-        ax.plot(data_ref["beta"], exact_plots[idx][0], color=exact_color, linestyle="-", label=f"ED($N$={N_exact})")
+        ax.plot(
+            data_ref["beta"],
+            exact_plots[idx][0],
+            color=exact_color,
+            linestyle="-",
+            label=f"ED($N$={N_exact})",
+        )
         if exact_plots[idx][1] is not None:
-            ax.axhline(y=exact_plots[idx][1], xmin=0, xmax=np.max(data_vqs["beta"]) + 1, linewidth=2, color="black", label=f"GS($N$={N})")
+            ax.axhline(
+                y=exact_plots[idx][1],
+                xmin=0,
+                xmax=np.max(data_vqs["beta"]) + 1,
+                linewidth=2,
+                color="black",
+                label=f"GS($N$={N})",
+            )
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(sub_titles[idx])
         ax.set_xlabel(x_labels[idx])
 
         if idx == 2:
-            min_free_energy = min(np.min(np.real(data_vqs["FreeEnergy"]["value"])) for data_vqs in data_vqs_list)
-            max_free_energy = max(np.max(np.real(data_vqs["FreeEnergy"]["value"])) for data_vqs in data_vqs_list)
+            min_free_energy = min(
+                np.min(np.real(data_vqs["FreeEnergy"]["value"]))
+                for data_vqs in data_vqs_list
+            )
+            max_free_energy = max(
+                np.max(np.real(data_vqs["FreeEnergy"]["value"]))
+                for data_vqs in data_vqs_list
+            )
             ax.set_ylim([min_free_energy / N - 0.25, max_free_energy / N + 0.25])
 
         if idx == 3:
             ax.axhline(
-                y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$"
+                y=np.log(2),
+                xmin=np.min(data_vqs["beta"]) - 1,
+                xmax=np.max(data_vqs["beta"]) + 1,
+                linewidth=1.5,
+                color="brown",
+                label=r"$\ln(2)$",
             )
             ax.set_ylim([0, np.log(2) + 0.1])
 
@@ -299,10 +455,17 @@ def plot_data_vs_beta_for_ansatzes(data_vqs_list, label_vqs_list, data_ref, Egs_
         fig.savefig(f"{dir_name}/{filename}_vsBETA.pdf")
 
 
-def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=None, dir_name="DataLog_Beta"):
+def plot_data_vs_energy(
+    data_vqs,
+    data_ref,
+    Egs_exact,
+    title_str=None,
+    filename=None,
+    dir_name="DataLog_Beta",
+):
     if data_vqs is None or len(data_vqs["beta"]) == 0:
         print("No data to plot")
-        return None
+        return
 
     N = int(data_vqs["N"])
     N_exact = int(data_ref["N"])
@@ -317,30 +480,89 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
         fig, axs = plt.subplots(1, 2, figsize=FIG_SIZE_12, squeeze=False)
 
     fig.suptitle(f"{title_str}")
-    y_labels = {(0, 0): r"$\langle H \rangle/N$", (0, 1): r"$\langle O \rangle/N$", (1, 0): r"$\beta F(\rho)/N$", (1, 1): r"$S(\rho)/N$"}
+    y_labels = {
+        (0, 0): r"$\langle H \rangle/N$",
+        (0, 1): r"$\langle O \rangle/N$",
+        (1, 0): r"$\beta F(\rho)/N$",
+        (1, 1): r"$S(\rho)/N$",
+    }
     x_labels = ["$E / N$"] * 4
 
     try:
         vqs_specs = [
-            (0, 0, data_vqs["Energy"]["Mean"]["real"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
-            (0, 1, data_vqs["mx_tot"]["Mean"]["real"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
-            (0, 1, data_vqs["mz_tot"]["Mean"]["real"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
+            (
+                0,
+                0,
+                data_vqs["Energy"]["Mean"]["real"] / N,
+                data_vqs["Energy"]["Sigma"] / N,
+                cm.Blues,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mx_tot"]["Mean"]["real"] / N,
+                data_vqs["mx_tot"]["Sigma"] / N,
+                cm.Reds,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mz_tot"]["Mean"]["real"] / N,
+                data_vqs["mz_tot"]["Sigma"] / N,
+                cm.Greens,
+            ),
         ]
-    except (KeyError, TypeError, IndexError):
+    except KeyError, TypeError, IndexError:
         vqs_specs = [
-            (0, 0, data_vqs["Energy"]["Mean"] / N, data_vqs["Energy"]["Sigma"] / N, cm.Blues),
-            (0, 1, data_vqs["mx_tot"]["Mean"] / N, data_vqs["mx_tot"]["Sigma"] / N, cm.Reds),
-            (0, 1, data_vqs["mz_tot"]["Mean"] / N, data_vqs["mz_tot"]["Sigma"] / N, cm.Greens),
+            (
+                0,
+                0,
+                data_vqs["Energy"]["Mean"] / N,
+                data_vqs["Energy"]["Sigma"] / N,
+                cm.Blues,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mx_tot"]["Mean"] / N,
+                data_vqs["mx_tot"]["Sigma"] / N,
+                cm.Reds,
+            ),
+            (
+                0,
+                1,
+                data_vqs["mz_tot"]["Mean"] / N,
+                data_vqs["mz_tot"]["Sigma"] / N,
+                cm.Greens,
+            ),
         ]
 
     if has_free_energy:
         try:
-            vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys))
+            vqs_specs.append(
+                (1, 0, data_vqs["FreeEnergy"]["value"] / N, None, cm.Greys)
+            )
         except KeyError:
-            vqs_specs.append((1, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys))
+            vqs_specs.append(
+                (
+                    1,
+                    0,
+                    data_vqs["FreeEnergy"]["Mean"] / N,
+                    data_vqs["FreeEnergy"]["Sigma"] / N,
+                    cm.Greys,
+                )
+            )
 
     if has_entropy:
-        vqs_specs.append((1, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges))
+        vqs_specs.append(
+            (
+                1,
+                1,
+                data_vqs["Entropy"]["Mean"] / N,
+                data_vqs["Entropy"]["Sigma"] / N,
+                cm.Oranges,
+            )
+        )
 
     ref_specs = [
         (0, 0, data_ref["energy"] / N_exact, cm.Blues),
@@ -355,7 +577,13 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
     if data_ref:
         for row, col, y, y_color in ref_specs:
             ax = axs[row, col]
-            ax.plot(data_ref["energy"] / N_exact, y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+            ax.plot(
+                data_ref["energy"] / N_exact,
+                y,
+                color=y_color(0.8),
+                linestyle="-",
+                label=f"ED($N$={N_exact})",
+            )
 
     if isinstance(data_vqs["Energy"]["Mean"], dict):
         data_vqs_energy = data_vqs["Energy"]["Mean"]["real"] / N
@@ -365,16 +593,38 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
     for row, col, y, yerr, y_color in vqs_specs:
         ax = axs[row, col]
         if y is not None:
-            ax.errorbar(data_vqs_energy, y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=vqs_name)
+            ax.errorbar(
+                data_vqs_energy,
+                y,
+                yerr=yerr,
+                color=y_color(0.5),
+                marker="s",
+                alpha=0.5,
+                linestyle="None",
+                label=vqs_name,
+            )
 
-        min_energy = np.min(data_vqs_energy[~np.isnan(data_vqs_energy) & ~np.isinf(data_vqs_energy)]) if np.any(np.isnan(data_vqs_energy) | np.isinf(data_vqs_energy)) else np.min(data_vqs_energy)
+        min_energy = (
+            np.min(
+                data_vqs_energy[~np.isnan(data_vqs_energy) & ~np.isinf(data_vqs_energy)]
+            )
+            if np.any(np.isnan(data_vqs_energy) | np.isinf(data_vqs_energy))
+            else np.min(data_vqs_energy)
+        )
         ax.set_xlim([min_energy - 0.1, 0])
         ax.set_ylabel(y_labels[(row, col)])
         ax.set_xlabel(x_labels[row])
         ax.legend(loc="best")
 
     if Egs_exact is not None:
-        axs[0, 0].axhline(y=Egs_exact / N, xmin=np.min(data_vqs_energy) - 1, xmax=0, linewidth=2, color="black", label=f"GS($N$={N})")
+        axs[0, 0].axhline(
+            y=Egs_exact / N,
+            xmin=np.min(data_vqs_energy) - 1,
+            xmax=0,
+            linewidth=2,
+            color="black",
+            label=f"GS($N$={N})",
+        )
 
     if has_free_energy:
         try:
@@ -403,11 +653,18 @@ def plot_data_vs_energy(data_vqs, data_ref, Egs_exact, title_str=None, filename=
 
 
 def plot_data_entropy_vs_energy(
-    data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"
+    data_ref,
+    data_vqs,
+    label_ref=None,
+    label_vqs=None,
+    Egs_exact=None,
+    title_str=None,
+    filename=None,
+    dir_name="Data_Beta",
 ):
     if data_vqs is None:
         print("No data to plot")
-        return None
+        return
 
     has_entropy = "Entropy" in data_vqs
 
@@ -425,12 +682,23 @@ def plot_data_entropy_vs_energy(
     y_label = r"$\langle S \rangle/N$"
     x_label = "$E / N$"
 
-    vqs_spec = (data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges, "Energy")
+    vqs_spec = (
+        data_vqs["Entropy"]["Mean"] / N,
+        data_vqs["Entropy"]["Sigma"] / N,
+        cm.Oranges,
+        "Energy",
+    )
     ref_spec = (data_ref["entropy"] / N_exact, cm.Oranges, "Entropy")
 
     if data_ref:
         y, y_color, obs_name = ref_spec
-        ax.plot(data_ref["energy"] / N_exact, data_ref["entropy"] / N_exact, color=y_color(0.8), linestyle="-", label=f"{label_ref}, {obs_name}")
+        ax.plot(
+            data_ref["energy"] / N_exact,
+            data_ref["entropy"] / N_exact,
+            color=y_color(0.8),
+            linestyle="-",
+            label=f"{label_ref}, {obs_name}",
+        )
 
     y, yerr, y_color, obs_name = vqs_spec
     if y is not None:
@@ -468,18 +736,25 @@ def plot_data_entropy_vs_energy(
 
 
 def plot_data_free_energy_and_entropy_vs_beta(
-    data_ref, data_vqs, label_ref=None, label_vqs=None, Egs_exact=None, title_str=None, filename=None, dir_name="Data_Beta"
+    data_ref,
+    data_vqs,
+    label_ref=None,
+    label_vqs=None,
+    Egs_exact=None,
+    title_str=None,
+    filename=None,
+    dir_name="Data_Beta",
 ):
     if data_vqs is None:
         print("No data to plot")
-        return None
+        return
 
     has_free_energy = "FreeEnergy" in data_vqs
     has_entropy = "Entropy" in data_vqs
 
     if not has_free_energy and not has_entropy:
         print("No data to plot")
-        return None
+        return
 
     N = data_vqs["N"]
     N_exact = int(data_ref["N"])
@@ -497,19 +772,51 @@ def plot_data_free_energy_and_entropy_vs_beta(
         x_label = r"$\beta_R$"
 
     if data_ref:
-        ref_specs = [(0, 0, data_ref["freeEnergy"] / N_exact, cm.Greys), (0, 1, data_ref["entropy"] / N_exact, cm.Oranges)]
+        ref_specs = [
+            (0, 0, data_ref["freeEnergy"] / N_exact, cm.Greys),
+            (0, 1, data_ref["entropy"] / N_exact, cm.Oranges),
+        ]
         for row, col, y, y_color in ref_specs:
             ax = axs[row, col]
-            ax.plot(data_ref["beta"], y, color=y_color(0.8), linestyle="-", label=f"ED($N$={N_exact})")
+            ax.plot(
+                data_ref["beta"],
+                y,
+                color=y_color(0.8),
+                linestyle="-",
+                label=f"ED($N$={N_exact})",
+            )
 
     vqs_specs = [
-        (0, 0, data_vqs["FreeEnergy"]["Mean"] / N, data_vqs["FreeEnergy"]["Sigma"] / N, cm.Greys, "Free Energy"),
-        (0, 1, data_vqs["Entropy"]["Mean"] / N, data_vqs["Entropy"]["Sigma"] / N, cm.Oranges, "Entropy"),
+        (
+            0,
+            0,
+            data_vqs["FreeEnergy"]["Mean"] / N,
+            data_vqs["FreeEnergy"]["Sigma"] / N,
+            cm.Greys,
+            "Free Energy",
+        ),
+        (
+            0,
+            1,
+            data_vqs["Entropy"]["Mean"] / N,
+            data_vqs["Entropy"]["Sigma"] / N,
+            cm.Oranges,
+            "Entropy",
+        ),
     ]
 
     for row, col, y, yerr, y_color, obs_name in vqs_specs:
         ax = axs[row, col]
-        ax.errorbar(data_vqs["beta"], y, yerr=yerr, color=y_color(0.5), marker="s", alpha=0.5, linestyle="None", label=f"{label_vqs}, {obs_name}")
+        ax.errorbar(
+            data_vqs["beta"],
+            y,
+            yerr=yerr,
+            color=y_color(0.5),
+            marker="s",
+            alpha=0.5,
+            linestyle="None",
+            label=f"{label_vqs}, {obs_name}",
+        )
 
         ax.set_xlim([0, np.max(data_vqs["beta"]) + 0.02])
         ax.set_ylabel(obs_name + r"$/N$")
@@ -527,7 +834,12 @@ def plot_data_free_energy_and_entropy_vs_beta(
 
     if has_entropy:
         axs[0, 1].axhline(
-            y=np.log(2), xmin=np.min(data_vqs["beta"]) - 1, xmax=np.max(data_vqs["beta"]) + 1, linewidth=1.5, color="brown", label=r"$\ln(2)$"
+            y=np.log(2),
+            xmin=np.min(data_vqs["beta"]) - 1,
+            xmax=np.max(data_vqs["beta"]) + 1,
+            linewidth=1.5,
+            color="brown",
+            label=r"$\ln(2)$",
         )
         axs[0, 1].set_ylim([0, np.log(2) + 0.1])
 

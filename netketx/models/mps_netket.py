@@ -70,6 +70,7 @@ class MPSPeriodicNK(nn.Module):
             warnings.warn(
                 "Warning: graph is not isomorphic to chain with periodic boundary conditions",
                 UserWarning,
+                stacklevel=2,
             )
 
         self._symperiod = _unit_cell_period(L, self.symperiod)

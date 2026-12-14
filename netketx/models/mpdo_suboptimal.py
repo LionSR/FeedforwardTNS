@@ -1,14 +1,12 @@
 from typing import Any
 
-from flax import linen as nn
 import jax
+from flax import linen as nn
 from jax import numpy as jnp
-
 from jax.nn.initializers import normal
-
 from netket.hilbert import HomogeneousHilbert
-from netket.utils.types import NNInitFunc
 from netket.jax import dtype_complex
+from netket.utils.types import NNInitFunc
 
 from .utils import _unit_cell_period
 
@@ -53,7 +51,12 @@ class MPDOPeriodic_suboptimal(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        L, d, D, Χ = (
+            self.hilbert.size,
+            self.hilbert.local_size,
+            self.bond_dim,
+            self.kraus_dim,
+        )
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
@@ -75,12 +78,17 @@ class MPDOPeriodic_suboptimal(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(self._symperiod, d, D, D, Χ)
 
-        self.tensors = self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        self.tensors = (
+            self.param("tensors", self.kernel_init, unit_cell_shape, self.param_dtype)
+            + iden_tensors
+        )
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
         if self.diag:
-            tensors = jnp.einsum("ijkm,kl->ijklm", self.tensors, jnp.eye(self._D, dtype=self.param_dtype))
+            tensors = jnp.einsum(
+                "ijkm,kl->ijklm", self.tensors, jnp.eye(self._D, dtype=self.param_dtype)
+            )
         else:
             tensors = self.tensors
 
@@ -114,8 +122,7 @@ class MPDOPeriodic_suboptimal(nn.Module):
         ρ = jax.vmap(contract_mpdo)(qn_x)
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
-        else:
-            return ρ
+        return ρ
 
 
 class MPDOOpen_suboptimal(nn.Module):
@@ -151,13 +158,24 @@ class MPDOOpen_suboptimal(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        L, d, D, Χ = self.hilbert.size, self.hilbert.local_size, self.bond_dim, self.kraus_dim
+        L, d, D, Χ = (
+            self.hilbert.size,
+            self.hilbert.local_size,
+            self.bond_dim,
+            self.kraus_dim,
+        )
         self._L, self._d, self._D, self._Χ = L, d, D, Χ
         self.param_dtype_cplx = dtype_complex(self.param_dtype)
 
         iden_boundary_tensor = jnp.ones((d, D, Χ), dtype=self.param_dtype)
-        self.left_tensors = self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
-        self.right_tensors = self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype) + iden_boundary_tensor
+        self.left_tensors = (
+            self.param("left_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+            + iden_boundary_tensor
+        )
+        self.right_tensors = (
+            self.param("right_tensors", self.kernel_init, (d, D, Χ), self.param_dtype)
+            + iden_boundary_tensor
+        )
 
         # determine shape of unit cell
         unit_cell_shape = (L - 2, d, D, Χ) if self.diag else (L - 2, d, D, D, Χ)
@@ -173,7 +191,12 @@ class MPDOOpen_suboptimal(nn.Module):
             )
             iden_tensors = iden_tensors.reshape(L - 2, d, D, D, Χ)
 
-        self.middle_tensors = self.param("middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
+        self.middle_tensors = (
+            self.param(
+                "middle_tensors", self.kernel_init, unit_cell_shape, self.param_dtype
+            )
+            + iden_tensors
+        )
 
     def __call__(self, x):
         # expand diagonal to square matrices if diagonal mps
@@ -206,23 +229,25 @@ class MPDOOpen_suboptimal(nn.Module):
                 tensor, qn_r, qn_c = pair
                 tensor_up = tensor[qn_r, :]
                 tensor_dn = tensor[qn_c, :]
-                tensor_contracted = jnp.einsum("ijk,lmk->iljm", tensor_up, jnp.conj(tensor_dn))
+                tensor_contracted = jnp.einsum(
+                    "ijk,lmk->iljm", tensor_up, jnp.conj(tensor_dn)
+                )
                 matrix = tensor_contracted.reshape([self._D**2, self._D**2])
                 edge = matrix @ edge
                 return edge, None
 
-            edge, _ = jax.lax.scan(scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1]))
+            edge, _ = jax.lax.scan(
+                scan_func, edge, (middle_tensors, qn_r[1:-1], qn_c[1:-1])
+            )
 
             right_edge_up = right_tensors[qn_r[-1], :]
             right_edge_dn = right_tensors[qn_c[-1], :]
             right_edge = jnp.einsum("ik,jk->ij", right_edge_up, jnp.conj(right_edge_dn))
             right_edge = right_edge.reshape([self._D**2])
-            edge = jnp.dot(edge, right_edge)
-            return edge
+            return jnp.dot(edge, right_edge)
 
         ρ = jax.vmap(contract_mpdo)(qn_x)
 
         if self.log_mode:
             return jnp.log(ρ.astype(self.param_dtype_cplx))
-        else:
-            return ρ
+        return ρ

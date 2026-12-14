@@ -14,7 +14,8 @@ from netketx.operator.ham_chiral_spin_liquid import plaquette_triangles
 def test_plaquettes(L):
     seen = set()
     for t in plaquette_triangles(L):
-        assert min(t) >= 0 and max(t) < L**2
+        assert min(t) >= 0
+        assert max(t) < L**2
         assert frozenset(t) not in seen
         seen.add(frozenset(t))
         (x, y), (a, b), (c, d) = [divmod(i, L) for i in t]
@@ -44,7 +45,8 @@ def test_replica_moves(kind):
     # Replaying the same random permutation must undo it, including on unequal copies.
     np.testing.assert_array_equal(propose(zp), z)
     changed = np.any(np.asarray(zp != z).reshape(256, 2, hi.size), axis=2)
-    assert np.any(changed.all(1)) and np.any(changed.sum(1) == 1)
+    assert np.any(changed.all(1))
+    assert np.any(changed.sum(1) == 1)
     if kind == "hubbard":
         sums = np.asarray(zp).reshape(-1, 2, g.n_nodes).sum(-1)
         assert np.all(sums == (7, 6))
@@ -122,6 +124,7 @@ def test_raw_sampler_matches_netket(power):
 @pytest.mark.parametrize("log_mode", [True, False])
 def test_legacy_factories_use_global_chain_counts(log_mode):
     from types import SimpleNamespace
+
     from get_utils import get_sampler_mixed, get_sampler_pure
 
     graph = nk.graph.Square(3, pbc=False)
@@ -147,6 +150,7 @@ def test_legacy_factories_use_global_chain_counts(log_mode):
 @pytest.mark.parametrize("log_mode", [True, False])
 def test_legacy_sr_step(log_mode):
     from types import SimpleNamespace
+
     from get_utils import get_optimizer
 
     args = SimpleNamespace(
@@ -191,3 +195,46 @@ def test_legacy_replica_keys():
     assert set(changed.sum(axis=1)) == {1, 2}
     paired = changed[changed.sum(axis=1) == 2]
     np.testing.assert_array_equal(paired[:, :9], paired[:, 9:])
+
+
+def test_csl_exchange_weights():
+    """Compare slot counts against JAX connections, not summed matrix elements."""
+    from collections import Counter
+
+    from netketx.operator import chiral_exchange_weights, chiral_spin_liquid
+
+    H, hi, graph = chiral_spin_liquid(4)
+    weights = chiral_exchange_weights(4, graph)
+    assert Counter(weights.values()) == {3: 12, 5: 12, 2: 18}
+    s = hi.random_state(jax.random.key(42), size=10)
+    sp, mel = H.get_conn_padded(s)
+    for x, rows, coeff in zip(
+        np.asarray(s), np.asarray(sp), np.asarray(mel), strict=True
+    ):
+        counts = Counter(
+            tuple(np.flatnonzero(x != y)) for y in rows[coeff != 0] if np.any(x != y)
+        )
+        assert counts == {(i, j): w for (i, j), w in weights.items() if x[i] != x[j]}
+
+
+def test_weighted_flip_respects_spin_sector():
+    from netketx.sampler import weighted_spin_exchange
+
+    weights = {(0, 1): 1, (1, 2): 2, (2, 3): 3}
+    hi = nk.hilbert.Spin(0.5, N=4, total_sz=0)
+    sampler = weighted_spin_exchange(hi, weights, flip_probability=0.25, n_chains=16)
+    x = hi.random_state(jax.random.key(42), size=16)
+    model = nk.models.RBM()
+    variables = model.init(jax.random.key(1), x)
+    state = sampler.init_state(model, variables, seed=10)
+    y, correction = sampler.rule.transition(
+        sampler, model, variables, state, jax.random.key(21), x
+    )
+    np.testing.assert_array_equal(y.sum(axis=-1), 0)
+    flips = np.all(y == -x, axis=-1)
+    assert 0 < flips.sum() < 16
+    np.testing.assert_array_equal(correction[flips], 0)
+    with pytest.raises(ValueError, match="zero-magnetization"):
+        weighted_spin_exchange(
+            nk.hilbert.Spin(0.5, N=4, total_sz=1), weights, flip_probability=0.25
+        )

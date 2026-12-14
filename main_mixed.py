@@ -41,7 +41,6 @@ args.dtype = nkx.utils.get_dtype(args.dtype)
 args, task_name, task_name_previous = get_mixed_task_name(args)
 
 # Setting Problem
-N = args.N
 problem = args.problem
 
 ham, hi, lattice, ham_name = get_ham(args, use_jax_ops=True)
@@ -50,11 +49,6 @@ hi_hi = nk.hilbert.DoubledHilbert(hi)
 print(f"## Problem: {problem}")
 print(f"### Hamiltonian: {ham_name}")
 print(ham)
-if N <= 20:
-    evals = nk.exact.lanczos_ed(ham, k=2, compute_eigenvectors=False)
-    print("Eigenvalues with lanczos:", evals)
-    exact_gs_energy = evals[0]
-    print(f"The exact ground-state energy/density are E0={exact_gs_energy} and E0/N={exact_gs_energy/N}")
 print(f"Hilbert space: {hi}")
 
 # Setting Observables
@@ -286,18 +280,16 @@ def evaluation_mode(args, vs, filename):
         print(f"FreeEnergy (Beta): {free_energy_stats}")
         obs_vals.update({"FreeEnergy": free_energy_stats})
     elif args.lamda_mode:
-        free_energy_mean = (args.multiplier**2) * (args.E - energy.mean) ** 2 / 2 - entropy.mean
-        free_energy_error_of_mean = np.sqrt(
-            (args.multiplier**2 * (args.E - energy.error_of_mean) * energy.error_of_mean) ** 2 + (entropy.error_of_mean) ** 2
-        )
+        delta = energy.mean - args.E
+        # First-order estimate only: marginal Stats lack the energy-entropy covariance.
+        slope = args.multiplier**2 * delta
         free_energy_stats = nk.stats.Stats(
-            free_energy_mean,
-            free_energy_error_of_mean,
-            energy.variance,
-            energy.tau_corr,
-            energy.R_hat,
+            mean=args.multiplier**2 * delta**2 / 2 - entropy.mean,
+            error_of_mean=np.hypot(
+                abs(slope) * energy.error_of_mean, entropy.error_of_mean
+            ),
         )
-        print(f"FreeEnergy (Lamda): {free_energy_stats}")
+        print(f"FreeEnergy (Lamda, neglecting covariance): {free_energy_stats}")
         obs_vals.update({"FreeEnergy": free_energy_stats})
 
     for ob in obs_vals:
@@ -369,8 +361,8 @@ def optimization_mode(args, vs):
                 with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
                     _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
             elif args.lamda_mode:
-                with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
-                    _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
+                with report_time("vs.finite_energy_and_grad()"):
+                    vs.finite_energy_and_grad(ham, E=args.E, lamda=args.multiplier)
             break
         except RuntimeError:
             gc.collect()
@@ -396,8 +388,8 @@ def optimization_mode(args, vs):
         with report_time("vs.free_energy_and_grad(ham, args.multiplier)"):
             _, grad_free_energy = vs.free_energy_and_grad(ham, args.multiplier)
     elif args.lamda_mode:
-        with report_time("vs.finite_energy_and_grad(ham, args.multiplier, args.E)"):
-            _, grad_finite_energy = vs.finite_energy_and_grad(ham, args.multiplier, args.E)
+        with report_time("vs.finite_energy_and_grad()"):
+            vs.finite_energy_and_grad(ham, E=args.E, lamda=args.multiplier)
     print("\n")
 
     for i in range(2):
@@ -432,6 +424,7 @@ def optimization_mode(args, vs):
         hamiltonian=ham,
         optimizer=op,
         multiplier=args.multiplier,
+        Etarget=args.E,
         energy_mode=args.energy_mode,
         entropy_mode=args.entropy_mode,
         beta_mode=args.beta_mode,

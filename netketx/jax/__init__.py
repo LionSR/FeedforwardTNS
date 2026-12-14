@@ -12,7 +12,8 @@ import jax
 import jax.numpy as jnp
 from jax.tree_util import Partial
 from netket import jax as nkjax
-from netket.jax import HashablePartial, jacobian_default_mode as jacobian_default_mode
+from netket.jax import HashablePartial
+from netket.jax import jacobian_default_mode as jacobian_default_mode
 
 
 def _log_value(value):

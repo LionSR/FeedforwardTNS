@@ -1,10 +1,9 @@
 import flax.linen as nn
-
 import jax.numpy as jnp
+from flax.linen.dtypes import promote_dtype
 from jax import vmap
 from jax.nn.initializers import normal
-from flax.linen.dtypes import promote_dtype
-from netket.utils.types import DType, Array, NNInitFunc
+from netket.utils.types import Array, DType, NNInitFunc
 
 
 class Jastrow(nn.Module):
@@ -28,7 +27,9 @@ class Jastrow(nn.Module):
         nv = x_in.shape[-1]
         il = jnp.tril_indices(nv, k=-1)
 
-        kernel = self.param("kernel", self.kernel_init, (nv * (nv - 1) // 2,), self.param_dtype)
+        kernel = self.param(
+            "kernel", self.kernel_init, (nv * (nv - 1) // 2,), self.param_dtype
+        )
 
         W = jnp.zeros((nv, nv), dtype=self.param_dtype).at[il].set(kernel)
 
@@ -65,8 +66,7 @@ class Jastrow_nobias(nn.Module):
 
         if self.log_mode:
             return y + y_bias
-        else:
-            return jnp.exp(y + y_bias)
+        return jnp.exp(y + y_bias)
 
 
 class Jastrow_vmap(nn.Module):
@@ -104,5 +104,4 @@ class Jastrow_vmap(nn.Module):
         W = self.param("kernel", self.kernel_init, (nv, nv), self.param_dtype)
         if self.log_mode:
             return x.T @ W @ x + jnp.dot(x, v_bias)
-        else:
-            return jnp.exp(x.T @ W @ x + jnp.dot(x, v_bias))
+        return jnp.exp(x.T @ W @ x + jnp.dot(x, v_bias))

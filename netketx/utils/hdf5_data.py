@@ -1,6 +1,7 @@
 import os
-import jax
+
 import h5py
+import jax
 import numpy as np
 
 from .file_ops import ensure_dir
@@ -9,16 +10,20 @@ from .misc import get_dtype_reverse
 
 def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
     if jax.process_index() != 0:
-        return None
-    if data_vqs is None or ("beta" in data_vqs.keys() and len(data_vqs["beta"]) == 0):
+        return
+    if data_vqs is None or ("beta" in data_vqs and len(data_vqs["beta"]) == 0):
         print("No data to save")
-        return None
+        return
 
     data = dict(data_vqs)
 
     # Identify keys with 'Mean' and 'Sigma'
     keys_with_mean_sigma = [
-        key for key in data_vqs if isinstance(data_vqs[key], dict) and "Mean" in data_vqs[key].keys() and "Sigma" in data_vqs[key].keys()
+        key
+        for key in data_vqs
+        if isinstance(data_vqs[key], dict)
+        and "Mean" in data_vqs[key]
+        and "Sigma" in data_vqs[key]
     ]
 
     # Extract the "real" part of the mean and the "Sigma" part for the identified entries
@@ -31,7 +36,11 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
         data[f"{key}_err"] = data_vqs[key]["Sigma"]
 
     # Identify keys with 'value'
-    keys_with_value = [key for key in data_vqs if isinstance(data_vqs[key], dict) and "value" in data_vqs[key].keys()]
+    keys_with_value = [
+        key
+        for key in data_vqs
+        if isinstance(data_vqs[key], dict) and "value" in data_vqs[key]
+    ]
 
     # Replace the keys with 'value' entries with their values
     for key in keys_with_value:
@@ -54,7 +63,7 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
                 try:
                     # Try converting to float array first
                     value = value.astype(float)
-                except (ValueError, TypeError):
+                except ValueError, TypeError:
                     # If that fails, convert to string array
                     value = np.array(value, dtype=h5py.string_dtype())
             f.create_dataset(key, data=value)
@@ -62,7 +71,7 @@ def save_data_vqs_to_hdf5(data_vqs, filename, dir_name="Data_Beta"):
 
 def write_data_to_hdf5(data, attributes, filename, dir_name="Data"):
     if jax.process_index() != 0:
-        return None
+        return
 
     # Determine the full filename
     full_filename = os.path.join(dir_name, filename + ".h5")
@@ -96,11 +105,12 @@ def write_data_to_hdf5(data, attributes, filename, dir_name="Data"):
 # Define a function to handle both groups and datasets
 def handle_hdf5_item(item):
     if isinstance(item, h5py.Group):
-        return {sub_key: handle_hdf5_item(sub_item) for sub_key, sub_item in item.items()}
-    elif isinstance(item, h5py.Dataset):
+        return {
+            sub_key: handle_hdf5_item(sub_item) for sub_key, sub_item in item.items()
+        }
+    if isinstance(item, h5py.Dataset):
         return item[()]
-    else:
-        raise ValueError(f"Unexpected item type: {type(item)}")
+    raise ValueError(f"Unexpected item type: {type(item)}")
 
 
 def read_data_from_hdf5(filename, dir_name="Data"):
@@ -128,9 +138,7 @@ def read_data_from_hdf5(filename, dir_name="Data"):
                     value = np.complex128
                 elif "complex64" in value:
                     value = np.complex64
-            elif "load_from" in key and value == 0:
-                value = None
-            elif value is False:
+            elif ("load_from" in key and value == 0) or value is False:
                 value = None
             attributes[key] = value
 

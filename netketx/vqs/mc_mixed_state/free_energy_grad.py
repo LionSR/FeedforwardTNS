@@ -14,6 +14,7 @@ from netket.stats import statistics
 from netket.vqs.mc import check_hilbert
 
 from netketx import jax as raw
+
 from ..mc_mixed_state_rho.state import MCMixedStateRho
 from .state import (
     MCMixedState,

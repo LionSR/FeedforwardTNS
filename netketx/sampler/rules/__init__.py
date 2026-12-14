@@ -11,15 +11,15 @@ from .local import CustomLocalRule, CustomTwoLocalRule, TwoLocalRule
 from .localexchange import CustomLocalExchangeRule, LocalExchangeRule
 
 __all__ = [
-    "MetropolisRule",
-    "LocalRule",
-    "TwoLocalRule",
+    "CombineExchangeRule",
+    "CustomExchangeRule",
+    "CustomLocalExchangeRule",
     "CustomLocalRule",
     "CustomTwoLocalRule",
     "DoubledGraphSym",
     "ExchangeRule",
-    "CustomExchangeRule",
-    "CombineExchangeRule",
     "LocalExchangeRule",
-    "CustomLocalExchangeRule",
+    "LocalRule",
+    "MetropolisRule",
+    "TwoLocalRule",
 ]

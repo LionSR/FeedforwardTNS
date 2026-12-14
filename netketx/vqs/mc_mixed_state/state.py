@@ -13,7 +13,15 @@ from netket.vqs.mc.mc_state.state import deserialize_MCState, serialize_MCState
 class MCMixedState(NetKetMixedState):
     """NetKet mixed state with separately chunked Rényi estimators."""
 
-    def __init__(self, sampler, model=None, *, chunk_size_grad=None, chunk_size_entropy=None, **kwargs):
+    def __init__(
+        self,
+        sampler,
+        model=None,
+        *,
+        chunk_size_grad=None,
+        chunk_size_entropy=None,
+        **kwargs,
+    ):
         super().__init__(sampler, model, **kwargs)
         self.chunk_size_grad = chunk_size_grad
         self.chunk_size_entropy = chunk_size_entropy
@@ -39,7 +47,9 @@ class MCMixedState(NetKetMixedState):
         return purity(self, self.chunk_size_entropy)
 
     # override to use chunks
-    def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None) -> tuple[Stats, PyTree]:
+    def expect_and_grad_operator(
+        self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None
+    ) -> tuple[Stats, PyTree]:
         r"""Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -72,7 +82,9 @@ class MCMixedState(NetKetMixedState):
         if mutable is None:
             mutable = self.mutable
 
-        return expect_and_forces_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
+        return expect_and_forces_operator(
+            self, Ô, self.chunk_size_grad, mutable=mutable
+        )
 
     # override to use chunks
     def entropy_grad(self, mutable: CollectionFilter | None = None) -> PyTree:
@@ -105,7 +117,9 @@ class MCMixedState(NetKetMixedState):
         if mutable is None:
             mutable = self.mutable
 
-        return free_energy_and_grad(self, Ô, beta, self.chunk_size_grad, mutable=mutable)
+        return free_energy_and_grad(
+            self, Ô, beta, self.chunk_size_grad, mutable=mutable
+        )
 
     # override to use chunks
     def finite_energy_and_grad(
@@ -127,7 +141,9 @@ class MCMixedState(NetKetMixedState):
         if mutable is None:
             mutable = self.mutable
 
-        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable)
+        return finite_energy_and_grad(
+            self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable
+        )
 
     def __repr__(self):
         base = super().__repr__().removesuffix(")")
@@ -148,7 +164,9 @@ def _serialize_mixed(state):
     data["chunk_size_grad"] = state.chunk_size_grad
     data["chunk_size_entropy"] = state.chunk_size_entropy
     for stream, saved in ((state, data), (state.diagonal, diagonal)):
-        saved["cached_length"] = 0 if stream._samples is None else stream._samples.shape[1]
+        saved["cached_length"] = (
+            0 if stream._samples is None else stream._samples.shape[1]
+        )
     return data
 
 
@@ -168,7 +186,9 @@ def _deserialize_mixed(state, data):
     return restored
 
 
-serialization.register_serialization_state(MCMixedState, _serialize_mixed, _deserialize_mixed)
+serialization.register_serialization_state(
+    MCMixedState, _serialize_mixed, _deserialize_mixed
+)
 
 
 @dispatch.abstract

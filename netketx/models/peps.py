@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Any
-
 from math import isqrt
+from typing import Any
 
 import jax
 from flax import linen as nn
