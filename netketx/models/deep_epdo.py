@@ -1,43 +1,23 @@
 from collections.abc import Sequence
-import jax.numpy as jnp
-import jax
-from jax import lax
-from jax import vmap
+from math import prod
 
+import jax.numpy as jnp
 from flax import linen as nn
 from jax.nn.initializers import normal
-from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
+from netket.utils.types import Array, DType, NNInitFunc
 
-from math import isqrt, prod
-
-from jax import eval_shape
-from jax.core import ShapedArray
-
-# Need to know the spatial output shape of a standard convolution to
-# create the unshared EntanglePlaquettes kernel.
-
-from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-
-from .utils import maybe_broadcast
-
-
-@jax.jit
-def select_tensor(tensor, index):
-    return tensor[index, ...]
-
-
-@jax.jit
-def select_all_tensors_1d(all_tensors, indices):
-    return vmap(select_tensor)(all_tensors, indices)
-
-
-@jax.jit
-def select_all_tensors_2d(all_tensors, indices):
-    return vmap(vmap(select_tensor))(all_tensors, indices)
+from ._plaquette import digit_weights, plaquette_index, plaquette_sites, select
+from .utils import local_indices_mixed
 
 
 class _EPDOFirstLayer(nn.Module):
+    """First layer of a deep EPDO: one positive matrix per plaquette.
+
+    The output [batch, *plaquettes, D, D] holds
+    sum_k A[s_plaquette, m, k] conj(A[t_plaquette, n, k]).
+    """
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     filter_shape: Sequence[int]
@@ -52,134 +32,40 @@ class _EPDOFirstLayer(nn.Module):
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
 
-    @property
-    def shared_weights(self) -> bool:
-        """Defines whether weights are shared or not between different pixels.
-
-        Returns:
-          `True` to use shared weights in EntanglePlaquettes (regular EntanglePlaquettes).
-          `False` to use different weights at different pixels, a.k.a.
-          "locally connected layer", "unshared EntanglePlaquettes", or "local EntanglePlaquettes".
-
-        """
-        ...
+    shared_weights = False
+    """Whether all plaquettes share one tensor (a regular convolution) or each
+    has its own (a "locally connected layer")."""
 
     @nn.compact
     def __call__(self, x: Array):
-        N = self.hilbert.size
         d = self.hilbert.local_size
         D = self.bond_dim_out
-        Χ = self.kraus_dim
+        sites = plaquette_sites(self, self.hilbert.size)
+        plaquettes = sites.shape[: len(self.filter_shape)]
+        size = prod(self.filter_shape)
 
-        bond_dim_in = 1
+        shape = (d**size, D, self.kraus_dim)
+        if not self.shared_weights:
+            shape = (*plaquettes, *shape)
+        tensors = (
+            self.param("EPDO_first", self.kernel_init, shape, self.param_dtype) + 1
+        ).reshape(-1, *shape[-3:])
 
-        if isinstance(self.filter_shape, int):
-            raise TypeError("Expected Conv filter_shape to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.filter_shape}.")
-        else:
-            filter_shape = tuple(self.filter_shape)
-        ndim_kernel = len(filter_shape)
-        kernel_total_size = prod(filter_shape)
-
-        # self.stride or (1,) * (inputs.ndim - 2)
-        window_strides = maybe_broadcast(self.window_strides, self.filter_shape)
-        lhs_dilation = maybe_broadcast(self.lhs_dilation, self.filter_shape)
-        rhs_dilation = maybe_broadcast(self.rhs_dilation, self.filter_shape)
-
-        x_shape = x.shape
-        x = x.reshape([-1, N, 2], order="F")
-
-        qn_x = self.hilbert.states_to_local_indices(x).astype(jnp.int32)
-
-        if ndim_kernel == 1:
-            pass
-        elif ndim_kernel == 2:
-            L = isqrt(N)  # currently only support square lattice
-            qn_x = qn_x.reshape(x_shape[0], L, L, 2)
-
-        padding_lax = canonicalize_padding(self.padding, len(filter_shape))
-        if padding_lax == "CIRCULAR":
-            filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
-            zero_pad: list[tuple[int, int]] = [(0, 0)]
-            pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
-            qn_x = jnp.pad(qn_x, pads, mode="wrap")
-            padding_lax = "VALID"
-
-        dimension_numbers = _conv_dimension_numbers(qn_x.shape)
-        EPDO_dim = d**kernel_total_size
-
-        if self.shared_weights:
-            # One shared EPDO kernel for all spins in the output.
-            EPDO_shape = (EPDO_dim, D, Χ)
-        else:
-            conv_output_shape = eval_shape(
-                lambda lhs, rhs: lax.conv_general_dilated(
-                    lhs=lhs,
-                    rhs=rhs,
-                    window_strides=window_strides,
-                    padding=padding_lax,
-                    lhs_dilation=lhs_dilation,
-                    rhs_dilation=rhs_dilation,
-                    dimension_numbers=dimension_numbers,
-                    feature_group_count=2,
-                ),
-                qn_x,
-                ShapedArray(filter_shape + (bond_dim_in, 2), qn_x.dtype),
-            ).shape
-
-            # One (unshared) convolutional kernel per each pixel in the output.
-            EPDO_shape = conv_output_shape[1:-1] + (EPDO_dim, D, Χ)
-
-        # initializer = normal(stddev=1 / jnp.sqrt(EPDO_dim))
-        # EPDO_tensors = self.param("EPDO_first", initializer, EPDO_shape, self.param_dtype)
-        iden_EPDO = jnp.ones(EPDO_shape, dtype=self.param_dtype)
-        EPDO_tensors = self.param("EPDO_first", self.kernel_init, EPDO_shape, self.param_dtype) + iden_EPDO
-
-        filter_shared_shape = filter_shape + (bond_dim_in, 2)
-        d_powered = d ** jnp.arange(kernel_total_size, dtype=jnp.int32)[::-1]
-        filter_shared = jnp.tile(d_powered, 2).reshape(filter_shared_shape, order="F")
-
-        idx_patches = lax.conv_general_dilated(
-            lhs=qn_x,
-            rhs=filter_shared,
-            window_strides=window_strides,
-            padding=padding_lax,
-            lhs_dilation=lhs_dilation,
-            rhs_dilation=rhs_dilation,
-            dimension_numbers=dimension_numbers,
-            feature_group_count=2,
-        )
-
-        idx_patches_r = idx_patches[..., 0]
-        idx_patches_c = idx_patches[..., 1]
-
-        if ndim_kernel == 1:
-            select_all_tensors = select_all_tensors_1d
-            einsum_pattern = "ijmk,ijnk->ijmn"
-        elif ndim_kernel == 2:
-            select_all_tensors = select_all_tensors_2d
-            einsum_pattern = "ipqmk,ipqnk->ipqmn"
-
-        select_tensors = select_tensor if self.shared_weights else select_all_tensors
-
-        selected_tensors_r = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_r)
-        selected_tensors_c = vmap(select_tensors, (None, 0))(EPDO_tensors, idx_patches_c)
-
-        out = jnp.einsum(einsum_pattern, selected_tensors_r, jnp.conj(selected_tensors_c))
-
-        return out
+        s, t, _ = local_indices_mixed(self.hilbert, x)
+        sites = sites.reshape(-1, size)
+        # The plaquette entries are numbered column-major.
+        weights = digit_weights(d, self.filter_shape, order="F")
+        rows = select(tensors, plaquette_index(s, sites, weights))
+        cols = select(tensors, plaquette_index(t, sites, weights))
+        out = jnp.einsum("bpmk,bpnk->bpmn", rows, cols.conj())
+        return out.reshape(-1, *plaquettes, D, D)
 
 
 class EPDOFirstLayer(_EPDOFirstLayer):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
-
-    @property
-    def shared_weights(self) -> bool:
-        return False
+    """First EPDO layer with one tensor per plaquette."""
 
 
 class EPDOSharedFirstLayer(_EPDOFirstLayer):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
+    """First EPDO layer with one tensor shared by all plaquettes."""
 
-    @property
-    def shared_weights(self) -> bool:
-        return True
+    shared_weights = True

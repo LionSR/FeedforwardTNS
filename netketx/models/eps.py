@@ -1,24 +1,20 @@
 from collections.abc import Sequence
+from math import prod
+
 import jax.numpy as jnp
-from jax import lax
-from jax import vmap
 from flax import linen as nn
 from jax.nn.initializers import normal
-from netket.utils.types import DType, Array, NNInitFunc
 from netket.hilbert import HomogeneousHilbert
-from netket.jax import dtype_complex
+from netket.utils.types import Array, DType, NNInitFunc
 
-from math import isqrt, prod
-
-from jax import eval_shape
-from jax.core import ShapedArray
-
-# Need to know the spatial output shape of a standard convolution to
-# create the unshared EntanglePlaquettes kernel.
-
-from flax.linen.linear import canonicalize_padding, _conv_dimension_numbers
-
-from .utils import maybe_broadcast
+from ._plaquette import (
+    combine,
+    digit_weights,
+    plaquette_index,
+    plaquette_sites,
+    select,
+)
+from .utils import local_indices
 
 
 class _EPS(nn.Module):
@@ -45,152 +41,42 @@ class _EPS(nn.Module):
     log_mode: bool = False
     """Whether to compute the log of the wavefunction."""
 
-    @property
-    def shared_weights(self) -> bool:
-        """Defines whether weights are shared or not between different pixels.
-
-        Returns:
-          `True` to use shared weights in EntanglePlaquettes (regular EntanglePlaquettes).
-          `False` to use different weights at different pixels, a.k.a.
-          "locally connected layer", "unshared EntanglePlaquettes", or "local EntanglePlaquettes".
-
-        """
-        ...
+    shared_weights = False
+    """Whether all plaquettes share one tensor (a regular convolution) or each
+    has its own (a "locally connected layer")."""
 
     @nn.compact
     def __call__(self, x: Array):
-        N = self.hilbert.size
         d = self.hilbert.local_size
-        bond_dim_in = 1
-        bond_dim_out = 1
+        sites = plaquette_sites(self, self.hilbert.size)
+        plaquettes = sites.shape[: len(self.filter_shape)]
+        size = prod(self.filter_shape)
 
-        if isinstance(self.filter_shape, int):
-            raise TypeError("Expected Conv filter_shape to be a" " tuple/list of integers (eg.: [3, 3]) but got" f" {self.filter_shape}.")
-        else:
-            filter_shape = tuple(self.filter_shape)
-        ndim_kernel = len(filter_shape)
-        kernel_total_size = prod(filter_shape)
+        # One amplitude per configuration of a plaquette.
+        shape = (d**size,) if self.shared_weights else (*plaquettes, d**size)
+        tensors = self.param("EPS", self.kernel_init, shape, self.param_dtype) + 1
 
-        # self.stride or (1,) * (inputs.ndim - 2)
-        window_strides = maybe_broadcast(self.window_strides, self.filter_shape)
-        lhs_dilation = maybe_broadcast(self.lhs_dilation, self.filter_shape)
-        rhs_dilation = maybe_broadcast(self.rhs_dilation, self.filter_shape)
-
-        x_shape = x.shape
-        if jnp.ndim(x) != 2:
-            x = x.reshape((-1, x_shape[-1]))
-        qn_x = self.hilbert.states_to_local_indices(x)
-        qn_x = jnp.asarray(qn_x, dtype=jnp.int8)
-
-        if ndim_kernel == 1:  # 1D
-            inputs = jnp.expand_dims(qn_x, axis=-1)
-        elif ndim_kernel == 2:  # 2D
-            L = isqrt(N)  # currently only support square lattice
-            inputs = qn_x.reshape(x_shape[0], L, L, 1)
-
-        padding_lax = canonicalize_padding(self.padding, len(filter_shape))
-        if padding_lax == "CIRCULAR":
-            filter_shape_dilated = [(k - 1) * d + 1 for k, d in zip(filter_shape, rhs_dilation)]
-            zero_pad: list[tuple[int, int]] = [(0, 0)]
-            pads = zero_pad + [((k - 1) // 2, k // 2) for k in filter_shape_dilated] + [(0, 0)]
-            inputs = jnp.pad(inputs, pads, mode="wrap")
-            padding_lax = "VALID"
-
-        dimension_numbers = _conv_dimension_numbers(inputs.shape)
-        kernel_total_size = prod(filter_shape)
-        EPS_dim = d**kernel_total_size
-
-        if self.shared_weights:
-            # One shared EPS kernel for all spins in the output.
-            EPS_shape = (EPS_dim,)
-        else:
-            conv_output_shape = eval_shape(
-                lambda lhs, rhs: lax.conv_general_dilated(
-                    lhs=lhs,
-                    rhs=rhs,
-                    window_strides=window_strides,
-                    padding=padding_lax,
-                    lhs_dilation=lhs_dilation,
-                    rhs_dilation=rhs_dilation,
-                    dimension_numbers=dimension_numbers,
-                ),
-                inputs,
-                ShapedArray(filter_shape + (bond_dim_in, bond_dim_out), inputs.dtype),
-            ).shape
-
-            # One (unshared) convolutional kernel per each pixel in the output.
-            EPS_shape = conv_output_shape[1:-1] + (EPS_dim,)
-
-        # initializer = normal(stddev=1 / jnp.sqrt(EPS_dim))
-        # EPS_tensors = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype)
-        iden_EPS = jnp.ones(EPS_shape, dtype=self.param_dtype)
-        EPS_tensors = self.param("EPS", self.kernel_init, EPS_shape, self.param_dtype) + iden_EPS
-
-        patches = lax.conv_general_dilated_patches(
-            inputs,
-            filter_shape,
-            window_strides,
-            padding_lax,
-            lhs_dilation,
-            rhs_dilation,
-            dimension_numbers,
+        labels, batch_shape = local_indices(self.hilbert, x)
+        index = plaquette_index(
+            labels, sites.reshape(-1, size), digit_weights(d, self.filter_shape)
         )
-
-        d_powered = d ** jnp.arange(kernel_total_size)[::-1]
-        idx_patches = patches.dot(d_powered)
-
-        def select_tensor(tensor, index):
-            return tensor[index]
-
-        def select_all_tensors_1d(all_tensors, indices):
-            return vmap(select_tensor)(all_tensors, indices)
-
-        def select_all_tensors_2d(all_tensors, indices):
-            return vmap(vmap(select_tensor))(all_tensors, indices)
-
-        if ndim_kernel == 1:
-            select_all_tensors = select_all_tensors_1d
-            axis = -1
-        elif ndim_kernel == 2:
-            select_all_tensors = select_all_tensors_2d
-            axis = (-1, -2)
-
-        select_tensors = select_tensor if self.shared_weights else select_all_tensors
-
-        ψs = vmap(select_tensors, (None, 0))(EPS_tensors, idx_patches)
-
-        if self.log_mode:
-            ψs = ψs.astype(dtype_complex(self.param_dtype))
-            log_ψ = jnp.sum(jnp.log(ψs), axis=axis)
-            return log_ψ
-        else:
-            ψ = jnp.prod(ψs, axis=axis)
-            return ψ
+        ψs = select(tensors.reshape(-1, d**size), index)
+        return combine(ψs, self.log_mode).reshape(batch_shape)
 
     def __str__(self):
-        # Get a list of all the attributes of the object
-        attributes = vars(self)
-        # Filter out the special attributes
-        attributes = [a for a in attributes if not a.startswith("__")]
-        attributes = [a for a in attributes if not a.startswith("_")]
-        # Generate the attribute string
-        attribute_string = (
-            "EPS(\n    # attributes\n" + "\n".join([f"    {attribute} = {getattr(self, attribute)}" for attribute in attributes]) + "\n)"
+        attributes = [a for a in vars(self) if not a.startswith("_")]
+        return (
+            "EPS(\n    # attributes\n"
+            + "\n".join(f"    {a} = {getattr(self, a)}" for a in attributes)
+            + "\n)"
         )
-        return attribute_string
 
 
 class EPS(_EPS):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
-
-    @property
-    def shared_weights(self) -> bool:
-        return False
+    """Entangled plaquette state with one tensor per plaquette."""
 
 
 class EPS_shared(_EPS):
-    """EntanglePlaquette Module wrapping `lax.conv_general_dilated`."""
+    """Entangled plaquette state with one tensor shared by all plaquettes."""
 
-    @property
-    def shared_weights(self) -> bool:
-        return True
+    shared_weights = True

@@ -12,20 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Any
 import warnings
+from typing import Any
 
 from flax import linen as nn
-import jax
 from jax import numpy as jnp
 from jax.nn.initializers import normal
-
 from netket.graph import AbstractGraph
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
-from netket.jax import dtype_complex
 
-from .utils import _unit_cell_period
+from ._chain import closed_chain, contract, diagonal_chain
+from .utils import _unit_cell_period, local_indices
 
 
 class MPSPeriodicNK(nn.Module):
@@ -74,73 +72,21 @@ class MPSPeriodicNK(nn.Module):
                 UserWarning,
             )
 
-        # determine shape of unit cell
         self._symperiod = _unit_cell_period(L, self.symperiod)
+        D = self.bond_dim
         if self.diag:
-            unit_cell_shape = (self._symperiod, phys_dim, self.bond_dim)
+            # Only the diagonals of the matrices are stored.
+            shape, offset = (self._symperiod, phys_dim, D), 1
         else:
-            unit_cell_shape = (
-                self._symperiod,
-                phys_dim,
-                self.bond_dim,
-                self.bond_dim,
-            )
-
-        # define diagonal tensors with correct unit cell shape
-        if self.diag:
-            iden_tensors = jnp.ones((self._symperiod, phys_dim, self.bond_dim), dtype=self.param_dtype)
-        else:
-            iden_tensors = jnp.repeat(
-                jnp.eye(self.bond_dim, dtype=self.param_dtype)[jnp.newaxis, :, :],
-                self._symperiod * phys_dim,
-                axis=0,
-            )
-            iden_tensors = iden_tensors.reshape(self._symperiod, phys_dim, self.bond_dim, self.bond_dim)
-
-        self.kernel = self.param("kernel", self.kernel_init, unit_cell_shape, self.param_dtype) + iden_tensors
-
-    @nn.compact
-    def __call__(self, x):
-        # expand diagonal to square matrices if diagonal mps
-        if self.diag:
-            params = jnp.einsum("ijk,kl->ijkl", self.kernel, jnp.eye(self.kernel.shape[-1]))
-        else:
-            params = self.kernel
-
-        # create all tensors in mps from unit cell
-        all_tensors = jnp.tile(params, (self._L // self._symperiod, 1, 1, 1))
-
-        # transform input to indices
-        if len(x.shape) == 1:  # batch size is one
-            x = jnp.expand_dims(x, 0)
-
-        qn = self.hilbert.states_to_local_indices(x)
-
-        def select_tensor(tensor, index):
-            return tensor[index]
-
-        def select_all_tensors(all_tensors, indices):
-            return jax.vmap(select_tensor)(all_tensors, indices)
-
-        # select right tensors using input for matrix multiplication
-        selected_tensors = jax.vmap(select_all_tensors, (None, 0))(all_tensors, qn)
-
-        # create loop carry, in this case a unit matrix
-        edges = jnp.repeat(
-            jnp.eye(self.bond_dim, dtype=selected_tensors.dtype)[jnp.newaxis, :, :],
-            selected_tensors.shape[0],
-            axis=0,
+            shape = (self._symperiod, phys_dim, D, D)
+            offset = jnp.eye(D, dtype=self.param_dtype)
+        self.kernel = (
+            self.param("kernel", self.kernel_init, shape, self.param_dtype) + offset
         )
 
-        def contract_mps(tensors, edge):
-            def multiply_tensors(left_tensor, right_tensor):
-                return jnp.einsum("ij,jk->ik", left_tensor, right_tensor), None
-
-            edge, _ = jax.lax.scan(multiply_tensors, edge, tensors)
-
-            return jnp.trace(edge)
-
-        # trace the matrix multiplication
-        ψ = jax.vmap(contract_mps)(selected_tensors, edges)
-        ψ = ψ.astype(dtype_complex(self.param_dtype))
-        return jnp.log(ψ)
+    def __call__(self, x):
+        labels, batch_shape = local_indices(self.hilbert, x)
+        repeats = (self._L // self._symperiod,) + (1,) * (self.kernel.ndim - 1)
+        tensors = jnp.tile(self.kernel, repeats)
+        kernel = diagonal_chain if self.diag else closed_chain
+        return contract(kernel, tensors, labels, log=True).reshape(batch_shape)

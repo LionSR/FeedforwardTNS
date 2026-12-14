@@ -1,0 +1,249 @@
+"""Chain contractions shared by the MPS, MPDO and string-bond models.
+
+Each kernel contracts one chain for one configuration. ``contract`` adds the
+batch axis with ``jax.vmap`` and ``contract_strings`` combines several chains.
+Site tensors are looked up inside the scan, so memory stays at one environment
+per sample rather than one tensor per sample and site.
+
+The scan advances several sites per iteration and checkpoints each iteration.
+Reverse mode then stores one environment per block instead of one per site and
+recomputes inside the block.
+
+With ``log=True`` the environment is rescaled once per block and the result is
+``log(value)`` as a complex number. Long chains then neither overflow nor
+underflow, also in single precision.
+"""
+
+from functools import partial
+from math import isqrt, prod
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+from netket.jax import dtype_complex
+
+MAX_BLOCK = 8
+"""Sites per scan iteration: bounds the unrolled graph and the rescaling gap."""
+
+
+def identity_offset(shape, n, dtype):
+    """Copies of the n x n identity laid out in C order over ``shape``.
+
+    This is the reference point the legacy parameters are stored relative to.
+    It is the identity on the two bond axes only when they are the last two.
+    """
+    return jnp.asarray(np.resize(np.eye(n), shape), dtype=dtype)
+
+
+def finish(value, lognorm, log):
+    """Return the raw amplitude, or its complex logarithm in log mode."""
+    if not log:
+        return value
+    return jnp.log(value.astype(dtype_complex(value.dtype))) + lognorm
+
+
+def sweep(step, env, xs, log):
+    """Fold ``step(env, x)`` over the leading axis of ``xs``.
+
+    Returns the final environment and, in log mode, the logarithm of the
+    positive factor that was divided out of it.
+    """
+    length = jax.tree.leaves(xs)[0].shape[0]
+    block = max(1, min(MAX_BLOCK, isqrt(length)))
+    count = length // block
+    lognorm = jnp.zeros((), jnp.finfo(env.dtype).dtype)
+
+    def advance(env, xs):
+        # A fully unrolled scan: straight-line code whose transpose writes one
+        # cotangent per site, where indexing ``xs`` by hand would pad and add.
+        return jax.lax.scan(lambda e, x: (step(e, x), None), env, xs, unroll=block)[0]
+
+    @jax.checkpoint
+    def body(carry, xs):
+        env, lognorm = carry
+        env = advance(env, xs)
+        if log:
+            scale = jax.lax.stop_gradient(jnp.max(jnp.abs(env)))
+            scale = jnp.where(scale > 0, scale, 1)
+            env, lognorm = env / scale, lognorm + jnp.log(scale)
+        return (env, lognorm), None
+
+    blocks = jax.tree.map(
+        lambda a: a[: count * block].reshape(count, block, *a.shape[1:]), xs
+    )
+    (env, lognorm), _ = jax.lax.scan(body, (env, lognorm), blocks)
+    if length % block:
+        env = advance(env, jax.tree.map(lambda a: a[count * block :], xs))
+    return env, lognorm
+
+
+def open_chain(tensors, s, *, log=False):
+    """l[s_0] A_1[s_1] ... A_m[s_m] r[s_{m+1}] for one configuration ``s``.
+
+    ``tensors`` is (left [d, D], middle [m, d, D, D], right [d, D]).
+    """
+    left, middle, right = tensors
+
+    def step(env, x):
+        a, q = x
+        # One product with the whole site tensor, then pick the physical
+        # index: batched over samples this is a single matrix product.
+        return jnp.tensordot(env, a, axes=(0, 1))[q]
+
+    env, lognorm = sweep(step, left[s[0]], (middle, s[1:-1]), log)
+    return finish(env @ right[s[-1]], lognorm, log)
+
+
+def closed_chain(tensors, s, *, log=False):
+    """Tr(A_0[s_0] ... A_{L-1}[s_{L-1}]) with ``tensors`` [L, d, D, D]."""
+
+    def step(env, x):
+        a, q = x
+        return env @ a[q]
+
+    # Start from the first site rather than from a constant identity.
+    env, lognorm = sweep(step, tensors[0, s[0]], (tensors[1:], s[1:]), log)
+    return finish(jnp.trace(env), lognorm, log)
+
+
+def open_chain_mixed(tensors, s, t, *, log=False):
+    """Open MPDO element between the row configuration ``s`` and column ``t``.
+
+    ``tensors`` is (left [d, D, K], middle [m, d, D, D, K], right [d, D, K]).
+    The two layers are contracted one after the other, which costs D^3 K per
+    site rather than the D^4 of a transfer matrix.
+    """
+    left, middle, right = tensors
+
+    def step(env, x):
+        a, q, p = x
+        tmp = jnp.einsum("il,ijk->jkl", env, a[q])
+        return jnp.einsum("jkl,lmk->jm", tmp, a[p].conj())
+
+    env = left[s[0]] @ left[t[0]].conj().T
+    env, lognorm = sweep(step, env, (middle, s[1:-1], t[1:-1]), log)
+    return finish(jnp.sum(env * (right[s[-1]] @ right[t[-1]].conj().T)), lognorm, log)
+
+
+def closed_chain_mixed(tensors, s, t, *, log=False):
+    """Periodic MPDO element with ``tensors`` [L, d, D, D, K].
+
+    The trace needs the full D^2 x D^2 transfer matrix of every site, so each
+    step is one matrix product of that size.
+    """
+    D = tensors.shape[2]
+
+    def transfer(a, q, p):
+        pair = jnp.einsum("ijk,lmk->iljm", a[q], a[p].conj())
+        return pair.reshape(D * D, D * D)
+
+    def step(env, x):
+        return env @ transfer(*x)
+
+    env = transfer(tensors[0], s[0], t[0])
+    env, lognorm = sweep(step, env, (tensors[1:], s[1:], t[1:]), log)
+    return finish(jnp.trace(env), lognorm, log)
+
+
+def contract(kernel, tensors, *labels, log):
+    """Apply a single-configuration kernel to labels of shape [batch, length]."""
+    in_axes = (None,) + (0,) * len(labels)
+    return jax.vmap(partial(kernel, log=log), in_axes)(tensors, *labels)
+
+
+def contract_strings(kernel, tensors, *labels, log, batched=None):
+    """Contract every string for every sample and combine the strings.
+
+    ``tensors`` is either a list with one pytree per string or a single pytree
+    whose leaves carry a leading string axis. Each entry of ``labels`` has
+    shape [batch, strings, length]. Returns [batch]: the product over strings,
+    or the sum of their logarithms in log mode.
+
+    With ``batched`` the strings become one more batch axis of a single scan.
+    That is what an accelerator wants, since its cost is the number of steps,
+    and it is also the faster form on CPU for all but one case: a step of the
+    open chain is a single plain matrix product only without a string axis,
+    which pays off for a few long strings. The default picks accordingly;
+    both forms give the same values.
+    """
+    if batched is None:
+        strings, length = labels[0].shape[1:3]
+        few_long_open_chains = kernel is open_chain and strings <= length
+        batched = jax.default_backend() != "cpu" or not few_long_open_chains
+    stacked = not isinstance(tensors, list)
+    per_string = partial(contract, kernel, log=log)
+    if batched:
+        tensors = tensors if stacked else stack(tensors)
+        values = jax.vmap(per_string)(tensors, *(x.swapaxes(0, 1) for x in labels))
+        return values.sum(axis=0) if log else values.prod(axis=0)
+    tensors = unstack(tensors) if stacked else tensors
+    values = [per_string(t, *(x[:, i] for x in labels)) for i, t in enumerate(tensors)]
+    return sum(values) if log else prod(values)
+
+
+def stack(trees):
+    """Stack matching pytrees along a new leading axis."""
+    return jax.tree.map(lambda *leaves: jnp.stack(leaves), *trees)
+
+
+def unstack(tree):
+    """Split the leading axis of every leaf: the inverse of ``stack``."""
+    leaves, treedef = jax.tree.flatten(tree)
+    return [treedef.unflatten(row) for row in zip(*map(jnp.unstack, leaves))]
+
+
+def diagonal_chain(tensors, s, *, log=False):
+    """sum_i prod_n A_n[s_n, i]: an MPS of diagonal matrices, ``tensors`` [n, d, D]."""
+
+    def step(env, x):
+        a, q = x
+        return env * a[q]
+
+    env, lognorm = sweep(step, tensors[0, s[0]], (tensors[1:], s[1:]), log)
+    return finish(env.sum(), lognorm, log)
+
+
+def diagonal_chain_mixed(tensors, s, t, *, log=False):
+    """Diagonal MPDO element summed over both bonds, ``tensors`` [n, d, D, K].
+
+    The d^2 site matrices sum_k A[r, i, k] conj(A[c, l, k]) do not depend on
+    the configuration, so under ``vmap`` they are built once per site and the
+    samples only select from them.
+    """
+
+    def step(env, x):
+        a, q, p = x
+        return env * jnp.einsum("rik,clk->rcil", a, a.conj())[q, p]
+
+    env = tensors[0, s[0]] @ tensors[0, t[0]].conj().T
+    env, lognorm = sweep(step, env, (tensors[1:], s[1:], t[1:]), log)
+    return finish(env.sum(), lognorm, log)
+
+
+def diagonal_chain_weighted(tensors, x, *, log=False):
+    """Diagonal MPDO for sites in a mixture of local states.
+
+    Shapes: tensors [n, d, D] and x [n, d, d]. Site j contributes the matrix
+    sum_kl x_j[k, l] A_j[k, m] conj(A_j[l, n]); the result is the product of
+    these matrices over the sites, summed over both bonds.
+    """
+
+    def site(a, x):
+        return a.T @ x @ a.conj()
+
+    def step(env, ax):
+        return env * site(*ax)
+
+    env = site(tensors[0], x[0])
+    env, lognorm = sweep(step, env, (tensors[1:], x[1:]), log)
+    return finish(env.sum(), lognorm, log)
+
+
+def every_string(x, strings):
+    """Repeat per-sample inputs [batch, ...] for strings that share them."""
+    return jnp.broadcast_to(x[:, None], (x.shape[0], strings, *x.shape[1:]))
+
+
+def concatenate(trees):
+    """Concatenate matching pytrees along their leading (string) axis."""
+    return jax.tree.map(lambda *leaves: jnp.concatenate(leaves), *trees)
