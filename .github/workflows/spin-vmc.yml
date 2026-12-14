@@ -20,6 +20,7 @@ jobs:
             netketx
             tests
             examples/spin_sbs
+            examples/ansatz
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install pinned NetKet development source
         run: |
@@ -28,7 +29,7 @@ jobs:
           uv pip check
       - name: Check package, examples and tests
         run: |
-          .venv/bin/ruff check netketx tests examples/spin_sbs *.py
-          .venv/bin/ruff format --check tests examples/spin_sbs/*.py netketx/jax netketx/models/{backflow,strings}.py netketx/driver/renyi_sr.py netketx/sampler/thermal.py netketx/vqs/mc_mixed_state/free_energy_grad.py
+          .venv/bin/ruff check netketx tests examples *.py
+          .venv/bin/ruff format --check tests examples/spin_sbs/*.py examples/ansatz/*.py netketx/jax netketx/models/{backflow,strings}.py netketx/driver/renyi_sr.py netketx/sampler/thermal.py netketx/vqs/mc_mixed_state/free_energy_grad.py
       - name: Run numerical regressions
         run: .venv/bin/python -m pytest -q --tb=short

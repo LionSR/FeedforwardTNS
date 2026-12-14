@@ -132,11 +132,42 @@ def experiment(
             **time_updates(driver, steps=steps, blocks=benchmark, sites=L**2),
         )
 
-    log = nk.logging.RuntimeLog()
-    if auto_chunk and beta_r is not None:
+    if auto_chunk:
+        config["auto_chunk"] = True
+    if diagnostics:
+        config["diagnostics"] = True
+    return dict(
+        config=dict(**config, steps=steps, validation=validation),
+        **fit(
+            driver,
+            L=L,
+            steps=steps,
+            seed=seed,
+            validation=validation,
+            diagnostics=diagnostics,
+            auto_chunk=auto_chunk,
+            log_prefix=log_prefix,
+        ),
+    )
+
+
+def fit(
+    driver,
+    *,
+    L,
+    steps,
+    seed,
+    validation,
+    diagnostics=False,
+    auto_chunk=False,
+    log_prefix=None,
+):
+    """Train for a fixed number of updates, then validate the frozen state."""
+    if auto_chunk and isinstance(driver.state, nk.vqs.MCMixedState):
         raise ValueError(
             "AutoChunkSize tunes ground-state VMC; set chunk_size_grad for Rényi."
         )
+    log = nk.logging.RuntimeLog()
     outputs = [log]
     if log_prefix is not None:
         outputs.append(nk.logging.JsonLog(log_prefix, mode="append", save_params=False))
@@ -156,12 +187,7 @@ def experiment(
     if diagnostics:
         elapsed = np.asarray(log["wallclock"].value)
         obs["wallclock_s"] = (elapsed - elapsed[0]).tolist()
-    if auto_chunk:
-        config["auto_chunk"] = True
-    if diagnostics:
-        config["diagnostics"] = True
     return dict(
-        config=dict(**config, steps=steps, validation=validation),
         netket=nk.__version__,
         jax=jax.__version__,
         backend=jax.default_backend(),

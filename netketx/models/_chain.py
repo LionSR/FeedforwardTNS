@@ -51,7 +51,8 @@ def sweep(step, env, xs, log):
     length = jax.tree.leaves(xs)[0].shape[0]
     block = max(1, min(MAX_BLOCK, isqrt(length)))
     count = length // block
-    lognorm = jnp.zeros((), jnp.finfo(env.dtype).dtype)
+    # zeros_like keeps the varying axes of env, which shard_map/vmap scans require.
+    lognorm = jnp.zeros_like(env, shape=(), dtype=jnp.finfo(env.dtype).dtype)
 
     def advance(env, xs):
         # A fully unrolled scan: straight-line code whose transpose writes one

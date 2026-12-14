@@ -62,12 +62,20 @@ python -m examples.spin_sbs --beta-r 0.4 --diagnostics
 
 ## Example
 
-The [spin notebook](examples/spin_sbs/SpinSBS.ipynb) and [command-line study](examples/spin_sbs/README.md) use the same Ising driver factory. For legacy workflows, see main_pure.py and main_mixed.py; do not assume old spin-ordering checkpoints are compatible.
+The [spin notebook](examples/spin_sbs/SpinSBS.ipynb) and [command-line study](examples/spin_sbs/README.md) use the same Ising driver factory. [Every other ansatz family](examples/ansatz/README.md), from MPS to deep EPDO, runs through that factory as well:
+
+~~~sh
+python -m examples.ansatz --list
+python -m examples.ansatz MPSOpen PEPSOpen DeepEPS
+python -m examples.ansatz --beta-r 0.4
+~~~
+
+For legacy workflows, see main_pure.py and main_mixed.py; do not assume old spin-ordering checkpoints are compatible. The raw-amplitude notebooks in `Examples_pure/`, `Examples_mixed/` and the `Dev/` prototypes were retired after their models moved into `netketx` (#6); restore any of them with `git checkout ed5d4bb9 -- <path>`.
 
 ## Development
 
 ~~~sh
-ruff check netketx tests examples/spin_sbs *.py
+ruff check netketx tests examples *.py
 python -m pytest -q
 JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=2 python -m pytest -q
 ~~~
