@@ -92,11 +92,7 @@ def newton_schulz(a, iters=14):
 try:  # optional cuSOLVER gesvdaStridedBatched extension; set GESVDA_DIR to the folder holding gesvda.py
     import os as _os, sys as _sys
     _sys.path.insert(0, _os.environ.get("GESVDA_DIR", _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "gesvda")))
-    from gesvda import svd_gesvda as _svd_gesvda
-
-    def ffi_gesvda(a):
-        u, s, vt, res, info = _svd_gesvda(a)
-        return u, s, vt
+    from gesvda import residuals as _gesvda_residuals, svd as ffi_gesvda
     HAVE_GESVDA = True
 except Exception as _e:  # no library built or not CUDA
     HAVE_GESVDA = False
@@ -163,7 +159,7 @@ def main():
                     ms = 1e3 * (time.perf_counter() - t0) / args.repeats
                     acc = accuracy(a, *out)
                     if name == "ffi_gesvda":
-                        _, _, _, res, info = _svd_gesvda(a)
+                        res, info = _gesvda_residuals(a)
                         print(f"   gesvda reports max residual {float(jnp.max(res)):.1e}, max info {int(jnp.max(info))}", flush=True)
                     print(f"{D:>2} {f'{n}x{m}':>9} {cond:>5.0e} {name:>14} {ms:>10.2f} {acc[0]:>9.1e} {acc[1]:>9.1e} {acc[2]:>9.1e} {acc[3]:>9.1e}", flush=True)
                 except Exception as e:
