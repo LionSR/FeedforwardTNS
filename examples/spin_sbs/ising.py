@@ -23,21 +23,11 @@ def make_driver(
     encoder,
     bond_dim,
     beta_r,
-    chains,
-    samples,
-    seed,
-    lr,
-    minsr=False,
-    shift=0.05,
     initial_overlap=0.0,
+    **training,
 ):
-    if L < 2 or chains < 1 or samples < chains or samples % chains:
-        raise ValueError(
-            "Require L >= 2 and a positive multiple of chains for samples."
-        )
-    if beta_r is not None and beta_r < 0:
-        raise ValueError("Use nonnegative beta_r.")
-    graph, hi, ham = system(L)
+    """Train bare or neural string-bond states; see `driver_for` for the options."""
+    graph, hi, _ = system(L)
     encoders = {
         "bare": None,
         "mlp": DenseFeatures(),
@@ -52,6 +42,29 @@ def make_driver(
         closed=pattern == "loops",
         initial_overlap=initial_overlap,
     )
+    return driver_for(model, L=L, beta_r=beta_r, **training)
+
+
+def driver_for(
+    model,
+    *,
+    L,
+    beta_r,
+    chains,
+    samples,
+    seed,
+    lr,
+    minsr=False,
+    shift=0.05,
+):
+    """Ground-state VMC for a log amplitude, or Rényi VMC for a log ρ̃(s, s')."""
+    if L < 2 or chains < 1 or samples < chains or samples % chains:
+        raise ValueError(
+            "Require L >= 2 and a positive multiple of chains for samples."
+        )
+    if beta_r is not None and beta_r < 0:
+        raise ValueError("Use nonnegative beta_r.")
+    graph, hi, ham = system(L)
     opt = nk.optimizer.Sgd(learning_rate=lr)
     options = dict(n_samples=samples, seed=seed, n_discard_per_chain=5)
     if beta_r is None:
