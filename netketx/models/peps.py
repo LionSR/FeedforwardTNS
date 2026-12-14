@@ -63,6 +63,34 @@ class AbstractPEPSOpen(nn.Module, ABC):
         iden_grid = iden_grid.reshape(grid_shape)
         self.grid = self.param("grid", self.kernel_init, grid_shape, self.param_dtype) + iden_grid
 
+    def site_tensors(self):
+        """All tensors as one zero-padded array (L, L, d, D, D, D, D).
+
+        The legs after the physical one are (up, left, right, down). A leg that an
+        open boundary lacks is padded to D and carries the tensor at index 0. The
+        parameters of the lower half are stored with their first leg pointing down,
+        so they are transposed here.
+        """
+        L, d, D = self._L, self._d, self._D
+        half = (L - 2) // 2
+        T = jnp.zeros((L, L, d, D, D, D, D), self.param_dtype)
+
+        T = T.at[0, 0, :, 0, 0, :, :].set(self.left_up_corner)
+        T = T.at[0, L - 1, :, 0, :, 0, :].set(self.right_up_corner)
+        T = T.at[0, 1:-1, :, 0, :, :, :].set(self.up_border)
+        T = T.at[L - 1, 0, :, :, 0, :, 0].set(self.left_dn_corner.swapaxes(1, 2))
+        T = T.at[L - 1, L - 1, :, :, :, 0, 0].set(self.right_dn_corner.swapaxes(1, 2))
+        T = T.at[L - 1, 1:-1, :, :, :, :, 0].set(jnp.moveaxis(self.dn_border, 4, 2))
+
+        def upright(tensors, legs):
+            # Exchange the first and last of the trailing `legs` axes in the lower half.
+            return jnp.concatenate([tensors[:half], tensors[half:].swapaxes(-legs, -1)])
+
+        T = T.at[1:-1, 0, :, :, 0, :, :].set(upright(self.left_border, 3))
+        T = T.at[1:-1, L - 1, :, :, :, 0, :].set(upright(self.right_border, 3))
+        T = T.at[1:-1, 1:-1].set(upright(self.grid, 4))
+        return T
+
     def __call__(self, x):
         x = jnp.atleast_2d(x)
         x_shape = x.shape
