@@ -1,25 +1,19 @@
 """Long-chain validation of native samplers on the two frozen 4×4 graph fits."""
 
-from contextlib import redirect_stdout
-from hashlib import sha256
-import json
-import sys
 from time import perf_counter
 
-from flax.serialization import to_bytes
 import jax
 import netket as nk
 import numpy as np
 
-from netketx.operator import chiral_exchange_weights, chiral_spin_liquid, obs_chiral
+from netketx.operator import chiral_exchange_weights
 from netketx.sampler import weighted_spin_exchange
 
 from ..study import summarize
-from .csl import L, measure, train, validation_state
+from .csl import L, measure, problem, training_samplers
+from .probes import CHECKERBOARD, FITS, SEEDS, cross_validate, print_jsonl
 
-CHECKERBOARD = (-1) ** np.indices((L, L)).sum(axis=0).ravel()
 CHUNK = 1024
-SEEDS = range(100042, 100046)
 
 
 def observables(probe, energy, chi):
@@ -131,59 +125,33 @@ def compare(sweeps=2048, *, fit=None, seeds=SEEDS):
     Select one training fit or a subset of the four seeds for smaller batches.
     Retain the same warmup and order within each seed as in the full run.
     """
-    seeds = set(seeds)
-    if not seeds or not seeds.issubset(SEEDS):
-        raise ValueError(f"Select at least one seed from {SEEDS}")
     if sweeps < 256:
         raise ValueError("Use at least 256 kept sweeps per chain")
-    ham, hi, graph = chiral_spin_liquid(L, J=1.0, Jc=1.0, total_sz=0)
-    chiral = obs_chiral(L, hi)
+    ham, graph, chiral = problem()
     if CHUNK <= max(ham.max_conn_size, chiral.max_conn_size):
         raise ValueError("Use a chunk larger than the padded connectivity")
-    h = nk.sampler.MetropolisHamiltonian(hi, ham, n_chains=16)
     weights = chiral_exchange_weights(L, graph)
-    samplers = {"hamiltonian": h}
+    samplers = {"hamiltonian": training_samplers(ham, graph)["hamiltonian"]}
     for name, p in (("weighted", 0.0), ("flip16", 1 / 16), ("flip4", 1 / 4)):
         samplers[name] = weighted_spin_exchange(
-            hi, weights, flip_probability=p, n_chains=16
+            ham.hilbert, weights, flip_probability=p, n_chains=16
         )
 
-    exchange = nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16)
-    training = {"exchange": exchange, "hamiltonian": h}
-    for trained in training if fit is None else (fit,):
-        state, _ = train(ham, graph, training[trained], use_graph=True)
-        snapshot = to_bytes(state.variables)
-        digest = sha256(snapshot).hexdigest()[:16]
-        order = list(samplers)
-        for seed in (100041, *SEEDS):
-            order = order[1:] + order[:1]
-            if seed != 100041 and seed not in seeds:
-                continue
-            for name in order:
-                probe = validation_state(state, samplers[name], seed)
-                # Warm discard and continuation paths at production block shape.
-                warmup = seed == 100041
-                length = 2 * probe.chain_length if warmup else sweeps
-                series, stats = collect(probe, ham, chiral, length)
-                if any(to_bytes(s.variables) != snapshot for s in (probe, state)):
-                    raise RuntimeError("Validation changed the trained variables")
-                if not warmup:
-                    yield dict(
-                        train=trained,
-                        sampler=name,
-                        seed=seed,
-                        snapshot=digest,
-                        **stats,
-                        **report(series),
-                    )
+    def probe_stats(probe, warmup):
+        # Warm discard and continuation paths at production block shape.
+        length = 2 * probe.chain_length if warmup else sweeps
+        series, stats = collect(probe, ham, chiral, length)
+        return stats if warmup else {**stats, **report(series)}
+
+    return cross_validate(
+        ham,
+        graph,
+        samplers,
+        probe_stats,
+        fits=FITS if fit is None else (fit,),
+        seeds=seeds,
+    )
 
 
 if __name__ == "__main__":
-    output = sys.stdout
-    with redirect_stdout(sys.stderr):
-        for row in compare():
-            print(
-                json.dumps(row, allow_nan=False, separators=(",", ":")),
-                file=output,
-                flush=True,
-            )
+    print_jsonl(compare())

@@ -18,6 +18,21 @@ from ..study import summarize
 L = 4
 
 
+def problem():
+    """Return the open 4×4 Glasser Hamiltonian at J = Jχ = 1, its graph and chirality."""
+    ham, hi, graph = chiral_spin_liquid(L, J=1.0, Jc=1.0, total_sz=0)
+    return ham, graph, obs_chiral(L, hi)
+
+
+def training_samplers(ham, graph):
+    """Native NetKet kernels on 16 chains, named as the fits they train."""
+    hi = ham.hilbert
+    return dict(
+        exchange=nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16),
+        hamiltonian=nk.sampler.MetropolisHamiltonian(hi, ham, n_chains=16),
+    )
+
+
 def components(values):
     if not np.iscomplexobj(values):
         raise TypeError("Expected complex local estimators")
@@ -100,14 +115,14 @@ def measure(probe, ham, chiral):
 
 
 def run(*, use_graph=False):
-    ham, hi, graph = chiral_spin_liquid(L, J=1.0, Jc=1.0, total_sz=0)
-    sampler = nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16)
+    ham, graph, chiral = problem()
+    sampler = training_samplers(ham, graph)["exchange"]
     state, result = train(ham, graph, sampler, use_graph=use_graph)
     probe = validation_state(state, sampler, 100042)
-    energy, chi = measure(probe, ham, obs_chiral(L, hi))
+    energy, chi = measure(probe, ham, chiral)
     result.update(
         energy=components(energy),
-        variance_per_site=float(energy.var() * hi.size),
+        variance_per_site=float(energy.var() * ham.hilbert.size),
         chirality_per_triangle=components(chi),
         acceptance=float(probe.sampler_state.acceptance),
         rhat=float(nk.stats.statistics(energy.real).R_hat),

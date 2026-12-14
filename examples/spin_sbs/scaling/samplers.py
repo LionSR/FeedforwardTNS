@@ -1,21 +1,17 @@
 """Cross three native NetKet kernels on two frozen complex graph-SBS fits."""
 
 import argparse
-from contextlib import redirect_stdout
-from hashlib import sha256
-import json
-import sys
 from time import perf_counter
 
-from flax.serialization import to_bytes
 import jax
 import netket as nk
 import numpy as np
 
-from netketx.operator import chiral_exchange_weights, chiral_spin_liquid, obs_chiral
+from netketx.operator import chiral_exchange_weights
 from netketx.sampler import weighted_spin_exchange
 
-from .csl import L, components, measure, train, validation_state
+from .csl import L, components, measure, problem, training_samplers
+from .probes import CHECKERBOARD, cross_validate, print_jsonl
 
 
 def movement(probe, initial):
@@ -63,8 +59,7 @@ def validate(probe, ham, chiral):
 
     move, kept_move = movement(probe, initial)
     # Signed staggered magnetization can expose chains stuck in opposite patterns.
-    signs = (-1) ** np.indices((L, L)).sum(axis=0).ravel()
-    staggered = np.asarray(probe.samples) @ signs / L**2
+    staggered = np.asarray(probe.samples) @ CHECKERBOARD / L**2
     spins = probe.samples.reshape(-1, L**2)
     log_ratio = 2 * (probe.log_value(-spins) - probe.log_value(spins)).real
     abs_log_ratio = np.abs(log_ratio)
@@ -90,12 +85,8 @@ def validate(probe, ham, chiral):
 
 def compare(*, global_flip=False):
     """Keep the original training targets; vary only the fresh-chain probe."""
-    ham, hi, graph = chiral_spin_liquid(L, J=1.0, Jc=1.0, total_sz=0)
-    chiral = obs_chiral(L, hi)
-    training = dict(
-        exchange=nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16),
-        hamiltonian=nk.sampler.MetropolisHamiltonian(hi, ham, n_chains=16),
-    )
+    ham, graph, chiral = problem()
+    hi = ham.hilbert
     weights = chiral_exchange_weights(L, graph)
     if global_flip:
         samplers = {
@@ -105,32 +96,12 @@ def compare(*, global_flip=False):
         }
     else:
         samplers = {
-            **training,
+            **training_samplers(ham, graph),
             "weighted": weighted_spin_exchange(hi, weights, n_chains=16),
         }
-    for trained, sampler in training.items():
-        state, _ = train(ham, graph, sampler, use_graph=True)
-        snapshot = to_bytes(state.variables)
-        # Warm each path at full shape, then rotate probe order across seeds.
-        order = list(samplers)
-        for seed in range(100041, 100046):
-            order = order[1:] + order[:1]
-            for name in order:
-                probe = validation_state(state, samplers[name], seed)
-                stats = validate(probe, ham, chiral)
-                if (
-                    to_bytes(probe.variables) != snapshot
-                    or to_bytes(state.variables) != snapshot
-                ):
-                    raise RuntimeError("Validation changed the trained variables")
-                if seed != 100041:
-                    yield dict(
-                        train=trained,
-                        sampler=name,
-                        seed=seed,
-                        snapshot=sha256(snapshot).hexdigest()[:16],
-                        **stats,
-                    )
+    return cross_validate(
+        ham, graph, samplers, lambda probe, warmup: validate(probe, ham, chiral)
+    )
 
 
 if __name__ == "__main__":
@@ -140,12 +111,4 @@ if __name__ == "__main__":
         action="store_true",
         help="Run the additional weighted plus global-flip probe only",
     )
-    args = parser.parse_args()
-    output = sys.stdout
-    with redirect_stdout(sys.stderr):
-        for row in compare(global_flip=args.global_flip):
-            print(
-                json.dumps(row, allow_nan=False, separators=(",", ":")),
-                file=output,
-                flush=True,
-            )
+    print_jsonl(compare(global_flip=parser.parse_args().global_flip))

@@ -176,7 +176,7 @@ From the FeedforwardTNS root with Python 3.14.10, NetKet
 
 ~~~sh
 export OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 JAX_PLATFORMS=cpu JAX_ENABLE_X64=1
-../.venv/bin/python -B -m examples.spin_sbs.scaling.slow_modes > /tmp/slow_modes.jsonl
+python -B -m examples.spin_sbs.scaling.slow_modes > /tmp/slow_modes.jsonl
 ~~~
 
 Warm each kernel on seed 100041 and rotate order across recorded seeds.
@@ -197,7 +197,10 @@ The recorded runs were batched by fit and seed pairs (100042–43, 100044–45)
 using `compare(fit=..., seeds=...)` with the same warmup and order as the command
 above. We checked serialized variables for changes after each run. Both batches
 per fit reproduced the original SHA-256 prefixes: `8ef313da6f84b0ca` (X) and
-`2d603e68c03d85e1` (H). Timing is not part of reproducibility.
+`2d603e68c03d85e1` (H). Timing is not part of reproducibility. The rewritten
+tensor-network kernels (#6) change the final variables in their last bits
+(prefixes `da5bff809b7c3888` and `6161855d881cba8a`); the four X rows at seed
+100042 recomputed with them agree with the records to within 1e−12.
 
 For validation we temporarily retained the raw paths outside the project.
 Recomputing the first 64 sweeps of the 24 overlapping records reproduced

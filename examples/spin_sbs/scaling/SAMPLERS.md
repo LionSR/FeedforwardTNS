@@ -28,7 +28,10 @@ Compare **within** a training block: all three probes use exactly the same
 final variables. Check serialized bytes against the frozen snapshot after
 each probe. Both SHA-256 prefixes (`8ef313da6f84b0ca` and `2d603e68c03d85e1`,
 respectively) and every existing non-timing field in the 16 original rows
-reproduced exactly.
+reproduced exactly. After the tensor-network kernels were rewritten (#6) the
+same commands give prefixes `da5bff809b7c3888` and `6161855d881cba8a`; all
+32 recorded rows here and in [flip.jsonl](flip.jsonl) agree with the new
+kernels to within a relative 5e−12, so the records were kept.
 
 Each validation seed (100042–100045) starts 16 fresh chains, discards 32 sweeps
 and keeps 64 per chain, 16 proposals per sweep. The four seeds are not four
