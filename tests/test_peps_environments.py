@@ -42,7 +42,15 @@ def _amplitudes(tensors, qn, chi, patch=(1, 1)):
 
 @pytest.mark.parametrize(
     "L,D,patch",
-    [(4, 2, (1, 1)), (4, 3, (1, 1)), (6, 2, (1, 1)), (4, 2, (1, 2)), (4, 2, (2, 1)), (4, 2, (2, 2)), (4, 3, (2, 1))],
+    [
+        (4, 2, (1, 1)),
+        (4, 3, (1, 1)),
+        (6, 2, (1, 1)),
+        (4, 2, (1, 2)),
+        (4, 2, (2, 1)),
+        (4, 2, (2, 2)),
+        (4, 3, (2, 1)),
+    ],
 )
 def test_patch_amplitudes_match_full_contraction(L, D, patch):
     """Without truncation every configuration of every patch reproduces the exact amplitude."""
@@ -56,9 +64,13 @@ def test_patch_amplitudes_match_full_contraction(L, D, patch):
     for row, column in product(range(L - height + 1), range(L - width + 1)):
         for states in product(range(2), repeat=height * width):
             changed = grid.copy()
-            changed[:, row : row + height, column : column + width] = local_states[list(states)].reshape(patch)
+            changed[:, row : row + height, column : column + width] = local_states[
+                list(states)
+            ].reshape(patch)
             exact = apply(variables, jnp.asarray(changed.reshape(SAMPLES, -1)))
-            np.testing.assert_allclose(amplitudes[(slice(None), row, column, *states)], exact, rtol=1e-8)
+            np.testing.assert_allclose(
+                amplitudes[(slice(None), row, column, *states)], exact, rtol=1e-8
+            )
 
 
 def test_rows_agree_on_the_unchanged_amplitude():
@@ -69,7 +81,9 @@ def test_rows_agree_on_the_unchanged_amplitude():
     unchanged = jnp.take_along_axis(amplitudes, qn[..., None], axis=-1)[..., 0]
 
     exact = model.apply(variables, samples)
-    np.testing.assert_allclose(unchanged, jnp.broadcast_to(exact[:, None, None], unchanged.shape), rtol=1e-8)
+    np.testing.assert_allclose(
+        unchanged, jnp.broadcast_to(exact[:, None, None], unchanged.shape), rtol=1e-8
+    )
 
 
 def test_truncated_environments_converge():
@@ -103,7 +117,9 @@ def test_local_energy_matches_connected_configurations(name):
     energies = jax.vmap(lambda q: local_energy(tensors, q, D ** (L - 1), terms))(qn)
 
     connected, elements = operator.get_conn_padded(samples)
-    ratios = model.apply(variables, connected) / model.apply(variables, samples)[:, None]
+    ratios = (
+        model.apply(variables, connected) / model.apply(variables, samples)[:, None]
+    )
     np.testing.assert_allclose(energies, jnp.sum(elements * ratios, axis=-1), rtol=1e-8)
 
 
