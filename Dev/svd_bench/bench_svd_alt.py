@@ -17,8 +17,19 @@ import jax.numpy as jnp
 from jax._src.tpu.linalg import svd as tpu_svd_mod
 
 
+EIGH_IMPL = {"impl": None}  # None = backend default; "jacobi" = lax.linalg EighImplementation.JACOBI (batched on ROCm)
+
+
+def _eigh(h):
+    if EIGH_IMPL["impl"] == "jacobi":
+        from jax._src.lax import linalg as lax_linalg
+        v, w = lax_linalg.eigh(h, implementation=lax_linalg.EighImplementation.JACOBI)
+        return w, v
+    return jnp.linalg.eigh(h)
+
+
 def gram_eigh(a):  # a: (..., n, m) with n <= m
-    s2, u = jnp.linalg.eigh(a @ jnp.swapaxes(a, -1, -2).conj())
+    s2, u = _eigh(a @ jnp.swapaxes(a, -1, -2).conj())
     s2, u = s2[..., ::-1], u[..., ::-1]
     s = jnp.sqrt(jnp.clip(s2, 0))
     vt = (jnp.swapaxes(u, -1, -2).conj() @ a) / s[..., None]
@@ -40,7 +51,7 @@ def _polar_to_svd(a, up):
     # a (..., n, m) wide: a = up @ h with h = up^T a? For wide a use a^T = up h. We work with x = a^T (m x n, tall).
     h = jnp.swapaxes(up, -1, -2).conj() @ jnp.swapaxes(a, -1, -2).conj()  # n x n Hermitian PSD
     h = 0.5 * (h + jnp.swapaxes(h, -1, -2).conj())
-    s, v = jnp.linalg.eigh(h)
+    s, v = _eigh(h)
     s, v = s[..., ::-1], v[..., ::-1]
     # a^T = up h = up v s v^T  =>  a = v s (up v)^T : U = v, V = up v
     u = v
@@ -129,9 +140,11 @@ def main():
     p.add_argument("--repeats", type=int, default=5)
     p.add_argument("--skip", default="")
     p.add_argument("--max-cusolver-D", type=int, default=6)
+    p.add_argument("--eigh", default="default", choices=["default", "jacobi"], help="eigh implementation used by the eigh-based routes")
     args = p.parse_args()
+    EIGH_IMPL["impl"] = None if args.eigh == "default" else args.eigh
     dtype = jnp.float32 if args.dtype == "float32" else jnp.float64
-    print(f"jax {jax.__version__} backend {jax.default_backend()} {jax.devices()[0].device_kind}; batch {args.batch} {args.dtype}")
+    print(f"jax {jax.__version__} backend {jax.default_backend()} {jax.devices()[0].device_kind}; batch {args.batch} {args.dtype}; eigh {args.eigh}")
     print(f"{'D':>2} {'matrix':>9} {'cond':>5} {'method':>14} {'ms/batch':>10} {'sv err':>9} {'residual':>9} {'orth':>9} {'s_min err':>9}")
     key = jax.random.key(0)
     for D in map(int, args.Ds.split(",")):
