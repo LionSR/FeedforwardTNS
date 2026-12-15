@@ -1,6 +1,3 @@
-"""The netketx tensor-network ansätze on the open square Ising model."""
+from .compare import MIXED, PURE, compare, exact_energy
 
-from .study import experiment
-from .zoo import MIXED, PURE, Product, build
-
-__all__ = ["MIXED", "PURE", "Product", "build", "experiment"]
+__all__ = ["MIXED", "PURE", "compare", "exact_energy"]

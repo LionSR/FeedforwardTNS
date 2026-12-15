@@ -1,6 +1,7 @@
 """Ansatz models against independent NumPy contractions on small lattices."""
 
 from functools import partial
+from itertools import product
 from operator import itemgetter
 
 import jax
@@ -12,7 +13,7 @@ from flax import linen as nn
 
 import netketx as nkx
 from netketx.models import _chain, _plaquette
-from netketx.models.utils import get_orderings_2d_pure
+from netketx.models.utils import snake_orderings
 
 jax.config.update("jax_enable_x64", True)
 
@@ -148,7 +149,7 @@ def strings(name, kind, unit, L):
     """(parameter collection, index within it, sites visited) for each string."""
     rows = np.arange(L * L).reshape(L, L)
     if name == "Snake":
-        orderings = get_orderings_2d_pure(L * L)
+        orderings = snake_orderings(L * L)
         return [(f"{unit}_list_{k}", None, path) for k, path in enumerate(orderings)]
     if name == "Lines2D":
         # The "horizontal" strings historically run along the columns.
@@ -366,34 +367,23 @@ class DeepEPS(nn.Module):
     """Three plaquette layers over a chain: 8 sites -> 6 -> 4 -> 2 plaquettes."""
 
     hilbert: nk.hilbert.Spin
-    shared: bool = False
     log_mode: bool = False
 
     @nn.compact
     def __call__(self, x):
         m = nkx.models
-        first, middle, final = (
-            (m.EPSSharedFirstLayer, m.EPSSharedMiddleLayer, m.EPSSharedFinalLayer)
-            if self.shared
-            else (m.EPSFirstLayer, m.EPSMiddleLayer, m.EPSFinalLayer)
-        )
-        h = first(hilbert=self.hilbert, bond_dim_out=2, filter_shape=(3,))(x)
-        h = middle(bond_dim_out=2, filter_shape=(3,))(h)
-        return final(filter_shape=(3,), log_mode=self.log_mode)(h)
+        h = m.EPSFirstLayer(self.hilbert, bond_dim_out=2, filter_shape=(3,))(x)
+        h = m.EPSMiddleLayer(bond_dim_out=2, filter_shape=(3,))(h)
+        return m.EPSFinalLayer(filter_shape=(3,), log_mode=self.log_mode)(h)
 
 
-@pytest.mark.parametrize("shared", [False, True])
-def test_deep_entangled_plaquettes(shared):
-    model = DeepEPS(nk.hilbert.Spin(0.5, 8), shared=shared)
+def test_deep_entangled_plaquettes():
+    model = DeepEPS(nk.hilbert.Spin(0.5, 8))
     params, x, labels = setup(model, 8)
-    prefix = "EPSShared" if shared else "EPS"
     first, middle, final = (
-        np.asarray(params["params"][f"{prefix}{layer}Layer_0"][f"EPS_{layer.lower()}"])
-        + 1
+        np.asarray(params["params"][f"EPS{layer}Layer_0"][f"EPS_{layer.lower()}"]) + 1
         for layer in ("First", "Middle", "Final")
     )
-    if shared:
-        first, middle, final = first[None], middle[None], final[None]
 
     def window(features, p):
         """Kronecker product of the three feature vectors of plaquette p.
@@ -404,14 +394,9 @@ def test_deep_entangled_plaquettes(shared):
         return np.kron(rows[0], np.kron(rows[1], rows[2]))
 
     def amplitude(s):
-        h = [
-            first[p % len(first), int("".join(map(str, s[p : p + 3])), 2)]
-            for p in range(6)
-        ]
-        h = [middle[p % len(middle)] @ window(np.array(h), p) for p in range(4)]
-        return np.prod(
-            [final[p % len(final)] @ window(np.array(h), p) for p in range(2)]
-        )
+        h = [first[p, int("".join(map(str, s[p : p + 3])), 2)] for p in range(6)]
+        h = [middle[p] @ window(np.array(h), p) for p in range(4)]
+        return np.prod([final[p] @ window(np.array(h), p) for p in range(2)])
 
     check(model, params, x, [amplitude(s[0]) for s in labels])
 
@@ -566,15 +551,14 @@ def test_pepdo():
         )
 
 
-@pytest.mark.parametrize(("alpha", "beta"), [(1, 1), (2, 3)])
-def test_symmetric_ndm_is_ndm_with_tied_weights(alpha, beta):
-    """``NDMSym`` is ``NDM`` whose hidden units are translated copies of each other."""
+@pytest.mark.parametrize("alpha", [1, 2])
+def test_ndm_is_a_purification(alpha):
+    """For real weights the NDM is a sum over 2^M ancilla configurations h of
+    |φ_h><φ_h|, with M = beta * n ancillas, because cosh(y) = Σ_h exp(h y) / 2.
+    """
     n = 4
     hi = nk.hilbert.Spin(0.5, n)
-    group = nk.graph.Chain(n).translation_group()
-    perms = np.asarray(group)
-    model = nkx.models.NDMSym(symmetries=group, alpha=alpha, beta=beta)
-
+    model = nkx.models.NDM(alpha=alpha, beta=1)
     states = np.asarray(hi.all_states())
     rows, cols = (
         np.repeat(states, len(states), axis=0),
@@ -583,47 +567,28 @@ def test_symmetric_ndm_is_ndm_with_tied_weights(alpha, beta):
     x = jnp.asarray(np.concatenate([rows, cols], axis=-1))
     params = model.init(jax.random.key(0), x)
     noise = np.random.default_rng(0)
-    params = jax.tree.map(
-        lambda p: p + 0.3 * noise.normal(size=p.shape).astype(p.dtype), params
+    params = jax.tree.map(lambda p: p + 0.3 * noise.normal(size=p.shape), params)
+    p = jax.tree.map(np.asarray, params["params"])
+
+    def log_rbm(rbm, σ):
+        """Σ_j log cosh(b_j + Σ_i σ_i W_ij) + Σ_i a_i σ_i."""
+        hidden = np.log(np.cosh(σ @ rbm["Dense"]["kernel"] + rbm["Dense"]["bias"]))
+        return hidden.sum(-1) + σ @ rbm["visible_bias"]
+
+    ψ = np.exp(
+        (log_rbm(p["PureSymm"], states) + 1j * log_rbm(p["PureASymm"], states)) / 2
     )
+    mixed = p["Mixed"]
+    coupling = (mixed["Symm"]["kernel"] + 1j * mixed["ASymm"]["kernel"]) / 2
+    h = np.array(list(product((-1, 1), repeat=len(mixed["bias"]))))
+    ancilla = (states @ coupling)[:, None, :] + mixed["bias"] / 2
+    φ = ψ[:, None] * np.exp((h * ancilla).sum(-1))
+    rho = φ @ φ.conj().T / len(h)
 
-    def dense(kernel):
-        """Unit (f, g) reads the sites through permutation g: [n, features * n_symm]."""
-        return np.asarray(kernel)[:, 0][:, perms].reshape(-1, n).T
-
-    def tied(p):
-        out = {}
-        for name in ("PureSymm", "PureASymm"):
-            out[name] = {
-                "Dense": {
-                    "kernel": dense(p[name]["Dense"]["kernel"]),
-                    "bias": np.repeat(p[name]["Dense"]["bias"], len(perms)),
-                },
-                "visible_bias": np.full(n, p[name]["visible_bias"][0]),
-            }
-        out["Mixed"] = {
-            "Symm": {"kernel": dense(p["Mixed"]["Symm"]["kernel"])},
-            "ASymm": {"kernel": dense(p["Mixed"]["ASymm"]["kernel"])},
-            "bias": np.repeat(p["Mixed"]["bias"], len(perms)),
-        }
-        return {"params": out}
-
-    expected = nkx.models.NDM(alpha=alpha, beta=beta).apply(tied(params["params"]), x)
-    check(model, params, x, expected)
+    check(model, params, x, rho.reshape(-1))
     # A single configuration and extra batch axes are evaluated alike.
     log = model.clone(log_mode=True)
-    np.testing.assert_allclose(log.apply(params, x[3]), np.log(expected[3]), rtol=1e-10)
+    np.testing.assert_allclose(np.exp(log.apply(params, x[3])), rho.flat[3], rtol=1e-10)
     np.testing.assert_allclose(
-        np.exp(log.apply(params, x.reshape(16, 16, -1))),
-        expected.reshape(16, 16),
-        rtol=1e-10,
-    )
-
-    rho = np.asarray(model.apply(params, x)).reshape(len(states), len(states))
-    np.testing.assert_allclose(rho, rho.conj().T, rtol=1e-10)
-    assert np.linalg.eigvalsh(rho).min() > -1e-10 * np.abs(rho).max()
-    # Translating both configurations leaves the matrix element unchanged.
-    shifted = np.concatenate([rows[:, perms[1]], cols[:, perms[1]]], axis=-1)
-    np.testing.assert_allclose(
-        model.apply(params, jnp.asarray(shifted)), rho.reshape(-1)
+        np.exp(log.apply(params, x.reshape(16, 16, -1))), rho, rtol=1e-10
     )

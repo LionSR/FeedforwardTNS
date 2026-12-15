@@ -1,8 +1,8 @@
-"""Load features independently: sampling must not import legacy VQS internals."""
+"""Load features independently: sampling must not import the VQS internals."""
 
 from importlib import import_module
 
-__all__ = ["callbacks", "sampler", "utils", "vqs"]
+__all__ = ["callbacks", "experiment", "sampler", "vqs"]
 
 
 def __getattr__(name):
@@ -11,7 +11,6 @@ def __getattr__(name):
     if name in {
         *__all__,
         "driver",
-        "exact",
         "jax",
         "models",
         "nn",

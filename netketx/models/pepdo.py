@@ -14,8 +14,6 @@ from ._peps import contract
 from .peps import _sites
 from .utils import local_indices_mixed
 
-DEFAULT_EPS = 1e-12
-
 
 def _double_layer(tensors, row, col):
     """Contract the Kraus leg of a row and a column tensor.
@@ -43,7 +41,6 @@ class AbstractPEPDOOpen(nn.Module, ABC):
     kraus_dim: int
     c: int = 2
     """The boundary bond dimension is ``c * bond_dim**2``."""
-    eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -88,11 +85,6 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         """Density matrix element between ``qn_r`` and ``qn_c`` [L, L]."""
 
 
-class PEPDOOpenDummy(AbstractPEPDOOpen):
-    def contract_pepdo(self, qn_r, qn_c):
-        return 0
-
-
 class PEPDOOpen(AbstractPEPDOOpen):
     """Boundary-MPS contraction with bonds truncated to ``c * bond_dim**2``."""
 
@@ -103,35 +95,8 @@ class PEPDOOpen(AbstractPEPDOOpen):
         return contract(_double_layer, self.sites(), qn, self._Dmax, self.svd_type)
 
 
-class PEPDOOpenExactOne(AbstractPEPDOOpen):
+class PEPDOOpenExact(AbstractPEPDOOpen):
     """Exact contraction: the boundary bonds grow with every row."""
 
     def contract_pepdo(self, qn_r, qn_c):
         return contract(_double_layer, self.sites(), (qn_r, qn_c))
-
-
-class PEPDOOpenExactUpDn(PEPDOOpenExactOne):
-    """Exact contraction with every site tensor in the same orientation.
-
-    :class:`PEPDOOpenExactOne` reads the first vertical leg of a tensor as the
-    one towards the nearer horizontal boundary. Here it is always the upper
-    leg, so the rows absorbed by the bottom boundary have their vertical legs
-    exchanged. The same parameters therefore describe a different state.
-    """
-
-    def sites(self):
-        sites = super().sites()
-        top = self._L - 2 - (self._L - 2) // 2
-
-        def upright(tensors, up, down):
-            flipped = tensors[top:].swapaxes(up, down)
-            return jnp.concatenate((tensors[:top], flipped))
-
-        return sites._replace(
-            left=upright(sites.left, 2, 4),
-            right=upright(sites.right, 2, 4),
-            grid=upright(sites.grid, 3, 6),
-        )
-
-
-PEPDOOpenExact = PEPDOOpenExactOne
