@@ -1,5 +1,7 @@
 import jax.numpy as jnp
+from flax import serialization
 from netket.vqs import MCState as MCState
+from netket.vqs.mc.mc_state.state import deserialize_MCState, serialize_MCState
 
 from netketx import nn
 
@@ -16,3 +18,9 @@ class MCStatePsi(MCState):
             normalize=normalize,
             chunk_size=self.chunk_size,
         )
+
+
+# Flax looks serializers up by exact type, so subclasses register their own.
+serialization.register_serialization_state(
+    MCStatePsi, serialize_MCState, deserialize_MCState
+)

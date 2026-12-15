@@ -1,5 +1,6 @@
 import jax
 import jax.numpy as jnp
+from flax import serialization
 from flax.core.scope import CollectionFilter
 from netket import jax as nkjax
 from netket.operator import DiscreteOperator
@@ -12,6 +13,7 @@ from netket.utils.types import PyTree
 from netket.vqs import MCMixedState as MCMixedStateNK
 
 from netketx import nn
+from netketx.vqs.mc_mixed_state.state import _deserialize_mixed, _serialize_mixed
 from netketx.vqs.mc_state_psi import MCStatePsi
 
 
@@ -404,3 +406,8 @@ def finite_energy_and_grad(
         An estimate of the quantum expectation value <O>.
         An estimate of the gradient of the finite energy.
     """
+
+
+serialization.register_serialization_state(
+    MCMixedStateRho, _serialize_mixed, _deserialize_mixed
+)

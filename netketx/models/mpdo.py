@@ -39,8 +39,6 @@ class MPDOPeriodic(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
     symperiod: int | None = None
@@ -53,8 +51,6 @@ class MPDOPeriodic(nn.Module):
     param_dtype: Any = jnp.float64
     """complex or float, whether the variational parameters of the MPDO are real or complex."""
 
-    unroll: int = 1
-    """Unused: the contraction chooses how many sites to advance per scan step."""
     log_mode: bool = False
     """whether to return the log of the density matrix."""
 
@@ -103,12 +99,8 @@ class MPDOOpen(nn.Module):
     """Bond dimension of the MPDO tensors."""
     kraus_dim: int = 2
     """Kraus dimension of the MPDO tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
-    unroll: int = 1
-    """Unused: the contraction chooses how many sites to advance per scan step."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -136,7 +128,7 @@ class MPDOOpen(nn.Module):
         return ρ.reshape(batch_shape)
 
 
-class DiagMPDO_take(nn.Module):
+class DiagMPDO(nn.Module):
     r"""
     A Matrix Product Density Operator (MPDO) with diagonal matrices,
     .. math:: \rho(s, s') = \sum_{a,b} \prod_i \sum_k A_i[s_i]_{a k} \overline{A_i[s_i']_{b k}} ,
@@ -171,13 +163,3 @@ class DiagMPDO_take(nn.Module):
         s, t, batch_shape = local_indices_mixed(self.hilbert, x)
         ρ = contract(diagonal_chain_mixed, self.tensors, s, t, log=self.log_mode)
         return ρ.reshape(batch_shape)
-
-
-class DiagMPDO_scan(DiagMPDO_take):
-    """Same state and parameters as :class:`DiagMPDO_take`."""
-
-    unroll: int = 1
-    """Unused: kept so existing configurations still construct."""
-
-
-DiagMPDO = DiagMPDO_take

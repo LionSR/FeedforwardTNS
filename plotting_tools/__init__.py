@@ -1,8 +1,0 @@
-# # from .plot_paper import plot_freeEnergy_vs_beta_for_multiple_ansatzes2
-# from .plot_paper import plot_freeEnergy_vs_beta_for_ansatzes, plot_freeEnergy_vs_beta_for_multiple_ansatzes
-# from .plot_paper import plot_freeEnergy_vs_energy_for_ansatzes, plot_freeEnergy_vs_energy_for_multiple_ansatzes
-
-# from .plot_paper import plot_freeEnergy_energy_entropy_vs_beta_for_ansatzes
-
-# from .plot_paper import plot_obs_vs_beta_for_ansatzes, plot_obs_vs_beta_for_multiple_ansatzes
-# from .plot_paper import plot_obs_vs_energy_for_ansatzes, plot_obs_vs_energy_for_multiple_ansatzes
