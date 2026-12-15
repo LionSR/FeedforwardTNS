@@ -96,12 +96,25 @@ def train(
     state = variational_state(experiment, hi, lattice, ham, resources)
     if done == 0:
         start(experiment, state, root)
+    callbacks = [nkx.callbacks.stop_on_low_acceptance]
+    if resources.auto_chunk:
+        if experiment.ansatz.mixed:
+            raise ValueError(
+                "auto_chunk tunes pure states; set chunk_size_gradient for Rényi."
+            )
+        # The backward chunk counts samples, the forward one amplitudes.
+        callbacks.append(
+            nk.callbacks.AutoChunkSize(
+                chunk_size=resources.chunk_size,
+                chunk_size_bwd=experiment.sampling.samples,
+            )
+        )
     with run.checkpointer(resources.checkpoint_every) as checkpointer:
         driver(experiment, state, ham).run(
             experiment.steps,
             out=str(run.path / "history"),
             obs=experiment.problem.observables(hi, lattice),
-            callback=nkx.callbacks.stop_on_low_acceptance,
+            callback=callbacks,
             checkpointer=checkpointer,
         )
     return run

@@ -264,6 +264,8 @@ class Resources(Config):
     """Chunk sizes and save cadence: they change cost, not results, so runs ignore them."""
 
     chunk_size: int | None = None
+    auto_chunk: bool = False
+    """Pure states: halve the chunk sizes until a step fits in memory, from ``chunk_size``."""
     chunk_size_gradient: int | None = None
     """Density operators only."""
     chunk_size_entropy: int | None = None

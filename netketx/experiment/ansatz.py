@@ -55,6 +55,8 @@ class Ansatz(Choice):
             bond_dim=getattr(self, "bond_dim", None),
             bond_dim_old=getattr(small, "bond_dim", None),
             num_strings=getattr(self, "strings", None),
+            kraus_dim=getattr(self, "kraus_dim", None),
+            initial_overlap=getattr(self, "initial_overlap", 0.0),
             use_visible_bias=getattr(self, "visible_bias", True),
             use_hidden_bias=getattr(self, "hidden_bias", True),
             use_ancilla_bias=getattr(self, "ancilla_bias", True),
@@ -73,6 +75,43 @@ def _plaquette(a: EPS | EPDO, problem: Problem) -> dict:
         lhs_dilation=(a.dilation,) * problem.dim,
         rhs_dilation=(a.dilation,) * problem.dim,
         padding="CIRCULAR" if problem.pbc else "VALID",
+    )
+
+
+type Pattern = Literal["lines", "loops", "diagonals", "snakes"]
+
+
+def _backflow(a: BackflowSBS | BackflowSBDO, problem: Problem, hi, common: dict):
+    """String-bond state whose site tensors are corrected by encoder features."""
+    if not common["log_mode"]:
+        raise ValueError("Backflow string-bond states return log amplitudes only.")
+    if problem.dim != 2:
+        raise ValueError("Backflow string-bond states need a square lattice: dim=2.")
+    dtype = common["param_dtype"]
+    # Loops are cycles; lines and diagonals are cycles on a torus; snakes never.
+    cyclic = {p == "loops" or (problem.pbc and p != "snakes") for p in a.patterns}
+    if len(cyclic) != 1:
+        raise ValueError(f"{a.patterns} mixes open and closed strings.")
+    match a.encoder:
+        case "none":
+            encoder = None
+        case "dense":
+            encoder = m.DenseFeatures(features=a.features, param_dtype=dtype)
+        case "graph":
+            edges = tuple(map(tuple, problem.lattice().edges()))
+            encoder = m.GraphFeatures(edges, features=a.features, param_dtype=dtype)
+    shape = (problem.L,) * problem.dim
+    return m.BackflowSBS(
+        hi,
+        tuple(
+            p for name in a.patterns for p in m.strings(shape, name, pbc=problem.pbc)
+        ),
+        a.bond_dim,
+        encoder,
+        kraus_dim=a.kraus_dim if a.mixed else None,
+        closed=cyclic.pop(),
+        param_dtype=dtype,
+        initial_overlap=getattr(a, "initial_overlap", 0.0),
     )
 
 
@@ -122,6 +161,17 @@ class DiagSBS(Ansatz):
 
     def _module(self, problem, hi, common):
         return m.DiagSBS(hi, num_strings=self.strings, bond_dim=self.bond_dim, **common)
+
+
+class BackflowSBS(Ansatz):
+    """Strings along every listed pattern; the encoder adds features to each tensor."""
+
+    bond_dim: int = 4
+    patterns: tuple[Pattern, ...] = ("lines",)
+    encoder: Literal["none", "dense", "graph"] = "none"
+    features: int = 4
+
+    _module = _backflow
 
 
 class PEPS(Ansatz):
@@ -269,6 +319,23 @@ class DiagSBDO(Mixed):
         )
 
 
+class BackflowSBDO(Mixed):
+    """Purified BackflowSBS: one ancillary index of size kraus_dim per visit."""
+
+    bond_dim: int = 4
+    patterns: tuple[Pattern, ...] = ("lines",)
+    encoder: Literal["none", "dense", "graph"] = "none"
+    features: int = 4
+    initial_overlap: float = 0.0
+    """Overlap of the two ancillary reference states; nonzero avoids exact nodes."""
+
+    _module = _backflow
+
+    @property
+    def surgery(self):
+        return "BackflowSBS"
+
+
 class PEPDO(Mixed):
     bond_dim: int = 2
     c: int = 2
@@ -348,9 +415,10 @@ class EPDOxNDM(Mixed):
 
 
 type AnyAnsatz = (
-    MPS | DiagMPS | SnakeSBS | LinesSBS | LiftedSBS | DiagSBS | PEPS | EPS | RBM
-    | Jastrow | DeepEPS | EPSxRBM
-    | MPDO | DiagMPDO | SnakeSBDO | LinesSBDO | LiftedSBDO | DiagSBDO | PEPDO | EPDO
+    MPS | DiagMPS | SnakeSBS | LinesSBS | LiftedSBS | DiagSBS | BackflowSBS | PEPS
+    | EPS | RBM | Jastrow | DeepEPS | EPSxRBM
+    | MPDO | DiagMPDO | SnakeSBDO | LinesSBDO | LiftedSBDO | DiagSBDO | BackflowSBDO
+    | PEPDO | EPDO
     | NDM | DeepEPDO | EPDOxNDM
 )  # fmt: skip
 

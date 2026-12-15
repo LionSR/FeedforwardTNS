@@ -64,6 +64,65 @@ def test_renyi_force(chunk):
         )
 
 
+def test_complex_parameter_force():
+    """Complex parameters: the force is ∂F/∂w* of the frozen-sample objective.
+
+    The sampled energy has an imaginary part; only its real part is the
+    baseline of the trace derivative.
+    """
+    from netketx.models import BackflowSBS, GraphFeatures, strings
+    from netketx.sampler import renyi_samplers
+    from netketx.vqs import MCMixedState
+
+    graph, hi, h = system(2)
+    dtype = jnp.complex128
+    encoder = GraphFeatures(tuple(map(tuple, graph.edges())), param_dtype=dtype)
+    model = BackflowSBS(
+        hi,
+        strings((2, 2), "lines"),
+        2,
+        encoder,
+        kraus_dim=2,
+        param_dtype=dtype,
+        initial_overlap=0.6,
+    )
+    q, p = renyi_samplers(hi, graph, n_chains=4)
+    v = MCMixedState(q, model, sampler_diag=p, n_samples=16, n_samples_diag=24, seed=1)
+    noise = np.random.default_rng(0)
+    v.parameters = jax.tree.map(
+        lambda a: (
+            a + 0.1 * (noise.normal(size=a.shape) + 1j * noise.normal(size=a.shape))
+        ),
+        v.parameters,
+    )
+    s = v.diagonal.samples.reshape(-1, 4)
+    ss = jnp.concatenate((s, s), axis=1)
+    pairs_q = v.samples.reshape(-1, 8)
+    t, elements = h.get_conn_padded(s)
+    pairs = jnp.concatenate([t, jnp.broadcast_to(s[:, None, :], t.shape)], axis=-1)
+    params, unpack = ravel_pytree(v.parameters)
+
+    def r(w, x):
+        return jnp.exp(v.model.apply({"params": unpack(w)}, x))
+
+    p0, q0 = r(params, ss).real, r(params, pairs_q)
+
+    def objective(w, beta):
+        z = (r(w, ss).real / p0).mean()
+        e = ((elements * r(w, pairs)).sum(-1) / p0).real.mean() / z
+        return beta * e + jnp.log((jnp.abs(r(w, pairs_q) / q0) ** 2).mean() / z**2)
+
+    for beta in (0.0, 0.4):
+        stats, grad = v.free_energy_and_grad(h, beta)
+        assert abs(stats.mean.imag) > 1e-3
+        # jax.grad of a real function of complex w is 2 ∂/∂w, conjugated.
+        np.testing.assert_allclose(
+            ravel_pytree(grad)[0],
+            jax.grad(objective)(params, beta).conj() / 2,
+            atol=1e-12,
+        )
+
+
 def test_phase_force():
     """For a phase on one spin, d⟨−3X⟩/dα = 6 sin(2α) on every draw."""
     from flax import linen as nn
