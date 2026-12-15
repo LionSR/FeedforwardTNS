@@ -265,9 +265,9 @@ class Resources(Config):
 
     chunk_size: int | None = None
     auto_chunk: bool = False
-    """Pure states: halve the chunk sizes until a step fits in memory, from ``chunk_size``."""
+    """Halve ``chunk_size`` and ``chunk_size_gradient`` until a step fits in memory."""
     chunk_size_gradient: int | None = None
-    """Density operators only."""
+    """Density operators, or where ``auto_chunk`` starts for any state: all samples if None."""
     chunk_size_entropy: int | None = None
     """Density operators only."""
     checkpoint_every: int = 50

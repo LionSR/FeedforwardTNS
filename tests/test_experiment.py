@@ -176,13 +176,13 @@ def test_backflow_refuses_mixed_boundaries():
         ansatz.module(SQUARE, SQUARE.hilbert())
 
 
-def test_auto_chunk(tmp_path, capsys):
+@pytest.mark.parametrize("amplitudes", ["log", "raw"])
+@pytest.mark.parametrize("ansatz", [x.MPS(bond_dim=2), x.MPDO(bond_dim=2)])
+def test_auto_chunk(ansatz, amplitudes, tmp_path, capsys):
     resources = x.Resources(auto_chunk=True, chunk_size=64)
-    run = x.train(experiment(optimizer=x.SR()), root=tmp_path, resources=resources)
-    assert run.step == 1
+    e = experiment(ansatz, optimizer=x.SR(), amplitudes=amplitudes)
+    assert x.train(e, root=tmp_path, resources=resources).step == 1
     assert "Chunk size tuning complete" in capsys.readouterr().out
-    with pytest.raises(ValueError, match="pure states"):
-        x.train(experiment(x.MPDO(bond_dim=2)), root=tmp_path, resources=resources)
 
 
 def test_identity_start_is_nearly_maximally_mixed(tmp_path):

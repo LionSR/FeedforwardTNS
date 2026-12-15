@@ -98,15 +98,11 @@ def train(
         start(experiment, state, root)
     callbacks = [nkx.callbacks.stop_on_low_acceptance]
     if resources.auto_chunk:
-        if experiment.ansatz.mixed:
-            raise ValueError(
-                "auto_chunk tunes pure states; set chunk_size_gradient for Rényi."
-            )
-        # The backward chunk counts samples, the forward one amplitudes.
+        # The forward chunk counts amplitudes, the backward one samples.
+        backward = resources.chunk_size_gradient or experiment.sampling.samples
         callbacks.append(
             nk.callbacks.AutoChunkSize(
-                chunk_size=resources.chunk_size,
-                chunk_size_bwd=experiment.sampling.samples,
+                chunk_size=resources.chunk_size, chunk_size_bwd=backward
             )
         )
     with run.checkpointer(resources.checkpoint_every) as checkpointer:
