@@ -146,6 +146,45 @@ def test_growth_keeps_the_amplitudes(tmp_path, monkeypatch):
     )
 
 
+def test_backflow_grows_through_a_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(surgery, "_PAD_STD", 0.0)
+    family = dict(patterns=("lines", "snakes"), encoder="graph", features=2)
+    small = experiment(x.BackflowSBS(bond_dim=2, **family), problem=SQUARE)
+    source = x.train(small, root=tmp_path)
+    grown = replace(
+        small,
+        ansatz=x.BackflowSBS(bond_dim=3, **family),
+        start=x.FromRun(run=source.id),
+        steps=0,
+    )
+    ham, hi, lattice = grown.problem.build()
+    state = vmc.variational_state(grown, hi, lattice, ham)
+    vmc.start(grown, state, tmp_path)
+    s = hi.random_state(jax.random.key(0), 32)
+    np.testing.assert_allclose(
+        state.log_value(s),
+        small.ansatz.module(SQUARE, hi).apply(
+            {"params": source.variables()["params"]}, s
+        ),
+        atol=1e-10,
+    )
+
+
+def test_backflow_refuses_mixed_boundaries():
+    ansatz = x.BackflowSBS(patterns=("lines", "loops"))
+    with pytest.raises(ValueError, match="open and closed"):
+        ansatz.module(SQUARE, SQUARE.hilbert())
+
+
+@pytest.mark.parametrize("amplitudes", ["log", "raw"])
+@pytest.mark.parametrize("ansatz", [x.MPS(bond_dim=2), x.MPDO(bond_dim=2)])
+def test_auto_chunk(ansatz, amplitudes, tmp_path, capsys):
+    resources = x.Resources(auto_chunk=True, chunk_size=64)
+    e = experiment(ansatz, optimizer=x.SR(), amplitudes=amplitudes)
+    assert x.train(e, root=tmp_path, resources=resources).step == 1
+    assert "Chunk size tuning complete" in capsys.readouterr().out
+
+
 def test_identity_start_is_nearly_maximally_mixed(tmp_path):
     e = experiment(x.MPDO(bond_dim=2), start=x.Identity(), steps=0)
     ham, hi, lattice = e.problem.build()

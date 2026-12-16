@@ -70,6 +70,32 @@ def lifted_sbdo(hi, D, pbc):
     return M.Lifted2DSBDO(hilbert=hi, bond_dim=D, kraus_dim=K, pbc=pbc, log_mode=True)
 
 
+def lines_sbs(hi, D, pbc):
+    return M.Lines2DSBS(hilbert=hi, bond_dim=D, pbc=pbc, log_mode=True)
+
+
+def lines_sbdo(hi, D, pbc):
+    return M.Lines2DSBDO(hilbert=hi, bond_dim=D, kraus_dim=K, pbc=pbc, log_mode=True)
+
+
+def backflow(hi, D, pbc, *, encoder, kraus_dim=None, overlap=0.0):
+    side = int(np.sqrt(hi.size))
+    paths = tuple(
+        path
+        for pattern in ("lines", "diagonals", "snakes")
+        for path in M.strings((side, side), pattern)
+    )
+    edges = tuple(map(tuple, nk.graph.Square(side, pbc=False).edges()))
+    features = {
+        "none": None,
+        "dense": M.DenseFeatures(features=2),
+        "graph": M.GraphFeatures(edges, features=2),
+    }[encoder]
+    return M.BackflowSBS(
+        hi, paths, D, features, kraus_dim=kraus_dim, initial_overlap=overlap
+    )
+
+
 def rbm(hi, alpha, pbc, *, bias=True):
     return M.RBM(
         alpha=alpha, use_visible_bias=bias, use_hidden_bias=bias, log_mode=True
@@ -128,6 +154,14 @@ ENLARGE = [
         case("LiftedSBS", lifted_sbs, SQUARE, mixed=False, pbc=pbc)
         for pbc in (False, True)
     ),
+    *(
+        case("LinesSBS", lines_sbs, SQUARE, mixed=False, pbc=pbc)
+        for pbc in (False, True)
+    ),
+    *(
+        case("BackflowSBS", partial(backflow, encoder=encoder), SQUARE, mixed=False)
+        for encoder in ("none", "dense", "graph")
+    ),
     case("PEPS", partial(peps, exact=False), PEPS, mixed=False),
     case("PEPSExact", partial(peps, exact=True), PEPS, mixed=False),
     case("NDM", ndm, CHAIN, mixed=True, sizes=(1, 2)),
@@ -149,6 +183,18 @@ ENLARGE = [
     *(
         case("LiftedSBDO", lifted_sbdo, SQUARE, mixed=True, pbc=pbc)
         for pbc in (False, True)
+    ),
+    *(
+        case("LinesSBDO", lines_sbdo, SQUARE, mixed=True, pbc=pbc)
+        for pbc in (False, True)
+    ),
+    case(
+        "BackflowSBS",
+        partial(backflow, encoder="graph", kraus_dim=K, overlap=0.6),
+        SQUARE,
+        mixed=True,
+        kraus_dim=K,
+        initial_overlap=0.6,
     ),
     case("PEPDO", partial(pepdo, exact=False), PEPS, mixed=True),
     case("PEPDOExact", partial(pepdo, exact=True), PEPS, mixed=True),
@@ -192,6 +238,32 @@ def test_enlarge_reproduces_the_smaller_model(
     monkeypatch.setattr(surgery, "_PAD_STD", 0.0)
     np.testing.assert_allclose(ratio(), 1, atol=1e-12)
     np.testing.assert_allclose(noisy, 1, atol=1e-3)
+    assert np.abs(noisy - 1).max() > 1e-8
+
+
+def test_diagonal_strings_are_added_as_factors_of_one(monkeypatch):
+    """A new string is noise around ones, so it moves log ψ by its sum over sites.
+
+    Noise on a new diagonal bond would only enter as a product over all sites.
+    """
+    hi = hilbert(SQUARE)
+    small, large = (
+        M.DiagSBS(hi, num_strings=n, bond_dim=2, log_mode=True) for n in (2, 5)
+    )
+    old = random_params(small, SQUARE, False)
+    new = random_params(large, SQUARE, False, seed=2)
+    x = configurations(SQUARE, False, seed=3)
+    expected = small.apply({"params": old}, x)
+
+    def ratio():
+        grown = enlarge("DiagSBS", old, new, pbc=False, dtype=jnp.float64)
+        return np.exp(large.apply({"params": grown}, x) - expected)
+
+    np.random.seed(0)
+    noisy = ratio()
+    monkeypatch.setattr(surgery, "_PAD_STD", 0.0)
+    np.testing.assert_allclose(ratio(), 1, atol=1e-12)
+    np.testing.assert_allclose(noisy, 1, atol=3e-2)
     assert np.abs(noisy - 1).max() > 1e-8
 
 

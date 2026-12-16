@@ -264,8 +264,10 @@ class Resources(Config):
     """Chunk sizes and save cadence: they change cost, not results, so runs ignore them."""
 
     chunk_size: int | None = None
+    auto_chunk: bool = False
+    """Halve ``chunk_size`` and ``chunk_size_gradient`` until a step fits in memory."""
     chunk_size_gradient: int | None = None
-    """Density operators only."""
+    """Density operators, or where ``auto_chunk`` starts for any state: all samples if None."""
     chunk_size_entropy: int | None = None
     """Density operators only."""
     checkpoint_every: int = 50

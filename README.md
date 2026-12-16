@@ -75,7 +75,7 @@ evaluate(run, samples=65536)  # writes evaluation.json
 table(runs())  # a pandas DataFrame, one row per run
 ~~~
 
-A start `FromRun` copies the other run's parameters, or embeds them when its model is smaller. `Identity()` starts a density operator near the maximally mixed state. Each run directory holds `experiment.json`, NetKet's `history.log`, `checkpoints/` (Orbax checkpoints of the driver, optimizer and variational state, behind NetKet's checkpointer interface) and `evaluation.json`. Log amplitudes are the default; `amplitudes="raw"` uses the raw-amplitude states.
+A start `FromRun` copies the other run's parameters, or embeds them when its model is smaller. `Identity()` starts a density operator near the maximally mixed state. Each run directory holds `experiment.json`, NetKet's `history.log`, `checkpoints/` (Orbax checkpoints of the driver, optimizer and variational state, behind NetKet's checkpointer interface) and `evaluation.json`. Log amplitudes are the default; `amplitudes="raw"` uses the raw-amplitude states. `BackflowSBS` and `BackflowSBDO` take any combination of string `patterns` (lines, diagonals, snakes, loops) and a `dense` or `graph` encoder, and grow in bond dimension like the other tensor networks. `Resources(auto_chunk=True)` lets NetKet's `AutoChunkSize` halve the chunk sizes until a step fits in memory, for pure states and density operators alike.
 
 The command line takes the same tree from flags, a TOML or JSON file, or both. A file tags a field with `type` only where the class is a choice:
 
