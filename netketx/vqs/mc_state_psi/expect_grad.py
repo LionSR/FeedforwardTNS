@@ -4,7 +4,8 @@ from functools import partial
 
 import jax
 import jax.numpy as jnp
-from netket import config, jax as nkjax
+from netket import config
+from netket import jax as nkjax
 from netket.operator import AbstractOperator, Squared
 from netket.vqs.mc import get_local_kernel, get_local_kernel_arguments
 from netket.vqs.mc.mc_state.expect_grad import expect_and_grad_nonhermitian

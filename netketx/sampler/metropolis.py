@@ -6,8 +6,8 @@ inputs, change only the model passed to the NetKet reset and transition hooks.
 
 import jax.numpy as jnp
 from netket import sampler as nks
-from netket.utils import get_afun_if_module, wrap_afun
 from netket.jax import HashablePartial
+from netket.utils import get_afun_if_module, wrap_afun
 
 
 def _log_abs(apply, variables, samples):

@@ -1,2 +1,2 @@
+from . import expect_forces, expect_grad, kernels
 from .state import MCStatePsi
-from . import kernels, expect_forces, expect_grad

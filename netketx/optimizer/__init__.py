@@ -4,4 +4,4 @@ from . import qgt
 from .linear_operator import LinearOperator
 from .sr import SR
 
-__all__ = ["LinearOperator", "SR", "qgt"]
+__all__ = ["SR", "LinearOperator", "qgt"]

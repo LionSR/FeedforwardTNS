@@ -6,15 +6,15 @@ import netket as nk
 import numpy as np
 import pytest
 
-from netketx.models import BackflowSBS, strings
-from examples.spin_sbs.study import summarize, measure
 from examples.spin_sbs import make_driver
+from examples.spin_sbs.study import measure, summarize
+from netketx.models import BackflowSBS, strings
 
 
 def test_chain_error():
     summary = summarize([[1, 1, 1], [3, 3, 3]])
     assert summary == {"mean": 2.0, "se": 1.0}
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="multiple chains"):
         summarize([[1, 2]])
 
 
@@ -29,7 +29,7 @@ def test_thermal_overlap():
         model.apply(zero, z) - model.apply(zero, jnp.concatenate([x, x], -1))
     )
     np.testing.assert_allclose(ratio, 0.6**2, atol=1e-12)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="initial overlap"):
         model.clone(initial_overlap=1.1).init(jax.random.key(5), z)
 
 
@@ -63,12 +63,14 @@ def test_frozen_probe(beta_r):
 def test_public_imports():
     import netketx as nkx
 
-    assert callable(nkx.optimizer.SR) and callable(nkx.utils.get_dtype)
+    assert callable(nkx.optimizer.SR)
+    assert callable(nkx.experiment.train)
 
 
 @pytest.mark.parametrize("beta_r", [None, 0.4])
 def test_native_diagnostics(beta_r, tmp_path):
     import json
+
     from examples.spin_sbs import experiment
 
     prefix = tmp_path / "vmc"

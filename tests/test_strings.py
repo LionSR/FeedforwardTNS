@@ -3,8 +3,8 @@
 from collections import Counter
 from itertools import combinations, pairwise, product
 from math import factorial, prod
-from unittest import TestCase
 
+import pytest
 
 from netketx.models import strings
 
@@ -50,7 +50,8 @@ def test_path_contract():
         assert isinstance(paths, tuple)
         assert paths == strings(list(shape), pattern, pbc=pbc)
         for path in paths:
-            assert isinstance(path, tuple) and path
+            assert isinstance(path, tuple)
+            assert path
             assert len(path) == len(set(path))
             assert all(type(i) is int and 0 <= i < prod(shape) for i in path)
 
@@ -121,17 +122,20 @@ def test_singleton_axis():
             assert strings((1, 2, 3), pattern, pbc=pbc) == plane
 
 
-class TestValidation(TestCase):
-    def test_bad_shape(self):
-        for shape in [(), (2,), (1, 2, 3, 4), (3, 0), (2, -1, 2)]:
-            with self.assertRaises(ValueError):
-                strings(shape)
-        for shape in [(2, 2.5), (True, 3), ("3", 4)]:
-            with self.assertRaises(TypeError):
-                strings(shape)
+@pytest.mark.parametrize("shape", [(), (2,), (1, 2, 3, 4), (3, 0), (2, -1, 2)])
+def test_bad_shape_value(shape):
+    with pytest.raises(ValueError, match="shape"):
+        strings(shape)
 
-    def test_bad_options(self):
-        with self.assertRaises(ValueError):
-            strings((2, 3), "unknown")
-        with self.assertRaises(TypeError):
-            strings((2, 3), pbc=(True, False))
+
+@pytest.mark.parametrize("shape", [(2, 2.5), (True, 3), ("3", 4)])
+def test_bad_shape_type(shape):
+    with pytest.raises(TypeError):
+        strings(shape)
+
+
+def test_bad_options():
+    with pytest.raises(ValueError, match="unknown string pattern"):
+        strings((2, 3), "unknown")
+    with pytest.raises(TypeError):
+        strings((2, 3), pbc=(True, False))

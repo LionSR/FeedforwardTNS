@@ -1,0 +1,159 @@
+"""Train an experiment to its step count, or evaluate a run's checkpoint."""
+
+from pathlib import Path
+
+import jax
+import netket as nk
+import numpy as np
+from flax import serialization
+from msgspec.structs import replace
+
+import netketx as nkx
+
+from .config import dump
+from .spec import SR, Experiment, FromRun, Identity, Resources
+from .store import ROOT, Run
+
+
+def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resources()):
+    log = experiment.amplitudes == "log"
+    sampling, problem = experiment.sampling, experiment.problem
+    model = experiment.ansatz.module(problem, hi, log=log)
+    common = dict(
+        n_samples=sampling.samples,
+        chunk_size=resources.chunk_size,
+        seed=experiment.seed,
+    )
+    if not experiment.ansatz.mixed:
+        sampler = sampling.pure(hi, lattice, ham, log=log)
+        state = nk.vqs.MCState if log else nkx.vqs.MCStatePsi
+        return state(sampler, model, **common)
+    sampler, diagonal = sampling.mixed(hi, lattice, ham, log=log)
+    state = nkx.vqs.MCMixedState if log else nkx.vqs.MCMixedStateRho
+    return state(
+        sampler,
+        model,
+        sampler_diag=diagonal,
+        n_samples_diag=sampling.diagonal_samples,
+        chunk_size_grad=resources.chunk_size_gradient,
+        chunk_size_entropy=resources.chunk_size_entropy,
+        **common,
+    )
+
+
+def driver(experiment: Experiment, state, ham):
+    optimizer, log = experiment.optimizer, experiment.amplitudes == "log"
+    mixed = experiment.ansatz.mixed
+    if isinstance(optimizer, SR) and log and not mixed:
+        return nk.driver.VMC_SR(
+            ham,
+            optimizer.transform,
+            variational_state=state,
+            diag_shift=optimizer.diag_shift,
+            use_ntk=optimizer.minsr,
+        )
+    if isinstance(optimizer, SR) and optimizer.minsr:
+        raise ValueError("MinSR applies to pure states with log amplitudes.")
+    preconditioner = optimizer.preconditioner(log=log, mixed=mixed)
+    common = dict(
+        variational_state=state,
+        preconditioner=preconditioner or nk.optimizer.identity_preconditioner,
+    )
+    if mixed:
+        renyi = experiment.objective.renyi(experiment.problem.n_sites)
+        return nkx.VMC_Renyi(ham, optimizer.transform, **common, **renyi)
+    return nk.VMC(ham, optimizer.transform, **common)
+
+
+def start(experiment: Experiment, state, root: Path):
+    """Set the initial parameters that ``experiment.start`` asks for."""
+    ansatz, problem = experiment.ansatz, experiment.problem
+    match experiment.start:
+        case Identity():
+            state.parameters = ansatz.identity(state.parameters, problem)
+        case FromRun(run=ref):
+            source = Run.find(ref, root)
+            stored = source.variables()
+            shapes = jax.tree.map(np.shape, stored["params"])
+            if shapes == jax.tree.map(np.shape, state.parameters):
+                state.variables = serialization.from_state_dict(state.variables, stored)
+            else:
+                small = source.experiment.ansatz
+                state.parameters = ansatz.grow(
+                    small, stored["params"], state.parameters, problem
+                )
+
+
+def train(
+    experiment: Experiment, *, root: Path = ROOT, resources: Resources = Resources()
+) -> Run:
+    """Run ``experiment`` until its checkpoint reaches ``experiment.steps``."""
+    run = Run.of(experiment, root)
+    run.record(experiment)
+    if (done := run.step) >= experiment.steps:
+        return run
+    ham, hi, lattice = experiment.problem.build()
+    state = variational_state(experiment, hi, lattice, ham, resources)
+    if done == 0:
+        start(experiment, state, root)
+    callbacks = [nkx.callbacks.stop_on_low_acceptance]
+    if resources.auto_chunk:
+        # The forward chunk counts amplitudes, the backward one samples.
+        backward = resources.chunk_size_gradient or experiment.sampling.samples
+        callbacks.append(
+            nk.callbacks.AutoChunkSize(
+                chunk_size=resources.chunk_size, chunk_size_bwd=backward
+            )
+        )
+    with run.checkpointer(resources.checkpoint_every) as checkpointer:
+        driver(experiment, state, ham).run(
+            experiment.steps,
+            out=str(run.path / "history"),
+            obs=experiment.problem.observables(hi, lattice),
+            callback=callbacks,
+            checkpointer=checkpointer,
+        )
+    return run
+
+
+def evaluate(
+    run: Run,
+    *,
+    samples: int = 65536,
+    diagonal_samples: int = 65536,
+    resources: Resources = Resources(),
+) -> dict:
+    """Measure the checkpoint with more samples; write and return the values."""
+    experiment = run.experiment
+    sampling = replace(
+        experiment.sampling, samples=samples, diagonal_samples=diagonal_samples
+    )
+    experiment = replace(experiment, sampling=sampling)
+    problem = experiment.problem
+    ham, hi, lattice = problem.build()
+    state = variational_state(experiment, hi, lattice, ham, resources)
+    state.variables = serialization.from_state_dict(state.variables, run.variables())
+
+    values = {"Energy": state.expect(ham)}
+    if experiment.ansatz.mixed:
+        values["Entropy"], values["Purity"] = state.entropy()
+        if hasattr(experiment.objective, "free_energy"):
+            values["FreeEnergy"] = experiment.objective.free_energy(
+                values["Energy"], values["Entropy"], problem.n_sites
+            )
+    for key, op in problem.observables(hi, lattice, complete=True).items():
+        values[key] = state.expect(op)
+
+    result = {
+        "step": run.step,
+        "samples": samples,
+        "diagonal_samples": diagonal_samples if experiment.ansatz.mixed else None,
+        "values": {key: _record(stats) for key, stats in values.items()},
+    }
+    dump(run.path / "evaluation.json", result)
+    return result
+
+
+def _record(stats: nk.stats.Stats) -> dict:
+    """JSON numbers; observables are Hermitian, so the imaginary part is noise."""
+    return {key: float(np.real(value)) for key, value in stats.to_dict().items()}
