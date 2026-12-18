@@ -26,7 +26,9 @@ from ._plaquette import (
 from .utils import local_indices
 
 
-class _EPSFirstLayer(nn.Module):
+class EPSFirstLayer(nn.Module):
+    """One feature vector per plaquette of the configuration."""
+
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim_out: int
@@ -46,10 +48,6 @@ class _EPSFirstLayer(nn.Module):
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the EntanglePlaquette kernel."""
 
-    shared_weights = False
-    """Whether all plaquettes share one tensor (a regular convolution) or each
-    has its own (a "locally connected layer")."""
-
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
@@ -57,9 +55,7 @@ class _EPSFirstLayer(nn.Module):
         plaquettes = sites.shape[: len(self.filter_shape)]
         size = prod(self.filter_shape)
 
-        shape = (d**size, self.bond_dim_out)
-        if not self.shared_weights:
-            shape = (*plaquettes, *shape)
+        shape = (*plaquettes, d**size, self.bond_dim_out)
         tensors = (
             self.param("EPS_first", self.kernel_init, shape, self.param_dtype) + 1
         ).reshape(-1, *shape[-2:])
@@ -70,16 +66,6 @@ class _EPSFirstLayer(nn.Module):
         )
         out = select(tensors, index)
         return out.reshape(-1, *plaquettes, self.bond_dim_out)
-
-
-class EPSFirstLayer(_EPSFirstLayer):
-    """First layer with one tensor per plaquette."""
-
-
-class EPSSharedFirstLayer(_EPSFirstLayer):
-    """First layer with one tensor shared by all plaquettes."""
-
-    shared_weights = True
 
 
 def _contract_patches(module, name, inputs, out_shape):
@@ -104,21 +90,18 @@ def _contract_patches(module, name, inputs, out_shape):
         kron_rows(patches[..., size // 2 :, :]),
     )
 
-    split = (*out_shape, left.shape[-1], right.shape[-1])
-    shape = (*out_shape, left.shape[-1] * right.shape[-1])
-    if module.shared_weights:
-        subscripts = "bpl,...lr,bpr->bp..."
-    else:
-        subscripts = "bpl,p...lr,bpr->bp..."
-        shape, split = (*plaquettes, *shape), (-1, *split)
+    shape = (*plaquettes, *out_shape, left.shape[-1] * right.shape[-1])
+    split = (-1, *out_shape, left.shape[-1], right.shape[-1])
     tensors = module.param(name, module.kernel_init, shape, module.param_dtype) + 1
     out = jnp.einsum(
-        subscripts, left, tensors.reshape(split), right, optimize="optimal"
+        "bpl,p...lr,bpr->bp...", left, tensors.reshape(split), right, optimize="optimal"
     )
     return plaquettes, out
 
 
-class _EPSMiddleLayer(nn.Module):
+class EPSMiddleLayer(nn.Module):
+    """One feature vector per plaquette of the previous layer."""
+
     bond_dim_out: int
     """Number of output features."""
     filter_shape: Sequence[int]
@@ -136,10 +119,6 @@ class _EPSMiddleLayer(nn.Module):
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the EntanglePlaquettes."""
 
-    shared_weights = False
-    """Whether all plaquettes share one tensor (a regular convolution) or each
-    has its own (a "locally connected layer")."""
-
     @nn.compact
     def __call__(self, inputs: Array):
         plaquettes, out = _contract_patches(
@@ -148,17 +127,9 @@ class _EPSMiddleLayer(nn.Module):
         return out.reshape(-1, *plaquettes, self.bond_dim_out)
 
 
-class EPSMiddleLayer(_EPSMiddleLayer):
-    """Middle layer with one tensor per plaquette."""
+class EPSFinalLayer(nn.Module):
+    """The product of one amplitude per plaquette of the previous layer."""
 
-
-class EPSSharedMiddleLayer(_EPSMiddleLayer):
-    """Middle layer with one tensor shared by all plaquettes."""
-
-    shared_weights = True
-
-
-class _EPSFinalLayer(nn.Module):
     filter_shape: Sequence[int]
     """EntanglePlaquettes size."""
     window_strides: Sequence[int] = 1
@@ -176,21 +147,7 @@ class _EPSFinalLayer(nn.Module):
     log_mode: bool = False
     """Whether to compute the log of the wavefunction."""
 
-    shared_weights = False
-    """Whether all plaquettes share one tensor (a regular convolution) or each
-    has its own (a "locally connected layer")."""
-
     @nn.compact
     def __call__(self, inputs: Array):
         _, ψs = _contract_patches(self, "EPS_final", inputs, ())
         return combine(ψs, self.log_mode)
-
-
-class EPSFinalLayer(_EPSFinalLayer):
-    """Final layer with one tensor per plaquette."""
-
-
-class EPSSharedFinalLayer(_EPSFinalLayer):
-    """Final layer with one tensor shared by all plaquettes."""
-
-    shared_weights = True

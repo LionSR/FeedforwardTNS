@@ -1,3 +1,4 @@
+from netket._src.callbacks.auto_chunk_size import get_forward_operator
 from netket.driver import AbstractOptimizationDriver
 from netket.jax import tree_cast
 from netket.operator import DiscreteOperator
@@ -159,6 +160,15 @@ class VMC_Renyi(AbstractOptimizationDriver):
         self._preconditioner = identity_preconditioner if val is None else val
 
     @property
+    def chunk_size_bwd(self) -> int | None:
+        """Chunk of the Rényi force and entropy; nk.callbacks.AutoChunkSize tunes it."""
+        return self.state.chunk_size_grad
+
+    @chunk_size_bwd.setter
+    def chunk_size_bwd(self, value: int | None):
+        self.state.chunk_size_grad = self.state.chunk_size_entropy = value
+
+    @property
     def energy(self) -> Stats:
         """
         Return MCMC statistics for the expectation value of observables in the
@@ -183,3 +193,8 @@ class VMC_Renyi(AbstractOptimizationDriver):
 
         if self._mode in ["beta", "lamda"]:
             log_dict["Energy"] = self._energy_stats
+
+
+@get_forward_operator.dispatch
+def _forward_operator(driver: VMC_Renyi):
+    return driver._ham

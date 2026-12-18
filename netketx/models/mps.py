@@ -29,8 +29,6 @@ class MPSPeriodic(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
     symperiod: int | None = None
@@ -40,8 +38,6 @@ class MPSPeriodic(nn.Module):
     unit cells consisting of symperiod tensors. if None, symperiod equals the
     number of physical degrees of freedom.
     """
-    unroll: int = 1
-    """Unused: the contraction chooses how many sites to advance per scan step."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64
@@ -82,12 +78,8 @@ class MPSOpen(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     L: int | None = None
     """Number of sites in the MPS chain (which can be used to re-define the length)."""
-    unroll: int = 1
-    """Unused: the contraction chooses how many sites to advance per scan step."""
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """the initializer for the MPS weights."""
     param_dtype: Any = jnp.float64

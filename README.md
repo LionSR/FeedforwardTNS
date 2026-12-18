@@ -1,6 +1,6 @@
 # Feedforward Tensor Network States Simulator
 
-**Start with [the executed spin notebook](examples/spin_sbs/SpinSBS.ipynb).** Current NetKet/JAX migration: [Backflow SBS quickstart, tested scope and SR conventions](examples/spin_sbs/README.md). Python 3.14 or later. The historical examples are separate from the tested spin workflow.
+Variational ground and thermal states with feedforward tensor networks on NetKet. Python 3.14 or later. Start with [Usage](#usage).
 
 ## Shared notation
 
@@ -12,7 +12,7 @@ Use the [FlowNGS notation and basis conventions](https://github.com/LionSR/FlowN
 2. [Supported Models](#supported-models)
 3. [Installation](#installation)
 4. [Usage](#usage)
-5. [Example](#example)
+5. [Examples](#examples)
 
 <a name="description"></a>
 
@@ -54,23 +54,70 @@ uv pip check
 
 ## Usage
 
+An experiment is a tree of frozen [msgspec](https://jcristharif.com/msgspec/) structs, validated on construction and on loading: a problem, an ansatz, an objective, sampling, an optimizer and a start. Its run lives in `runs/<ansatz>-<problem>-<objective>-<hash>/`, where the hash covers every field except `steps`:
+
+~~~python
+from netketx.experiment import *
+
+e = Experiment(
+    problem=Heisenberg(L=4, dim=2),
+    ansatz=MPDO(bond_dim=8),
+    objective=Renyi(beta=0.4),
+    sampling=Sampling(rule="replica"),
+    optimizer=SR(lr=0.01),
+    steps=500,
+)
+run = train(e)  # trains, checkpointing every 50 steps
+run = train(replace(e, steps=1000))  # the same run, continued
+hotter = train(replace(e, objective=Renyi(beta=0.5), start=FromRun(run=run.id)))
+bigger = train(replace(e, ansatz=MPDO(bond_dim=16), start=FromRun(run=run.id)))
+evaluate(run, samples=65536)  # writes evaluation.json
+table(runs())  # a pandas DataFrame, one row per run
+~~~
+
+A start `FromRun` copies the other run's parameters, or embeds them when its model is smaller. `Identity()` starts a density operator near the maximally mixed state. Each run directory holds `experiment.json`, NetKet's `history.log`, `checkpoints/` (Orbax checkpoints of the driver, optimizer and variational state, behind NetKet's checkpointer interface) and `evaluation.json`. Log amplitudes are the default; `amplitudes="raw"` uses the raw-amplitude states. `BackflowSBS` and `BackflowSBDO` take any combination of string `patterns` (lines, diagonals, snakes, loops) and a `dense` or `graph` encoder, and grow in bond dimension like the other tensor networks. `Resources(auto_chunk=True)` lets NetKet's `AutoChunkSize` halve the chunk sizes until a step fits in memory, for pure states and density operators alike.
+
+The command line takes the same tree from flags, a TOML or JSON file, or both. A file tags a field with `type` only where the class is a choice:
+
 ~~~sh
-python -m examples.spin_sbs                         # Ground state
-python -m examples.spin_sbs --beta-r 0.4            # Rényi-2
+python -m netketx.experiment train problem:heisenberg --problem.L 4 --problem.dim 2 \
+    ansatz:mpdo --ansatz.bond-dim 8 objective:renyi --objective.beta 0.4 --steps 500
+python -m netketx.experiment train thermal.toml --steps 1000 --objective.beta 0.5
+python -m netketx.experiment evaluate <hash> --samples 65536
+python -m netketx.experiment runs
+python -m netketx.experiment train --help
+~~~
+
+~~~toml
+# thermal.toml
+steps = 500
+
+[problem]
+type = "Heisenberg"
+L = 4
+dim = 2
+
+[ansatz]
+type = "MPDO"
+bond_dim = 8
+
+[objective]
+type = "Renyi"
+beta = 0.4
+
+[sampling]
+rule = "replica"
+~~~
+
+## Examples
+
+[Every ansatz family](examples/ansatz/README.md) on the 4 × 4 Ising model, through the experiment API; the [spin-SBS study](examples/spin_sbs/README.md) and its [notebook](examples/spin_sbs/SpinSBS.ipynb) benchmark backflow string-bond states with MinSR:
+
+~~~sh
+python -m examples.ansatz                   # ground states
+python -m examples.ansatz --beta 0.4        # Rényi-2 states
 python -m examples.spin_sbs --beta-r 0.4 --diagnostics
 ~~~
-
-## Example
-
-The [spin notebook](examples/spin_sbs/SpinSBS.ipynb) and [command-line study](examples/spin_sbs/README.md) use the same Ising driver factory. [Every other ansatz family](examples/ansatz/README.md), from MPS to deep EPDO, runs through that factory as well:
-
-~~~sh
-python -m examples.ansatz --list
-python -m examples.ansatz MPSOpen PEPSOpen DeepEPS
-python -m examples.ansatz --beta-r 0.4
-~~~
-
-For legacy workflows, see main_pure.py and main_mixed.py; do not assume old spin-ordering checkpoints are compatible. The raw-amplitude notebooks in `Examples_pure/`, `Examples_mixed/` and the `Dev/` prototypes were retired after their models moved into `netketx` (#6); restore any of them with `git checkout ed5d4bb9 -- <path>`.
 
 ## Development
 

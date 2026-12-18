@@ -12,8 +12,10 @@ dependencies = [
     "jax>=0.12.1,<0.13",
     "flax>=0.12.7",
     "numpy>=2,<3",
-    "h5py",
-    "mat4py",
+    "msgspec>=0.19",
+    "orbax-checkpoint>=0.12",
+    "pandas>=2.3",
+    "tyro>=1.0.17",
     "plum-dispatch>=2.4,<3",
 ]
 
@@ -26,7 +28,7 @@ plot = ["matplotlib"]
 notebook = ["matplotlib", "ipykernel", "nbformat", "nbclient"]
 
 [tool.hatch.build]
-include = ["netketx", "plotting_tools"]
+include = ["netketx"]
 
 
 [tool.pytest.ini_options]
@@ -36,10 +38,6 @@ filterwarnings = ["error::DeprecationWarning", "error::FutureWarning"]
 [tool.ruff]
 target-version = "py314"
 line-length = 88
-# Legacy drivers, replaced by the registry-based driver after #5 merges.
-extend-exclude = ["main_pure.py", "main_mixed.py", "get_utils.py", "args_parsers.py"]
-# pre-commit passes file names explicitly, which bypasses excludes otherwise.
-force-exclude = true
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -73,6 +71,10 @@ ignore = [
     "RUF003",
     "RUF005",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# Frozen configuration dataclasses are safe defaults.
+extend-immutable-calls = ["netketx.experiment.spec.Resources"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["netketx", "examples"]

@@ -64,7 +64,7 @@ def test_public_imports():
     import netketx as nkx
 
     assert callable(nkx.optimizer.SR)
-    assert callable(nkx.utils.get_dtype)
+    assert callable(nkx.experiment.train)
 
 
 @pytest.mark.parametrize("beta_r", [None, 0.4])
