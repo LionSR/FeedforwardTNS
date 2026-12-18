@@ -17,6 +17,7 @@ tensors of a row are selected when the row is absorbed, so only one row of
 (possibly double-layer) tensors per boundary is alive at a time.
 """
 
+from operator import itemgetter
 from typing import NamedTuple
 
 import jax
@@ -78,7 +79,7 @@ def _truncate(boundary, max_bond, svd_type):
         # A bond below ``max_bond`` is padded with zeros, which leaves singular
         # values that vanish. Their right vectors are arbitrary and would enter
         # the next truncation as if they carried weight, so they are dropped.
-        keep = S > S[0] * len(S) * jnp.finfo(S.dtype).eps
+        keep = S[0] * len(S) * jnp.finfo(S.dtype).eps < S
         return jnp.where(keep.reshape(-1, *(1,) * (Vh.ndim - 1)), Vh, 0)
 
     two = jnp.einsum("mo,mnk->onk", left, middle[0])
@@ -109,7 +110,7 @@ def _sweep(pick, boundary, rows, max_bond, svd_type):
     if max_bond is None:
         # The bonds grow with every row, so the rows cannot share a scan body.
         for k in range(count):
-            boundary = _absorb(pick, boundary, jax.tree.map(lambda a: a[k], rows))
+            boundary = _absorb(pick, boundary, jax.tree.map(itemgetter(k), rows))
         return boundary
 
     def step(boundary, row):
@@ -119,7 +120,7 @@ def _sweep(pick, boundary, rows, max_bond, svd_type):
     # The first row takes the bonds from D to ``max_bond``; from then on every
     # row has the same shapes and the rest is a single scan.
     if count > 0:
-        boundary, _ = step(boundary, jax.tree.map(lambda a: a[0], rows))
+        boundary, _ = step(boundary, jax.tree.map(itemgetter(0), rows))
     if count > 1:
         rest = jax.tree.map(lambda a: a[1:], rows)
         boundary, _ = jax.lax.scan(step, boundary, rest)

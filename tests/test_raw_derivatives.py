@@ -8,7 +8,7 @@ from netketx import jax as raw
 
 
 @pytest.mark.parametrize(
-    "param,phase", [(0.8, 1.0), (0.8, 1.0 + 0.7j), (0.8 + 0.2j, 1.0 + 0.7j)]
+    ("param", "phase"), [(0.8, 1.0), (0.8, 1.0 + 0.7j), (0.8 + 0.2j, 1.0 + 0.7j)]
 )
 @pytest.mark.parametrize("conjugate", [False, True])
 def test_raw_pullback(param, phase, conjugate):

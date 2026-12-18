@@ -58,6 +58,29 @@ class GraphFeatures(nn.Module):
         return h
 
 
+def site_reference(kraus_dim: int | None, bond_dim: int, initial_overlap: float, dtype):
+    """Reference point [2, kraus, D, D] the stored BackflowSBS tensors are relative to.
+
+    A noisy product reference. With kraus_dim >= 2 the zero-noise limit is
+    K proportional to I if the paths cover all sites; initial_overlap moves it
+    off the exact nodes.
+    """
+    k = 1 if kraus_dim is None else kraus_dim
+    reference = jnp.eye(2, k) if k > 1 else jnp.ones((2, 1))
+    if initial_overlap:
+        if k < 2 or not 0 <= initial_overlap < 1:
+            raise ValueError(
+                "An initial overlap in [0,1) needs at least two Kraus states."
+            )
+        # Unit-norm ancillary rows with inner product r. For a site on m
+        # strings the noise-free one-flip ratio is r**m, not r.
+        angle = 0.5 * np.arcsin(initial_overlap)
+        reference = reference.at[:, :2].set(
+            jnp.array([[np.cos(angle), np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        )
+    return (reference[..., None, None] * jnp.eye(bond_dim)).astype(dtype)
+
+
 def _contract(tensors, *, mixed, closed):
     """One path: [copies, length, kraus, D, D]. Rescale the carry at each step."""
     d = tensors.shape[-1]
@@ -134,23 +157,9 @@ class BackflowSBS(nn.Module):
             )
             # Compute the backflow once per site, not once per string visit.
             correction = jnp.einsum("bnf,bnfcij->bncij", features, projection[indices])
-        # A noisy product reference. With k>=2 the zero-noise limit is K proportional to I
-        # if the paths cover all sites. Avoid starting on exact nodes.
-        reference = jnp.eye(2, k) if k > 1 else jnp.ones((2, 1))
-        if self.initial_overlap:
-            if k < 2 or not 0 <= self.initial_overlap < 1:
-                raise ValueError(
-                    "An initial overlap in [0,1) needs at least two Kraus states."
-                )
-            # Unit-norm ancillary rows with inner product r. For a site on m
-            # strings the noise-free one-flip ratio is r**m, not r.
-            angle = 0.5 * np.arcsin(self.initial_overlap)
-            reference = reference.at[:, :2].set(
-                jnp.array(
-                    [[np.cos(angle), np.sin(angle)], [np.sin(angle), np.cos(angle)]]
-                )
-            )
-        reference = (reference[..., None, None] * jnp.eye(d)).astype(self.param_dtype)
+        reference = site_reference(
+            self.kraus_dim, d, self.initial_overlap, self.param_dtype
+        )
         total = 0.0
         groups = {}
         for path in self.paths:

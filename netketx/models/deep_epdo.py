@@ -11,7 +11,7 @@ from ._plaquette import digit_weights, plaquette_index, plaquette_sites, select
 from .utils import local_indices_mixed
 
 
-class _EPDOFirstLayer(nn.Module):
+class EPDOFirstLayer(nn.Module):
     """First layer of a deep EPDO: one positive matrix per plaquette.
 
     The output [batch, *plaquettes, D, D] holds
@@ -32,10 +32,6 @@ class _EPDOFirstLayer(nn.Module):
     kernel_init: NNInitFunc = normal(stddev=0.01)
     """Initializer for the parameters."""
 
-    shared_weights = False
-    """Whether all plaquettes share one tensor (a regular convolution) or each
-    has its own (a "locally connected layer")."""
-
     @nn.compact
     def __call__(self, x: Array):
         d = self.hilbert.local_size
@@ -44,9 +40,7 @@ class _EPDOFirstLayer(nn.Module):
         plaquettes = sites.shape[: len(self.filter_shape)]
         size = prod(self.filter_shape)
 
-        shape = (d**size, D, self.kraus_dim)
-        if not self.shared_weights:
-            shape = (*plaquettes, *shape)
+        shape = (*plaquettes, d**size, D, self.kraus_dim)
         tensors = (
             self.param("EPDO_first", self.kernel_init, shape, self.param_dtype) + 1
         ).reshape(-1, *shape[-3:])
@@ -59,13 +53,3 @@ class _EPDOFirstLayer(nn.Module):
         cols = select(tensors, plaquette_index(t, sites, weights))
         out = jnp.einsum("bpmk,bpnk->bpmn", rows, cols.conj())
         return out.reshape(-1, *plaquettes, D, D)
-
-
-class EPDOFirstLayer(_EPDOFirstLayer):
-    """First EPDO layer with one tensor per plaquette."""
-
-
-class EPDOSharedFirstLayer(_EPDOFirstLayer):
-    """First EPDO layer with one tensor shared by all plaquettes."""
-
-    shared_weights = True

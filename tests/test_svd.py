@@ -33,7 +33,9 @@ def test_factors(decompose, shape, dtype):
     a = random(shape, dtype)
     u, s, vh = decompose(a)
     k = min(shape)
-    assert u.shape == (shape[0], k) and s.shape == (k,) and vh.shape == (k, shape[1])
+    assert u.shape == (shape[0], k)
+    assert s.shape == (k,)
+    assert vh.shape == (k, shape[1])
     np.testing.assert_allclose(s, reference(a)[1], atol=1e-12)
     np.testing.assert_allclose((u * s) @ vh, a, atol=1e-12)
     np.testing.assert_allclose(u.conj().T @ u, np.eye(k), atol=1e-12)
@@ -90,7 +92,7 @@ def test_gradient_through_checkpointed_scan(decompose, dtype):
         @jax.checkpoint
         def step(carry, site):
             two = jnp.einsum("mi,ijk->mjk", carry, site)
-            u, s, vh = decompose(two.reshape(-1, two.shape[-1]))
+            _u, s, vh = decompose(two.reshape(-1, two.shape[-1]))
             # Singular values do not depend on the phases of the vectors.
             return s[:, None] * vh, s[0] / s[-1]
 
@@ -130,6 +132,8 @@ def test_vanishing_singular_values(decompose, padding, dtype):
 def test_tensor_svd_truncated_keeps_the_largest(truncated):
     a = random((2, 3, 3, 2), jnp.complex128)
     u, s, vh = truncated(a, [0, 1], [2, 3], 4)
-    assert u.shape == (2, 3, 4) and s.shape == (4,) and vh.shape == (4, 3, 2)
+    assert u.shape == (2, 3, 4)
+    assert s.shape == (4,)
+    assert vh.shape == (4, 3, 2)
     expected = np.linalg.svd(np.asarray(a).reshape(6, 6), compute_uv=False)[:4]
     np.testing.assert_allclose(s, expected, atol=1e-12)

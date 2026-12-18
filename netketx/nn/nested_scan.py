@@ -1,22 +1,14 @@
 # Copyright 2022 Google LLC.
 # SPDX-License-Identifier: Apache-2.0
+from collections.abc import Callable, Sequence
 from functools import partial
 from math import prod
-from collections.abc import Callable, Sequence
-
-from typing import TypeVar
 
 import jax
 import jax.numpy as jnp
 
 
-Carry = TypeVar("Carry")
-Input = TypeVar("Input")
-Output = TypeVar("Output")
-Func = TypeVar("Func", bound=Callable)
-
-
-def nested_checkpoint_scan(
+def nested_checkpoint_scan[Carry, Input, Output, Func: Callable](
     f: Callable[[Carry, Input], tuple[Carry, Output]],
     init: Carry,
     xs: Input,
