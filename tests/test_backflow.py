@@ -29,7 +29,8 @@ def test_kernel_on_random_pairs(encoder, closed):
     K = lambda x, y: np.exp(model.apply(variables, pair(x, y)))
     xy, xx, yy = K(x, y), K(x, x), K(y, y)
     np.testing.assert_allclose(xy, K(y, x).conj(), atol=1e-10)
-    assert np.all(xx.real > 0) and np.allclose(xx.imag, 0)
+    assert np.all(xx.real > 0)
+    assert np.allclose(xx.imag, 0)
     assert np.all(abs(xy) ** 2 <= (xx * yy).real + 1e-10)
     if encoder is not None:
         bare = BackflowSBS(
@@ -63,9 +64,8 @@ def test_backflow_vmc():
     old = vs.parameters["projection"]
     driver.run(n_iter=1, show_progress=False)
     assert np.isfinite(driver.energy.mean)
-    assert np.isfinite(vs.parameters["projection"]).all() and not np.array_equal(
-        old, vs.parameters["projection"]
-    )
+    assert np.isfinite(vs.parameters["projection"]).all()
+    assert not np.array_equal(old, vs.parameters["projection"])
 
 
 def test_backflow_mixed_sampling():
@@ -96,7 +96,8 @@ def test_renyi_training_step():
     driver.run(n_iter=2, show_progress=False)
     assert np.isfinite(driver.energy.mean)
     updated = driver.state.parameters["projection"]
-    assert np.isfinite(updated).all() and not np.array_equal(old, updated)
+    assert np.isfinite(updated).all()
+    assert not np.array_equal(old, updated)
 
 
 @pytest.mark.parametrize(

@@ -1,11 +1,11 @@
 """One model and Hamiltonian setup for ground-state and Rényi runs."""
 
+import jax.numpy as jnp
 import netket as nk
+
 import netketx as nkx
-
-from netketx.driver.renyi_sr import renyi_sr
+from netketx.driver.renyi_sr import positive_shift, renyi_sr
 from netketx.models import BackflowSBS, DenseFeatures, GraphFeatures, strings
-
 
 FIELD = 3.0
 
@@ -16,6 +16,26 @@ def system(L):
     return graph, hi, nk.operator.Ising(hi, graph, J=-1, h=FIELD)
 
 
+class _CheckSR(nk.callbacks.AbstractCallback):
+    """Stop before applying a failed update. Read a flag, not the kernel."""
+
+    def before_parameter_update(self, step, log_data, driver):
+        info = (
+            driver.preconditioner.info
+            if isinstance(driver, nkx.VMC_Renyi)
+            else driver.info
+        )
+        if info["solver_failed"]:
+            raise FloatingPointError(f"SR solve failed at step {step}: {info}")
+
+
+def _solve_ntk(kernel, rhs):
+    # VMC_SR already shifted the kernel. Check the vector without keeping
+    # another copy of the kernel alive across the factorization.
+    update, _ = nk.optimizer.solver.cholesky(kernel, rhs)
+    return update, {"solver_failed": ~jnp.all(jnp.isfinite(update))}
+
+
 def make_driver(
     *,
     L,
@@ -23,21 +43,11 @@ def make_driver(
     encoder,
     bond_dim,
     beta_r,
-    chains,
-    samples,
-    seed,
-    lr,
-    minsr=False,
-    shift=0.05,
     initial_overlap=0.0,
+    **training,
 ):
-    if L < 2 or chains < 1 or samples < chains or samples % chains:
-        raise ValueError(
-            "Require L >= 2 and a positive multiple of chains for samples."
-        )
-    if beta_r is not None and beta_r < 0:
-        raise ValueError("Use nonnegative beta_r.")
-    graph, hi, ham = system(L)
+    """Train bare or neural string-bond states; see `driver_for` for the options."""
+    graph, hi, _ = system(L)
     encoders = {
         "bare": None,
         "mlp": DenseFeatures(),
@@ -52,6 +62,29 @@ def make_driver(
         closed=pattern == "loops",
         initial_overlap=initial_overlap,
     )
+    return driver_for(model, L=L, beta_r=beta_r, **training)
+
+
+def driver_for(
+    model,
+    *,
+    L,
+    beta_r,
+    chains,
+    samples,
+    seed,
+    lr,
+    minsr=False,
+    shift=0.05,
+):
+    """Ground-state VMC for a log amplitude, or Rényi VMC for a log ρ̃(s, s')."""
+    if L < 2 or chains < 1 or samples < chains or samples % chains:
+        raise ValueError(
+            "Require L >= 2 and a positive multiple of chains for samples."
+        )
+    if beta_r is not None and beta_r < 0:
+        raise ValueError("Use nonnegative beta_r.")
+    graph, hi, ham = system(L)
     opt = nk.optimizer.Sgd(learning_rate=lr)
     options = dict(n_samples=samples, seed=seed, n_discard_per_chain=5)
     if beta_r is None:
@@ -62,7 +95,9 @@ def make_driver(
                 ham,
                 opt,
                 variational_state=state,
-                diag_shift=shift,
+                diag_shift=positive_shift(shift),
+                linear_solver=_solve_ntk,
+                callbacks=(_CheckSR(),),
                 use_ntk=True,
                 on_the_fly=True,
                 mode="real",
@@ -84,4 +119,5 @@ def make_driver(
         beta_mode=True,
         multiplier=beta_r,
         preconditioner=renyi_sr(shift) if minsr else None,
+        callbacks=(_CheckSR(),) if minsr else (),
     )

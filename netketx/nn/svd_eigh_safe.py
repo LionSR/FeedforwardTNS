@@ -1,11 +1,10 @@
 from functools import partial
+from math import prod
 
 import jax.numpy as jnp
 
 # from jax import jit
 from jax import custom_vjp
-
-from math import prod
 
 from .linalg_ops import _safe_inverse, fill_diagonal
 

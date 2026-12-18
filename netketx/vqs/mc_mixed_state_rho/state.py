@@ -1,20 +1,20 @@
 import jax
 import jax.numpy as jnp
+from flax import serialization
 from flax.core.scope import CollectionFilter
-
 from netket import jax as nkjax
-from netketx import nn
-
-from netket.stats import Stats
 from netket.operator import DiscreteOperator
-from netket.utils.types import PyTree
-from netket.utils.dispatch import dispatch
-
-from netket.vqs import MCMixedState as MCMixedStateNK
-from netketx.vqs.mc_state_psi import MCStatePsi
 
 # should it be the netketx version?
 from netket.sampler import Sampler
+from netket.stats import Stats
+from netket.utils.dispatch import dispatch
+from netket.utils.types import PyTree
+from netket.vqs import MCMixedState as MCMixedStateNK
+
+from netketx import nn
+from netketx.vqs.mc_mixed_state.state import _deserialize_mixed, _serialize_mixed
+from netketx.vqs.mc_state_psi import MCStatePsi
 
 
 def apply_diagonal(bare_afun, w, x, *args, **kwargs):
@@ -61,7 +61,9 @@ class MCMixedStateRho(MCMixedStateNK):
         if sampler_seed is None:
             sampler_seed_diag = None
         else:
-            sampler_seed, sampler_seed_diag = jax.random.split(nkjax.PRNGKey(sampler_seed))
+            sampler_seed, sampler_seed_diag = jax.random.split(
+                nkjax.PRNGKey(sampler_seed)
+            )
 
         self._diagonal = None
 
@@ -126,7 +128,9 @@ class MCMixedStateRho(MCMixedStateNK):
         """
         return purity(self, self.chunk_size_entropy)
 
-    def expect_and_grad_operator(self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None) -> tuple[Stats, PyTree]:
+    def expect_and_grad_operator(
+        self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None
+    ) -> tuple[Stats, PyTree]:
         """Estimates the quantum expectation value and its gradient for a given operator O.
 
         Args:
@@ -160,9 +164,13 @@ class MCMixedStateRho(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return expect_and_forces_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
+        return expect_and_forces_operator(
+            self, Ô, self.chunk_size_grad, mutable=mutable
+        )
 
-    def entropy_grad(self, mutable: CollectionFilter | None = None) -> tuple[Stats, PyTree]:
+    def entropy_grad(
+        self, mutable: CollectionFilter | None = None
+    ) -> tuple[Stats, PyTree]:
         """Estimates the gradients of the Renyi-2 entropy.
 
         Args:
@@ -196,7 +204,9 @@ class MCMixedStateRho(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return free_energy_and_grad(self, Ô, beta, self.chunk_size_grad, mutable=mutable)
+        return free_energy_and_grad(
+            self, Ô, beta, self.chunk_size_grad, mutable=mutable
+        )
 
     def finite_energy_and_grad(
         self,
@@ -220,10 +230,14 @@ class MCMixedStateRho(MCMixedStateNK):
         if mutable is None:
             mutable = self.mutable
 
-        return finite_energy_and_grad(self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable)
+        return finite_energy_and_grad(
+            self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable
+        )
 
     def to_matrix(self, normalize: bool = True) -> jnp.ndarray:
-        return nn.to_matrix(self.hilbert, self._apply_fun, self.variables, normalize=normalize)
+        return nn.to_matrix(
+            self.hilbert, self._apply_fun, self.variables, normalize=normalize
+        )
 
     def to_array(self, normalize: bool = True) -> jnp.ndarray:
         return nn.to_array(
@@ -392,3 +406,8 @@ def finite_energy_and_grad(
         An estimate of the quantum expectation value <O>.
         An estimate of the gradient of the finite energy.
     """
+
+
+serialization.register_serialization_state(
+    MCMixedStateRho, _serialize_mixed, _deserialize_mixed
+)

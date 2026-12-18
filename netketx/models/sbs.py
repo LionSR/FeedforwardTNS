@@ -18,7 +18,7 @@ from ._chain import (
     open_chain,
 )
 from .mps import MPSOpen, MPSPeriodic
-from .utils import get_orderings_2d_pure, local_indices
+from .utils import local_indices, snake_orderings
 
 
 def _rows(L):
@@ -50,8 +50,6 @@ class Lifted2DSBS(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     pbc: bool = False
     """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
@@ -69,7 +67,6 @@ class Lifted2DSBS(nn.Module):
             hilbert=self.hilbert,
             L=L,
             bond_dim=self.bond_dim,
-            local_size=self.local_size,
             param_dtype=self.param_dtype,
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
@@ -94,8 +91,6 @@ class Lines2DSBS(nn.Module):
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
-    local_size: int = 2
-    """Size of the local degrees of freedom"""
     pbc: bool = False
     """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
@@ -112,7 +107,6 @@ class Lines2DSBS(nn.Module):
             hilbert=self.hilbert,
             L=L,
             bond_dim=self.bond_dim,
-            local_size=self.local_size,
             param_dtype=self.param_dtype,
             kernel_init=self.kernel_init,
             log_mode=self.log_mode,
@@ -155,7 +149,7 @@ class SnakeSBS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     def setup(self):
-        self.orderings = get_orderings_2d_pure(self.hilbert.size)
+        self.orderings = snake_orderings(self.hilbert.size)
         module = MPSPeriodic if self.pbc else MPSOpen
         self.mps_list = [
             module(
@@ -216,7 +210,3 @@ class DiagSBS(nn.Module):
             log=self.log_mode,
         )
         return ψ.reshape(batch_shape)
-
-
-class DiagSBS_take(DiagSBS):
-    """Same state and parameters as :class:`DiagSBS`."""

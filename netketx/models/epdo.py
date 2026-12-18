@@ -71,14 +71,6 @@ class _EPDO(nn.Module):
         ρs = jnp.sum(rows * cols.conj(), axis=-1)
         return combine(ρs, self.log_mode).reshape(batch_shape)
 
-    def __str__(self):
-        attributes = [a for a in vars(self) if not a.startswith("_")]
-        return (
-            "EPDO(\n    # attributes\n"
-            + "\n".join(f"    {a} = {getattr(self, a)}" for a in attributes)
-            + "\n)"
-        )
-
 
 class EPDO(_EPDO):
     """Entangled plaquette density operator with one tensor per plaquette.
@@ -88,14 +80,8 @@ class EPDO(_EPDO):
     is the product of these factors.
     """
 
-    def __str__(self):
-        return super().__str__() + "\n+  shared: False"
-
 
 class EPDO_shared(_EPDO):
     """Entangled plaquette density operator with one tensor for all plaquettes."""
 
     shared_weights = True
-
-    def __str__(self):
-        return super().__str__() + " + shared: True"

@@ -17,7 +17,8 @@
 from collections.abc import Callable
 
 import jax.numpy as jnp
-from netket import config, jax as nkjax
+from netket import config
+from netket import jax as nkjax
 from netket.hilbert import DoubledHilbert
 from netket.jax.sharding import distribute_to_devices_along_axis, extract_replicated
 from netket.utils import get_afun_if_module

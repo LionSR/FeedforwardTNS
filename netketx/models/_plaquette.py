@@ -8,13 +8,23 @@ The geometry follows ``jax.lax.conv_general_dilated`` (strides, padding, input
 and kernel dilation), plus ``"CIRCULAR"`` padding as in ``flax.linen.Conv``.
 """
 
+from collections.abc import Sequence
 from math import prod
 
 import jax.numpy as jnp
 import numpy as np
 from jax import lax
 
-from .utils import maybe_broadcast
+
+def maybe_broadcast(x: int | Sequence[int] | None, filter_shape) -> tuple[int, ...]:
+    """One value per filter axis; None means 1, as in ``lax.conv_general_dilated``."""
+    match x:
+        case None:
+            return (1,) * len(filter_shape)
+        case int():
+            return (x,) * len(filter_shape)
+        case _:
+            return tuple(x)
 
 
 def lattice_shape(sites, rank):

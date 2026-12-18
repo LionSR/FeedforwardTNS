@@ -14,6 +14,7 @@ from netket.stats import statistics
 from netket.vqs.mc import check_hilbert
 
 from netketx import jax as raw
+
 from ..mc_mixed_state_rho.state import MCMixedStateRho
 from .state import (
     MCMixedState,
@@ -193,7 +194,9 @@ def _force(
         )
         local, (mean_h,) = pull_h(jnp.full(len(p), 1 / len(p)))
         energy = statistics(local.reshape(chain_shape))
-        force = jax.tree.map(lambda h, d: h - energy.mean * d, mean_h, mean_p)
+        # tr(ρH)/tr ρ is real for Hermitian H: a sampled imaginary part of
+        # the mean is noise and must not enter the trace derivative.
+        force = jax.tree.map(lambda h, d: h - energy.mean.real * d, mean_h, mean_p)
         if q is None:
             return energy, force, updates
 

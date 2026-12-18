@@ -1,17 +1,16 @@
-from netket.utils import struct
-from netket.utils.types import PyTree, Optimizer
-from netket.operator import DiscreteOperator
-from netket.stats import Stats
-from netketx.vqs import MCMixedState, MCMixedStateRho
-
-from netket.optimizer import (
-    identity_preconditioner,
-    PreconditionerT,
-)
-
-from netket.jax import tree_cast
-
+from netket._src.callbacks.auto_chunk_size import get_forward_operator
 from netket.driver import AbstractOptimizationDriver
+from netket.jax import tree_cast
+from netket.operator import DiscreteOperator
+from netket.optimizer import (
+    PreconditionerT,
+    identity_preconditioner,
+)
+from netket.stats import Stats
+from netket.utils import struct
+from netket.utils.types import Optimizer, PyTree
+
+from netketx.vqs import MCMixedState, MCMixedStateRho
 
 
 class VMC_Renyi(AbstractOptimizationDriver):
@@ -87,7 +86,9 @@ class VMC_Renyi(AbstractOptimizationDriver):
         elif energy_mode:
             self._mode = "energy"
         else:
-            raise ValueError("Select beta_mode, lamda_mode, entropy_mode or energy_mode.")
+            raise ValueError(
+                "Select beta_mode, lamda_mode, entropy_mode or energy_mode."
+            )
 
         self._monitor_free_energy = monitor_free_energy
         self._monitor_finite_energy = monitor_finite_energy
@@ -96,7 +97,12 @@ class VMC_Renyi(AbstractOptimizationDriver):
         loss_name = "Entropy" if entropy_mode else "Energy"
         if monitor_free_energy or monitor_finite_energy:
             loss_name = "FreeEnergy"
-        super().__init__(variational_state, optimizer, minimized_quantity_name=loss_name, callbacks=callbacks)
+        super().__init__(
+            variational_state,
+            optimizer,
+            minimized_quantity_name=loss_name,
+            callbacks=callbacks,
+        )
         self._ham = hamiltonian.collect()
         self.preconditioner = preconditioner
         self._multiplier = multiplier
@@ -108,15 +114,21 @@ class VMC_Renyi(AbstractOptimizationDriver):
 
         mode = self._mode
         if mode == "beta":
-            self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(self._ham, self._multiplier)
+            self._loss_stats, self._loss_grad = self.state.free_energy_and_grad(
+                self._ham, self._multiplier
+            )
             self._energy_stats = self._loss_stats
         elif mode == "lamda":
-            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(self._ham, self._Etarget, self._multiplier)
+            self._loss_stats, self._loss_grad = self.state.finite_energy_and_grad(
+                self._ham, self._Etarget, self._multiplier
+            )
             self._energy_stats = self._loss_stats
         elif mode == "entropy":
             self._loss_grad = self.state.entropy_grad()
         elif mode == "energy":
-            self._loss_stats, self._loss_grad = self.state.expect_and_grad_operator(self._ham)
+            self._loss_stats, self._loss_grad = self.state.expect_and_grad_operator(
+                self._ham
+            )
             self._energy_stats = self._loss_stats
 
         if self._monitor_entropy and mode == "entropy":
@@ -124,10 +136,15 @@ class VMC_Renyi(AbstractOptimizationDriver):
             self._loss_stats = self._entropy_stats
         elif self._monitor_free_energy and mode == "beta":
             self._entropy_stats, _ = self.state.entropy()
-            self._loss_stats = (self._multiplier * self._loss_stats.mean - self._entropy_stats.mean).real
+            self._loss_stats = (
+                self._multiplier * self._loss_stats.mean - self._entropy_stats.mean
+            ).real
         elif self._monitor_finite_energy and mode == "lamda":
             self._entropy_stats, _ = self.state.entropy()
-            self._loss_stats = ((self._multiplier**2) / 2 * (self._loss_stats.mean - self._Etarget) ** 2 - self._entropy_stats.mean).real
+            self._loss_stats = (
+                (self._multiplier**2) / 2 * (self._loss_stats.mean - self._Etarget) ** 2
+                - self._entropy_stats.mean
+            ).real
 
         update = self.preconditioner(self.state, self._loss_grad, self.step_count)
         self._dp = tree_cast(update, self.state.parameters)
@@ -141,6 +158,15 @@ class VMC_Renyi(AbstractOptimizationDriver):
     @preconditioner.setter
     def preconditioner(self, val: PreconditionerT | None):
         self._preconditioner = identity_preconditioner if val is None else val
+
+    @property
+    def chunk_size_bwd(self) -> int | None:
+        """Chunk of the Rényi force and entropy; nk.callbacks.AutoChunkSize tunes it."""
+        return self.state.chunk_size_grad
+
+    @chunk_size_bwd.setter
+    def chunk_size_bwd(self, value: int | None):
+        self.state.chunk_size_grad = self.state.chunk_size_entropy = value
 
     @property
     def energy(self) -> Stats:
@@ -158,8 +184,17 @@ class VMC_Renyi(AbstractOptimizationDriver):
         acceptance = getattr(self.state.diagonal.sampler_state, "acceptance", None)
         if acceptance is not None:
             log_dict["acceptance_diag"] = acceptance
-        if self._monitor_entropy or self._monitor_free_energy or self._monitor_finite_energy:
+        if (
+            self._monitor_entropy
+            or self._monitor_free_energy
+            or self._monitor_finite_energy
+        ):
             log_dict["Entropy"] = self._entropy_stats
 
         if self._mode in ["beta", "lamda"]:
             log_dict["Energy"] = self._energy_stats
+
+
+@get_forward_operator.dispatch
+def _forward_operator(driver: VMC_Renyi):
+    return driver._ham

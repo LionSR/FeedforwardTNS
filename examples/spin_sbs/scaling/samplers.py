@@ -1,0 +1,114 @@
+"""Cross three native NetKet kernels on two frozen complex graph-SBS fits."""
+
+import argparse
+from time import perf_counter
+
+import jax
+import netket as nk
+import numpy as np
+
+from netketx.operator import chiral_exchange_weights
+from netketx.sampler import weighted_spin_exchange
+
+from .csl import L, components, measure, problem, training_samplers
+from .probes import CHECKERBOARD, cross_validate, print_jsonl
+
+
+def movement(probe, initial):
+    """Return fractions of proposals changing the state, overall and post-discard.
+
+    Replay the native sampler at stride 1 from the same initial state.
+    Compare (chain, step, site) spins at retained sweep boundaries to
+    verify that the replay counts even moves reversed within a sweep.
+    """
+    stride = probe.sampler.sweep_size
+    steps = (probe.n_discard_per_chain + probe.chain_length) * stride
+    one = probe.sampler.replace(sweep_size=1)
+    start = one.reset(probe.model, probe.variables, initial)
+    (trace, logp), end = one.sample(
+        probe.model,
+        probe.variables,
+        state=start,
+        chain_length=steps,
+        return_log_probabilities=True,
+    )
+    if not np.isfinite(start.log_prob).all() or not np.isfinite(logp).all():
+        raise FloatingPointError("Nonfinite log weight on validation path")
+    np.testing.assert_array_equal(end.n_accepted, probe.sampler_state.n_accepted)
+    sweeps = trace[:, stride - 1 :: stride]
+    np.testing.assert_array_equal(sweeps[:, probe.n_discard_per_chain :], probe.samples)
+    path = np.concatenate((start.σ[:, None], trace), axis=1)
+    changed = np.any(path[:, 1:] != path[:, :-1], axis=-1)
+    return float(changed.mean()), float(
+        changed[:, -probe.chain_length * stride :].mean()
+    )
+
+
+def validate(probe, ham, chiral):
+    """Time sampling and complex estimators on (chains, sweeps, L²) ±1 spins.
+
+    At Sz=0 the global inverse stays in-sector. For each retained draw,
+    test log[P(-σ)/P(σ)] = 2 Re[log ψ(-σ) − log ψ(σ)] outside the timer.
+    """
+    initial = jax.block_until_ready(probe.sampler_state)
+    start = perf_counter()
+    jax.block_until_ready(probe.samples)
+    sample_s = perf_counter() - start
+    energy, chi = measure(probe, ham, chiral)
+    total_s = perf_counter() - start
+
+    move, kept_move = movement(probe, initial)
+    # Signed staggered magnetization can expose chains stuck in opposite patterns.
+    staggered = np.asarray(probe.samples) @ CHECKERBOARD / L**2
+    spins = probe.samples.reshape(-1, L**2)
+    log_ratio = 2 * (probe.log_value(-spins) - probe.log_value(spins)).real
+    abs_log_ratio = np.abs(log_ratio)
+    row = dict(
+        inversion_median=float(np.median(abs_log_ratio)),
+        inversion_max=float(abs_log_ratio.max()),
+        acceptance=float(probe.sampler_state.acceptance),
+        move=move,
+        kept_move=kept_move,
+        sample_s=sample_s,
+        total_s=total_s,
+        staggered_rhat=float(nk.stats.statistics(staggered).R_hat),
+    )
+    for name, values in (("energy", energy), ("chi", chi)):
+        stats = components(values)
+        row[name] = stats["real"]["mean"]
+        row[name + "_se"] = stats["real"]["se"]
+        row[name + "_imag"] = stats["imag"]["mean"]
+        row[name + "_imag_se"] = stats["imag"]["se"]
+        row[name + "_rhat"] = float(nk.stats.statistics(values.real).R_hat)
+    return row
+
+
+def compare(*, global_flip=False):
+    """Keep the original training targets; vary only the fresh-chain probe."""
+    ham, graph, chiral = problem()
+    hi = ham.hilbert
+    weights = chiral_exchange_weights(L, graph)
+    if global_flip:
+        samplers = {
+            "weighted_flip": weighted_spin_exchange(
+                hi, weights, flip_probability=1 / hi.size, n_chains=16
+            )
+        }
+    else:
+        samplers = {
+            **training_samplers(ham, graph),
+            "weighted": weighted_spin_exchange(hi, weights, n_chains=16),
+        }
+    return cross_validate(
+        ham, graph, samplers, lambda probe, warmup: validate(probe, ham, chiral)
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--global-flip",
+        action="store_true",
+        help="Run the additional weighted plus global-flip probe only",
+    )
+    print_jsonl(compare(global_flip=parser.parse_args().global_flip))

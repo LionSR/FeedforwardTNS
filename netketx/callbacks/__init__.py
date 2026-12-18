@@ -1,6 +1,3 @@
-from .moniotor_acceptance_ratio import (
-    MonitorAcceptanceRatioMixed,
-    MonitorAcceptanceRatioPure,
-)
+from .acceptance import stop_on_low_acceptance
 
-__all__ = ["MonitorAcceptanceRatioMixed", "MonitorAcceptanceRatioPure"]
+__all__ = ["stop_on_low_acceptance"]

@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Any
-
 from math import isqrt
+from typing import Any
 
 import jax
 from flax import linen as nn
@@ -13,8 +12,6 @@ from netket.utils.types import NNInitFunc
 from ._chain import finish, identity_offset
 from ._peps import Sites, contract
 from .utils import local_indices
-
-DEFAULT_EPS = 1e-12
 
 
 class AbstractPEPSOpen(nn.Module, ABC):
@@ -28,7 +25,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
     bond_dim: int
     c: int = 2
     """The boundary bond dimension is ``c * bond_dim``."""
-    eps: float = DEFAULT_EPS
     kernel_init: NNInitFunc = normal(stddev=0.01)
     param_dtype: Any = jnp.float64
     log_mode: bool = False
@@ -68,11 +64,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
     @abstractmethod
     def contract_peps(self, qn):
         """Amplitude of the configuration ``qn`` [L, L]."""
-
-
-class PEPSOpenDummy(AbstractPEPSOpen):
-    def contract_peps(self, qn):
-        return 0
 
 
 class PEPSOpen(AbstractPEPSOpen):

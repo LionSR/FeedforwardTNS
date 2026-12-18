@@ -1,9 +1,9 @@
 """One fixed-budget complex ground-state run for Glasser et al., Eq. (35)."""
 
 import argparse
-from contextlib import redirect_stdout
 import json
 import sys
+from contextlib import redirect_stdout
 
 import jax
 import jax.numpy as jnp
@@ -15,6 +15,23 @@ from netketx.operator import chiral_spin_liquid, obs_chiral
 
 from ..study import summarize
 
+L = 4
+
+
+def problem():
+    """Return the open 4×4 Glasser Hamiltonian at J = Jχ = 1, its graph and chirality."""
+    ham, hi, graph = chiral_spin_liquid(L, J=1.0, Jc=1.0, total_sz=0)
+    return ham, graph, obs_chiral(L, hi)
+
+
+def training_samplers(ham, graph):
+    """Native NetKet kernels on 16 chains, named as the fits they train."""
+    hi = ham.hilbert
+    return dict(
+        exchange=nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16),
+        hamiltonian=nk.sampler.MetropolisHamiltonian(hi, ham, n_chains=16),
+    )
+
 
 def components(values):
     if not np.iscomplexobj(values):
@@ -22,10 +39,9 @@ def components(values):
     return {"real": summarize(values.real), "imag": summarize(values.imag)}
 
 
-def run(*, use_graph=False):
-    L, seed = 4, 42
-    ham, hi, graph = chiral_spin_liquid(L, J=1.0, Jc=1.0, total_sz=0)
-    sampler = nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16)
+def train(ham, graph, sampler, *, use_graph=False):
+    """Return the post-update state and training diagnostics, without validating."""
+    hi = ham.hilbert
     encoder = (
         GraphFeatures(tuple(map(tuple, graph.edges())), param_dtype=jnp.complex128)
         if use_graph
@@ -35,7 +51,7 @@ def run(*, use_graph=False):
         hi, strings((L, L)), bond_dim=2, encoder=encoder, param_dtype=jnp.complex128
     )
     state = nk.vqs.MCState(
-        sampler, model, n_samples=128, n_discard_per_chain=5, seed=seed
+        sampler, model, n_samples=128, n_discard_per_chain=5, seed=42
     )
     initial = state.parameters
     if any(p.dtype != jnp.complex128 for p in jax.tree.leaves(initial)):
@@ -64,34 +80,53 @@ def run(*, use_graph=False):
     if not all(max_imag_delta.values()):
         raise ValueError(f"Missing imaginary parameter update: {max_imag_delta}")
 
-    probe = nk.vqs.MCState(
-        sampler,
-        model,
-        variables=state.variables,
-        n_samples=1024,
-        n_discard_per_chain=32,
-        seed=seed + 100000,
-        sampler_seed=seed + 100000,
-    )
-    energy = np.asarray(probe.local_estimators(ham).data)
-    np.testing.assert_array_equal(np.asarray(probe.samples).sum(axis=-1), 0)
-    # obs_chiral sums Pauli triples, four counterclockwise triangles per square.
-    chi = np.asarray(probe.local_estimators(obs_chiral(L, hi)).data)
-    n_triangles = 4 * (L - 1) ** 2
-    result = dict(
+    report = dict(
         model="csl",
         parameters=state.n_parameters,
         initial_energy=dict(real=float(history[0].real), imag=float(history[0].imag)),
-        energy=components(energy / hi.size),
-        variance_per_site=float(energy.var() / hi.size),
-        chirality_per_triangle=components(chi / (8 * n_triangles)),
+    )
+    if use_graph:
+        report.update(
+            encoder="graph", param_dtype="complex128", max_imag_delta=max_imag_delta
+        )
+    return state, report
+
+
+def validation_state(state, sampler, seed):
+    """Start fresh chains at exactly the trained variables."""
+    return nk.vqs.MCState(
+        sampler,
+        state.model,
+        variables=state.variables,
+        n_samples=1024,
+        n_discard_per_chain=32,
+        seed=seed,
+        sampler_seed=seed,
+    )
+
+
+def measure(probe, ham, chiral):
+    """Complex energy per site and spin chirality per triangle on the same draws."""
+    energy = np.asarray(probe.local_estimators(ham).data)
+    chi = np.asarray(probe.local_estimators(chiral).data)
+    np.testing.assert_array_equal(np.asarray(probe.samples).sum(axis=-1), 0)
+    # obs_chiral sums Pauli triples, four counterclockwise triangles per square.
+    return energy / ham.hilbert.size, chi / (8 * 4 * (L - 1) ** 2)
+
+
+def run(*, use_graph=False):
+    ham, graph, chiral = problem()
+    sampler = training_samplers(ham, graph)["exchange"]
+    state, result = train(ham, graph, sampler, use_graph=use_graph)
+    probe = validation_state(state, sampler, 100042)
+    energy, chi = measure(probe, ham, chiral)
+    result.update(
+        energy=components(energy),
+        variance_per_site=float(energy.var() * ham.hilbert.size),
+        chirality_per_triangle=components(chi),
         acceptance=float(probe.sampler_state.acceptance),
         rhat=float(nk.stats.statistics(energy.real).R_hat),
     )
-    if use_graph:
-        result.update(
-            encoder="graph", param_dtype="complex128", max_imag_delta=max_imag_delta
-        )
     return result
 
 
