@@ -39,9 +39,11 @@ def _eigh(h, jacobi=False):
 
 
 def gram_eigh(a, eigh):
-    s2, u = eigh(a @ H(a))
-    s = jnp.sqrt(jnp.clip(s2, 0))
-    return u, s, (H(u) @ a) / s[..., None]
+    """As ``netketx.nn.svd_eigh``: values that squaring loses are exact zeros."""
+    e, u = eigh(a @ H(a))
+    keep = e[..., :1] * e.shape[-1] * jnp.finfo(e.dtype).eps < e
+    s = jnp.sqrt(jnp.where(keep, e, 0))
+    return u, s, jnp.where(keep, 1 / jnp.where(keep, s, 1), 0)[..., None] * (H(u) @ a)
 
 
 def lapack(a, eigh):
