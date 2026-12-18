@@ -66,7 +66,7 @@ def benchmark(
 
     def per_sample(params, sample):
         y = model.apply(params, sample[None])[0]
-        return jnp.stack([y.real, y.imag])
+        return jnp.stack([y.real, y.imag]) if jnp.iscomplexobj(y) else y
 
     functions = dict(
         forward=(model.apply, samples),
