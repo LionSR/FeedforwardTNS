@@ -2,6 +2,25 @@
 
 Variational ground and thermal states with feedforward tensor networks on NetKet. Python 3.14 or later. Start with [Usage](#usage).
 
+## Scientific goal: finite-temperature backflow SBS
+
+**At the same computational cost, does neural backflow improve a thermal string-bond state (SBS) over a bare SBS?** The targets are, in order, the 2D transverse-field Ising model, the 2D Heisenberg model and the square chiral spin liquid. Ground-state VMC provides a baseline; the main comparison is at finite temperature.
+
+We purify the state as $\tilde\rho=\Psi\Psi^\dagger$ and normalize by its trace. The encoder reads the physical spin configuration only. This lets us sum over the auxiliary indices in each string contraction. Following [Lu, Giudice & Cirac](https://arxiv.org/abs/2401.14243v2), we minimize
+
+$$
+\mathcal F_R = \beta_R \operatorname{tr}(\rho H) + \ln\operatorname{tr}(\rho^2)
+             = \beta_R E - S_2.
+$$
+
+The force uses diagonal and doubled samples. Effective stochastic reconfiguration pairs independent diagonal chains. A lower energy alone does not establish a lower thermal objective.
+
+- [Ising study](https://github.com/LionSR/FeedforwardTNS/issues/13): compare bare, MLP and graph backflow at fixed $\beta_R$, reporting $\mathcal F_R$ per site with uncertainty and elapsed time. The [existing pilot](examples/spin_sbs/scaling/README.md) measured energy, not this comparison.
+- Heisenberg model: repeat the comparison with the `Heisenberg` problem and the `BackflowSBDO` ansatz of the [experiment layer](#usage). No result is reported here yet.
+- [Square chiral spin liquid](https://github.com/LionSR/FeedforwardTNS/issues/20): extend the comparison after validating complex purification gradients and the complex SR metric. This thermal calculation is not yet a demonstrated result.
+
+[Scientific roadmap](https://github.com/LionSR/FeedforwardTNS/issues/8) · [Methods and reproducible commands](examples/spin_sbs/README.md)
+
 ## Shared notation
 
 Use the [FlowNGS notation and basis conventions](https://github.com/LionSR/FlowNGS/blob/dbd7dffecab216a71e19b4db5f8f4fbaa49275d1/NOTATION.md) at the boundary between the two independent libraries. Spinful occupation vectors are ordered down then up. A doubled replica $(s,s')$ is not the Nambu operator $C=(c,c^\dagger)^T$. For cross-benchmarks, `energy` is per physical site, `mx` per site and `zz` per bond. Report $S_2=-\ln\mathcal P$ and $\mathcal P=\operatorname{tr}\rho^2$ separately from von Neumann entropy $S$; a common numeric value of $\beta_R$ and $\beta$ does not imply the same state.
