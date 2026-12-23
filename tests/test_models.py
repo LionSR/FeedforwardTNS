@@ -316,7 +316,8 @@ def test_plaquette_sites_follow_convolution(shape, plaquettes):
         padding = [(padding, padding)] * len(shape)
     broadcast = partial(_plaquette.maybe_broadcast, filter_shape=p.filter_shape)
     # On a CUDA GPU a convolution needs cuDNN, which dropped Volta and older cards.
-    with jax.default_device("cpu"):
+    # NetKet sets a mesh of all GPUs, and a mesh overrides the default device.
+    with jax.set_mesh(jax.sharding.Mesh(jax.local_devices(backend="cpu"), "i")):
         patches = jax.lax.conv_general_dilated_patches(
             image,
             p.filter_shape,
@@ -326,7 +327,7 @@ def test_plaquette_sites_follow_convolution(shape, plaquettes):
             broadcast(p.rhs_dilation),
             ("NHWC", "HWIO", "NHWC") if len(shape) == 2 else ("NWC", "WIO", "NWC"),
         )
-    expected = np.asarray(patches[0]).astype(int) - 1
+    expected = np.asarray(patches)[0].astype(int) - 1
     np.testing.assert_array_equal(sites.reshape(expected.shape), expected)
 
 
