@@ -11,9 +11,16 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 
-from .svd_safe import DEFAULT_EPS, svd_tangent, tensor_decomposition, truncate
+from .svd_safe import (
+    DEFAULT_EPS,
+    stored,
+    svd_tangent,
+    tensor_decomposition,
+    truncate,
+)
 
 
+@jax.default_matmul_precision("highest")
 def svd_eigh_impl(matrix, epsilon=DEFAULT_EPS):
     """Factors (U, S, Vh) of ``matrix`` from ``eigh`` of its smaller Gram matrix.
 
@@ -21,7 +28,8 @@ def svd_eigh_impl(matrix, epsilon=DEFAULT_EPS):
     matrix maps them to those on the long side. Squaring the matrix halves the
     precision: singular values below about sqrt(machine epsilon) times the
     largest one cannot be told from zero. They are returned as exact zeros,
-    together with zero vectors on the long side.
+    together with zero vectors on the long side. The product needs full precision,
+    which an A100 or newer GPU does not use by default for single-precision data.
     """
     m, n = matrix.shape
     short = matrix if m <= n else matrix.conj().T
@@ -52,7 +60,7 @@ def svd_eigh(A, epsilon=DEFAULT_EPS):
 @svd_eigh.defjvp
 def _svd_eigh_jvp(epsilon, primals, tangents):
     (A,), (dA,) = primals, tangents
-    factors = svd_eigh(A, epsilon)
+    factors = jax.tree.map(stored, svd_eigh(A, epsilon))
     return factors, svd_tangent(A, dA, factors, epsilon)
 
 

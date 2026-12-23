@@ -10,7 +10,13 @@ _families = {
         "tensor_svd_eigh",
         "tensor_svd_truncated_eigh",
     ),
-    "svd_safe": ("svd", "svd_truncated_static", "tensor_svd", "tensor_svd_truncated"),
+    "svd_safe": (
+        "STORE_FACTORS",
+        "svd",
+        "svd_truncated_static",
+        "tensor_svd",
+        "tensor_svd_truncated",
+    ),
     "linalg_ops": (),
 }
 _exports = {name: module for module, names in _families.items() for name in names}
