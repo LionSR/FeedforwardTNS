@@ -9,7 +9,7 @@ version = "0.5.5"
 requires-python = ">=3.14"
 dependencies = [
     "netket @ git+https://github.com/netket/netket.git@d9ade7da1a38e628ecd6ad3f8f0d40683030cf3e",
-    "jax>=0.12.1,<0.13",
+    "jax>=0.12.1,!=0.12.2,<0.13",
     "flax>=0.12.7",
     "numpy>=2,<3",
     "msgspec>=0.19",
