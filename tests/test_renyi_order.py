@@ -81,6 +81,9 @@ def test_sampled_cycles_and_entropy(system, order):
     s, tr = v.entropy()
     assert abs(tr.mean - trace) < 5 * tr.error_of_mean + 1e-12
     assert abs(s.mean - np.log(trace) / (1 - order)) < 5 * s.error_of_mean + 1e-12
+    purity = v.purity()
+    exact = np.trace(rho @ rho).real
+    assert abs(purity.mean - exact) < 5 * purity.error_of_mean + 1e-12
 
     # Marginal of the first replica under the replica sampler, against its exact law.
     draws = np.asarray(v.samples if order == 2 else v.cycle.samples)
@@ -174,3 +177,51 @@ def test_checkpoint_restores_the_cycles():
     serialization.from_state_dict(v, serialization.to_state_dict(w))
     assert v.cycle._samples is not None
     np.testing.assert_array_equal(before, v.cycle.samples)
+
+
+def test_shared_moves_connect_all_local_states():
+    """A diagonal density matrix of spins 1 can only be sampled by shared moves."""
+    graph, hi, _ = spin_one()
+    q, _ = renyi_samplers(hi, graph, order=3, n_chains=8)
+
+    class Diagonal:
+        def init(self, rngs, x, **kwargs):
+            return {"params": {}}
+
+        def apply(self, variables, x, **kwargs):
+            replicas = x.reshape(*x.shape[:-1], 3, 2)
+            equal = (replicas == replicas[..., :1, :]).all((-1, -2))
+            return jnp.where(equal, 0.0, -jnp.inf)
+
+    v = nk.vqs.MCState(q, Diagonal(), n_samples=8 * 512, seed=1)
+    seen = hi.states_to_numbers(np.asarray(v.samples)[..., :2])
+    counts = np.stack([np.bincount(c, minlength=9) / c.size for c in seen])
+    np.testing.assert_allclose(counts.mean(0), 1 / 9, atol=0.02)
+    assert (counts > 0).all()
+
+
+def test_exchanges_are_refused_where_they_are_not_ergodic():
+    with pytest.raises(ValueError, match="more than two local states"):
+        renyi_samplers(nk.hilbert.Spin(1, 2, total_sz=0), nk.graph.Chain(2))
+
+
+@pytest.mark.parametrize("order", [2, 3])
+def test_mixed_rules_on_a_product_space(order):
+    """`MultipleRules` keeps a rule state, and NetKet flattens the product of the replicas."""
+    hi = nk.hilbert.Spin(0.5, 1) * nk.hilbert.Fock(2, 1)
+    local = nk.sampler.rules.TensorRule(hi, [nk.sampler.rules.LocalRule()] * 2)
+    rule = nk.sampler.rules.MultipleRules((local, local), [0.4, 0.6])
+    v = mixed(lambda: (None, hi, rule), order, samples=12 * 2048)
+    trace = np.trace(np.linalg.matrix_power(density(v), order)).real
+    _, ratio = v.entropy()
+    assert abs(ratio.mean - trace) < 5 * ratio.error_of_mean + 1e-12
+    draws = v.samples if order == 2 else v.cycle.samples
+    assert draws.shape[-1] == order * hi.size
+
+
+def test_default_chains_and_warmup_of_the_cycles():
+    v = mixed(spins, 3, chains=16)
+    v.entropy()
+    assert v.cycle.n_discard_per_chain == 50
+    v.n_discard_per_chain = 70
+    assert v.cycle.n_discard_per_chain == 70

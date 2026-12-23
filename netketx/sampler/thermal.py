@@ -60,17 +60,23 @@ class HubbardRule(nk.sampler.MetropolisRule):
 
 
 class FlipRule(nk.sampler.MetropolisRule):
-    """Reflect the local state of one uniformly chosen site: a spin flip for spin 1/2."""
+    """Reflect the local state of one uniformly chosen site: a spin flip for spin 1/2.
+
+    With d local states the map is k -> c - k mod d for a random c in 1, ..., d - 1.
+    Every such map is an involution, and together they connect all local states.
+    """
 
     involution = True
 
     def transition(self, sampler, machine, parameters, state, key, σ):
         hilbert = sampler.hilbert
-        i = jax.random.randint(key, (len(σ),), 0, σ.shape[1])
+        site_key, center_key = jax.random.split(key)
+        i = jax.random.randint(site_key, (len(σ),), 0, σ.shape[1])
+        center = jax.random.randint(center_key, (len(σ),), 1, hilbert.local_size)
         rows = jnp.arange(len(σ))
         k = hilbert.states_to_local_indices(σ)[rows, i]
         states = jnp.asarray(hilbert.local_states, dtype=σ.dtype)
-        return σ.at[rows, i].set(states[hilbert.local_size - 1 - k]), None
+        return σ.at[rows, i].set(states[(center - k) % hilbert.local_size]), None
 
 
 class _Physical:
@@ -118,11 +124,43 @@ class ReplicaRule(nk.sampler.MetropolisRule):
         self.replicas = replicas
         self.p_shared = 0.0 if shared is None else p_shared
 
-    @staticmethod
-    def _physical_space(hilbert):
+    def _physical_space(self, hilbert):
         if isinstance(hilbert, nk.hilbert.DoubledHilbert):
             return hilbert.physical
-        return hilbert.subspaces[0]
+        # NetKet flattens nested tensor products, so one replica can have several factors.
+        factors = hilbert.subspaces[: len(hilbert.subspaces) // self.replicas]
+        return factors[0] if len(factors) == 1 else nk.hilbert.TensorHilbert(*factors)
+
+    def _on_parts(self, method, sampler, machine, params, state, *args):
+        """Call ``method`` of ``move`` and ``shared``, each with its own rule state."""
+        if state.rule_state is None:
+            return None
+        single = _Physical(sampler, self._physical_space(sampler.hilbert))
+        return tuple(
+            getattr(rule, method)(
+                single, machine, params, state.replace(rule_state=own), *args
+            )
+            if rule is not None
+            else None
+            for rule, own in zip((self.move, self.shared), state.rule_state)
+        )
+
+    def init_state(self, sampler, machine, params, key):
+        single = _Physical(sampler, self._physical_space(sampler.hilbert))
+        parts = tuple(
+            None if rule is None else rule.init_state(single, machine, params, k)
+            for rule, k in zip((self.move, self.shared), jax.random.split(key))
+        )
+        # None if neither has a state, as in sampler states saved by earlier versions.
+        return None if all(part is None for part in parts) else parts
+
+    def reset(self, sampler, machine, params, sampler_state):
+        return self._on_parts("reset", sampler, machine, params, sampler_state)
+
+    def update_rule_state(self, sampler, machine, params, sampler_state, accepted):
+        return self._on_parts(
+            "update_rule_state", sampler, machine, params, sampler_state, accepted
+        )
 
     def random_state(self, sampler, machine, params, sampler_state, key):
         x = self._physical_space(sampler.hilbert).random_state(
@@ -136,15 +174,20 @@ class ReplicaRule(nk.sampler.MetropolisRule):
         move_key, shared_key, replica_key, kind_key = jax.random.split(key, 4)
         rows = jnp.arange(len(σ))
         r = jax.random.randint(replica_key, (len(σ),), 0, self.replicas)
+        move_state = shared_state = state
+        if state is not None and state.rule_state is not None:
+            move_state, shared_state = (
+                state.replace(rule_state=own) for own in state.rule_state
+            )
         one, correction = self.move.transition(
-            single, machine, parameters, state, move_key, x[rows, r]
+            single, machine, parameters, move_state, move_key, x[rows, r]
         )
         out = x.at[rows, r].set(one)
         if self.shared is not None:
             # vmap broadcasts one random map; it does not draw one per replica.
             every = jax.vmap(
                 lambda z: self.shared.transition(
-                    single, machine, parameters, state, shared_key, z
+                    single, machine, parameters, shared_state, shared_key, z
                 )[0],
                 in_axes=1,
                 out_axes=1,
@@ -178,6 +221,11 @@ def _default_move(hilbert, graph):
         return FlipRule()
     _check_size(hilbert, graph)
     if hilbert.constrained:
+        if getattr(hilbert, "local_size", None) != 2:
+            raise ValueError(
+                "Exchanges do not reach every configuration of a constrained space with "
+                "more than two local states. Pass a rule that does."
+            )
         return UniformExchangeRule(graph)
     return FlipRule() if hilbert.local_size == 2 else nk.sampler.rules.LocalRule()
 

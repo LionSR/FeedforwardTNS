@@ -21,7 +21,7 @@ class MCMixedState(NetKetMixedState):
     ``order`` selects the Rényi entropy Sₙ = log(tr ρⁿ)/(1 - n) of all entropy and
     free-energy methods. Orders above two need ``sampler_cycle``, the first
     sampler of ``renyi_samplers(..., order=n)``; ``n_samples_cycle`` defaults to
-    ``n_samples``.
+    ``n_samples``. The cycle chains use the ``n_discard_per_chain`` of this state.
     """
 
     def __init__(
@@ -64,6 +64,7 @@ class MCMixedState(NetKetMixedState):
         new, old = map(jax.tree.leaves, (self.variables, self._cycle.variables))
         if any(x is not y for x, y in zip(new, old, strict=True)):
             self._cycle.variables = self.variables
+        self._cycle.n_discard_per_chain = self.n_discard_per_chain
         return self._cycle
 
     def reset(self):
