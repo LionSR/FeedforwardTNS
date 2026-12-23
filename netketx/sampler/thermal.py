@@ -4,22 +4,16 @@ import jax
 import jax.numpy as jnp
 import netket as nk
 
+from .rules import ExchangeRule
 
-class UniformExchangeRule(nk.sampler.MetropolisRule):
+
+class UniformExchangeRule(ExchangeRule):
     """Use all edges, including equal spins, so a joint swap is an involution."""
 
-    edges: jax.Array
     involution = True
 
     def __init__(self, graph):
-        self.edges = jnp.asarray(list(graph.edges()), dtype=jnp.int32)
-        if not len(self.edges):
-            raise ValueError("An exchange rule requires at least one edge.")
-
-    def transition(self, sampler, machine, parameters, state, key, σ):
-        i, j = self.edges[jax.random.randint(key, (len(σ),), 0, len(self.edges))].T
-        rows = jnp.arange(len(σ))
-        return σ.at[rows, i].set(σ[rows, j]).at[rows, j].set(σ[rows, i]), None
+        super().__init__(clusters=list(graph.edges()))
 
 
 class HubbardRule(nk.sampler.MetropolisRule):

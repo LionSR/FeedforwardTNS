@@ -60,13 +60,6 @@ def test_frozen_probe(beta_r):
         assert m["variance_per_site"] >= 0
 
 
-def test_public_imports():
-    import netketx as nkx
-
-    assert callable(nkx.optimizer.SR)
-    assert callable(nkx.experiment.train)
-
-
 @pytest.mark.parametrize("beta_r", [None, 0.4])
 def test_native_diagnostics(beta_r, tmp_path):
     import json

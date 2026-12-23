@@ -1,21 +1,14 @@
 from netket.sampler import MetropolisRule
 from netket.sampler.rules import LocalRule
 
-from .exchange import (
-    CombineExchangeRule,
-    CustomExchangeRule,
-    DoubledGraphSym,
-    ExchangeRule,
-)
-from .local import CustomLocalRule, CustomTwoLocalRule, TwoLocalRule
+from .exchange import CustomExchangeRule, DoubledGraphSym, ExchangeRule
+from .local import CustomLocalRule, TwoLocalRule
 from .localexchange import CustomLocalExchangeRule, LocalExchangeRule
 
 __all__ = [
-    "CombineExchangeRule",
     "CustomExchangeRule",
     "CustomLocalExchangeRule",
     "CustomLocalRule",
-    "CustomTwoLocalRule",
     "DoubledGraphSym",
     "ExchangeRule",
     "LocalExchangeRule",

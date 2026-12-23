@@ -80,12 +80,7 @@ class Lifted2DSBS(nn.Module):
 
 
 class Lines2DSBS(nn.Module):
-    """
-    The LinesSBSOpen class represents a String Bond State (SBS) model.
-    It combines multiple MPSOpen/MPSPeriodic instances, each corresponding to a
-    horizontal and vertical string of sites, and computes the
-    resulting state as a product of the individual MPSOpen/MPSPeriodic states.
-    """
+    """The product of one MPS per row and per column, each with its own parameters."""
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
@@ -126,19 +121,14 @@ class Lines2DSBS(nn.Module):
 
 
 class SnakeSBS(nn.Module):
-    """
-    The SnakeSBS class represents a String Bond State (SBS) model.
-    It combines multiple MPSOpen/Periodic instances, each corresponding to a
-    different snake ordering of sites, and computes the
-    resulting state as a product of the individual MPSOpen/Periodic states.
-    """
+    """The product of one MPS per snake ordering of the sites."""
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     bond_dim: int
     """Bond dimension of the MPS tensors."""
     num_strings: int
-    """The number of snake orderings (MPSOpen instances) to use, at most four."""
+    """The number of snake orderings to use, at most four."""
     pbc: bool = False
     """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
@@ -172,16 +162,13 @@ class SnakeSBS(nn.Module):
 
 
 class DiagSBS(nn.Module):
-    """
-    The DiagSBS class represents a String Bond State (SBS) model with diagonal tensors.
-    Every string visits all sites in the same order.
-    """
+    """The product of several MPS with diagonal matrices, all in the same site order."""
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
     num_strings: int = 2
     """The number of strings"""
-    bond_dim: float | int = 2
+    bond_dim: int = 2
     """Bond dimension of the MPS tensors."""
     param_dtype: DType = jnp.float64
     """The dtype of the parameters."""

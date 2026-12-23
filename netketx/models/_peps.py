@@ -24,18 +24,9 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from netketx.nn import (
-    STORE_FACTORS,
-    tensor_svd,
-    tensor_svd_eigh,
-    tensor_svd_truncated,
-    tensor_svd_truncated_eigh,
-)
+from netketx.nn import STORE_FACTORS, svd, svd_eigh, tensor_svd
 
-SVD = {
-    "eigh": (tensor_svd_eigh, tensor_svd_truncated_eigh),
-    "builtin": (tensor_svd, tensor_svd_truncated),
-}
+SVD = {"eigh": svd_eigh, "builtin": svd}
 
 
 class Sites(NamedTuple):
@@ -71,7 +62,7 @@ def _truncate(boundary, max_bond, svd_type):
     """Compress the bonds of a boundary to ``max_bond``, sweeping left to right."""
     if svd_type not in SVD:
         raise ValueError(f"Invalid svd_type: {svd_type}")
-    svd, svd_truncated = SVD[svd_type]
+    decompose = partial(tensor_svd, decompose=SVD[svd_type])
     left, right, middle = boundary
 
     def pad(a, *sizes):
@@ -85,7 +76,7 @@ def _truncate(boundary, max_bond, svd_type):
         return jnp.where(keep.reshape(-1, *(1,) * (Vh.ndim - 1)), Vh, 0)
 
     two = jnp.einsum("mo,mnk->onk", left, middle[0])
-    U, S, Vh = svd(two, [0], [1, 2])
+    U, S, Vh = decompose(two, [0], [1, 2])
     D, bond = U.shape[0], Vh.shape[1]
     left = pad((U * S).T, max_bond, D)
     carry = pad(support(S, Vh), max_bond, bond, D)
@@ -93,13 +84,13 @@ def _truncate(boundary, max_bond, svd_type):
     @partial(jax.checkpoint, policy=STORE_FACTORS)
     def step(carry, site):
         two = jnp.einsum("mio,ijk->mojk", carry, site)
-        U, S, Vh = svd_truncated(two, [0, 1], [2, 3], max_bond)
+        U, S, Vh = decompose(two, [0, 1], [2, 3], max_bond)
         return support(S, Vh), jnp.einsum("moi,i->mio", U, S)
 
     carry, compressed = jax.lax.scan(step, carry, middle[1:])
 
     two = jnp.einsum("mo,nmk->onk", right, carry)
-    U, S, Vh = svd(two, [0], [1, 2])
+    U, S, Vh = decompose(two, [0], [1, 2])
     Vh = support(S, Vh)
     right = pad((U * S).T, max_bond, D)
     last = pad(Vh.swapaxes(0, 1), max_bond, max_bond, D)

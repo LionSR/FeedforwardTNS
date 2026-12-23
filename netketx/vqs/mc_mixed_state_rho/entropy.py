@@ -6,7 +6,8 @@ import jax
 import jax.numpy as jnp
 import netket as nk
 
-from .state import MCMixedStateRho, entropy, purity
+from ..mc_mixed_state.state import entropy, purity
+from .state import MCMixedStateRho
 
 
 @entropy.dispatch

@@ -13,6 +13,7 @@ from netket.vqs import MCState
 from netket.vqs.mc.mc_state.state import deserialize_MCState, serialize_MCState
 
 from .cycle import Cycle
+from .free_energy_grad import estimate, to_grad
 
 
 class MCMixedState(NetKetMixedState):
@@ -22,7 +23,15 @@ class MCMixedState(NetKetMixedState):
     free-energy methods. Orders above two need ``sampler_cycle``, the first
     sampler of ``renyi_samplers(..., order=n)``; ``n_samples_cycle`` defaults to
     ``n_samples``. The cycle chains use the ``n_discard_per_chain`` of this state.
+
+    The methods with an operator return the statistics of its expectation value and
+    a derivative with respect to the parameters. Give ``mutable`` to override the
+    collections that the state lets its model update.
     """
+
+    raw = False
+    """Whether the model returns ρ̃(s, s') itself instead of its logarithm."""
+    _cycle = None
 
     def __init__(
         self,
@@ -40,7 +49,6 @@ class MCMixedState(NetKetMixedState):
             raise ValueError("Pass sampler_cycle for a Rényi order above two only.")
         super().__init__(sampler, model, **kwargs)
         self.order = order
-        self._cycle = None
         if order > 2:
             seed = kwargs.get("sampler_seed", kwargs.get("seed"))
             self._cycle = MCState(
@@ -69,130 +77,56 @@ class MCMixedState(NetKetMixedState):
 
     def reset(self):
         super().reset()
-        if getattr(self, "_cycle", None) is not None:
+        if self._cycle is not None:
             self._cycle.reset()
 
     def entropy(self) -> tuple[Stats, Stats]:
-        r"""An estimate of the Rényi entropy.
-            For order n this is $\log(\mathrm{tr} \rho^n) / (1 - n)$
-
-        Returns:
-            An estimate of the entropy and of $\mathrm{tr} \rho^n$ (the purity for n = 2).
-        """
-
+        """The Rényi entropy Sₙ in nats and tr ρⁿ, for the order n of this state."""
         return entropy(self, self.chunk_size_entropy)
 
     def purity(self) -> Stats:
-        r"""An estimate of the purity
-            For a mixed state $\rho$, this is defined as the trace of the density matrix squared
-
-        Returns:
-            An estimation of the purity.
-        """
-
+        """tr ρ², for any order of this state."""
         return purity(self, self.chunk_size_entropy)
 
-    # override to use chunks
-    def expect_and_grad_operator(
-        self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None
-    ) -> tuple[Stats, PyTree]:
-        r"""Estimates the quantum expectation value and its gradient for a given operator O.
-
-        Args:
-            Ô: The operator Ô for which expectation value and gradient are computed.
-
-        Returns:
-            An estimate of the quantum expectation value <O>.
-            An estimate of the gradient of the quantum expectation value <O>.
-        """
-        if mutable is None:
-            mutable = self.mutable
-
-        return expect_and_grad_operator(self, Ô, self.chunk_size_grad, mutable=mutable)
-
-    # override to use chunks
     def expect_and_forces_operator(
-        self,
-        Ô: DiscreteOperator,
-        mutable: CollectionFilter | None = None,
+        self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None
     ) -> tuple[Stats, PyTree]:
-        r"""Estimates the quantum expectation value and its gradient for a given operator O.
+        """E = tr(ρ Ô) and its complex force, which contains both sides of ρ."""
+        return estimate(self, Ô, mutable, entropy=False)
 
-        Args:
-            Ô: The operator Ô for which expectation value and gradient are computed.
+    def expect_and_grad_operator(
+        self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None
+    ) -> tuple[Stats, PyTree]:
+        """E = tr(ρ Ô) and its gradient."""
+        energy, force = self.expect_and_forces_operator(Ô, mutable)
+        return energy, to_grad(force, self.parameters)
 
-        Returns:
-            An estimate of the quantum expectation value <O>.
-            An estimate of the gradient of the quantum expectation value <O>.
-        """
-        if mutable is None:
-            mutable = self.mutable
-
-        return expect_and_forces_operator(
-            self, Ô, self.chunk_size_grad, mutable=mutable
-        )
-
-    # override to use chunks
     def entropy_grad(self, mutable: CollectionFilter | None = None) -> PyTree:
-        r"""Estimates the gradients of the Rényi entropy
+        """The gradient of -Sₙ, the loss of a maximization of the entropy."""
+        return estimate(self, None, mutable, entropy=True)[1]
 
-        Returns:
-            An estimate of the gradient of the Rényi entropy.
-        """
-        if mutable is None:
-            mutable = self.mutable
-
-        return entropy_grad(self, self.chunk_size, mutable=mutable)
-
-    # override to use chunks
     def free_energy_and_grad(
         self,
-        Ô: DiscreteOperator,
+        Ô: DiscreteOperator,
         beta: float | int,
         mutable: CollectionFilter | None = None,
     ) -> tuple[Stats, PyTree]:
-        r"""Estimates the free energy and its gradient for a given operator O.
+        """E = tr(ρ Ô) and the gradient of beta * E - Sₙ."""
+        return estimate(self, Ô, mutable, entropy=True, beta=beta)
 
-        Args:
-            Ô: The operator Ô for which expectation value and gradient are computed.
-
-        Returns:
-            An estimate of the quantum expectation value <O>.
-            An estimate of the gradient of the free energy.
-        """
-        if mutable is None:
-            mutable = self.mutable
-
-        return free_energy_and_grad(
-            self, Ô, beta, self.chunk_size_grad, mutable=mutable
-        )
-
-    # override to use chunks
     def finite_energy_and_grad(
         self,
-        Ô: DiscreteOperator,
+        Ô: DiscreteOperator,
         E: float | int,
         lamda: float | int,
         mutable: CollectionFilter | None = None,
     ) -> tuple[Stats, PyTree]:
-        r"""Estimates the finite energy and its gradient for a given operator O.
-
-        Args:
-            Ô: The operator Ô for which expectation value and gradient are computed.
-
-        Returns:
-            An estimate of the quantum expectation value <O>.
-            An estimate of the gradient of the finite  energy.
-        """
-        if mutable is None:
-            mutable = self.mutable
-
-        return finite_energy_and_grad(
-            self, Ô, E, lamda, self.chunk_size_grad, mutable=mutable
-        )
+        """tr(ρ Ô) and the gradient of lamda² (tr(ρ Ô) - E)² / 2 - Sₙ."""
+        return estimate(self, Ô, mutable, entropy=True, beta=lamda**2, target=E)
 
     def __repr__(self):
         base = super().__repr__().removesuffix(")")
+        base = base.replace("MCMixedState", type(self).__name__, 1)
         return (
             f"{base},\n  chunk_size = {self.chunk_size},"
             f"\n  chunk_size_grad = {self.chunk_size_grad},"
@@ -208,7 +142,7 @@ def _serialize_mixed(state):
     del diagonal["variables"]  # P and Q share the model.
     data["diagonal"] = diagonal
     streams = [(state, data), (state.diagonal, diagonal)]
-    if getattr(state, "_cycle", None) is not None:  # MCMixedStateRho has none
+    if state._cycle is not None:
         data["cycle"] = serialization.to_state_dict(state.cycle)
         del data["cycle"]["variables"]
         streams.append((state.cycle, data["cycle"]))
@@ -253,98 +187,10 @@ serialization.register_serialization_state(
 
 
 @dispatch.abstract
-def purity(vstate: MCMixedState, *args, **kwargs):
-    r"""An estimate of the purity
-        For a mixed state $\rho$, this is defined as the trace of the density matrix squared
-
-    Returns:
-        An estimation of the purity.
-    """
+def entropy(state: MCMixedState, chunk_size: int | None):
+    """Sₙ and tr ρⁿ; log and raw amplitudes have their own estimators."""
 
 
 @dispatch.abstract
-def entropy(vstate: MCMixedState, *args, **kwargs):
-    r"""An estimate of the Rényi entropy.
-        For order n this is $\log(\mathrm{tr} \rho^n) / (1 - n)$
-
-    Returns:
-        An estimate of the entropy and of $\mathrm{tr} \rho^n$ (the purity for n = 2).
-    """
-
-
-@dispatch.abstract
-def expect_and_forces_operator(
-    vstate: MCMixedState,
-    operator: DiscreteOperator,
-    *args,
-    mutable: CollectionFilter,
-    **kwargs,
-):
-    r"""Estimates the quantum expectation value and corresponding force vector for a given operator O.
-
-    See `VariationalState.expect_and_forces` docstring for more information.
-
-    Additional Information:
-        To implement `vstate.expect` for a custom operator, implement
-        the multiple-dispatch (plum-dispatc) based method according to the signature below.
-
-        .. code:
-
-            @nk.vqs.expect_and_forces.register
-            expect_and_forces(vstate : VStateType, operator: OperatorType,
-                              use_covariance : bool/Literal[True]/Literal[False], * mutable)
-                return ...
-    """
-
-
-@dispatch.abstract
-def expect_and_grad_operator(
-    vstate: MCMixedState,
-    operator: DiscreteOperator,
-    *args,
-    mutable: CollectionFilter,
-    **kwargs,
-):
-    r"""Estimates the quantum expectation value and corresponding gradient vector for a given operator O.
-
-    See `VariationalState.expect_and_grad_operator` docstring for more information.
-    """
-
-
-@dispatch.abstract
-def entropy_grad(vstate: MCMixedState, *args, mutable: CollectionFilter, **kwargs):
-    r"""Estimates the gradients of the Rényi entropy
-
-    See `VariationalState.entropy_grad` docstring for more information.
-    """
-
-
-@dispatch.abstract
-def free_energy_and_grad(
-    vstate: MCMixedState,
-    operator: DiscreteOperator,
-    beta: float | int,
-    *args,
-    mutable: CollectionFilter,
-    **kwargs,
-):
-    r"""Estimates the free energy and its gradient for a given operator O.
-
-    See `VariationalState.free_energy_and_grad` docstring for more information.
-    """
-
-
-@dispatch.abstract
-def finite_energy_and_grad(
-    vstate: MCMixedState,
-    operator: DiscreteOperator,
-    E: float | int,
-    lamda: float | int,
-    *args,
-    mutable: CollectionFilter,
-    **kwargs,
-):
-    r"""Estimates the finite energy and its gradient for a given operator O.
-
-    See `VariationalState.finite_energy_and_grad` docstring for more information.
-    """
+def purity(state: MCMixedState, chunk_size: int | None):
+    """tr ρ²; log and raw amplitudes have their own estimators."""

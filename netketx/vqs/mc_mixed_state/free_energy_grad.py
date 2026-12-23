@@ -9,74 +9,14 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from netket import jax as nkjax
-from netket.operator import DiscreteOperator
 from netket.stats import statistics
 from netket.vqs.mc import check_hilbert
 
 from netketx import jax as raw
 
-from ..mc_mixed_state_rho.state import MCMixedStateRho
-from .state import (
-    MCMixedState,
-    entropy_grad,
-    expect_and_forces_operator,
-    expect_and_grad_operator,
-    finite_energy_and_grad,
-    free_energy_and_grad,
-)
-
-MixedState = MCMixedState | MCMixedStateRho
-
-
-@entropy_grad.dispatch
-def _entropy(state: MixedState, chunk_size: int | None, *, mutable=False):
-    return _estimate(state, None, chunk_size, mutable, entropy=True)[1]
-
-
-@expect_and_forces_operator.dispatch
-def _operator(
-    state: MixedState, op: DiscreteOperator, chunk_size: int | None, *, mutable
-):
-    return _estimate(state, op, chunk_size, mutable, entropy=False)
-
-
-@expect_and_grad_operator.dispatch
-def _gradient(
-    state: MixedState, op: DiscreteOperator, chunk_size: int | None, *, mutable
-):
-    energy, force = expect_and_forces_operator(state, op, chunk_size, mutable=mutable)
-    return energy, _to_grad(force, state.parameters)
-
-
-@free_energy_and_grad.dispatch
-def _free(
-    state: MixedState,
-    op: DiscreteOperator,
-    beta: float | int,
-    chunk_size: int | None,
-    *,
-    mutable,
-):
-    return _estimate(state, op, chunk_size, mutable, entropy=True, beta=beta)
-
-
-@finite_energy_and_grad.dispatch
-def _finite(
-    state: MixedState,
-    op: DiscreteOperator,
-    target: float | int,
-    lamda: float | int,
-    chunk_size: int | None,
-    *,
-    mutable,
-):
-    return _estimate(
-        state, op, chunk_size, mutable, entropy=True, beta=lamda**2, target=target
-    )
-
 
 @jax.jit
-def _to_grad(force, params):
+def to_grad(force, params):
     # Mixed-state forces already include both contributions to the derivative.
     return jax.tree.map(
         lambda g, w: (g / 2 if jnp.iscomplexobj(w) else g.real).astype(w.dtype),
@@ -85,14 +25,25 @@ def _to_grad(force, params):
     )
 
 
-def _estimate(state, op, chunk_size, mutable, *, entropy, beta=None, target=None):
+def estimate(state, op, mutable, *, entropy, beta=None, target=None):
+    """Energy statistics of ``op`` and the derivative of one objective.
+
+    With ``entropy=False`` it is the complex force of the energy E. Otherwise it is
+    the gradient of -Sₙ (``op=None``), of beta * E - Sₙ, or, with a ``target``
+    energy, of beta * (E - target)² / 2 - Sₙ.
+    """
+    if mutable is None:
+        mutable = state.mutable
+    chunk_size = state.chunk_size_grad
+    if chunk_size is None and op is None:
+        # The energy treats None as no chunks, the entropy as the size for values.
+        chunk_size = state.chunk_size
     p = state.diagonal.samples
     connections = None
     if op is not None:
         check_hilbert(state.diagonal.hilbert, op.hilbert)
         connections = op.get_conn_padded(p.reshape(-1, p.shape[-1]))
-    order = getattr(state, "order", 2)
-    replicas = None
+    order, replicas = state.order, None
     if entropy:
         replicas = state.samples if order == 2 else state.cycle.samples
     energy, result, updates = _force(
@@ -108,7 +59,7 @@ def _estimate(state, op, chunk_size, mutable, *, entropy, beta=None, target=None
         target,
         chunk_size,
         mutable,
-        isinstance(state, MCMixedStateRho),
+        state.raw,
         order,
     )
     if mutable is not False:
@@ -259,4 +210,4 @@ def _force(
     if energy is not None:
         weight = beta if target is None else beta * (energy.mean - target)
         result = jax.tree.map(lambda g, f: g + weight * f, result, force)
-    return energy, _to_grad(result, params), updates
+    return energy, to_grad(result, params), updates
