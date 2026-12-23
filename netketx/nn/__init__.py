@@ -1,10 +1,9 @@
-"""Load array, activation, scan and decomposition helpers independently."""
+"""Load array and decomposition helpers independently."""
 
 from importlib import import_module as _import_module
 
 _families = {
     "utils": ("to_array", "to_matrix"),
-    "activation": ("custom_log",),
     "svd_safe_eigh": (
         "svd_eigh",
         "svd_truncated_static_eigh",
@@ -12,7 +11,6 @@ _families = {
         "tensor_svd_truncated_eigh",
     ),
     "svd_safe": ("svd", "svd_truncated_static", "tensor_svd", "tensor_svd_truncated"),
-    "nested_scan": ("nested_checkpoint_scan",),
     "linalg_ops": (),
 }
 _exports = {name: module for module, names in _families.items() for name in names}

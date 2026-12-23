@@ -1,6 +1,6 @@
-"""Mixed-state forces on the physical (P) and doubled (Q) sample supports.
+"""Mixed-state forces on the physical (P) and replica (Q) sample supports.
 
-All objectives use the same normalized energy and log-purity derivatives.
+All objectives use the same normalized energy and log(tr ρⁿ) derivatives.
 Keep them complex until after combining the objective-specific weights.
 """
 
@@ -91,34 +91,55 @@ def _estimate(state, op, chunk_size, mutable, *, entropy, beta=None, target=None
     if op is not None:
         check_hilbert(state.diagonal.hilbert, op.hilbert)
         connections = op.get_conn_padded(p.reshape(-1, p.shape[-1]))
+    order = getattr(state, "order", 2)
+    replicas = None
+    if entropy:
+        replicas = state.samples if order == 2 else state.cycle.samples
     energy, result, updates = _force(
         state._apply_fun,
         state.diagonal._apply_fun,
+        None if order == 2 else state.cycle._apply_fun,
         state.parameters,
         state.model_state,
         p,
-        state.samples if entropy else None,
+        replicas,
         connections,
         beta,
         target,
         chunk_size,
         mutable,
         isinstance(state, MCMixedStateRho),
+        order,
     )
     if mutable is not False:
         state.model_state = updates
     return energy, result
 
 
-def _mean_score(apply, params, samples, chunk_size, mutable, is_raw):
+def _phase_weights(values):
+    """Normalized weights exp(i arg) of samples drawn from |exp(values)|.
+
+    The sum is real for a Hermitian kernel; dividing by its real part removes
+    the sampled imaginary part.
+    """
+    phase = jnp.exp(1j * values.imag)
+    return phase / phase.sum().real
+
+
+def _mean_score(apply, params, samples, chunk_size, mutable, is_raw, reweight=False):
     """Mean logarithmic derivative, keeping the original values for ratios."""
     ad = raw if is_raw else nkjax
-    weights = jnp.full(len(samples), 1 / len(samples))
+
+    def weights(values):
+        if reweight:
+            return _phase_weights(values)
+        return jnp.full(len(samples), 1 / len(samples))
+
     if mutable is not False:
         values, pull, updates = ad.vjp(
             lambda w: apply(w, samples), params, conjugate=True, has_aux=True
         )
-        return values, pull(weights)[0], updates
+        return values, pull(weights(values))[0], updates
     pull = ad.vjp_chunked(
         apply,
         params,
@@ -129,16 +150,33 @@ def _mean_score(apply, params, samples, chunk_size, mutable, is_raw):
         conjugate=True,
         return_forward=True,
     )
-    values, (score,) = pull(weights)
+    if reweight:
+        # The weights need the values, and the chunked pullback needs the weights.
+        values = nkjax.apply_chunked(apply, in_axes=(None, 0), chunk_size=chunk_size)(
+            params, samples
+        )
+        _, (score,) = pull(weights(values))
+    else:
+        values, (score,) = pull(weights(None))
     return values, score, None
 
 
 @partial(
-    jax.jit, static_argnames=("apply", "apply_diag", "chunk_size", "mutable", "is_raw")
+    jax.jit,
+    static_argnames=(
+        "apply",
+        "apply_diag",
+        "apply_cycle",
+        "chunk_size",
+        "mutable",
+        "is_raw",
+        "order",
+    ),
 )
 def _force(
     apply,
     apply_diag,
+    apply_cycle,
     params,
     model_state,
     p,
@@ -149,6 +187,7 @@ def _force(
     chunk_size,
     mutable,
     is_raw,
+    order,
 ):
     chain_shape = p.shape[:-1]
     p = p.reshape(-1, p.shape[-1])
@@ -201,8 +240,22 @@ def _force(
             return energy, force, updates
 
     q = q.reshape(-1, q.shape[-1])
-    _, mean_q, updates = _mean_score(kernel, params, q, chunk_size, mutable, is_raw)
-    result = jax.tree.map(lambda r, d: 2 * (r - d), mean_q, mean_p)
+    # Gradient of log(tr ρⁿ)/(n - 1) = -Sₙ. For n = 2 the pair (s, s') is drawn
+    # from |ρ(s, s')|², which is positive, and both factors have the same score.
+    if order == 2:
+        _, mean_q, updates = _mean_score(kernel, params, q, chunk_size, mutable, is_raw)
+        result = jax.tree.map(lambda r, d: 2 * (r - d), mean_q, mean_p)
+    else:
+
+        def cycle(w, x):
+            return apply_cycle({"params": w, **model_state}, x, **kwargs)
+
+        _, mean_q, updates = _mean_score(
+            cycle, params, q, chunk_size, mutable, is_raw, reweight=True
+        )
+        result = jax.tree.map(
+            lambda r, d: (r - order * d) / (order - 1), mean_q, mean_p
+        )
     if energy is not None:
         weight = beta if target is None else beta * (energy.mean - target)
         result = jax.tree.map(lambda g, f: g + weight * f, result, force)

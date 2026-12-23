@@ -11,6 +11,12 @@ from .metropolis import (
     MetropolisSamplerPsi,
 )
 from .spin import weighted_spin_exchange
-from .thermal import HubbardRule, ReplicaRule, renyi_samplers
+from .thermal import (
+    FlipRule,
+    HubbardRule,
+    ReplicaRule,
+    UniformExchangeRule,
+    renyi_samplers,
+)
 
 Metropolis = MetropolisSampler = MetropolisSamplerPsi
