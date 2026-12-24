@@ -93,7 +93,7 @@ class VMC_Renyi(AbstractOptimizationDriver):
 
     @property
     def chunk_size_bwd(self) -> int | None:
-        """Chunk of the Rényi force and entropy; nk.callbacks.AutoChunkSize tunes it."""
+        """Chunk of force, entropy and metric; nk.callbacks.AutoChunkSize tunes it."""
         return self.state.chunk_size_grad
 
     @chunk_size_bwd.setter
