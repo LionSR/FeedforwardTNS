@@ -28,7 +28,7 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 
-from .kernels.einsum import wide
+from .kernels.einsum import contract, wide
 
 
 def scan_columns(visit, start, columns, reverse=False):
@@ -109,7 +109,7 @@ def absorb_variants(boundary, tensors, states, kernel):
     def sketch(behind, site):
         m, variants, state, w, mixture = site
         out = kernel.sketch(m, behind[0], variants, w.astype(m.dtype))
-        mixed = jnp.einsum("pals,ps->als", out, mixture)
+        mixed = contract("pals,ps->als", out, mixture)
         return (normalize(out[state])[0], normalize(mixed)[0]), behind[1]
 
     # Only index 0 of the outer bonds of an open boundary carries the state.
@@ -159,7 +159,11 @@ def project_row(boundary, row, behind, kernel, complete=False):
 
     start = jnp.zeros_like(row, shape=(chi, chi, D)).at[0, 0, 0].set(1)
     rest, (Q, lognorms, maps) = scan_columns(project, start, (boundary, row, behind))
-    last = jnp.zeros_like(Q[-1]).at[:, :, 0].set(Q[-1] @ rest[:, 0, 0])
+    last = (
+        jnp.zeros_like(Q[-1])
+        .at[:, :, 0]
+        .set(contract("apk,k->ap", Q[-1], rest[:, 0, 0]))
+    )
     return Q.at[-1].set(last).swapaxes(-1, -2), jnp.sum(lognorms), maps
 
 
@@ -224,8 +228,8 @@ def overlap(a, b, expression=None):
     """Overlaps of environments. They can be small, so the result is never in half precision."""
     dtype = jnp.result_type(a.dtype, b.dtype, jnp.float32)
     if expression is None:
-        return jnp.vdot(a.conj(), b, preferred_element_type=dtype)
-    return jnp.einsum(expression, a, b, preferred_element_type=dtype)
+        return jnp.vdot(a.conj(), b, precision="highest", preferred_element_type=dtype)
+    return contract(expression, a, b, preferred_element_type=dtype)
 
 
 def complex_log(value, lognorm):

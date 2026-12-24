@@ -11,8 +11,9 @@ from . import einsum, layers_einsum, layers_triton, triton
 #: In the order of preference.
 IMPLEMENTATIONS = {"triton": triton, "einsum": einsum}
 #: The same for one layer in a stack of three, with the functions of ``layers_einsum``. Their ``available``
-#: also takes ``legs``, the number of states of the largest physical leg.
-LAYERS = {"triton": layers_triton, "einsum": layers_einsum}
+#: also takes ``legs``, the number of states of the largest physical leg. The half precision of the
+#: Triton kernels does not suffice for every state, so they come second.
+LAYERS = {"einsum": layers_einsum, "triton": layers_triton}
 
 
 def choose(impl, chi, D, dtype, implementations=IMPLEMENTATIONS, **sizes):

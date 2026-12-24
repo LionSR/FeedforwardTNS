@@ -21,7 +21,7 @@ import jax.numpy as jnp
 from . import kernels
 from .boundary import complex_log
 from .density import log_density
-from .kernels.einsum import orthonormal
+from .kernels.einsum import contract, orthonormal
 
 #: Places of the bonds for the next layer, see ``kernels.layers_einsum``. A sketch passes the layers from
 #: the last to the first, a projection from the first to the last, and then the next column follows.
@@ -50,9 +50,9 @@ def _tables(site, size):
 
     The first layer is chosen by ``s``, the last by ``k``, and the middle one is the same for all samples.
     """
-    first = jnp.einsum("spnrdk->spnrkd", site)[:, :, :, None]
-    middle = jnp.einsum("spnrdk->pnkrsd", site.conj())[None]
-    last = jnp.einsum("spnrdk->kpnsrd", site)[:, :, :, :, :, None]
+    first = contract("spnrdk->spnrkd", site)[:, :, :, None]
+    middle = contract("spnrdk->pnkrsd", site.conj())[None]
+    last = contract("spnrdk->kpnsrd", site)[:, :, :, :, :, None]
 
     def pad(table):
         widths = [(0, 0)] * table.ndim
@@ -109,7 +109,7 @@ def _absorb_row(boundary, tables, indices, vectors, kernel):
             new[x].append(Q)
     rest = left[:, 0, 0, :, 0, 0, 0]
     norm = jnp.linalg.norm(rest, axis=1)
-    last = jnp.einsum("nqdk,nk->nqd", Q, rest / norm[:, None])
+    last = contract("nqdk,nk->nqd", Q, rest / norm[:, None])
     new[-1][-1] = jnp.zeros_like(Q).at[..., 0].set(last)
     return new, lognorm + jnp.log(norm)
 
@@ -127,14 +127,19 @@ def log_density_times_purification(tensors, states, chi, impl="auto"):
     The contraction has no derivative rule: the gradient of the Renyi-2 entropy needs only the values.
 
     The truncation makes the purity too small. For a trained state of 4x4 spins with ``D = 3`` the mean of
-    ``f`` is lower than at ``chi = 96`` by 7 % at 32, 1.7 % at 48 and 0.6 % at 64. The GPU kernels are fastest
-    at powers of two, and much slower beyond 64.
+    ``f`` is lower than at ``chi = 96`` by 7 % at 32, 1.7 % at 48 and 0.6 % at 64. The kernels
+    ``"triton"`` are fastest at powers of two, and much slower beyond 64.
+
+    The kernels ``"triton"`` multiply in half precision, about three times faster than ``"einsum"``. Their
+    results agree for states of 4x4 spins with a Renyi-2 entropy near 2, but at an entropy of 9 single values
+    are wrong by more than the mean, which itself is off by about ten percent. Compare a few hundred samples
+    with ``"einsum"`` first.
 
     Args:
         tensors: (L, L, d, D, D, D, D, K) with the bonds up, left, right, down.
         states: (n, L, L), the state ``s * K + k`` of every site.
         chi: bond dimension of the boundary, which has a tensor for every layer.
-        impl: ``"einsum"``, ``"triton"``, or ``"auto"`` for the fastest one that is available.
+        impl: ``"einsum"``, which ``"auto"`` also selects, or ``"triton"``, see above.
     """
     L, _, d, D, *_, K = tensors.shape
     n, dtype = len(states), tensors.dtype
@@ -164,8 +169,8 @@ def log_density_times_purification(tensors, states, chi, impl="auto"):
 
     value = jnp.zeros((n, chi, chi), dtype).at[:, 0, 0].set(1)
     for above, below in zip(*boundaries):
-        value = jnp.einsum("nab,napc->nbpc", value, above)
-        value = jnp.einsum("nbpc,nbpd->ncd", value, below)
+        value = contract("nab,napc->nbpc", value, above)
+        value = contract("nbpc,nbpd->ncd", value, below)
         norm = jnp.linalg.norm(value, axis=(1, 2), keepdims=True)
         value = value / norm
         total = total + jnp.log(norm[:, 0, 0])

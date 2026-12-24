@@ -224,7 +224,8 @@ def _one_orbit(E, states, used):
     """Rows (n, d * bonds) of four sites that share a tensor. In different states they all add to it."""
     n, d = len(states), len(used)
     selected = jax.nn.one_hot(states, d, dtype=used.dtype)
-    rows = jnp.einsum("nkb,nks->nsb", E.reshape(n, 4, -1), selected)
+    E = E.reshape(n, 4, -1)
+    rows = jnp.einsum("nkb,nks->nsb", E, selected, precision="highest")
     return (rows * used.reshape(d, -1)).reshape(n, -1), None
 
 

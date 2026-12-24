@@ -18,6 +18,7 @@ from .boundary import (
     select,
     trivial_boundary,
 )
+from .kernels.einsum import contract
 
 
 def _find_patch(cells):
@@ -245,8 +246,8 @@ def _energy(network, qn, terms, derivative=False):
                 maps[jnp.minimum(y, end - 1), 0],
                 maps[jnp.minimum(end - y, end - 1), 1],
             )
-            left = jnp.einsum("xsapk,xjap->xsjk", opened[:-1], below[::-1][1:])
-            right = jnp.einsum("xtjqb,xkbq->xtjk", partners[1:], above[:-1])
+            left = contract("xsapk,xjap->xsjk", opened[:-1], below[::-1][1:])
+            right = contract("xtjqb,xkbq->xtjk", partners[1:], above[:-1])
             halves = left, right
         if derivative:
             holes = row_holes(top, sites, bottom, lefts, rights, kernel)

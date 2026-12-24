@@ -12,11 +12,8 @@ The arrays of ``n`` samples are stored as follows, see ``purification``.
 next layer needs: ``order`` names the old bonds in the places of ``s1``, ``s2`` and the active one.
 """
 
-from functools import partial
+from .einsum import contract
 
-import jax.numpy as jnp
-
-_einsum = partial(jnp.einsum, optimize="optimal")
 _LETTERS = {"s1": "s", "s2": "t"}
 
 
@@ -37,17 +34,17 @@ def sketch(m, right, table, index, vectors, factors, order):
     """The sketch behind the layer: m, right, layer, vectors (d, k). ``order`` contains ``l``."""
     first, second, active = (_LETTERS.get(v, v) for v in order)
     legs = f"napb,nstbrvk,nplurvd,dk->n{first}{second}a{active}uk"
-    return _einsum(legs, m, _scaled(right, factors), table[index], vectors)
+    return contract(legs, m, _scaled(right, factors), table[index], vectors)
 
 
 def project(Q, left, table, index, m, factors, order):
     """What is before the cut behind the layer, projected on ``Q``. ``order`` contains ``r``."""
     first, second, active = (_LETTERS.get(v, v) for v in order)
     legs = f"nqdk,nstqlua,nplurvd,napb->n{first}{second}k{active}vb"
-    return _einsum(legs, Q.conj(), _scaled(left, factors), table[index], m)
+    return contract(legs, Q.conj(), _scaled(left, factors), table[index], m)
 
 
 def close(left, m, table, index, right, left_factors, right_factors):
     """The sketch (n, q, d, k) of one tensor of the new boundary."""
     left, right = _scaled(left, left_factors), _scaled(right, right_factors)
-    return _einsum("nstqlua,napb,nplurvd,nstbrvk->nqdk", left, m, table[index], right)
+    return contract("nstqlua,napb,nplurvd,nstbrvk->nqdk", left, m, table[index], right)

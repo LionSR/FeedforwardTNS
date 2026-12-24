@@ -13,26 +13,28 @@ from .peps_sr import VMC_SR_PEPS, sampled_log_amplitudes, weighted_statistics
 
 
 @partial(
-    jax.jit, static_argnames=("model", "ancilla", "chi", "trace_chi", "chunk_size")
+    jax.jit,
+    static_argnames=("model", "ancilla", "chi", "trace_chi", "impl", "chunk_size"),
 )
 def purity_estimators(
-    model, parameters, samples, *, ancilla, chi, trace_chi, chunk_size=None
+    model, parameters, samples, *, ancilla, chi, trace_chi, impl="auto", chunk_size=None
 ):
     r"""Values whose mean over :math:`|\Psi|^2` is :math:`\mathrm{tr} \rho^2` of the normalized state.
 
     Args:
         model: an open PEPS whose site state is ``s * ancilla + k``.
         chi, trace_chi: bond dimensions of the boundaries for the purity and for the trace.
+        impl: see ``netketx.peps.log_density_times_purification``.
     """
     tensors = model.apply({"params": parameters}, method=model.site_tensors)
     L, _, states, *bonds = tensors.shape
     tensors = tensors.reshape(L, L, states // ancilla, ancilla, *bonds)
     tensors = jnp.moveaxis(tensors, 3, -1)
-    # The kernels of the three layers take single precision, which the truncation error allows.
+    # The error of single precision is far below that of the truncation.
     single = jnp.complex64 if jnp.iscomplexobj(tensors) else jnp.float32
 
     def applied(tensors, states):
-        return log_density_times_purification(tensors, states, chi)
+        return log_density_times_purification(tensors, states, chi, impl)
 
     log_applied = in_chunks(applied, (False, True), chunk_size)(
         tensors.astype(single), model.labels(samples)
@@ -69,6 +71,8 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         purity_chi: bond dimension of the boundary for the purity, see
             ``netketx.peps.log_density_times_purification``. The purity takes most of the time.
         trace_chi: bond dimension of the boundary for the trace, by default ``4 * D**2``.
+        purity_impl: ``"triton"`` is about three times faster on a GPU, but wrong at high entropy, see
+            ``netketx.peps.log_density_times_purification``.
         balance: see ``VMC_SR_PEPS``. Without it the ends of the bonds drift apart and the steps become
             unstable. With it they can still be too large: watch the loss, above all at low temperature,
             and reduce the learning rate or set ``max_change``.
@@ -78,6 +82,7 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
     _ancilla: int = struct.field(pytree_node=False, serialize=False)
     _purity_chi: int = struct.field(pytree_node=False, serialize=False)
     _trace_chi: int = struct.field(pytree_node=False, serialize=False)
+    _purity_impl: str = struct.field(pytree_node=False, serialize=False)
     _additional: dict = struct.field(serialize=False, default_factory=dict)
 
     def __init__(
@@ -89,6 +94,7 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         ancilla,
         purity_chi,
         trace_chi=None,
+        purity_impl="auto",
         balance=2,
         **kwargs,
     ):
@@ -97,6 +103,7 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         self._beta = beta
         self._ancilla = ancilla
         self._purity_chi = purity_chi
+        self._purity_impl = purity_impl
         self._trace_chi = trace_chi or 4 * self.state.model.bond_dim**2
 
     def _local_loss(self, samples, local_energies, weights):
@@ -109,6 +116,7 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
             ancilla=self._ancilla,
             chi=self._purity_chi,
             trace_chi=self._trace_chi,
+            impl=self._purity_impl,
             chunk_size=self.chunk_size_bwd,
         ).reshape(local_energies.shape)
         purity = weighted_statistics(purities, weights)

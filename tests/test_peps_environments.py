@@ -129,6 +129,10 @@ def test_density_times_purification(dtype):
     states = (spins[picked[0]] * K + ancillas[picked[1]]).reshape(n, L, L)
     found = jnp.exp(log_density_times_purification(tensors, states, 32))
     np.testing.assert_allclose(found, exact[picked[0], picked[1]], rtol=1e-8)
+    # The ten bits of a default product on a GPU are not enough where the terms cancel.
+    single = tensors.astype(jnp.complex64 if dtype == jnp.complex128 else jnp.float32)
+    rounded = jnp.exp(log_density_times_purification(single, states, 32))
+    np.testing.assert_allclose(rounded, found, rtol=1e-3)
 
 
 def _purified_chain(dtype=jnp.float64, D=2):

@@ -28,19 +28,17 @@ from .boundary import (
     normalize,
     reflect,
 )
-from .kernels.einsum import orthonormal
+from .kernels.einsum import contract, orthonormal
 from .network import Ket
 
 #: Largest bond dimension at which the two layers are joined. On an A100 with chi = 2 D**2, joined layers
 #: sample 2.5 times faster at D = 2 and 1.5 times at D = 3; the derivatives take equal time at D = 4.
 FUSED = 3
 
-_einsum = partial(jnp.einsum, optimize="optimal")
-
 
 def fuse(rows, cols):
     """The double-layer tensor (..., D**2, D**2, D**2, D**2) of two layers (..., D, D, D, D, K)."""
-    out = jnp.einsum("...ulrdk,...vpqek->...uvlprqde", rows, cols)
+    out = contract("...ulrdk,...vpqek->...uvlprqde", rows, cols)
     return out.reshape(*out.shape[:-8], *(rows.shape[-2] ** 2,) * 4)
 
 
@@ -55,14 +53,14 @@ def _absorb_row(boundary, rows, cols, chi):
     real = jnp.finfo(rows.dtype).dtype
     v, w = jax.random.normal(jax.random.key(0), (2, L, D, chi), real)
     # The random vectors are products over the layers, so each layer takes its own factor.
-    row_sketch = _einsum("xulrdk,xds->xulrks", rows, v)
-    col_sketch = _einsum("xulrdk,xds->xulrks", cols, w)
+    row_sketch = contract("xulrdk,xds->xulrks", rows, v)
+    col_sketch = contract("xulrdk,xds->xulrks", cols, w)
 
     def sketch(behind, site):
         m, A, B = site
-        out = _einsum("abuv,brqs->auvrqs", m, behind)
-        out = _einsum("auvrqs,ulrks->avqlks", out, A)
-        out = _einsum("avqlks,vpqks->alps", out, B)
+        out = contract("abuv,brqs->auvrqs", m, behind)
+        out = contract("auvrqs,ulrks->avqlks", out, A)
+        out = contract("avqlks,vpqks->alps", out, B)
         return normalize(out)[0], behind
 
     end = jnp.zeros_like(rows, shape=(chi, D, D, chi)).at[0, 0, 0].set(1)
@@ -78,23 +76,27 @@ def _project_row(boundary, rows, cols, behind):
 
     def project(carry, site):
         m, A, B, behind = site
-        block = _einsum("calp,abuv->clpbuv", carry, m)
-        block = _einsum("clpbuv,ulrdk->cpbvrdk", block, A)
-        block, lognorm = normalize(_einsum("cpbvrdk,vpqek->cdebrq", block, B))
-        sample = _einsum("cdebrq,brqs->cdes", block, behind)
+        block = contract("calp,abuv->clpbuv", carry, m)
+        block = contract("clpbuv,ulrdk->cpbvrdk", block, A)
+        block, lognorm = normalize(contract("cpbvrdk,vpqek->cdebrq", block, B))
+        sample = contract("cdebrq,brqs->cdes", block, behind)
         Q = orthonormal(sample.reshape(chi * D * D, chi)).reshape(chi, D, D, chi)
-        return _einsum("cdej,cdebrq->jbrq", Q.conj(), block), (Q, lognorm)
+        return contract("cdej,cdebrq->jbrq", Q.conj(), block), (Q, lognorm)
 
     start = jnp.zeros_like(rows, shape=(chi, old, D, D)).at[0, 0, 0, 0].set(1)
     rest, (Q, lognorms) = jax.lax.scan(project, start, (boundary, rows, cols, behind))
-    last = jnp.zeros_like(Q[-1]).at[..., 0].set(Q[-1] @ rest[:, 0, 0, 0])
+    last = (
+        jnp.zeros_like(Q[-1])
+        .at[..., 0]
+        .set(contract("...k,k->...", Q[-1], rest[:, 0, 0, 0]))
+    )
     return jnp.moveaxis(Q.at[-1].set(last), -1, 2), jnp.sum(lognorms)
 
 
 def _enter(left, top, A):
     """A row environment (top bond, row bond, column bond, bottom bond) after the top and one layer."""
-    out = _einsum("alpc,abuv->lpcbuv", left, top)
-    return _einsum("lpcbuv,ulrdk->pcbvrdk", out, A)
+    out = contract("alpc,abuv->lpcbuv", left, top)
+    return contract("lpcbuv,ulrdk->pcbvrdk", out, A)
 
 
 def _close_row(top, rows, cols, bottom):
@@ -104,8 +106,8 @@ def _close_row(top, rows, cols, bottom):
 
     def step(left, column):
         t, A, B, b = column
-        out = _einsum("pcbvrdk,vpqek->cbrqde", _enter(left, t, A), B)
-        new, lognorm = normalize(_einsum("cbrqde,cfde->brqf", out, b))
+        out = contract("pcbvrdk,vpqek->cbrqde", _enter(left, t, A), B)
+        new, lognorm = normalize(contract("cbrqde,cfde->brqf", out, b))
         return new, (left, lognorm)
 
     last, (lefts, lognorms) = jax.lax.scan(step, closed, (top, rows, cols, bottom))
@@ -119,16 +121,16 @@ def _row_derivatives(top, rows, cols, bottom):
 
     def step(right, column):
         t, A, B, b, left = column
-        behind = _einsum("brqf,cfde->brqcde", right, b)
+        behind = contract("brqf,cfde->brqcde", right, b)
         # The layer that is differentiated is left out, so no D**8 tensor appears.
-        without = _einsum("alpc,abuv->lpcbuv", left, t)
-        out = _einsum("lpcbuv,vpqek->lcbuqek", without, B)
-        row_hole = _einsum("lcbuqek,brqcde->ulrdk", out, behind)
-        out = _einsum("lpcbuv,ulrdk->pcbvrdk", without, A)
-        col_hole = _einsum("pcbvrdk,brqcde->vpqek", out, behind)
-        out = _einsum("brqcde,vpqek->brcdvpk", behind, B)
-        out = _einsum("brcdvpk,ulrdk->bcvpul", out, A)
-        new = _einsum("bcvpul,abuv->alpc", out, t)
+        without = contract("alpc,abuv->lpcbuv", left, t)
+        out = contract("lpcbuv,vpqek->lcbuqek", without, B)
+        row_hole = contract("lcbuqek,brqcde->ulrdk", out, behind)
+        out = contract("lpcbuv,ulrdk->pcbvrdk", without, A)
+        col_hole = contract("pcbvrdk,brqcde->vpqek", out, behind)
+        out = contract("brqcde,vpqek->brcdvpk", behind, B)
+        out = contract("brcdvpk,ulrdk->bcvpul", out, A)
+        new = contract("bcvpul,abuv->alpc", out, t)
         holes = tuple(
             hole / jnp.sum(hole * layer)
             for hole, layer in ((row_hole, A), (col_hole, B))
@@ -254,14 +256,14 @@ class Density:
     def move_right(self, left, top, y, x, states, bottom):
         def include(state):
             A, B = self._layers(y, x, state)
-            out = _einsum("pcbvrdk,vpqek->cbrqde", _enter(left, top, A), B)
-            return _einsum("cbrqde,cfde->brqf", out, bottom)
+            out = contract("pcbvrdk,vpqek->cbrqde", _enter(left, top, A), B)
+            return contract("cbrqde,cfde->brqf", out, bottom)
 
         return jax.vmap(include)(states)
 
     def move_left(self, right, top, y, x, state, bottom):
         A, B = self._layers(y, x, state)
-        out = _einsum("brqf,cfde->brqcde", right, bottom)
-        out = _einsum("brqcde,vpqek->brcdvpk", out, B)
-        out = _einsum("brcdvpk,ulrdk->bcvpul", out, A)
-        return _einsum("bcvpul,abuv->alpc", out, top)
+        out = contract("brqf,cfde->brqcde", right, bottom)
+        out = contract("brqcde,vpqek->brcdvpk", out, B)
+        out = contract("brcdvpk,ulrdk->bcvpul", out, A)
+        return contract("bcvpul,abuv->alpc", out, top)

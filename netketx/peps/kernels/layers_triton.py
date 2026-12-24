@@ -2,8 +2,9 @@
 
 Every kernel is a ladder of three or four products for one tile of its result, as in ``triton``. Tiles have
 power-of-two sizes, so the tables pad the bonds with zeros to 4. The inputs are in single precision
-and the products in half precision. TF32 would do as well, but the hardware cuts its inputs without
-rounding: one kernel then loses 0.2 %, always in the same direction, and the stack 8 %.
+and the products in half precision. That is enough at low entropy only, see ``purification``. TF32 is no
+better: the hardware cuts its inputs without rounding, so one kernel loses 0.2 %, always in the same
+direction, and the stack 8 %. In full single precision the kernels are as slow as ``einsum``.
 """
 
 import jax
