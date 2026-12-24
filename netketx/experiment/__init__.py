@@ -29,6 +29,7 @@ from .spec import (
     FromRun,
     GroundState,
     Identity,
+    ImaginaryTime,
     MaxEntropy,
     MinEnergy,
     Renyi,

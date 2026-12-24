@@ -11,7 +11,7 @@ from msgspec.structs import replace
 import netketx as nkx
 
 from .config import dump
-from .spec import SR, Experiment, FromRun, Identity, Resources
+from .spec import SR, Experiment, FromRun, Identity, ImaginaryTime, Resources
 from .store import ROOT, Run
 
 
@@ -44,6 +44,19 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
 def driver(experiment: Experiment, state, ham):
     optimizer, log = experiment.optimizer, experiment.amplitudes == "log"
     mixed = experiment.ansatz.mixed
+    if isinstance(experiment.objective, ImaginaryTime):
+        return nkx.driver.ThermalITE(
+            ham,
+            variational_state=state,
+            raw_model=experiment.ansatz.module(
+                experiment.problem, ham.hilbert, log=False
+            ),
+            delta_beta=optimizer.lr,
+            diag_shift=optimizer.diag_shift,
+            iterations=experiment.objective.iterations,
+            matrix_free=experiment.objective.matrix_free,
+            seed=experiment.seed,
+        )
     if isinstance(optimizer, SR) and log and not mixed:
         return nk.driver.VMC_SR(
             ham,
@@ -114,7 +127,7 @@ def train(
         )
     with run.checkpointer(resources.checkpoint_every) as checkpointer:
         driver(experiment, state, ham).run(
-            experiment.steps,
+            n_iter=experiment.steps,
             out=str(run.path / "history"),
             obs=experiment.problem.observables(hi, lattice),
             callback=callbacks,
@@ -157,6 +170,8 @@ def evaluate(
         "diagonal_samples": diagonal_samples if experiment.ansatz.mixed else None,
         "values": {key: _record(stats) for key, stats in values.items()},
     }
+    if isinstance(experiment.objective, ImaginaryTime):
+        result["beta"] = result["step"] * experiment.optimizer.lr
     dump(run.path / "evaluation.json", result)
     return result
 

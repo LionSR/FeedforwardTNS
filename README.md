@@ -37,7 +37,7 @@ Use the [FlowNGS notation and basis conventions](https://github.com/LionSR/FlowN
 
 ## Description
 
-This project is a simulator for feedforward tensor networks, which are used to model the equilibrium states of quantum many-body systems. We use the variational principle to simulate the ground state and thermal states of a given many-body Hamiltonian. For ground state simulations, we use variational Monte Carlo (VMC) to optimize the variational parameters so as to minimize the energy. For thermal state simulations, we minimize the Rényi free energy of a variational state.
+This project is a simulator for feedforward tensor networks, which are used to model the equilibrium states of quantum many-body systems. We use the variational principle to simulate the ground state and thermal states of a given many-body Hamiltonian. For ground state simulations, we use variational Monte Carlo (VMC) to optimize the variational parameters so as to minimize the energy. For thermal states, use projected imaginary-time evolution to prepare a Gibbs state, or minimize the Rényi-2 free energy for a distinct variational ensemble.
 
 The simulator is written in Python and uses Jax, Flax, and the NetKet library. The simulator is designed to be efficient and easy to use, allowing users to quickly set up and run simulations of various tensor network architectures.
 
@@ -127,6 +127,37 @@ beta = 0.4
 [sampling]
 rule = "replica"
 ~~~
+
+### Gibbs states by imaginary-time evolution
+
+Adapted from [Nys, Denis & Carleo, Phys. Rev. B 109, 235120 (2024), Appendix B](https://doi.org/10.1103/PhysRevB.109.235120). The paper evolves a purification by $e^{-\Delta\beta H/2}$. Since our ansatz stores $\rho$ rather than its purification, we apply the corresponding two-sided evolution, $\rho \mapsto e^{-\Delta\beta H/2}\rho\,e^{-\Delta\beta H/2}$, up to normalization. Each step fits a first-order target using the normalized Hilbert–Schmidt overlap and raw matrix-element derivatives, including at zero entries. Starting from the identity gives $e^{-\beta H}/Z$ in the exact limit, not the Rényi-2 ensemble.
+
+~~~python
+from netketx.experiment import (
+    Experiment,
+    Identity,
+    ImaginaryTime,
+    Ising,
+    MPDO,
+    SR,
+    train,
+)
+
+run = train(
+    Experiment(
+        problem=Ising(L=4),
+        ansatz=MPDO(bond_dim=4, dtype="complex128"),  # float64 also works for real H
+        objective=ImaginaryTime(),
+        start=Identity(),
+        optimizer=SR(lr=0.01, diag_shift=0.001),
+        steps=20,  # β = 0.20 at the checkpoint
+    )
+)
+~~~
+
+Here `SR.lr` is the fixed $\Delta\beta$, not an optimizer learning rate. The history logs pre-update `Beta`; `evaluate(run)["beta"]` is the checkpoint value. For a `FromRun` start, these numbers are the inverse-temperature *increment* applied to the source state. `Identity()` is approximate for most ansatz configurations, so check both the initial state and convergence as $\Delta\beta$ is reduced at fixed final $\beta$. Increase the sample count or bond dimension if the fit limits accuracy.
+
+The fit uses an identity-centered importance prior with full support at every step. Sampling only from $|\rho(s,t)|^2$ can miss newly generated entries, even after a warm start. For MPDOs with the transverse-field Ising Hamiltonian, all single-spin flip contributions are evaluated in one differentiated contraction instead of a separate contraction per flip. The default damped solve uses the smaller of parameter and sample space; use `ImaginaryTime(matrix_free=True)` if the dense Jacobian or Gram matrix will not fit, at the cost of more contractions. The matrix-free solve recomputes derivatives one batch at a time; `Resources(chunk_size_gradient=...)` controls the batch size (if unset, the matrix-free solve uses `chunk_size`, or 64).
 
 ## Examples
 
