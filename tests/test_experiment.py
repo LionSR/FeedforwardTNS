@@ -170,6 +170,31 @@ def test_backflow_grows_through_a_run(tmp_path, monkeypatch):
     )
 
 
+@pytest.mark.parametrize("dtype", ["float64", "complex128"])
+def test_doubled_metric_trains_density_operators(dtype, tmp_path):
+    ansatz = x.BackflowSBDO(bond_dim=2, encoder="graph", features=1, dtype=dtype)
+    e = experiment(ansatz, problem=SQUARE, optimizer=x.DoubledSR(), steps=2)
+    params = x.train(e, root=tmp_path).variables()["params"]
+    assert all(np.isfinite(p).all() for p in jax.tree.leaves(params))
+
+
+def test_doubled_metric_needs_a_density_operator():
+    with pytest.raises(ValueError, match="density operator"):
+        experiment(optimizer=x.DoubledSR())
+
+
+def test_evaluated_entropy_is_consistent(tmp_path):
+    """The annealed entropy and the direct purity agree on 4 sites."""
+    sampling = replace(SMALL, rule="replica")
+    e = experiment(x.MPDO(bond_dim=2), sampling=sampling, start=x.Identity())
+    values = x.evaluate(
+        x.train(e, root=tmp_path), samples=4096, diagonal_samples=16384
+    )["values"]
+    entropy, purity = values["Entropy"], values["Purity"]
+    error = np.hypot(entropy["Sigma"], purity["Sigma"] / purity["Mean"])
+    assert abs(entropy["Mean"] + np.log(purity["Mean"])) < 5 * error + 1e-12
+
+
 def test_backflow_refuses_mixed_boundaries():
     ansatz = x.BackflowSBS(patterns=("lines", "loops"))
     with pytest.raises(ValueError, match="open and closed"):

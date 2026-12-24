@@ -52,13 +52,13 @@ class Problem(Choice):
         for axis, op in axes:
             ops = [op(hi, i) for i in range(self.n_sites)]
             total = sum(ops)
+            staggered = sum(s * o for s, o in zip(signs, ops, strict=True))
             obs[f"m{axis}"] = total
-            obs[f"m{axis}_staggered"] = sum(
-                s * o for s, o in zip(signs, ops, strict=True)
-            )
+            obs[f"m{axis}_staggered"] = staggered
             obs[f"c{axis}{axis}"] = sum(ops[i] @ ops[j] for i, j in lattice.edges())
             if complete:
                 obs[f"m{axis}_squared"] = total @ total
+                obs[f"m{axis}_staggered_squared"] = staggered @ staggered
         return {key: _jax(op) for key, op in obs.items()}
 
 
