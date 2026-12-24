@@ -11,7 +11,16 @@ from msgspec.structs import replace
 import netketx as nkx
 
 from .config import dump
-from .spec import SR, Experiment, FromRun, Identity, ImaginaryTime, Resources
+from .spec import (
+    SR,
+    Experiment,
+    FromRun,
+    Identity,
+    ImaginaryTime,
+    Renyi,
+    Resources,
+    TargetEnergy,
+)
 from .store import ROOT, Run
 
 
@@ -73,8 +82,8 @@ def driver(experiment: Experiment, state, ham):
         preconditioner=preconditioner or nk.optimizer.identity_preconditioner,
     )
     if mixed:
-        objective = experiment.objective.renyi(experiment.problem.n_sites)
-        return nkx.VMC_Renyi(ham, optimizer.transform, objective, **common)
+        observable = experiment.objective.observable(ham)
+        return nkx.VMC_Renyi(observable, optimizer.transform, **common)
     return nk.VMC(ham, optimizer.transform, **common)
 
 
@@ -161,9 +170,9 @@ def evaluate(
         if experiment.amplitudes == "log" and sampled:
             # The direct estimator needs e^{S₂} samples; this one scales with S₂.
             values["Entropy"] = nkx.vqs.annealed_entropy(state, seed=experiment.seed)
-        if hasattr(experiment.objective, "free_energy"):
-            values["FreeEnergy"] = experiment.objective.free_energy(
-                values["Energy"], values["Entropy"], problem.n_sites
+        if isinstance(experiment.objective, Renyi | TargetEnergy):
+            values["FreeEnergy"] = experiment.objective.observable(ham).from_stats(
+                values["Energy"], values["Entropy"]
             )
     for key, op in problem.observables(hi, lattice, complete=True).items():
         values[key] = state.expect(op)

@@ -35,7 +35,7 @@ def _paired_qgt(state, **kwargs):
         pairs,
         dense=True,
         mode="real",
-        chunk_size=state.chunk_size_grad,
+        chunk_size=state.chunk_size_grad or state.chunk_size,
         **kwargs,
     )
 

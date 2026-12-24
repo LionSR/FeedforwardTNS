@@ -8,6 +8,8 @@ import pytest
 from jax.flatten_util import ravel_pytree
 
 from examples.spin_sbs.ising import make_driver, system
+from netketx.observable import FreeEnergy
+from netketx.vqs import energy_and_grad
 
 
 @pytest.mark.parametrize("chunk", [None, 4, 8])
@@ -54,7 +56,7 @@ def test_renyi_force(chunk):
 
     v.chunk_size_grad = chunk
     for beta in (0.0, 0.4):
-        stats, grad = v.free_energy_and_grad(h, beta)
+        stats, grad = energy_and_grad(v, FreeEnergy(h, beta))
         np.testing.assert_allclose(stats.mean, reference.mean, atol=1e-12)
         np.testing.assert_allclose(
             stats.error_of_mean, reference.error_of_mean, atol=1e-12
@@ -113,7 +115,7 @@ def test_complex_parameter_force():
         return beta * e + jnp.log((jnp.abs(r(w, pairs_q) / q0) ** 2).mean() / z**2)
 
     for beta in (0.0, 0.4):
-        stats, grad = v.free_energy_and_grad(h, beta)
+        stats, grad = energy_and_grad(v, FreeEnergy(h, beta))
         assert abs(stats.mean.imag) > 1e-3
         # jax.grad of a real function of complex w is 2 ∂/∂w, conjugated.
         np.testing.assert_allclose(
@@ -141,7 +143,7 @@ def test_phase_force():
     state = MCMixedState(q, PhaseKernel(), sampler_diag=p, n_samples=16, seed=5)
     for chunk in (None, 4):
         state.chunk_size_grad = chunk
-        _, grad = state.free_energy_and_grad(h, 0.4)
+        _, grad = energy_and_grad(state, FreeEnergy(h, 0.4))
         np.testing.assert_allclose(
             grad["angle"], 0.4 * 6 * np.sin(2 * 0.37), atol=1e-12
         )

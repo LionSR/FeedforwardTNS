@@ -10,7 +10,6 @@ import optax
 from msgspec.structs import replace
 
 import netketx as nkx
-from netketx.driver import objectives
 from netketx.driver.renyi_sr import renyi_sr
 
 from .ansatz import MPS, AnyAnsatz
@@ -44,13 +43,8 @@ class Renyi(Objective):
 
     beta: float
 
-    def renyi(self, n_sites: int):
-        return objectives.FreeEnergy(self.beta)
-
-    def free_energy(self, energy, entropy, n_sites):
-        return _stats(
-            self.beta * energy.mean - entropy.mean, self.beta, energy, entropy
-        )
+    def observable(self, ham):
+        return nkx.observable.FreeEnergy(ham, self.beta)
 
 
 class TargetEnergy(Objective):
@@ -59,33 +53,23 @@ class TargetEnergy(Objective):
     lamda: float
     energy_density: float
 
-    def renyi(self, n_sites: int):
-        return objectives.TargetEnergy(self.lamda, self.energy_density * n_sites)
-
-    def free_energy(self, energy, entropy, n_sites):
-        delta = energy.mean - self.energy_density * n_sites
-        mean = self.lamda**2 * delta**2 / 2 - entropy.mean
-        return _stats(mean, self.lamda**2 * delta, energy, entropy)
-
-
-def _stats(mean, slope, energy, entropy) -> nk.stats.Stats:
-    """First-order errors: marginal Stats lack the energy-entropy covariance."""
-    error = np.hypot(slope * energy.error_of_mean, entropy.error_of_mean)
-    return nk.stats.Stats(mean=mean, error_of_mean=error)
+    def observable(self, ham):
+        energy = self.energy_density * ham.hilbert.size
+        return nkx.observable.TargetEnergy(ham, energy, self.lamda)
 
 
 class MinEnergy(Objective):
     """Minimize the energy of a density operator."""
 
-    def renyi(self, n_sites: int):
-        return objectives.Energy()
+    def observable(self, ham):
+        return ham
 
 
 class MaxEntropy(Objective):
     """Maximize the Rényi-2 entropy of a density operator."""
 
-    def renyi(self, n_sites: int):
-        return objectives.NegativeEntropy()
+    def observable(self, ham):
+        return nkx.observable.FreeEnergy(ham, beta=0)
 
 
 type AnyObjective = (
@@ -228,12 +212,6 @@ class SGD(Adam):
         return optax.sgd(self.rate)
 
 
-def _gradient_chunks(metric, state, **kwargs):
-    """Build ``metric`` in ``chunk_size_grad`` chunks, not NetKet's ``chunk_size``."""
-    chunk_size = getattr(state, "chunk_size_grad", None) or state.chunk_size
-    return metric(state, chunk_size=chunk_size, **kwargs)
-
-
 class SR(SGD):
     """Stochastic reconfiguration: SGD preconditioned by the quantum geometric tensor.
 
@@ -248,12 +226,11 @@ class SR(SGD):
     def preconditioner(self, *, log, mixed):
         if log and mixed:
             return renyi_sr(self.diag_shift)
-        return self._doubled(log)
+        return self._doubled()
 
-    def _doubled(self, log):
-        metric = (nk if log else nkx).optimizer.qgt.QGTJacobianPyTree
+    def _doubled(self):
         return nk.optimizer.SR(
-            qgt=partial(_gradient_chunks, metric),
+            qgt=nkx.optimizer.qgt.QGTJacobianPyTree,
             holomorphic=False,
             diag_shift=self.diag_shift,
             solver=partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5),
@@ -268,7 +245,7 @@ class DoubledSR(SR):
     """
 
     def preconditioner(self, *, log, mixed):
-        return self._doubled(log)
+        return self._doubled()
 
 
 type Optimizer = Adam | SGD | SR | DoubledSR

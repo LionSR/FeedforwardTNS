@@ -19,10 +19,12 @@ from .free_energy_grad import estimate, to_grad
 class MCMixedState(NetKetMixedState):
     """NetKet mixed state with separately chunked Rényi estimators.
 
-    ``order`` selects the Rényi entropy Sₙ = log(tr ρⁿ)/(1 - n) of all entropy and
-    free-energy methods. Orders above two need ``sampler_cycle``, the first
-    sampler of ``renyi_samplers(..., order=n)``; ``n_samples_cycle`` defaults to
-    ``n_samples``. The cycle chains use the ``n_discard_per_chain`` of this state.
+    ``order`` selects the Rényi entropy Sₙ = log(tr ρⁿ)/(1 - n) of ``entropy`` and of
+    the observables in :mod:`netketx.observable`. Orders above two need
+    ``sampler_cycle``, the first sampler of ``renyi_samplers(..., order=n)``;
+    ``n_samples_cycle`` defaults to ``n_samples``. The cycle chains use the
+    ``n_discard_per_chain`` of this state. Gradients and their metric use
+    ``chunk_size_grad``, or ``chunk_size`` if it is None.
 
     The methods with an operator return the statistics of its expectation value and
     a derivative with respect to the parameters. Give ``mutable`` to override the
@@ -100,29 +102,6 @@ class MCMixedState(NetKetMixedState):
         """E = tr(ρ Ô) and its gradient."""
         energy, force = self.expect_and_forces_operator(Ô, mutable)
         return energy, to_grad(force, self.parameters)
-
-    def entropy_grad(self, mutable: CollectionFilter | None = None) -> PyTree:
-        """The gradient of -Sₙ, the loss of a maximization of the entropy."""
-        return estimate(self, None, mutable, entropy=True)[1]
-
-    def free_energy_and_grad(
-        self,
-        Ô: DiscreteOperator,
-        beta: float | int,
-        mutable: CollectionFilter | None = None,
-    ) -> tuple[Stats, PyTree]:
-        """E = tr(ρ Ô) and the gradient of beta * E - Sₙ."""
-        return estimate(self, Ô, mutable, entropy=True, beta=beta)
-
-    def finite_energy_and_grad(
-        self,
-        Ô: DiscreteOperator,
-        E: float | int,
-        lamda: float | int,
-        mutable: CollectionFilter | None = None,
-    ) -> tuple[Stats, PyTree]:
-        """tr(ρ Ô) and the gradient of lamda² (tr(ρ Ô) - E)² / 2 - Sₙ."""
-        return estimate(self, Ô, mutable, entropy=True, beta=lamda**2, target=E)
 
     def __repr__(self):
         base = super().__repr__().removesuffix(")")

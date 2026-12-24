@@ -1,6 +1,7 @@
-"""NetKet metrics for raw ψ. For log ψ use netket.optimizer.qgt directly.
+"""NetKet metrics for the states of netketx: raw amplitudes and density operators.
 
-Only the differentiable forward function is adapted, never the sampler.
+Only the differentiable forward function is adapted, never the sampler. For the log
+amplitudes of a pure state use netket.optimizer.qgt directly.
 """
 
 from copy import copy
@@ -25,6 +26,8 @@ class _SampledView:
 
 
 def _log_state(state):
+    if not getattr(state, "raw", True):
+        return state  # A density operator that already returns logarithms.
     if isinstance(state, nk.vqs.FullSumState):
         # NetKet dispatches by type here. Keep the original PDF (including any
         # custom weighting) independent of the function used for derivatives.
@@ -42,18 +45,23 @@ class QGTAuto(qgt.QGTAuto):
         return super().__call__(_log_state(variational_state), *args, **kwargs)
 
 
-def _for_raw_amplitudes(metric):
-    """``metric`` of NetKet with the logarithmic derivatives of raw amplitudes."""
+def _for_netketx(metric):
+    """``metric`` of NetKet with logarithmic derivatives of raw amplitudes.
+
+    ``chunk_size`` defaults to the ``chunk_size_grad`` of a density operator.
+    """
 
     @wraps(metric)
     def build(vstate=None, **kwargs):
         if vstate is None:
             return partial(build, **kwargs)
+        if kwargs.get("chunk_size") is None:
+            kwargs["chunk_size"] = getattr(vstate, "chunk_size_grad", None)
         return metric(_log_state(vstate), **kwargs)
 
     return build
 
 
-QGTJacobianDense = _for_raw_amplitudes(qgt.QGTJacobianDense)
-QGTJacobianPyTree = _for_raw_amplitudes(qgt.QGTJacobianPyTree)
-QGTOnTheFly = _for_raw_amplitudes(qgt.QGTOnTheFly)
+QGTJacobianDense = _for_netketx(qgt.QGTJacobianDense)
+QGTJacobianPyTree = _for_netketx(qgt.QGTJacobianPyTree)
+QGTOnTheFly = _for_netketx(qgt.QGTOnTheFly)

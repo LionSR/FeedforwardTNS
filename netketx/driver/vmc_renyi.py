@@ -1,9 +1,8 @@
-from typing import Any
-
 from netket._src.callbacks.auto_chunk_size import get_forward_operator
 from netket.driver import AbstractOptimizationDriver
 from netket.jax import tree_cast
-from netket.operator import DiscreteOperator
+from netket.observable import AbstractObservable
+from netket.operator import AbstractOperator
 from netket.optimizer import (
     PreconditionerT,
     identity_preconditioner,
@@ -12,75 +11,73 @@ from netket.stats import Stats
 from netket.utils import struct
 from netket.utils.types import Optimizer, PyTree
 
-from netketx.vqs import MCMixedState
+from netketx.observable import EnergyEntropyObservable
+from netketx.vqs import MCMixedState, energy_and_grad
 
 
 class VMC_Renyi(AbstractOptimizationDriver):
     """Variational Monte Carlo for density operators.
 
+    ``netket.driver.VMC`` refuses them, because their Hilbert space is doubled.
+
+    It logs the energy. The gradient of an entropy does not need its value, so log
+    that only if you want it: ``run(obs={"Entropy": RenyiEntropy(hilbert)})``.
+
     Args:
-        hamiltonian: The Hamiltonian of the system.
+        observable: What to minimize: the Hamiltonian for the energy, or for example
+            ``FreeEnergy(hamiltonian, beta)`` from :mod:`netketx.observable`. A new
+            observable needs a method of ``netketx.vqs.energy_and_grad``. To maximize
+            the entropy, pass ``FreeEnergy(hamiltonian, beta=0)``.
         optimizer: Turns the preconditioned gradient into a parameter update.
-        objective: What to minimize, from :mod:`netketx.driver.objectives`, for
-            example ``FreeEnergy(beta)``, or any object with the same two methods.
         variational_state: The mixed state to optimize.
         preconditioner: Callable applied to the loss gradient before the optimizer.
-        monitor: Also estimate the entropy at every step. The log then has the
-            ``Entropy`` and, as ``Loss``, the value of the objective.
         callbacks: Persistent NetKet callbacks saved with the driver.
     """
 
-    _ham: DiscreteOperator = struct.field(pytree_node=False, serialize=False)
+    _observable: AbstractObservable = struct.field(pytree_node=False, serialize=False)
     _preconditioner: PreconditionerT = struct.field(pytree_node=False, serialize=False)
-    _objective: Any = struct.field(pytree_node=False, serialize=False)
-    _monitor: bool = struct.field(pytree_node=False, serialize=False)
-    _energy_stats: Stats | None = struct.field(serialize=False, default=None)
-    _entropy_stats: Stats | None = struct.field(serialize=False, default=None)
     _loss_grad: PyTree = struct.field(serialize=False, default=None)
 
     def __init__(
         self,
-        hamiltonian: DiscreteOperator,
+        observable: AbstractObservable,
         optimizer: Optimizer,
-        objective,
         *,
         variational_state: MCMixedState,
         preconditioner: PreconditionerT | None = identity_preconditioner,
-        monitor: bool = False,
         callbacks=(),
     ):
+        if observable.hilbert != variational_state.hilbert_physical:
+            raise TypeError(
+                f"The observable acts on {observable.hilbert}, but the density operator "
+                f"on {variational_state.hilbert_physical}."
+            )
         super().__init__(
             variational_state,
             optimizer,
-            minimized_quantity_name="Loss" if monitor else "Energy",
+            minimized_quantity_name="Energy",
             callbacks=callbacks,
         )
-        self._ham = hamiltonian.collect()
-        self._objective = objective
-        self._monitor = monitor
+        if isinstance(observable, AbstractOperator):
+            observable = observable.collect()
+        self._observable = observable
         self.preconditioner = preconditioner
 
     def __process_deserialization_state__(self, state):
-        # Checkpoints from before the objectives also stored their two numbers.
+        # Old checkpoints also stored a multiplier and a target energy.
         return {k: v for k, v in state.items() if k not in ("_multiplier", "_Etarget")}
 
     def compute_loss_and_update(self):
-        """Return sampled statistics and the preconditioned VMC gradient."""
+        """Return the energy statistics and the preconditioned gradient."""
         self.state.reset()
-        self._energy_stats, self._loss_grad = self.objective.gradient(
-            self.state, self._ham
-        )
-        loss = self._energy_stats
-        if self._monitor:
-            self._entropy_stats, _ = self.state.entropy()
-            loss = self.objective.value(self._energy_stats, self._entropy_stats)
+        self._loss_stats, self._loss_grad = energy_and_grad(self.state, self.observable)
         update = self.preconditioner(self.state, self._loss_grad, self.step_count)
-        return loss, tree_cast(update, self.state.parameters)
+        return self._loss_stats, tree_cast(update, self.state.parameters)
 
     @property
-    def objective(self):
+    def observable(self) -> AbstractObservable:
         """What this driver minimizes."""
-        return self._objective
+        return self._observable
 
     @property
     def preconditioner(self) -> PreconditionerT:
@@ -102,13 +99,13 @@ class VMC_Renyi(AbstractOptimizationDriver):
 
     @property
     def energy(self) -> Stats | None:
-        """Statistics of the energy at the last step; None if it is not measured."""
-        return self._energy_stats
+        """Statistics of the energy at the last step."""
+        return self._loss_stats
 
     def __repr__(self):
         return (
             f"VMC_Renyi(\n  step_count = {self.step_count},"
-            f"\n  objective = {self.objective},\n  state = {self.state})"
+            f"\n  observable = {self.observable},\n  state = {self.state})"
         )
 
     def _log_additional_data(self, log_dict):
@@ -116,12 +113,11 @@ class VMC_Renyi(AbstractOptimizationDriver):
         acceptance = getattr(self.state.diagonal.sampler_state, "acceptance", None)
         if acceptance is not None:
             log_dict["acceptance_diag"] = acceptance
-        if self._monitor:
-            log_dict["Entropy"] = self._entropy_stats
-            if self._energy_stats is not None:
-                log_dict["Energy"] = self._energy_stats
 
 
 @get_forward_operator.dispatch
 def _forward_operator(driver: VMC_Renyi):
-    return driver._ham
+    observable = driver.observable
+    if isinstance(observable, EnergyEntropyObservable):
+        return observable.hamiltonian
+    return observable

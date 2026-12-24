@@ -5,7 +5,6 @@ import netket as nk
 
 import netketx as nkx
 from netketx.callbacks import StopOnFailedSolve
-from netketx.driver.objectives import FreeEnergy
 from netketx.driver.renyi_sr import positive_shift, renyi_sr
 from netketx.models import BackflowSBS, DenseFeatures, GraphFeatures, strings
 
@@ -102,9 +101,8 @@ def driver_for(
         **options,
     )
     return nkx.VMC_Renyi(
-        ham,
+        nkx.observable.FreeEnergy(ham, beta_r),
         opt,
-        FreeEnergy(beta_r),
         variational_state=state,
         preconditioner=renyi_sr(shift) if minsr else None,
         callbacks=(StopOnFailedSolve(),) if minsr else (),

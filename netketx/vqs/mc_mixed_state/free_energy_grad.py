@@ -1,7 +1,7 @@
 """Mixed-state forces on the physical (P) and replica (Q) sample supports.
 
-All objectives use the same normalized energy and log(tr ρⁿ) derivatives.
-Keep them complex until after combining the objective-specific weights.
+All observables use the same normalized energy and log(tr ρⁿ) derivatives.
+Keep them complex until after combining the observable-specific weights.
 """
 
 from functools import partial
@@ -27,7 +27,7 @@ def to_grad(force, params):
 
 
 def estimate(state, op, mutable, *, entropy, beta=None, target=None):
-    """Energy statistics of ``op`` and the derivative of one objective.
+    """Energy statistics of ``op`` and the derivative of one observable.
 
     With ``entropy=False`` it is the complex force of the energy E. Otherwise it is
     the gradient of -Sₙ (``op=None``), of beta * E - Sₙ, or, with a ``target``
@@ -35,10 +35,8 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
     """
     if mutable is None:
         mutable = state.mutable
-    chunk_size = state.chunk_size_grad
-    if chunk_size is None and op is None:
-        # The energy treats None as no chunks, the entropy as the size for values.
-        chunk_size = state.chunk_size
+    # As in NetKet, the backward pass uses the chunks of the values by default.
+    chunk_size = state.chunk_size_grad or state.chunk_size
     p = state.diagonal.samples
     connections = None
     if op is not None:
