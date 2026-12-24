@@ -1,14 +1,17 @@
-"""Time PEPS local energies: connected configurations against reused environments."""
+"""Time a PEPS through full contractions against reused boundary environments."""
 
 import json
 from time import perf_counter
 
 import jax
 import jax.numpy as jnp
+import netket as nk
+import numpy as np
 import tyro
 
+import netketx as nkx
 from netketx import experiment as x
-from netketx.models.peps_env import local_energy, patch_terms
+from netketx.models.peps_env import patch_terms
 
 
 def _seconds(fn, *args, repeats):
@@ -21,35 +24,45 @@ def _seconds(fn, *args, repeats):
 
 
 def main(L: int = 6, D: int = 4, c: int = 2, batch: int = 32, repeats: int = 3):
-    """Heisenberg local energies of a freshly initialised open L x L PEPS.
+    """Heisenberg local energies and sweeps of a freshly initialised open L x L PEPS.
 
-    Both routes truncate the boundary to ``c * D``, with different schemes, so
-    their energies agree only up to the truncation error.
+    The local energies sum over connected configurations, or contract the terms
+    with reused environments. A sweep is one update per site: L x L Metropolis
+    proposals, each a full contraction, or one heat-bath pass through reused
+    environments. Both routes truncate the boundary to ``c * D``, with different
+    schemes, so their energies agree only up to the truncation error.
     """
     problem = x.Heisenberg(L=L, dim=2)
     hi = problem.hilbert()
     operator = problem.hamiltonian(hi, problem.lattice())
-    model = x.PEPS(bond_dim=D, c=c).module(problem, hi, log=False)
+    model = x.PEPS(bond_dim=D, c=c).module(problem, hi)
     samples = hi.random_state(jax.random.key(1), batch)
     variables = model.init(jax.random.key(0), samples)
 
     @jax.jit
     def by_connected(samples, connected, elements):
-        ψ = model.apply(variables, connected) / model.apply(variables, samples)[:, None]
-        return jnp.sum(elements * ψ, axis=-1)
+        ψ = model.apply(variables, connected) - model.apply(variables, samples)[:, None]
+        return jnp.sum(elements * jnp.exp(ψ), axis=-1)
 
-    tensors = model.apply(variables, method=model.site_tensors)
-    terms = patch_terms(operator, L)
-    by_environments = jax.jit(
-        jax.vmap(lambda qn: local_energy(tensors, qn, c * D, terms))
-    )
+    @jax.jit
+    def by_environments(samples, terms):
+        return model.apply(variables, samples, terms, method=model.local_estimators)
+
+    def sweep_seconds(sampler):
+        state = sampler.reset(model, variables, sampler.init_state(model, variables, 0))
+        sweeps = lambda: sampler.sample(model, variables, state=state)[0]
+        return _seconds(sweeps, repeats=repeats)[0]
 
     connected, elements = operator.get_conn_padded(samples)
-    qn = hi.states_to_local_indices(samples).reshape(-1, L, L)
     slow, reference = _seconds(
         by_connected, samples, connected, elements, repeats=repeats
     )
-    fast, energies = _seconds(by_environments, qn, repeats=repeats)
+    fast, energies = _seconds(
+        by_environments, samples, patch_terms(operator, L), repeats=repeats
+    )
+    chains = dict(n_chains=batch, dtype=np.int8)
+    metropolis = sweep_seconds(nk.sampler.MetropolisLocal(hi, **chains))
+    heat_bath = sweep_seconds(nkx.sampler.SweepSampler(hi, **chains))
     record = dict(
         L=L,
         D=D,
@@ -62,6 +75,9 @@ def main(L: int = 6, D: int = 4, c: int = 2, batch: int = 32, repeats: int = 3):
         environments_s=fast,
         speedup=slow / fast,
         max_relative_difference=float(jnp.max(jnp.abs(energies / reference - 1))),
+        metropolis_sweep_s=metropolis,
+        environments_sweep_s=heat_bath,
+        sweep_speedup=metropolis / heat_bath,
     )
     print(json.dumps(record))
 

@@ -12,7 +12,7 @@ from msgspec.structs import replace
 import netketx as nkx
 from netketx.driver.renyi_sr import renyi_sr
 
-from .ansatz import MPS, AnyAnsatz
+from .ansatz import MPS, PEPS, AnyAnsatz
 from .config import Choice, Config
 from .problems import AnyProblem, Ising
 
@@ -90,10 +90,14 @@ class Sampling(Config):
         "replica",
         "custom-local",
         "local-exchange",
+        "sweep",
     ] = "local"
     """Proposal. For density operators with log amplitudes prefer ``replica``, the
     paired ket/bra moves of :func:`netketx.sampler.renyi_samplers`; it and
-    custom-local and local-exchange apply to density operators only."""
+    custom-local and local-exchange apply to density operators only. ``sweep``
+    applies to a PEPS with log amplitudes: heat-bath passes over the lattice and
+    local estimators that both reuse the boundary environments, exact up to the
+    truncation at ``c * bond_dim``."""
     diagonal_rule: Literal["same", "two-local", "hamiltonian"] = "same"
     """Proposal for the diagonal (s, s) chains of a density operator."""
     chains: int = 32
@@ -118,6 +122,8 @@ class Sampling(Config):
                 return s.ExactSampler(hi, dtype=np.int8)
             case "local":
                 return s.MetropolisLocal(hi, **common)
+            case "sweep":
+                return nkx.sampler.SweepSampler(hi, **common)
             case rule:
                 raise ValueError(f"The {rule} rule samples density operators only.")
 
@@ -295,6 +301,9 @@ class Experiment(Config):
             )
         if isinstance(self.start, Identity) and not self.ansatz.mixed:
             raise ValueError("Identity starts a density operator.")
+        swept = isinstance(self.ansatz, PEPS) and self.amplitudes == "log"
+        if self.sampling.rule == "sweep" and not swept:
+            raise ValueError("The sweep rule samples a PEPS with log amplitudes.")
 
     @property
     def identity(self) -> Experiment:

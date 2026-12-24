@@ -102,16 +102,31 @@ def test_truncated_environments_converge():
     assert errors == sorted(errors, reverse=True)
 
 
-@pytest.mark.parametrize("name", ["heisenberg", "ising"])
+def _operator(name, hilbert, L):
+    graph = nk.graph.Square(L, pbc=False, max_neighbor_order=2)
+    spin = nk.operator.spin
+    if name == "heisenberg":
+        return nk.operator.Heisenberg(hilbert, nk.graph.Square(L, pbc=False))
+    if name == "ising":
+        return nk.operator.Ising(hilbert, nk.graph.Square(L, pbc=False), h=3.0)
+    if name == "j1j2":
+        # Diagonal bonds and a constant.
+        return nk.operator.Heisenberg(hilbert, graph, J=[1.0, 0.5]) + 2.5
+    # Three sites of one plaquette, in an order that is not row-major.
+    return sum(
+        spin.sigmax(hilbert, i + L + 1)
+        @ spin.sigmaz(hilbert, i)
+        @ spin.sigmay(hilbert, i + 1)
+        for i in (0, 5, 10)
+    )
+
+
+@pytest.mark.parametrize("name", ["heisenberg", "ising", "j1j2", "plaquette"])
 def test_local_energy_matches_connected_configurations(name):
     """Contracting the local terms with patch amplitudes equals the sum over connected configurations."""
     L, D = 4, 2
     hilbert, model, variables, tensors, samples, qn = _random_peps(L, D)
-    graph = nk.graph.Square(L, pbc=False)
-    if name == "heisenberg":
-        operator = nk.operator.Heisenberg(hilbert, graph)
-    else:
-        operator = nk.operator.Ising(hilbert, graph, h=3.0)
+    operator = _operator(name, hilbert, L)
 
     terms = patch_terms(operator, L)
     energies = jax.vmap(lambda q: local_energy(tensors, q, D ** (L - 1), terms))(qn)
@@ -123,11 +138,11 @@ def test_local_energy_matches_connected_configurations(name):
     np.testing.assert_allclose(energies, jnp.sum(elements * ratios, axis=-1), rtol=1e-8)
 
 
-def test_patch_terms_reject_distant_sites():
+def test_patch_terms_reject_sites_beyond_a_plaquette():
     hilbert = nk.hilbert.Spin(0.5, 16)
-    diagonal = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 5)
+    distant = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 2)
     with pytest.raises(NotImplementedError):
-        patch_terms(diagonal, 4)
+        patch_terms(distant, 4)
     wrapped = nk.operator.spin.sigmaz(hilbert, 3) @ nk.operator.spin.sigmaz(hilbert, 4)
     with pytest.raises(NotImplementedError):
         patch_terms(wrapped, 4)
