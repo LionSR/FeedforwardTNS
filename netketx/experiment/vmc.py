@@ -60,8 +60,8 @@ def driver(experiment: Experiment, state, ham):
         preconditioner=preconditioner or nk.optimizer.identity_preconditioner,
     )
     if mixed:
-        renyi = experiment.objective.renyi(experiment.problem.n_sites)
-        return nkx.VMC_Renyi(ham, optimizer.transform, **common, **renyi)
+        objective = experiment.objective.renyi(experiment.problem.n_sites)
+        return nkx.VMC_Renyi(ham, optimizer.transform, objective, **common)
     return nk.VMC(ham, optimizer.transform, **common)
 
 

@@ -4,6 +4,7 @@ import jax.numpy as jnp
 import netket as nk
 
 import netketx as nkx
+from netketx.driver.objectives import FreeEnergy
 from netketx.driver.renyi_sr import positive_shift, renyi_sr
 from netketx.models import BackflowSBS, DenseFeatures, GraphFeatures, strings
 
@@ -115,9 +116,8 @@ def driver_for(
     return nkx.VMC_Renyi(
         ham,
         opt,
+        FreeEnergy(beta_r),
         variational_state=state,
-        beta_mode=True,
-        multiplier=beta_r,
         preconditioner=renyi_sr(shift) if minsr else None,
         callbacks=(_CheckSR(),) if minsr else (),
     )

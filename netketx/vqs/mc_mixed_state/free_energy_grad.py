@@ -9,6 +9,7 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from netket import jax as nkjax
+from netket.operator import DiscreteJaxOperator
 from netket.stats import statistics
 from netket.vqs.mc import check_hilbert
 
@@ -42,7 +43,10 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
     connections = None
     if op is not None:
         check_hilbert(state.diagonal.hilbert, op.hilbert)
-        connections = op.get_conn_padded(p.reshape(-1, p.shape[-1]))
+        if not isinstance(op, DiscreteJaxOperator):
+            # Not traceable: find the connections of all samples before the jit.
+            connections = op.get_conn_padded(p.reshape(-1, p.shape[-1]))
+            op = None
     order, replicas = state.order, None
     if entropy:
         replicas = state.samples if order == 2 else state.cycle.samples
@@ -54,6 +58,7 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
         state.model_state,
         p,
         replicas,
+        op,
         connections,
         beta,
         target,
@@ -132,6 +137,7 @@ def _force(
     model_state,
     p,
     q,
+    op,
     connections,
     beta,
     target,
@@ -154,9 +160,11 @@ def _force(
         diagonal, params, p, chunk_size, mutable, is_raw
     )
     energy = None
-    if connections is not None:
+    if op is not None or connections is not None:
 
-        def numerator(w, s, t, h, d):
+        def numerator(w, s, d, op, connections):
+            # A JAX operator holds the connections of one chunk at a time.
+            t, h = op.get_conn_padded(s) if connections is None else connections
             # Differentiate only the numerator. In the raw case the cotangent
             # is h/ρ(s,s), even where the connected amplitude is zero.
             pairs = jnp.concatenate(
@@ -174,10 +182,11 @@ def _force(
             numerator,
             params,
             p,
-            *connections,
             denominator,
+            op,
+            connections,
             chunk_size=chunk_size,
-            chunk_argnums=(1, 2, 3, 4),
+            chunk_argnums=(1, 2) if connections is None else (1, 2, 4),
             nondiff_argnums=(1, 2, 3, 4),
             conjugate=True,
             return_forward=True,

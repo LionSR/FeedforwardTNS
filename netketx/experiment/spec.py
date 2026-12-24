@@ -10,6 +10,7 @@ import optax
 from msgspec.structs import replace
 
 import netketx as nkx
+from netketx.driver import objectives
 from netketx.driver.renyi_sr import renyi_sr
 
 from .ansatz import MPS, AnyAnsatz
@@ -30,8 +31,8 @@ class Renyi(Objective):
 
     beta: float
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(beta_mode=True, multiplier=self.beta)
+    def renyi(self, n_sites: int):
+        return objectives.FreeEnergy(self.beta)
 
     def free_energy(self, energy, entropy, n_sites):
         return _stats(
@@ -45,12 +46,8 @@ class TargetEnergy(Objective):
     lamda: float
     energy_density: float
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(
-            lamda_mode=True,
-            multiplier=self.lamda,
-            Etarget=self.energy_density * n_sites,
-        )
+    def renyi(self, n_sites: int):
+        return objectives.TargetEnergy(self.lamda, self.energy_density * n_sites)
 
     def free_energy(self, energy, entropy, n_sites):
         delta = energy.mean - self.energy_density * n_sites
@@ -67,15 +64,15 @@ def _stats(mean, slope, energy, entropy) -> nk.stats.Stats:
 class MinEnergy(Objective):
     """Minimize the energy of a density operator."""
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(energy_mode=True)
+    def renyi(self, n_sites: int):
+        return objectives.Energy()
 
 
 class MaxEntropy(Objective):
     """Maximize the Rényi-2 entropy of a density operator."""
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(entropy_mode=True)
+    def renyi(self, n_sites: int):
+        return objectives.NegativeEntropy()
 
 
 type AnyObjective = GroundState | Renyi | TargetEnergy | MinEnergy | MaxEntropy
