@@ -1,0 +1,124 @@
+"""Renyi-2 free energy of a purified PEPS, minimized with stochastic reconfiguration."""
+
+from functools import partial
+
+import jax
+import jax.numpy as jnp
+from netket.stats import statistics
+from netket.utils import struct
+
+from netketx._batch import in_chunks
+from netketx.peps import log_density_times_purification, log_trace
+
+from .peps_sr import VMC_SR_PEPS
+
+
+@partial(
+    jax.jit, static_argnames=("model", "ancilla", "chi", "trace_chi", "chunk_size")
+)
+def purity_estimators(
+    model, parameters, samples, *, ancilla, chi, trace_chi, chunk_size=None
+):
+    r"""Values whose mean over :math:`|\Psi|^2` is :math:`\mathrm{tr} \rho^2` of the normalized state.
+
+    Args:
+        model: an open PEPS whose site state is ``s * ancilla + k``.
+        chi, trace_chi: bond dimensions of the boundaries for the purity and for the trace.
+    """
+    tensors = model.apply({"params": parameters}, method=model.site_tensors)
+    L, _, states, *bonds = tensors.shape
+    tensors = tensors.reshape(L, L, states // ancilla, ancilla, *bonds)
+    tensors = jnp.moveaxis(tensors, 3, -1)
+    # The kernels of the three layers take single precision, which the truncation error allows.
+    single = jnp.complex64 if jnp.iscomplexobj(tensors) else jnp.float32
+
+    def amplitude(parameters, samples):
+        return model.apply({"params": parameters}, samples)
+
+    def applied(tensors, states):
+        return log_density_times_purification(tensors, states, chi)
+
+    log_applied = in_chunks(applied, (False, True), chunk_size)(
+        tensors.astype(single), model.labels(samples)
+    )
+    log_values = in_chunks(amplitude, (False, True), chunk_size)(parameters, samples)
+    values = jnp.exp(log_applied - log_values - log_trace(tensors, trace_chi))
+    return values if jnp.iscomplexobj(tensors) else values.real
+
+
+class VMC_Renyi_PEPS(VMC_SR_PEPS):
+    r"""``VMC_SR_PEPS`` for the free energy :math:`\beta E - S_2` of a purified PEPS.
+
+    The state :math:`\Psi(s, k)` of spins ``s`` and ancillas ``k`` is an ordinary PEPS whose site state is
+    ``s * ancilla + k``, and :math:`\rho = \Psi \Psi^\dagger` is positive for all parameters. With the
+    local energies :math:`e` and :math:`f = (\rho \Psi) / \Psi`, the free energy changes as the energy of
+    the local values
+
+    .. math::
+
+        \beta e + 2 f / \langle f \rangle
+
+    would. They are constant at the minimum over all states, so the noise of the force vanishes there.
+    ``clip`` acts on them.
+
+    The loss is :math:`\beta E - S_2`. The log also contains ``Energy``, and ``Purity`` with
+    :math:`S_2 = -\ln` of its mean.
+
+    Args:
+        hamiltonian: acts on the spins, as an operator on the joint states.
+        beta: the inverse temperature, or a function of the step.
+        ancilla: number of ancilla states of a site.
+        purity_chi: bond dimension of the boundary for the purity, see
+            ``netketx.peps.log_density_times_purification``. The purity takes most of the time.
+        trace_chi: bond dimension of the boundary for the trace, by default ``4 * D**2``.
+        balance: see ``VMC_SR_PEPS``. Without it the optimization becomes unstable at larger ``D``.
+    """
+
+    _beta: object = struct.field(pytree_node=False, serialize=False)
+    _ancilla: int = struct.field(pytree_node=False, serialize=False)
+    _purity_chi: int = struct.field(pytree_node=False, serialize=False)
+    _trace_chi: int = struct.field(pytree_node=False, serialize=False)
+    _additional: dict = struct.field(serialize=False, default_factory=dict)
+
+    def __init__(
+        self,
+        hamiltonian,
+        optimizer,
+        *,
+        beta,
+        ancilla,
+        purity_chi,
+        trace_chi=None,
+        balance=2,
+        **kwargs,
+    ):
+        super().__init__(hamiltonian, optimizer, balance=balance, **kwargs)
+        self._loss_name = "FreeEnergy"
+        self._beta = beta
+        self._ancilla = ancilla
+        self._purity_chi = purity_chi
+        self._trace_chi = trace_chi or 4 * self.state.model.bond_dim**2
+
+    def _local_loss(self, samples, local_energies):
+        state = self.state
+        beta = self._beta(self.step_count) if callable(self._beta) else self._beta
+        purities = purity_estimators(
+            state.model,
+            state.parameters,
+            samples,
+            ancilla=self._ancilla,
+            chi=self._purity_chi,
+            trace_chi=self._trace_chi,
+            chunk_size=self.chunk_size_bwd,
+        ).reshape(local_energies.shape)
+        purity = statistics(purities)
+        mean = purity.mean.real
+        self._additional = {"Energy": statistics(local_energies), "Purity": purity}
+        relative = purities / mean
+        # The first-order change of ln(purity) with the samples gives the error of the entropy.
+        loss = beta * local_energies.real + jnp.log(mean) + relative.real - 1
+        return statistics(loss), beta * local_energies + 2 * relative
+
+    def _log_additional_data(self, log_dict):
+        super()._log_additional_data(log_dict)
+        log_dict.update(self._additional)

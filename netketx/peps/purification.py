@@ -20,6 +20,7 @@ import jax.numpy as jnp
 
 from . import kernels
 from .boundary import complex_log
+from .density import log_density
 from .kernels.einsum import orthonormal
 
 #: Places of the bonds for the next layer, see ``kernels.layers_einsum``. A sketch passes the layers from
@@ -111,6 +112,13 @@ def _absorb_row(boundary, tables, indices, vectors, kernel):
     last = jnp.einsum("nqdk,nk->nqd", Q, rest / norm[:, None])
     new[-1][-1] = jnp.zeros_like(Q).at[..., 0].set(last)
     return new, lognorm + jnp.log(norm)
+
+
+def log_trace(tensors, chi):
+    r"""Real :math:`\ln \mathrm{tr} \rho`, the squared norm of a purification (L, L, d, D, D, D, D, K)."""
+    traced = jnp.moveaxis(tensors, 2, -2)
+    traced = traced.reshape(*traced.shape[:-2], -1)
+    return log_density(traced, traced.conj(), chi).real
 
 
 def log_density_times_purification(tensors, states, chi, impl="auto"):

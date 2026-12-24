@@ -10,7 +10,7 @@ import optax
 import pytest
 from jax.nn.initializers import normal
 
-from netketx.driver import TDVP_PEPS, VMC_SR_PEPS
+from netketx.driver import TDVP_PEPS, VMC_SR_PEPS, VMC_Renyi_PEPS, peps_renyi, peps_sr
 from netketx.models import (
     PEPDOOpenExact,
     PEPDOOpenSketched,
@@ -126,6 +126,129 @@ def test_density_times_purification(dtype):
     states = (spins[picked[0]] * K + ancillas[picked[1]]).reshape(n, L, L)
     found = jnp.exp(log_density_times_purification(tensors, states, 32))
     np.testing.assert_allclose(found, exact[picked[0], picked[1]], rtol=1e-8)
+
+
+def _purified_chain(dtype=jnp.float64, D=2):
+    """A Heisenberg model on 2x2 spins with one ancilla each, and a PEPS for the purification."""
+    hilbert = nk.hilbert.Fock(n_max=3, N=4)
+    pauli = np.array([[[0, 1], [1, 0]], [[0, -1j], [1j, 0]], [[1, 0], [0, -1]]]) / 2
+    # The sign of the exchange on one sublattice makes the bond real and non-positive.
+    spin = [np.kron(p, np.eye(2)) for p in pauli]
+    bond = sum(c * np.kron(p, p) for c, p in zip((-1, -1, 1), spin)).real
+    graph = nk.graph.Grid([2, 2], pbc=False)
+    operator = nk.operator.LocalOperator(
+        hilbert, [bond] * graph.n_edges, [list(edge) for edge in graph.edges()]
+    )
+    model = PEPSOpenSketched(
+        hilbert, D, c=4, log_mode=True, param_dtype=dtype, kernel_init=normal(0.3)
+    )
+    return hilbert, operator, model
+
+
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+def test_balanced_tensors_give_the_same_state(dtype):
+    """Balancing keeps the amplitudes, equalizes the norms and changes almost nothing the second time."""
+    hilbert = nk.hilbert.Spin(0.5, 9)
+    model = PEPSOpenSketched(
+        hilbert, 3, c=6, log_mode=True, param_dtype=dtype, kernel_init=normal(0.4)
+    )
+    samples = hilbert.random_state(jax.random.key(1), 5)
+    parameters = model.init(jax.random.key(0), samples)["params"]
+    balanced = peps_sr._balanced(model, parameters, 20)
+    before, after = (
+        model.apply({"params": p}, samples) for p in (parameters, balanced)
+    )
+    np.testing.assert_allclose(jnp.exp(after - before), 1, rtol=1e-8)
+    again = peps_sr._balanced(model, balanced, 1)
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-3), again, balanced
+    )
+    tensors = model.apply({"params": balanced}, method=model.site_tensors)
+    norms = jnp.linalg.norm(tensors.reshape(9, -1), axis=1)
+    np.testing.assert_allclose(norms, norms[0], rtol=1e-8)
+    # The bond between the first two sites of the upper row.
+    left = jnp.moveaxis(tensors[0, 0], 3, 0).reshape(3, -1)
+    right = jnp.moveaxis(tensors[0, 1], 2, 0).reshape(3, -1)
+    gram = left @ left.conj().T
+    np.testing.assert_allclose(
+        right.conj() @ right.T, gram, atol=1e-5 * jnp.abs(gram).max()
+    )
+
+
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+def test_renyi_free_energy(dtype):
+    """The force of the driver is the exact gradient of the free energy, and its loss agrees with it."""
+    beta = 1.5
+    hilbert, operator, model = _purified_chain(dtype)
+    states = jnp.asarray(hilbert.all_states())
+    parameters = model.init(jax.random.key(0), states[:1])["params"]
+    spins, ancillas = np.divmod(np.asarray(states, int), 2)
+    places = spins @ [8, 4, 2, 1], ancillas @ [8, 4, 2, 1]
+    dense = jnp.asarray(operator.to_dense())
+
+    def free_energy(p):
+        psi = jnp.exp(model.apply({"params": p}, states))
+        psi = psi / jnp.linalg.norm(psi)
+        matrix = jnp.zeros((16, 16), psi.dtype).at[places].set(psi)
+        rho = matrix @ matrix.conj().T
+        energy = (psi.conj() @ dense @ psi).real
+        return beta * energy + jnp.log(jnp.sum(jnp.abs(rho) ** 2))
+
+    exact, gradient = jax.value_and_grad(free_energy)(parameters)
+    log_psi = model.apply({"params": parameters}, states)
+    psi = jnp.exp(log_psi)
+    weights = jnp.abs(psi) ** 2 / jnp.sum(jnp.abs(psi) ** 2)
+    # The three layers are contracted in single precision, which sets the tolerance below.
+    purities = peps_renyi.purity_estimators(
+        model, parameters, states, ancilla=2, chi=16, trace_chi=16
+    )
+    values = beta * dense @ psi / psi + 2 * purities / (weights @ purities)
+
+    def surrogate(p):
+        change = model.apply({"params": p}, states)
+        force = weights * (values - weights @ values)
+        return 2 * jnp.sum(force * change.conj()).real
+
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-5),
+        jax.grad(surrogate)(parameters),
+        gradient,
+    )
+
+    state = nk.vqs.MCState(
+        MetropolisPEPS(hilbert, exchange=False, n_chains=128),
+        model,
+        n_samples=1024,
+        n_discard_per_chain=10,
+        variables={"params": parameters},
+        sampler_seed=1,
+    )
+    driver = VMC_Renyi_PEPS(
+        PatchOperator(operator),
+        optax.sgd(0.05),
+        beta=beta,
+        ancilla=2,
+        purity_chi=16,
+        diag_shift=1e-3,
+        variational_state=state,
+    )
+    # The driver passes on the values whose force was compared above.
+    samples = state.samples.reshape(-1, 4)
+    energies = state.local_estimators(operator).data
+    _, found = driver._local_loss(samples, energies)
+    purities = peps_renyi.purity_estimators(
+        model, parameters, samples, ancilla=2, chi=16, trace_chi=16
+    ).reshape(energies.shape)
+    expected = beta * energies + 2 * purities / purities.mean().real
+    np.testing.assert_allclose(found, expected)
+
+    log = nk.logging.RuntimeLog()
+    driver.run(12, out=log, show_progress=False)
+    loss = log.data["FreeEnergy"]
+    assert abs(loss["Mean"][0].real - exact) < 5 * loss["Sigma"][0]
+    final = free_energy(state.parameters)
+    assert final < exact - 0.1
+    assert abs(loss["Mean"][-1].real - final) < 5 * loss["Sigma"][-1] + 0.05
 
 
 def _compare_derivatives(exact, sketched, variables, samples, rtol):

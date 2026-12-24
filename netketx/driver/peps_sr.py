@@ -26,6 +26,7 @@ from netket.utils import struct
 from netketx._batch import map_samples
 from netketx.models.peps import PEPSOpenRotated
 from netketx.operator import PatchOperator
+from netketx.peps import balance
 from netketx.peps.boundary import rotate
 
 from ._overlaps import site_overlaps
@@ -199,6 +200,19 @@ def _fold(environments, qn):
     return jnp.concatenate(folded, 3), jnp.stack(states, 3)
 
 
+@partial(jax.jit, static_argnames=("model", "sweeps"))
+def _balanced(model, parameters, sweeps):
+    """The parameters of the balanced tensors."""
+
+    def build(p):
+        return model.apply({"params": p}, method=model.site_tensors)
+
+    # The tensors are the parameters in another order plus a fixed offset.
+    tensors, to_parameters = jax.vjp(build, parameters)
+    (change,) = to_parameters(balance(tensors, sweeps) - tensors)
+    return jax.tree.map(jnp.add, parameters, change)
+
+
 def _clip(values, width):
     """Move values further than ``width`` mean absolute deviations from the median to that distance."""
     if jnp.iscomplexobj(values):
@@ -222,21 +236,47 @@ class VMC_SR_PEPS(VMC_SR):
         max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate.
         jacobian_dtype: precision of the stored environments, by default that of the model. If a
             ``PatchOperator`` has the same, energies and derivatives share their boundaries.
+        balance: number of sweeps of ``netketx.peps.balance`` after every step, which keeps the state and
+            changes its tensors. It needs a tensor for every site and no ``momentum``, neither here nor in
+            the optimizer.
     """
 
     _jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
     _clip: float | None = struct.field(pytree_node=False, serialize=False)
     _max_change: float | None = struct.field(pytree_node=False, serialize=False)
+    _balance: int = struct.field(pytree_node=False, serialize=False)
 
     def __init__(
-        self, *args, clip=None, max_change=None, jacobian_dtype=None, **kwargs
+        self,
+        *args,
+        clip=None,
+        max_change=None,
+        jacobian_dtype=None,
+        balance=0,
+        **kwargs,
     ):
         super().__init__(*args, use_ntk=True, on_the_fly=True, **kwargs)
         self._jacobian_dtype = jacobian_dtype
         self._clip = clip
         self._max_change = max_change
+        self._balance = balance
+        if balance and isinstance(self.state.model, PEPSOpenRotated):
+            raise ValueError("The sites share tensors, so they cannot be balanced.")
+        if balance and self.momentum is not None:
+            raise ValueError("The momentum belongs to the tensors before balancing.")
         if self.momentum is not None:
             self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
+
+    def _local_loss(self, samples, local_energies):
+        """The statistics to report, and the local values whose covariance with the derivatives is the force."""
+        return statistics(local_energies), local_energies
+
+    def update_parameters(self, dp):
+        super().update_parameters(dp)
+        if self._balance:
+            self.state.parameters = _balanced(
+                self.state.model, self.state.parameters, self._balance
+            )
 
     def compute_loss_and_update(self):
         state = self.state
@@ -246,7 +286,7 @@ class VMC_SR_PEPS(VMC_SR):
             chunk_size=self.chunk_size_bwd,
             dtype=self._jacobian_dtype,
         )
-        self._loss_stats = statistics(local_energies)
+        self._loss_stats, local_energies = self._local_loss(samples, local_energies)
 
         def now(value):
             return value(self.step_count) if callable(value) else value
