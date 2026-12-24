@@ -17,7 +17,7 @@ from netketx.models import (
     PEPSOpenRotated,
     PEPSOpenSketched,
 )
-from netketx.operator import PatchOperator
+from netketx.operator import PatchOperator, chiral_spin_liquid
 from netketx.peps import (
     Ket,
     density,
@@ -134,17 +134,21 @@ def test_truncated_gradient_converges():
     assert errors == sorted(errors, reverse=True)
 
 
-@pytest.mark.parametrize("name", ["heisenberg", "j1-j2", "ising"])
+@pytest.mark.parametrize("name", ["heisenberg", "j1-j2", "ising", "chiral"])
 def test_local_energy_matches_connected_configurations(name):
     """Contracting the local terms with patch amplitudes equals the sum over connected configurations."""
     L, D = 4, 2
-    hilbert, model, variables, tensors, samples, qn = _random_peps(L, D)
+    hilbert, model, variables, tensors, samples, qn = _random_peps(
+        L, D, jnp.complex128 if name == "chiral" else jnp.float64
+    )
     graph = nk.graph.Square(L, pbc=False)
     if name == "heisenberg":
         operator = nk.operator.Heisenberg(hilbert, graph)
     elif name == "j1-j2":
         graph = nk.graph.Square(L, max_neighbor_order=2, pbc=False)
         operator = nk.operator.Heisenberg(hilbert, graph, J=[1.0, 0.5])
+    elif name == "chiral":
+        operator = chiral_spin_liquid(L)[0]
     else:
         operator = nk.operator.Ising(hilbert, graph, h=3.0)
 
@@ -170,6 +174,9 @@ def test_patch_terms_reject_distant_sites():
     wrapped = nk.operator.spin.sigmaz(hilbert, 3) @ nk.operator.spin.sigmaz(hilbert, 4)
     with pytest.raises(NotImplementedError):
         patch_terms(wrapped, 4)
+    σx = [nk.operator.spin.sigmax(hilbert, i) for i in (0, 1, 4)]
+    with pytest.raises(NotImplementedError, match="three sites"):
+        patch_terms(σx[0] @ σx[1] @ σx[2], 4)
 
 
 @pytest.mark.parametrize("chunk_size", [None, 8])

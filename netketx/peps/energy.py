@@ -18,16 +18,46 @@ from .boundary import (
     trivial_boundary,
 )
 
-# Nearest neighbours, and the two diagonals of a square: down to the right and down to the left.
-PAIRS = ((1, 2), (2, 1), (2, 2), (2, -2))
+
+def _find_patch(cells):
+    """Shape of the patch of one or two cells in row-major order, and its upper left cell."""
+    (row, column), (last_row, last_column) = cells[0], cells[-1]
+    down, across = last_row - row, last_column - column
+    if across < 0:
+        return (down + 1, across - 1), (row, last_column)
+    return (down + 1, across + 1), (row, column)
+
+
+def _split_triple(matrix, d):
+    """Write a term on three sites as terms on pairs that depend on the state of the third site.
+
+    Returns:
+        For every pair ``(i, j)`` and third site ``k`` the matrices (d, d**2, d**2), first the state
+        of ``k``.
+    """
+    matrix = matrix.reshape((d,) * 6).copy()
+    parts = []
+    for i, j, k in ((0, 1, 2), (0, 2, 1), (1, 2, 0)):
+        part = matrix.transpose(k, 3 + k, i, j, 3 + i, 3 + j)  # a view
+        same = np.arange(d)
+        parts.append(((i, j, k), part[same, same].reshape(d, d * d, d * d)))
+        # An element that changes less than two sites is in several pairs. The first one takes it.
+        part[same, same] = 0
+    if np.any(matrix):
+        raise NotImplementedError("A term changes three sites at once.")
+    return parts
 
 
 def patch_terms(operator, L):
-    """Split a sum of local terms into dense matrices per patch position.
+    r"""Split a sum of local terms into dense matrices per patch position.
 
     A term on one site, or on two nearest or diagonal neighbours of the row-major
     L x L lattice, is added to the matrix of the patch it acts on. The patches
     ``(2, 2)`` and ``(2, -2)`` hold only the two sites of a diagonal.
+
+    A term on three sites of a plaquette must change at most two of them at once. It becomes terms on
+    pairs whose matrices depend on the state of the third site, so it needs no other amplitudes. For
+    spin 1/2 the chirality :math:`S_i \cdot (S_j \times S_k)` is such a term.
 
     Args:
         operator: a NetKet operator with ``operators`` and ``acting_on``, or one
@@ -37,42 +67,74 @@ def patch_terms(operator, L):
     Returns:
         A dict from patch shape ``(h, w)`` to an array
         (L - h + 1, L - |w| + 1, d**n, d**n) of matrix elements
-        ``<current|O|replaced>`` for the n sites of a patch in row-major order.
+        ``<current|O|replaced>`` for the n sites of a patch in row-major order. The keys
+        ``(h, w, y, x)`` have the terms that depend on the site at the offset ``(y, x)`` from the upper
+        left cell of the patch, whose state is an axis before the matrices.
 
     Raises:
-        NotImplementedError: for a term on sites further apart.
+        NotImplementedError: for a term on sites further apart, or one that changes more than two.
     """
     if not hasattr(operator, "operators"):
         operator = operator.to_local_operator()
     d = operator.hilbert.local_size
     terms = {}
+
+    def add(matrix, cells, third=None):
+        patch, (row, column) = _find_patch(cells)
+        key = patch
+        if third is not None:
+            key = (*patch, third[0] - row, third[1] - column)
+        shape = (L - patch[0] + 1, L - abs(patch[1]) + 1, *matrix.shape)
+        terms.setdefault(key, np.zeros(shape, operator.dtype))[row, column] += matrix
+
     for matrix, sites in zip(operator.operators, operator.acting_on):
         matrix = np.asarray(matrix.todense() if hasattr(matrix, "todense") else matrix)
         order = np.argsort(sites)
         cells = [divmod(int(sites[k]), L) for k in order]
-        (row, column), (last_row, last_column) = cells[0], cells[-1]
-        down, across = last_row - row, last_column - column
-        patch = (down + 1, across + 1)
-        if across < 0:
-            patch, column = (down + 1, across - 1), last_column
-        if len(sites) > 2 or (len(sites) == 2 and patch not in PAIRS):
+        n = len(sites)
+        extent = [max(c) - min(c) for c in zip(*cells)]
+        if n > 3 or max(extent) > 1:
             raise NotImplementedError(
-                f"A term on sites {tuple(sites)} is not on a nearest or a diagonal pair."
+                f"A term on sites {tuple(sites)} is not on a nearest or a diagonal pair, or on "
+                "three sites of a plaquette."
             )
         # Put the sites of the term in row-major order.
-        n = len(sites)
         axes = [*order, *(n + order)]
         matrix = matrix.reshape((d,) * (2 * n)).transpose(axes).reshape(d**n, d**n)
-        shape = (L - patch[0] + 1, L - abs(patch[1]) + 1, d**n, d**n)
-        terms.setdefault(patch, np.zeros(shape, operator.dtype))[row, column] += matrix
-    return {patch: jnp.asarray(matrices) for patch, matrices in terms.items()}
+        if n < 3:
+            add(matrix, cells)
+            continue
+        for (i, j, k), part in _split_triple(matrix, d):
+            add(part, (cells[i], cells[j]), cells[k])
+    return {key: jnp.asarray(matrices) for key, matrices in terms.items()}
 
 
-def _matrix_elements(matrices, amplitudes, current):
+def _select_rows(terms, qn):
+    """The elements ``<current|O|replaced>`` of one configuration, (rows, columns, d**n) per patch."""
+    selected = {}
+    for key, matrices in terms.items():
+        (h, w), third = key[:2], key[2:]
+        y, x = np.indices(matrices.shape[:2])
+        # The last axis has the d**n states of the patch.
+        first, last = (0, 0), (h - 1, w - 1)
+        if w < 0:
+            first, last = (0, 1), (1, 0)
+        current = qn[y + first[0], x + first[1]]
+        if (h, w) != (1, 1):
+            d = round(matrices.shape[-1] ** 0.5)
+            current = current * d + qn[y + last[0], x + last[1]]
+        if third:
+            # A position without this third site has only zeros.
+            inside = (np.clip(a + b, 0, len(qn) - 1) for a, b in zip((y, x), third))
+            matrices = matrices[y, x, qn[tuple(inside)]]
+        selected[h, w] = selected.get((h, w), 0) + matrices[y, x, current]
+    return selected
+
+
+def _matrix_elements(elements, amplitudes, current):
     """Sum of ``<current|O|replaced> psi(replaced) / psi(current)`` over the positions of a patch."""
     old = jnp.take_along_axis(amplitudes, current[..., None], axis=-1)
-    elements = jnp.take_along_axis(matrices, current[..., None, None], axis=-2)
-    return jnp.sum(elements[..., 0, :] * amplitudes / old)
+    return jnp.sum(elements * amplitudes / old)
 
 
 def _open_row(top, tensors, states, bottom, kernel, to_left=False):
@@ -118,12 +180,12 @@ def _row_energy(top, tensors, states, bottom, terms, kernel):
     return total, lefts, rights, opened, partners
 
 
-def _pair_energy(matrices, lefts, rights, left_states, right_states):
+def _pair_energy(elements, lefts, rights, left_states, right_states):
     """Terms on pairs of neighbouring columns."""
     amplitudes = overlap(lefts, rights, "...sab,...tab->...st")
     d = amplitudes.shape[-1]
     amplitudes = amplitudes.reshape(*amplitudes.shape[:-2], d * d)
-    return _matrix_elements(matrices, amplitudes, left_states * d + right_states)
+    return _matrix_elements(elements, amplitudes, left_states * d + right_states)
 
 
 def _energy(network, qn, terms, derivative=False):
@@ -170,9 +232,9 @@ def _energy(network, qn, terms, derivative=False):
     tops, bottoms = jax.lax.optimization_barrier((tops, bottoms))
 
     def visit(row):
-        top, tensors, states, bottom, sites, matrices = row
+        top, tensors, states, bottom, sites, elements = row
         energy, lefts, rights, opened, partners = _row_energy(
-            top, tensors, states, bottom, matrices, kernel
+            top, tensors, states, bottom, elements, kernel
         )
         holes = None
         if derivative:
@@ -193,7 +255,7 @@ def _energy(network, qn, terms, derivative=False):
 
 
 def _orientations(terms):
-    """Split terms into those of the lattice and those of the lattice rotated by 90 degrees.
+    """Split the selected terms into those of the lattice and those of the lattice rotated by 90 degrees.
 
     The rotation turns vertical pairs into horizontal ones and one diagonal into the other. This saves
     more than the second pair of boundaries costs.
@@ -215,7 +277,7 @@ def local_energy(network, qn, terms):
     Returns:
         The local estimator of the configuration.
     """
-    upright, rotated = _orientations(terms)
+    upright, rotated = _orientations(_select_rows(terms, qn))
     total = 0.0
     if upright:
         total = _energy(network, qn, upright)[0]
@@ -229,7 +291,7 @@ def local_energy_and_derivative(network, qn, terms):
 
     The derivatives reuse the environments of the horizontal terms.
     """
-    upright, rotated = _orientations(terms)
+    upright, rotated = _orientations(_select_rows(terms, qn))
     total, derivative = _energy(network, qn, upright, derivative=True)
     if rotated:
         total = total + _energy(network.rotated(), jnp.rot90(qn), rotated)[0]

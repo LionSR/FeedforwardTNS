@@ -8,17 +8,17 @@ from netket.vqs import MCState
 from netket.vqs.mc import check_hilbert, get_local_kernel, get_local_kernel_arguments
 
 from netketx._batch import map_samples
-from netketx.models.utils import local_indices
-from netketx.peps import local_energy, patch_terms
+from netketx.peps import patch_terms
 
 
 class PatchOperator(AbstractOperator):
-    r"""A sum of terms on single sites and on nearest or diagonal pairs of an open square lattice.
+    r"""A sum of terms on single sites, nearest or diagonal pairs and triangles of an open square lattice.
 
     It is the operator it wraps. Its local estimator uses the amplitude ratios of
     ``netketx.peps``: one pair of boundary sweeps per sample in place of one contraction per
-    connected configuration. The state must be an open PEPS. Pass it to ``MCState.expect`` or to a
-    NetKet driver like any operator::
+    connected configuration. A term on a triangle must change at most two sites at once, as the
+    chirality of three spins 1/2 does. The state must be an open PEPS. Pass it to
+    ``MCState.expect`` or to a NetKet driver like any operator::
 
         driver = nk.driver.VMC_SR(PatchOperator(hamiltonian), optimizer, ...)
 
@@ -49,13 +49,16 @@ class PatchOperator(AbstractOperator):
         return self._operator
 
 
+def _local_energy(network, qn, terms):
+    return network.local_energy(qn, terms)
+
+
 def _patch_kernel(logpsi, variables, σ, args, *, model, dtype, chunk_size=None):
     terms, constant = args
-    qn, batch_shape = local_indices(model.hilbert, σ)
     network = model.apply(variables, dtype, method=model.network)
-    batched = map_samples(local_energy, (False, True, False), chunk_size)
-    L = round(σ.shape[-1] ** 0.5)
-    return batched(network, qn.reshape(-1, L, L), terms).reshape(batch_shape) + constant
+    batched = map_samples(_local_energy, (False, True, False), chunk_size)
+    energies = batched(network, model.labels(σ.reshape(-1, σ.shape[-1])), terms)
+    return energies.reshape(σ.shape[:-1]) + constant
 
 
 @dispatch

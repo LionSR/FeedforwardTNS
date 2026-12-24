@@ -64,6 +64,11 @@ class AbstractPEPSOpen(nn.Module, ABC):
         """All tensors as one zero-padded array (L, L, d, D, D, D, D); see ``_site_tensors``."""
         return _site_tensors(self.sites())
 
+    def labels(self, x):
+        """The state of every site (n_samples, L, L) of configurations (n_samples, L * L)."""
+        L = isqrt(self.hilbert.size)
+        return local_indices(self.hilbert, x)[0].reshape(-1, L, L)
+
     def network(self, dtype=None):
         """What ``MetropolisPEPS``, ``PatchOperator`` and ``VMC_SR_PEPS`` contract, in the precision ``dtype``."""
         return Ket.build(

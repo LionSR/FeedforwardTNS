@@ -10,7 +10,7 @@ components do not enter :math:`\psi(\sigma)`, so the row of the Jacobian is
         (E^x E^{x \dagger})_{\sigma \sigma'},
 
 with the environments :math:`E^x` of ``netketx.peps``. Storing :math:`E` takes a factor ``d``
-less memory than the Jacobian. The kernel is accumulated site by site in double precision;
+less memory than the Jacobian. ``_overlaps`` accumulates the kernel site by site in double precision;
 :math:`E` itself and the products can be in single precision.
 """
 
@@ -25,11 +25,10 @@ from netket.utils import struct
 
 from netketx._batch import map_samples
 from netketx.models.peps import PEPSOpenRotated
-from netketx.models.utils import local_indices
 from netketx.operator import PatchOperator
-from netketx.peps import local_energy_and_derivative
 from netketx.peps.boundary import rotate
 
+from ._overlaps import site_overlaps
 from ._srt import energies_and_jacobian
 
 
@@ -45,13 +44,12 @@ def sampled_environments(
         The local estimators, or None, and the environments.
     """
     network = model.apply({"params": parameters}, dtype, method=model.network)
-    L = network.tensors.shape[0]
-    qn = local_indices(model.hilbert, samples)[0].reshape(-1, L, L)
+    qn = model.labels(samples)
 
     def one(network, qn, terms):
         if terms is None:
             return None, network.log_derivative(qn)[1]
-        return local_energy_and_derivative(network, qn, terms)
+        return network.local_energy_and_derivative(qn, terms)
 
     return map_samples(one, (False, True, False), chunk_size)(network, qn, terms)
 
@@ -75,7 +73,7 @@ def sampled_srt(
     """The update of ``netket``'s minSR and SPRING from sampled environments.
 
     Args:
-        model: an open PEPS with ``site_tensors``.
+        model: an open PEPS with ``site_tensors`` and ``labels``.
         local_energies: one per sample.
         environments: from ``sampled_environments``, in any precision.
         parameters: the parameters of the model, all real or all complex.
@@ -94,39 +92,21 @@ def sampled_srt(
     _, used = jax.jvp(build, (parameters,), (jax.tree.map(jnp.ones_like, parameters),))
     L, d = tensors.shape[1:3]
     n = len(samples)
-    qn = local_indices(model.hilbert, samples)[0].reshape(n, L, L)
-    # One site at a time: (site, sample, bonds).
-    shared = isinstance(model, PEPSOpenRotated)
-    folded = _fold(environments, qn) if shared else None
-    environments = environments.reshape(n, L * L, -1).swapaxes(0, 1)
-    states = qn.reshape(n, L * L).T
-    used = used[:, :, 0].real.astype(environments.real.dtype)
+    qn = model.labels(samples)
     double = jnp.result_type(tensors.dtype, jnp.float64)
-
-    # The products are at least in single precision, and the sum over the sites is in double.
-    wide = jnp.result_type(environments.dtype, jnp.float32)
-    gram = partial(jnp.matmul, precision="highest", preferred_element_type=wide)
-
-    def add_site(kernel, site):
-        E, state, used = site
-        E = E * used
-        product = gram(E, E.conj().T)
-        return kernel + product * (state[:, None] == state), None
-
-    def add_orbit(kernel, orbit):
-        # Four sites, in different states, contribute to the derivative of one tensor.
-        E, state, used = orbit
-        selected = jax.nn.one_hot(state, d, dtype=used.dtype)
-        E = jnp.einsum("nkb,nks->nsb", E * used, selected).reshape(n, -1)
-        return kernel + gram(E, E.conj().T), None
-
+    shared = isinstance(model, PEPSOpenRotated)
+    used = used.real.astype(environments.real.dtype)
+    arrays, prepare = (environments, qn), _one_site
     if shared:
-        half = L // 2
-        used = used[:half, :half].reshape(half * half, -1)
-        add, per_tensor = add_orbit, (*folded, used)
-    else:
-        add, per_tensor = add_site, (environments, states, used.reshape(L * L, -1))
-    kernel, _ = jax.lax.scan(add, jnp.zeros((n, n), double), per_tensor)
+        arrays, prepare = _fold(environments, qn), _one_orbit
+        used = used[: L // 2, : L // 2]
+    kernel = site_overlaps(
+        prepare, arrays, used, double, L=L, padded=environments.ndim == 7
+    )
+    # (sample, site, bonds). A transposed copy, to scan over the sites, would double the memory.
+    environments = environments.reshape(n, L * L, -1)
+    states = qn.reshape(n, L * L)
+    sites = jnp.arange(L * L)
     kernel = kernel - kernel.mean(0) - kernel.mean(1)[:, None] + kernel.mean()
     kernel = metric = kernel / n
     kernel = kernel + diag_shift * jnp.eye(n)
@@ -143,12 +123,11 @@ def sampled_srt(
         old = old.reshape(L * L, d, -1)
 
         def overlap(total, site):
-            E, state, old = site
+            x, old = site
+            E, state = environments[:, x], states[:, x]
             return total + jnp.sum(E.astype(double) * old[state], axis=1), None
 
-        change, _ = jax.lax.scan(
-            overlap, jnp.zeros(n, double), (environments, states, old)
-        )
+        change, _ = jax.lax.scan(overlap, jnp.zeros(n, double), (sites, old))
         rhs = rhs - momentum * (change - change.mean()) / jnp.sqrt(n)
     rhs = rhs if jnp.iscomplexobj(kernel) else rhs.real
 
@@ -160,12 +139,12 @@ def sampled_srt(
         solution = solution * jnp.minimum(1, max_change / change)
     solution = (solution - solution.mean()) / jnp.sqrt(n)
 
-    def pull(site):
-        E, state = site
+    def pull(x):
+        E, state = environments[:, x], states[:, x]
         weighted = E.astype(double).conj() * solution[:, None]
         return jax.ops.segment_sum(weighted, state, d)
 
-    update = jax.lax.map(pull, (environments, states)).reshape(tensors.shape)
+    update = jax.lax.map(pull, sites).reshape(tensors.shape)
     # The transpose of a permutation with padding is its inverse on the used entries. It also adds
     # the derivatives of the sites that share a tensor.
     (update,) = to_parameters(update.astype(tensors.dtype))
@@ -176,13 +155,28 @@ def sampled_srt(
     return update, None if momentum is None else update, info or {}
 
 
+def _one_site(E, states, used):
+    """Rows (n, bonds) of a site, which overlap in the same state."""
+    n, d = len(states), len(used)
+    return E.reshape(n, -1) * used.reshape(d, -1)[states], states
+
+
+def _one_orbit(E, states, used):
+    """Rows (n, d * bonds) of four sites that share a tensor. In different states they all add to it."""
+    n, d = len(states), len(used)
+    selected = jax.nn.one_hot(states, d, dtype=used.dtype)
+    rows = jnp.einsum("nkb,nks->nsb", E.reshape(n, 4, -1), selected)
+    return (rows * used.reshape(d, -1)).reshape(n, -1), None
+
+
 def _fold(environments, qn):
     """Environments and states of the four sites that share a tensor, in the frame of the upper left one.
 
     Returns:
-        ((L / 2)^2, n, 4, bonds) and ((L / 2)^2, n, 4).
+        (n, L / 2, L / 2, 4, *bonds) and (n, L / 2, L / 2, 4).
     """
     half = qn.shape[1] // 2
+    # ``rotate`` expects an axis of physical states. It becomes the axis of the four sites.
     environments = environments[:, :, :, None]
     folded, states = [], []
     for _ in range(4):
@@ -190,10 +184,7 @@ def _fold(environments, qn):
         states.append(qn[:, :half, :half])
         environments = jax.vmap(rotate)(environments)
         qn = jnp.rot90(qn, axes=(1, 2))
-    n, orbits = len(qn), half * half
-    folded = jnp.stack(folded, 3).reshape(n, orbits, 4, -1)
-    states = jnp.stack(states, 3).reshape(n, orbits, 4)
-    return folded.swapaxes(0, 1), states.swapaxes(0, 1)
+    return jnp.concatenate(folded, 3), jnp.stack(states, 3)
 
 
 def _clip(values, width):

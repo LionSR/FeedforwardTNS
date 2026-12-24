@@ -7,7 +7,7 @@ from types import ModuleType
 import jax
 import jax.numpy as jnp
 
-from . import kernels
+from . import energy, kernels
 from .boundary import (
     absorb_row,
     log_amplitude,
@@ -52,6 +52,14 @@ class Ket:
     def log_derivative(self, qn):
         """``log_amplitude``, and its derivatives with respect to the tensors of the states ``qn``."""
         return log_derivative(select(self.tensors, qn), self.chi, self.kernel)
+
+    def local_energy(self, qn, terms):
+        """See ``energy.local_energy``."""
+        return energy.local_energy(self, qn, terms)
+
+    def local_energy_and_derivative(self, qn, terms):
+        """See ``energy.local_energy_and_derivative``."""
+        return energy.local_energy_and_derivative(self, qn, terms)
 
     def rotated(self):
         """The network on the lattice rotated by 90 degrees."""
