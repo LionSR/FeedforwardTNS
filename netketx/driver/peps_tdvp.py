@@ -1,0 +1,107 @@
+"""Time evolution of an open PEPS with the integrators of NetKet and the environments of the samples."""
+
+from typing import Any
+
+import jax
+import jax.numpy as jnp
+from netket.experimental.driver.tdvp_common import TDVPBaseDriver, odefun
+from netket.optimizer.solver import cholesky
+from netket.stats import statistics
+from netket.utils import struct
+from netket.vqs import MCState
+
+from .peps_sr import energies_and_environments, sampled_srt
+
+#: The time derivative of the parameters is this factor times the solution of ``S x = F``.
+_FACTORS = {"imag": -1.0, "real": -1.0j}
+
+
+class TDVP_PEPS(TDVPBaseDriver):
+    r"""``netket.experimental.driver.TDVP`` for open PEPS, solved in the space of the samples.
+
+    It integrates the same equation of motion, with the metric ``S + diag_shift``. The metric is never
+    formed, so the cost grows linearly with the number of parameters.
+
+    A purification :math:`|\Psi(\tau)\rangle` of a thermal state is a PEPS whose site state joins the
+    spin and the ancilla. Under a Hamiltonian that acts on the spins alone, imaginary time
+    :math:`\tau` leads from infinite temperature to :math:`\beta = 2\tau`. Do not start from the
+    product state at :math:`\tau = 0`: there the metric vanishes in the direction of most entries, the
+    shift dominates, and the state cools too slowly. Apply one layer of two-site gates first.
+
+    Args:
+        operator: the generator, or a function of the time that returns it. Best a ``PatchOperator``; its
+            energies then share the contractions of the derivatives if its precision is ``jacobian_dtype``.
+        state: an ``MCState`` with an open PEPS.
+        ode_solver: an integrator of ``netket.experimental.dynamics``.
+        propagation_type: ``"imag"``, the default, or ``"real"`` for complex parameters. The default of
+            NetKet's ``TDVP`` is ``"real"``.
+        diag_shift: added to the diagonal of the metric.
+        linear_solver: solves the system in the space of the samples.
+        chunk_size: number of samples per device whose environments are computed at once, by default that of
+            the state.
+        jacobian_dtype: as in ``VMC_SR_PEPS``.
+        error_norm: ``"euclidean"``, ``"maximum"`` or a function, for integrators that adapt the step. The
+            norm ``"qgt"`` of NetKet would need the metric.
+    """
+
+    propagation_type: str = struct.field(pytree_node=False, serialize=False)
+    diag_shift: float = struct.field(pytree_node=False, serialize=False)
+    linear_solver: Any = struct.field(pytree_node=False, serialize=False)
+    chunk_size: int | None = struct.field(pytree_node=False, serialize=False)
+    jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
+
+    def __init__(
+        self,
+        operator,
+        state,
+        ode_solver,
+        *,
+        propagation_type="imag",
+        t0=0.0,
+        diag_shift=1e-4,
+        linear_solver=cholesky,
+        chunk_size=None,
+        jacobian_dtype=None,
+        error_norm="euclidean",
+    ):
+        if propagation_type not in _FACTORS:
+            raise ValueError(f"propagation_type must be one of {list(_FACTORS)}.")
+        if propagation_type == "real" and not all(
+            map(jnp.iscomplexobj, jax.tree.leaves(state.parameters))
+        ):
+            raise ValueError("Evolution in real time needs complex parameters.")
+        if error_norm == "qgt":
+            raise ValueError('The metric is not formed, so error_norm cannot be "qgt".')
+        self.propagation_type = propagation_type
+        self.diag_shift = diag_shift
+        self.linear_solver = linear_solver
+        self.chunk_size = state.chunk_size if chunk_size is None else chunk_size
+        self.jacobian_dtype = jacobian_dtype
+        super().__init__(operator, state, ode_solver, t0=t0, error_norm=error_norm)
+
+
+@odefun.dispatch
+def odefun_peps(state: MCState, driver: TDVP_PEPS, t, w, *, stage=0):
+    """The time derivative of the parameters ``w``, from new samples."""
+    state.parameters = w
+    state.reset()
+
+    samples, energies, environments = energies_and_environments(
+        state,
+        driver.generator(t),
+        chunk_size=driver.chunk_size,
+        dtype=driver.jacobian_dtype,
+    )
+    driver._loss_stats = statistics(energies)
+    update, _, _ = sampled_srt(
+        state.model,
+        energies,
+        environments,
+        w,
+        samples,
+        diag_shift=driver.diag_shift,
+        solver_fn=driver.linear_solver,
+    )
+    # The update of the optimizer solves S x = 2 F.
+    factor = _FACTORS[driver.propagation_type] / 2
+    return jax.tree.map(lambda x: factor * x, update)

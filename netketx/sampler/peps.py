@@ -178,7 +178,8 @@ class MetropolisPEPS(MetropolisSampler):
         chi: bond dimension of the boundaries, by default that of the model. The ratios need less
             accuracy than the energy: for a trained state of 8x8 sites with ``D = 8``, ``chi = 16``
             changes the logarithm of the weights by 0.001. The samples follow the amplitudes truncated
-            to ``chi``.
+            to ``chi``, so compare the weights of a trained state at two values first: doped electrons
+            need a larger one.
     """
 
     exchange: bool = struct.field(pytree_node=False, default=True)

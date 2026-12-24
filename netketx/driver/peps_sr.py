@@ -54,6 +54,18 @@ def sampled_environments(
     return map_samples(one, (False, True, False), chunk_size)(network, qn, terms)
 
 
+def energies_and_environments(state, operator, *, chunk_size=None, dtype=None):
+    """``energies_and_jacobian`` for an open PEPS, whose Jacobian is given by the environments."""
+    sample = partial(
+        sampled_environments,
+        state.model,
+        state.parameters,
+        chunk_size=chunk_size,
+        dtype=dtype,
+    )
+    return energies_and_jacobian(state, operator, PatchOperator, dtype, sample)
+
+
 @partial(jax.jit, static_argnames=("model", "solver_fn"))
 def sampled_srt(
     model,
@@ -227,20 +239,12 @@ class VMC_SR_PEPS(VMC_SR):
             self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
 
     def compute_loss_and_update(self):
-        state, operator = self.state, self._ham
-
-        def sample(samples, terms):
-            return sampled_environments(
-                state.model,
-                state.parameters,
-                samples,
-                terms,
-                chunk_size=self.chunk_size_bwd,
-                dtype=self._jacobian_dtype,
-            )
-
-        samples, local_energies, environments = energies_and_jacobian(
-            state, operator, PatchOperator, self._jacobian_dtype, sample
+        state = self.state
+        samples, local_energies, environments = energies_and_environments(
+            state,
+            self._ham,
+            chunk_size=self.chunk_size_bwd,
+            dtype=self._jacobian_dtype,
         )
         self._loss_stats = statistics(local_energies)
 

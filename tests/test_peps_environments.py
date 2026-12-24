@@ -4,12 +4,13 @@ import jax
 import jax.flatten_util
 import jax.numpy as jnp
 import netket as nk
+import netket.experimental as nkx
 import numpy as np
 import optax
 import pytest
 from jax.nn.initializers import normal
 
-from netketx.driver import VMC_SR_PEPS
+from netketx.driver import TDVP_PEPS, VMC_SR_PEPS
 from netketx.models import (
     PEPDOOpenExact,
     PEPDOOpenSketched,
@@ -272,6 +273,42 @@ def test_sampled_jacobian_gives_the_update_of_netket(family, dtype, options):
     jax.tree.map(
         lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-8), *results
     )
+
+
+@pytest.mark.parametrize(("dtype", "propagation"), [(float, "imag"), (complex, "real")])
+def test_time_evolution_agrees_with_netket(dtype, propagation):
+    """One step of an integrator gives the parameters of NetKet's TDVP on the same samples."""
+    hilbert = nk.hilbert.Spin(0.5, 9)
+    graph = nk.graph.Grid([3, 3], pbc=False)
+    operator = nk.operator.Ising(hilbert, graph, h=1.0).to_local_operator()
+    model = PEPSOpenSketched(
+        hilbert, 2, c=2, log_mode=True, param_dtype=dtype, kernel_init=normal(0.2)
+    )
+    options = dict(propagation_type=propagation)
+    metric = nk.optimizer.qgt.QGTJacobianDense(
+        diag_shift=1e-3, holomorphic=dtype is complex
+    )
+    solver = nk.optimizer.solver.cholesky
+    found = []
+    for shared in (True, False):
+        state = nk.vqs.MCState(
+            nk.sampler.MetropolisLocal(hilbert, n_chains=16),
+            model,
+            n_samples=256,
+            seed=0,
+            sampler_seed=1,
+        )
+        heun = nkx.dynamics.Heun(dt=0.01)
+        if shared:
+            generator = PatchOperator(operator)
+            driver = TDVP_PEPS(generator, state, heun, diag_shift=1e-3, **options)
+        else:
+            options.update(qgt=metric, linear_solver=solver)
+            driver = nkx.driver.TDVP(operator, state, heun, **options)
+        start = jax.flatten_util.ravel_pytree(state.parameters)[0]
+        driver.run(T=0.01, out=nk.logging.RuntimeLog(), show_progress=False)
+        found.append(jax.flatten_util.ravel_pytree(state.parameters)[0] - start)
+    np.testing.assert_allclose(found[0], found[1], rtol=1e-6, atol=1e-10)
 
 
 def test_unavailable_implementation():
