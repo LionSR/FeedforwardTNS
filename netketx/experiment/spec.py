@@ -26,6 +26,19 @@ class GroundState(Objective):
     """Minimize the energy of a pure state."""
 
 
+class ImaginaryTime(Objective):
+    """Project exp(−Δβ H/2) ρ exp(−Δβ H/2); SR.lr is the fixed Δβ."""
+
+    iterations: int = 2
+    """Damped Gauss-Newton iterations per imaginary-time step."""
+    matrix_free: bool = False
+    """Use matrix-free conjugate gradients to save memory, at higher compute cost."""
+
+    def __post_init__(self):
+        if self.iterations < 1:
+            raise ValueError("Use iterations >= 1.")
+
+
 class Renyi(Objective):
     """Minimize the Rényi-2 free energy βE − S₂ of a density operator."""
 
@@ -75,7 +88,9 @@ class MaxEntropy(Objective):
         return objectives.NegativeEntropy()
 
 
-type AnyObjective = GroundState | Renyi | TargetEnergy | MinEnergy | MaxEntropy
+type AnyObjective = (
+    GroundState | ImaginaryTime | Renyi | TargetEnergy | MinEnergy | MaxEntropy
+)
 
 
 class Sampling(Config):
@@ -304,6 +319,16 @@ class Experiment(Config):
             raise ValueError(
                 f"{type(self.objective).__name__} does not apply to {kind}."
             )
+        if isinstance(self.objective, ImaginaryTime):
+            if isinstance(self.start, Fresh):
+                raise ValueError("ImaginaryTime needs an Identity or FromRun start.")
+            opt = self.optimizer
+            if not isinstance(opt, SR) or opt.decay is not None or opt.minsr:
+                raise ValueError("ImaginaryTime requires fixed-step SR without MinSR.")
+            if not (0 < opt.lr < float("inf") and 0 < opt.diag_shift < float("inf")):
+                raise ValueError(
+                    "ImaginaryTime needs a finite, positive Δβ and SR diagonal shift."
+                )
         if isinstance(self.start, Identity) and not self.ansatz.mixed:
             raise ValueError("Identity starts a density operator.")
         if isinstance(self.optimizer, DoubledSR) and not self.ansatz.mixed:

@@ -1,5 +1,6 @@
 """Declarative experiments: configurations, runs on disk, training and evaluation."""
 
+from importlib import import_module
 from typing import get_args
 
 import jax
@@ -260,7 +261,9 @@ def test_failed_solve_keeps_the_checkpoint(tmp_path, monkeypatch):
     def failed(qgt, force, *, x0=None):
         return jnp.full_like(force, jnp.nan), {"solver_failed": jnp.array(True)}
 
-    monkeypatch.setattr("netketx.driver.renyi_sr._solve", failed)
+    # The package hides its submodules, so a dotted path may not resolve.
+    module = import_module("netketx.driver.renyi_sr")
+    monkeypatch.setattr(module, "_solve", failed)
     with pytest.raises(FloatingPointError, match="SR solve failed at step 1"):
         x.train(replace(e, steps=3), root=tmp_path)
     assert run.step == 1
