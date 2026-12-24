@@ -4,6 +4,7 @@ import jax.numpy as jnp
 import netket as nk
 
 import netketx as nkx
+from netketx.callbacks import StopOnFailedSolve
 from netketx.driver.objectives import FreeEnergy
 from netketx.driver.renyi_sr import positive_shift, renyi_sr
 from netketx.models import BackflowSBS, DenseFeatures, GraphFeatures, strings
@@ -15,19 +16,6 @@ def system(L):
     graph = nk.graph.Square(L, pbc=False)
     hi = nk.hilbert.Spin(0.5, N=graph.n_nodes)
     return graph, hi, nk.operator.Ising(hi, graph, J=-1, h=FIELD)
-
-
-class _CheckSR(nk.callbacks.AbstractCallback):
-    """Stop before applying a failed update. Read a flag, not the kernel."""
-
-    def before_parameter_update(self, step, log_data, driver):
-        info = (
-            driver.preconditioner.info
-            if isinstance(driver, nkx.VMC_Renyi)
-            else driver.info
-        )
-        if info["solver_failed"]:
-            raise FloatingPointError(f"SR solve failed at step {step}: {info}")
 
 
 def _solve_ntk(kernel, rhs):
@@ -98,7 +86,7 @@ def driver_for(
                 variational_state=state,
                 diag_shift=positive_shift(shift),
                 linear_solver=_solve_ntk,
-                callbacks=(_CheckSR(),),
+                callbacks=(StopOnFailedSolve(),),
                 use_ntk=True,
                 on_the_fly=True,
                 mode="real",
@@ -119,5 +107,5 @@ def driver_for(
         FreeEnergy(beta_r),
         variational_state=state,
         preconditioner=renyi_sr(shift) if minsr else None,
-        callbacks=(_CheckSR(),) if minsr else (),
+        callbacks=(StopOnFailedSolve(),) if minsr else (),
     )

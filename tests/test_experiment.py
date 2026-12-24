@@ -227,6 +227,21 @@ def test_drivers_resume(optimizer, amplitudes, mixed, tmp_path):
     assert x.train(replace(e, steps=2), root=tmp_path).step == 2
 
 
+def test_failed_solve_keeps_the_checkpoint(tmp_path, monkeypatch):
+    e = experiment(x.MPDO(bond_dim=2), optimizer=x.SR())
+    run = x.train(e, root=tmp_path)
+    before = run.variables()
+
+    def failed(qgt, force, *, x0=None):
+        return jnp.full_like(force, jnp.nan), {"solver_failed": jnp.array(True)}
+
+    monkeypatch.setattr("netketx.driver.renyi_sr._solve", failed)
+    with pytest.raises(FloatingPointError, match="SR solve failed at step 1"):
+        x.train(replace(e, steps=3), root=tmp_path)
+    assert run.step == 1
+    jax.tree.map(np.testing.assert_array_equal, run.variables(), before)
+
+
 @pytest.mark.parametrize("rule", get_args(x.Sampling.__annotations__["rule"]))
 def test_sampling_rules(rule):
     ham, hi, lattice = CHAIN.build()
