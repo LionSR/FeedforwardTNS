@@ -1,5 +1,7 @@
 """Amplitudes and local energies from reused boundary environments against full PEPS contractions."""
 
+from functools import partial
+
 import jax
 import jax.flatten_util
 import jax.numpy as jnp
@@ -178,8 +180,41 @@ def test_balanced_tensors_give_the_same_state(dtype):
     )
 
 
-@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
-def test_renyi_free_energy(dtype):
+def test_a_weight_counts_a_sample_again():
+    """A sample of weight 2 gives the update of the same sample drawn twice."""
+    hilbert = nk.hilbert.Spin(0.5, 9)
+    # The model returns the amplitude and not its logarithm.
+    model = PEPSOpenSketched(hilbert, 2, c=4, kernel_init=normal(0.3))
+    samples = hilbert.random_state(jax.random.key(1), 6)
+    parameters = model.init(jax.random.key(0), samples)["params"]
+    log_psi = peps_sr.sampled_log_amplitudes(model, parameters, samples)
+    psi = model.apply({"params": parameters}, samples)
+    np.testing.assert_allclose(jnp.exp(log_psi), psi, rtol=1e-6)
+    values = jax.random.normal(jax.random.key(2), (6,))
+    weights = jnp.array([1, 2, 1, 1, 3, 1])
+
+    def update(rows, weights=None):
+        _, environments = peps_sr.sampled_environments(model, parameters, samples[rows])
+        return peps_sr.sampled_srt(
+            model,
+            values[rows],
+            environments,
+            parameters,
+            samples[rows],
+            diag_shift=0.01,
+            solver_fn=nk.optimizer.solver.cholesky,
+            weights=weights,
+        )[0]
+
+    jax.tree.map(
+        partial(np.testing.assert_allclose, rtol=1e-6, atol=1e-10),
+        update(jnp.arange(6), weights),
+        update(jnp.repeat(jnp.arange(6), weights)),
+    )
+
+
+@pytest.mark.parametrize(("dtype", "power"), [(jnp.float64, 1), (jnp.complex128, 2)])
+def test_renyi_free_energy(dtype, power):
     """The force of the driver is the exact gradient of the free energy, and its loss agrees with it."""
     beta = 1.5
     hilbert, operator, model = _purified_chain(dtype)
@@ -219,7 +254,7 @@ def test_renyi_free_energy(dtype):
     )
 
     state = nk.vqs.MCState(
-        MetropolisPEPS(hilbert, exchange=False, n_chains=128),
+        MetropolisPEPS(hilbert, exchange=False, n_chains=128, machine_pow=power),
         model,
         n_samples=1024,
         n_discard_per_chain=10,
@@ -238,11 +273,17 @@ def test_renyi_free_energy(dtype):
     # The driver passes on the values whose force was compared above.
     samples = state.samples.reshape(-1, 4)
     energies = state.local_estimators(operator).data
-    _, found = driver._local_loss(samples, energies)
+    weights = peps_sr.sample_weights(state, samples)
+    assert (weights is None) == (power == 2)
+    if power != 2:
+        size = jnp.abs(jnp.exp(model.apply({"params": parameters}, samples)))
+        np.testing.assert_allclose(weights, size / size.mean(), rtol=1e-6)
+    _, found = driver._local_loss(samples, energies, weights)
     purities = peps_renyi.purity_estimators(
         model, parameters, samples, ancilla=2, chi=16, trace_chi=16
     ).reshape(energies.shape)
-    expected = beta * energies + 2 * purities / purities.mean().real
+    purity = jnp.average(purities.ravel(), weights=weights).real
+    expected = beta * energies + 2 * purities / purity
     np.testing.assert_allclose(found, expected)
 
     log = nk.logging.RuntimeLog()

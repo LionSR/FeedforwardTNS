@@ -4,13 +4,12 @@ from functools import partial
 
 import jax
 import jax.numpy as jnp
-from netket.stats import statistics
 from netket.utils import struct
 
 from netketx._batch import in_chunks
 from netketx.peps import log_density_times_purification, log_trace
 
-from .peps_sr import VMC_SR_PEPS
+from .peps_sr import VMC_SR_PEPS, sampled_log_amplitudes, weighted_statistics
 
 
 @partial(
@@ -32,16 +31,15 @@ def purity_estimators(
     # The kernels of the three layers take single precision, which the truncation error allows.
     single = jnp.complex64 if jnp.iscomplexobj(tensors) else jnp.float32
 
-    def amplitude(parameters, samples):
-        return model.apply({"params": parameters}, samples)
-
     def applied(tensors, states):
         return log_density_times_purification(tensors, states, chi)
 
     log_applied = in_chunks(applied, (False, True), chunk_size)(
         tensors.astype(single), model.labels(samples)
     )
-    log_values = in_chunks(amplitude, (False, True), chunk_size)(parameters, samples)
+    log_values = sampled_log_amplitudes(
+        model, parameters, samples, chunk_size=chunk_size
+    )
     values = jnp.exp(log_applied - log_values - log_trace(tensors, trace_chi))
     return values if jnp.iscomplexobj(tensors) else values.real
 
@@ -101,7 +99,7 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         self._purity_chi = purity_chi
         self._trace_chi = trace_chi or 4 * self.state.model.bond_dim**2
 
-    def _local_loss(self, samples, local_energies):
+    def _local_loss(self, samples, local_energies, weights):
         state = self.state
         beta = self._beta(self.step_count) if callable(self._beta) else self._beta
         purities = purity_estimators(
@@ -113,13 +111,15 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
             trace_chi=self._trace_chi,
             chunk_size=self.chunk_size_bwd,
         ).reshape(local_energies.shape)
-        purity = statistics(purities)
+        purity = weighted_statistics(purities, weights)
         mean = purity.mean.real
-        self._additional = {"Energy": statistics(local_energies), "Purity": purity}
+        energy = weighted_statistics(local_energies, weights)
+        self._additional = {"Energy": energy, "Purity": purity}
         relative = purities / mean
         # The first-order change of ln(purity) with the samples gives the error of the entropy.
         loss = beta * local_energies.real + jnp.log(mean) + relative.real - 1
-        return statistics(loss), beta * local_energies + 2 * relative
+        force = beta * local_energies + 2 * relative
+        return weighted_statistics(loss, weights), force
 
     def _log_additional_data(self, log_dict):
         super()._log_additional_data(log_dict)

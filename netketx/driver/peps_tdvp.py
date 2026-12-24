@@ -6,11 +6,15 @@ import jax
 import jax.numpy as jnp
 from netket.experimental.driver.tdvp_common import TDVPBaseDriver, odefun
 from netket.optimizer.solver import cholesky
-from netket.stats import statistics
 from netket.utils import struct
 from netket.vqs import MCState
 
-from .peps_sr import energies_and_environments, sampled_srt
+from .peps_sr import (
+    energies_and_environments,
+    sample_weights,
+    sampled_srt,
+    weighted_statistics,
+)
 
 #: The time derivative of the parameters is this factor times the solution of ``S x = F``.
 _FACTORS = {"imag": -1.0, "real": -1.0j}
@@ -92,7 +96,8 @@ def odefun_peps(state: MCState, driver: TDVP_PEPS, t, w, *, stage=0):
         chunk_size=driver.chunk_size,
         dtype=driver.jacobian_dtype,
     )
-    driver._loss_stats = statistics(energies)
+    weights = sample_weights(state, samples, chunk_size=driver.chunk_size)
+    driver._loss_stats = weighted_statistics(energies, weights)
     update, _, _ = sampled_srt(
         state.model,
         energies,
@@ -101,6 +106,7 @@ def odefun_peps(state: MCState, driver: TDVP_PEPS, t, w, *, stage=0):
         samples,
         diag_shift=driver.diag_shift,
         solver_fn=driver.linear_solver,
+        weights=weights,
     )
     # The update of the optimizer solves S x = 2 F.
     factor = _FACTORS[driver.propagation_type] / 2
