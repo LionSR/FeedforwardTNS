@@ -495,15 +495,23 @@ def _batch(kernel, arrays, outer, inner):
 
 
 @pytest.mark.skipif(
-    not layers_triton.available(16, 4, jnp.float32),
+    not layers_triton.available(16, 4, jnp.float32, legs=2),
     reason="needs a GPU and the extra `triton`",
 )
 @pytest.mark.parametrize(
-    ("D", "chi", "d"), [(3, 24, 3), (3, 32, 2), (4, 64, 2), (3, 96, 2)]
+    ("D", "chi", "d", "K"),
+    [
+        (3, 24, 3, 2),
+        (3, 32, 2, 2),
+        (4, 64, 2, 2),
+        (3, 96, 2, 2),
+        (3, 48, 2, 4),
+        (4, 64, 2, 4),
+    ],
 )
-def test_triton_kernels_for_layers(D, chi, d):
+def test_triton_kernels_for_layers(D, chi, d, K):
     """Every kernel of a stack gives the result of its ``einsum``, for all three layers."""
-    n, K = 3, 2
+    n = 3
     keys = iter(jax.random.split(jax.random.key(0), 40))
 
     def normals(*shape):

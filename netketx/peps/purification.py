@@ -136,9 +136,9 @@ def log_density_times_purification(tensors, states, chi, impl="auto"):
         chi: bond dimension of the boundary, which has a tensor for every layer.
         impl: ``"einsum"``, ``"triton"``, or ``"auto"`` for the fastest one that is available.
     """
-    L, D, K = tensors.shape[0], tensors.shape[-2], tensors.shape[-1]
+    L, _, d, D, *_, K = tensors.shape
     n, dtype = len(states), tensors.dtype
-    kernel = kernels.choose(impl, chi, D, dtype, kernels.LAYERS)
+    kernel = kernels.choose(impl, chi, D, dtype, kernels.LAYERS, legs=max(d, K))
     spins, ancillas = (v.astype(jnp.int32) for v in jnp.divmod(states, K))
     real = jnp.finfo(dtype).dtype
     # Every column has vectors of its own: shared ones would only span symmetric products.

@@ -19,7 +19,9 @@ except ImportError:
     jax_triton = None
 
 
-def available(chi, D, dtype):
+def available(chi, D, dtype, legs):
+    # The tables pad the physical legs to powers of two. Wider ones exceed the shared memory of an A100.
+    legs = 1 << (legs - 1).bit_length()
     return (
         jax_triton is not None
         and jax.default_backend() == "gpu"
@@ -27,6 +29,7 @@ def available(chi, D, dtype):
         and D in (3, 4)
         and 16 <= chi <= 128
         and chi % 8 == 0
+        and chi * legs <= 256
     )
 
 
@@ -237,9 +240,12 @@ if jax_triton is not None:
         )  # fmt: skip
 
 
-def _tiles(chi, large, small):
-    """The fastest tiles (rows, bond) on an A100. Beyond chi = 64 they must fit the memory of a program."""
-    return dict(zip("XB", large if chi <= 64 else small))
+def _tiles(chi, U, V, large, small):
+    """The fastest tiles (rows, bond) on an A100, or smaller ones that fit the shared memory of a program.
+
+    The largest matrices of a program have the boundary bond times a physical leg as one side.
+    """
+    return dict(zip("XB", large if chi * max(U, V) <= 128 else small))
 
 
 def _call(kernel, arguments, shape, warps, columns=(), **constants):
@@ -264,7 +270,7 @@ def sketch(m, right, table, index, vectors, factors, order):
     return _call(
         _sketch_kernel, (m, right, table, index, vectors, factors), (n, D, D, chi, D, U, chi),
         4, (D * D,), CHI=chi, D=D, U=U, V=V, **_strides(order, "l", D, U, chi),
-        **_tiles(chi, (32, 16 if chi % 16 == 0 else 8), (16, 8)),
+        **_tiles(chi, U, V, (32, 16 if chi % 16 == 0 else 8), (16, 8)),
     )  # fmt: skip
 
 
@@ -274,13 +280,14 @@ def project(Q, left, table, index, m, factors, order):
     return _call(
         _project_kernel, (Q, left, table, index, m, factors), (n, D, D, chi, D, V, chi),
         2, (D * D,), CHI=chi, D=D, U=U, V=V, **_strides(order, "r", D, V, chi),
-        **_tiles(chi, (16, 8), (8, 8)),
+        **_tiles(chi, U, V, (16, 8), (8, 8)),
     )  # fmt: skip
 
 
 def close(left, m, table, index, right, left_factors, right_factors):
     n, D, _, chi, _, U, _ = left.shape
+    V = right.shape[-2]
     return _call(
         _close_kernel, (left, m, table, index, right, left_factors, right_factors), (n, chi, D, chi),
-        4, CHI=chi, D=D, U=U, V=right.shape[-2], **_tiles(chi, (32, 8), (8, 8)),
+        4, CHI=chi, D=D, U=U, V=V, **_tiles(chi, U, V, (32, 8), (8, 8)),
     )  # fmt: skip

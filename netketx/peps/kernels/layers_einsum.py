@@ -20,7 +20,7 @@ _einsum = partial(jnp.einsum, optimize="optimal")
 _LETTERS = {"s1": "s", "s2": "t"}
 
 
-def available(chi, D, dtype):
+def available(chi, D, dtype, legs):
     return True
 
 
