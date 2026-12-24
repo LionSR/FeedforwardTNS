@@ -61,6 +61,10 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
     would. They are constant at the minimum over all states, so the noise of the force vanishes there.
     ``clip`` acts on them.
 
+    Sample with ``MetropolisPEPS(..., machine_pow=1)``, which visits the zeros of :math:`\Psi` more often.
+    After 400 steps for 4x4 spins with ``beta = 2`` and ``D = 3`` the loss had come half of the way from the
+    pure ground state to the minimum over all states, and a quarter of it with the default power of 2.
+
     The loss is :math:`\beta E - S_2`. The log also contains ``Energy``, and ``Purity`` with
     :math:`S_2 = -\ln` of its mean.
 
