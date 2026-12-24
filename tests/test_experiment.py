@@ -6,6 +6,7 @@ from typing import get_args
 import jax
 import jax.numpy as jnp
 import msgspec
+import netket as nk
 import numpy as np
 import pytest
 
@@ -177,6 +178,32 @@ def test_doubled_metric_trains_density_operators(dtype, tmp_path):
     e = experiment(ansatz, problem=SQUARE, optimizer=x.DoubledSR(), steps=2)
     params = x.train(e, root=tmp_path).variables()["params"]
     assert all(np.isfinite(p).all() for p in jax.tree.leaves(params))
+
+
+@pytest.mark.parametrize("amplitudes", ["log", "raw"])
+def test_doubled_metric_uses_the_gradient_chunks(amplitudes, monkeypatch):
+    e = experiment(x.MPDO(bond_dim=2), optimizer=x.DoubledSR(), amplitudes=amplitudes)
+    ham, hi, lattice = e.problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham, x.Resources(chunk_size=16))
+    sr = e.optimizer.preconditioner(log=amplitudes == "log", mixed=True)
+    chunks = []
+    jacobian = nk.jax.jacobian
+
+    def spy(*args, chunk_size=None, **kwargs):
+        chunks.append(chunk_size)
+        return jacobian(*args, chunk_size=chunk_size, **kwargs)
+
+    monkeypatch.setattr(nk.jax, "jacobian", spy)
+    grad = jax.tree.map(jnp.ones_like, state.parameters)
+    reference = sr(state, grad)
+    state.chunk_size_grad = 8
+    chunked = sr(state, grad)
+    assert chunks == [16, 8]
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-9),
+        chunked,
+        reference,
+    )
 
 
 def test_doubled_metric_needs_a_density_operator():

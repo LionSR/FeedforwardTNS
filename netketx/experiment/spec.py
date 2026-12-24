@@ -228,6 +228,12 @@ class SGD(Adam):
         return optax.sgd(self.rate)
 
 
+def _gradient_chunks(metric, state, **kwargs):
+    """Build ``metric`` in ``chunk_size_grad`` chunks, not NetKet's ``chunk_size``."""
+    chunk_size = getattr(state, "chunk_size_grad", None) or state.chunk_size
+    return metric(state, chunk_size=chunk_size, **kwargs)
+
+
 class SR(SGD):
     """Stochastic reconfiguration: SGD preconditioned by the quantum geometric tensor.
 
@@ -245,9 +251,9 @@ class SR(SGD):
         return self._doubled(log)
 
     def _doubled(self, log):
-        qgt = (nk if log else nkx).optimizer.qgt.QGTJacobianPyTree
+        metric = (nk if log else nkx).optimizer.qgt.QGTJacobianPyTree
         return nk.optimizer.SR(
-            qgt=qgt,
+            qgt=partial(_gradient_chunks, metric),
             holomorphic=False,
             diag_shift=self.diag_shift,
             solver=partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5),
