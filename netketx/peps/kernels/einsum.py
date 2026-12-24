@@ -60,13 +60,15 @@ def orthonormal(Y):
     """Orthonormal basis of the columns of ``Y``, by two Cholesky factorizations.
 
     The second one removes the rounding error of the first, so single precision suffices. The shift
-    keeps a rank-deficient ``Y`` finite.
+    keeps a rank-deficient ``Y`` finite. That of the first is larger: with 5 instead of 100, one in 20000
+    to 100000 samples of an 8x8 PEPS with ``chi = 48`` was not finite. It loses no accuracy, because the
+    second factorization restores the norms.
     """
     dtype, Y = Y.dtype, wide(Y)
-    for _ in range(2):
+    for multiple in (100, 5):
         # A rounded Gram matrix is not positive: keep full precision if the default is TF32.
         gram = jnp.matmul(Y.conj().T, Y, precision="highest")
-        shift = 5 * jnp.finfo(Y.dtype).eps * jnp.trace(gram).real
+        shift = multiple * jnp.finfo(Y.dtype).eps * jnp.trace(gram).real
         one = jnp.eye(len(gram), dtype=Y.dtype)
         factor = jnp.linalg.cholesky(gram + shift * one)
         # The inverse is small, and a product is faster than a solve with all rows of Y.
