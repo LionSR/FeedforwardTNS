@@ -8,7 +8,7 @@ import pytest
 from jax.flatten_util import ravel_pytree
 
 from examples.spin_sbs.ising import make_driver, system
-from netketx.observable import FreeEnergy
+from netketx.observable import FreeEnergy, TargetEnergy
 from netketx.vqs import energy_and_grad
 
 
@@ -109,10 +109,14 @@ def test_complex_parameter_force():
 
     p0, q0 = r(params, ss).real, r(params, pairs_q)
 
+    def energy(w):
+        z = (r(w, ss).real / p0).mean()
+        return ((elements * r(w, pairs)).sum(-1) / p0).real.mean() / z
+
     def objective(w, beta):
         z = (r(w, ss).real / p0).mean()
-        e = ((elements * r(w, pairs)).sum(-1) / p0).real.mean() / z
-        return beta * e + jnp.log((jnp.abs(r(w, pairs_q) / q0) ** 2).mean() / z**2)
+        purity = (jnp.abs(r(w, pairs_q) / q0) ** 2).mean() / z**2
+        return beta * energy(w) + jnp.log(purity)
 
     for beta in (0.0, 0.4):
         stats, grad = energy_and_grad(v, FreeEnergy(h, beta))
@@ -123,6 +127,14 @@ def test_complex_parameter_force():
             jax.grad(objective)(params, beta).conj() / 2,
             atol=1e-12,
         )
+
+    def target(w):
+        return 0.3**2 * (energy(w) + 5) ** 2 / 2 + objective(w, 0.0)
+
+    _, grad = energy_and_grad(v, TargetEnergy(h, energy=-5.0, lamda=0.3))
+    np.testing.assert_allclose(
+        ravel_pytree(grad)[0], jax.grad(target)(params).conj() / 2, atol=1e-12
+    )
 
 
 def test_phase_force():

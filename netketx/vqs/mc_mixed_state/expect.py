@@ -40,7 +40,7 @@ def _(state: MCMixedState, observable: EnergyEntropyObservable, chunk_size: int 
 def energy_and_grad(
     state: MCMixedState, observable: AbstractOperator, *, mutable=None
 ) -> tuple[Stats, PyTree]:
-    """The energy inside ``observable`` and the gradient of ``observable``.
+    """The energy inside ``observable``, if any, and the gradient of ``observable``.
 
     The gradient of an entropy does not need its value, whose estimator is separate.
     ``expect_and_grad`` also measures the value.
@@ -69,6 +69,14 @@ def energy_and_grad(  # noqa: F811
         beta=observable.lamda**2,
         target=observable.energy,
     )
+
+
+@dispatch
+def energy_and_grad(  # noqa: F811
+    state: MCMixedState, observable: RenyiEntropy, *, mutable=None
+) -> tuple[None, PyTree]:
+    grad = estimate(state, None, mutable, entropy=True)[1]
+    return None, jax.tree.map(lambda g: -g, grad)
 
 
 def _check_covariance(use_covariance):
@@ -115,5 +123,5 @@ def _(
 ):
     _check_covariance(use_covariance)
     entropy = expect(state, observable, chunk_size)
-    _, grad = estimate(state, None, mutable, entropy=True)
-    return entropy, jax.tree.map(lambda g: -g, grad)
+    _, grad = energy_and_grad(state, observable, mutable=mutable)
+    return entropy, grad

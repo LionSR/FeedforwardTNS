@@ -68,6 +68,16 @@ def test_log_of_the_energy_and_observables():
     np.testing.assert_allclose(value, 0.4 * energy - entropy, atol=1e-12)
 
 
+def test_minimizing_the_entropy_logs_no_energy():
+    entropy = RenyiEntropy(system(2)[1])
+    log = nk.logging.RuntimeLog()
+    driver = make(entropy)
+    driver.run(1, out=log, obs=dict(Entropy=entropy), show_progress=False)
+    assert "Entropy" in log.data
+    assert "Energy" not in log.data
+    assert driver.energy is None
+
+
 def test_another_hilbert_space_is_refused():
     ham = system(3)[-1]
     with pytest.raises(TypeError, match="acts on"):

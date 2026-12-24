@@ -68,7 +68,7 @@ class VMC_Renyi(AbstractOptimizationDriver):
         return {k: v for k, v in state.items() if k not in ("_multiplier", "_Etarget")}
 
     def compute_loss_and_update(self):
-        """Return the energy statistics and the preconditioned gradient."""
+        """Return the energy statistics, if any, and the preconditioned gradient."""
         self.state.reset()
         self._loss_stats, self._loss_grad = energy_and_grad(self.state, self.observable)
         update = self.preconditioner(self.state, self._loss_grad, self.step_count)
@@ -99,7 +99,7 @@ class VMC_Renyi(AbstractOptimizationDriver):
 
     @property
     def energy(self) -> Stats | None:
-        """Statistics of the energy at the last step."""
+        """Statistics of the energy at the last step; None for a bare entropy."""
         return self._loss_stats
 
     def __repr__(self):

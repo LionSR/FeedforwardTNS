@@ -215,6 +215,6 @@ def _force(
             lambda r, d: (r - order * d) / (order - 1), mean_q, mean_p
         )
     if energy is not None:
-        weight = beta if target is None else beta * (energy.mean - target)
+        weight = beta if target is None else beta * (energy.mean.real - target)
         result = jax.tree.map(lambda g, f: g + weight * f, result, force)
     return energy, to_grad(result, params), updates
