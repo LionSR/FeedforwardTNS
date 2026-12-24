@@ -9,6 +9,8 @@ The functions are those of ``kernels.einsum``. Install the extra
 ``triton`` to get them.
 """
 
+from functools import partial
+
 import jax
 import jax.numpy as jnp
 
@@ -29,7 +31,7 @@ def available(chi, D, dtype):
         and jax.default_backend() == "gpu"
         and dtype == jnp.float16
         and D == 8
-        and chi >= 16
+        and chi >= 8
         and chi % 8 == 0
     )
 
@@ -45,16 +47,19 @@ if jax_triton is not None:
         TA: tl.constexpr, TX: tl.constexpr, TC: tl.constexpr,
         SC: tl.constexpr, SI: tl.constexpr, SP: tl.constexpr, SD: tl.constexpr,
         BB: tl.constexpr, BY: tl.constexpr, BD: tl.constexpr,
-        OX: tl.constexpr, OP: tl.constexpr, OY: tl.constexpr, STATES: tl.constexpr,
+        OX: tl.constexpr, OP: tl.constexpr, OY: tl.constexpr, STATES: tl.constexpr, SITES: tl.constexpr, JOINT: tl.constexpr,
     ):  # fmt: skip
-        """aib, axc, cipd, byd -> xpy. Constants named EA etc. are the strides of the legs."""
+        """aib, axc, cipd, byd -> xpy. Constants named EA etc. are the strides of the legs.
+
+        A program does ``JOINT`` states of the site, which share the product of the first two tensors.
+        """
         sample = tl.program_id(0)
-        state = tl.program_id(1)
+        state = tl.program_id(1) * JOINT
         DD: tl.constexpr = D * D
         env = env + sample * CHI * CHI * D
         top = top + sample * CHI * CHI * D
         bottom = bottom + sample * CHI * CHI * D
-        site = site + (sample * STATES + state) * DD * DD
+        site = site + (sample % SITES * STATES + state) * DD * DD
         out = out + (sample * STATES + state) * CHI * CHI * D
         a = tl.arange(0, PAD)
         xc = tl.arange(0, X * D)
@@ -74,9 +79,15 @@ if jax_triton is not None:
         )  # fmt: skip
         y = tl.arange(0, Y1)
         total = tl.zeros((X * D, Y1), dtype=tl.float32)
+        if JOINT > 1:
+            other = tl.load(
+                site + DD * DD + first[:, None] * SC + second[:, None] * SI + first[None, :] * SP + second[None, :] * SD
+            )  # fmt: skip
+            more = tl.zeros((X * D, Y1), dtype=tl.float32)
         if Y2 > 0:
             y2 = Y1 + tl.arange(0, Y2)
             total2 = tl.zeros((X * D, Y2), dtype=tl.float32)
+            more2 = tl.zeros((X * D, Y2), dtype=tl.float32)
         for k in range(CHI // B):
             b = k * B + ib % B
             i = ib // B
@@ -87,18 +98,36 @@ if jax_triton is not None:
             t = tl.reshape(
                 tl.permute(tl.reshape(t, (X, D, D, B)), (0, 3, 1, 2)), (X * B, DD)
             )
-            t = tl.dot(t, middle).to(tl.float16)
+            shared = t
+            lower = bottom + b[:, None] * BB + i[:, None] * BD
+            lower1 = tl.load(lower + y[None, :] * BY)
+            if Y2 > 0:
+                lower2 = tl.load(lower + y2[None, :] * BY)
+            t = tl.dot(shared, middle).to(tl.float16)
             t = tl.reshape(
                 tl.permute(tl.reshape(t, (X, B, D, D)), (0, 2, 3, 1)), (X * D, D * B)
             )
-            lower = bottom + b[:, None] * BB + i[:, None] * BD
-            total = tl.dot(t, tl.load(lower + y[None, :] * BY), acc=total)
+            total = tl.dot(t, lower1, acc=total)
             if Y2 > 0:
-                total2 = tl.dot(t, tl.load(lower + y2[None, :] * BY), acc=total2)
+                total2 = tl.dot(t, lower2, acc=total2)
+            if JOINT > 1:
+                t = tl.dot(shared, other).to(tl.float16)
+                t = tl.reshape(
+                    tl.permute(tl.reshape(t, (X, B, D, D)), (0, 2, 3, 1)),
+                    (X * D, D * B),
+                )
+                more = tl.dot(t, lower1, acc=more)
+                if Y2 > 0:
+                    more2 = tl.dot(t, lower2, acc=more2)
         target = out + x[:, None] * OX + c[:, None] * OP
         tl.store(target + y[None, :] * OY, total.to(tl.float16), mask=rows)
         if Y2 > 0:
             tl.store(target + y2[None, :] * OY, total2.to(tl.float16), mask=rows)
+        if JOINT > 1:
+            target = target + CHI * CHI * D
+            tl.store(target + y[None, :] * OY, more.to(tl.float16), mask=rows)
+            if Y2 > 0:
+                tl.store(target + y2[None, :] * OY, more2.to(tl.float16), mask=rows)
 
     @triton.jit
     def _close_kernel(
@@ -162,16 +191,16 @@ if jax_triton is not None:
     def _sketch_kernel(
         m, behind, site, vectors, out,
         CHI: tl.constexpr, D: tl.constexpr, PAD: tl.constexpr,
-        X: tl.constexpr, B: tl.constexpr, STATES: tl.constexpr,
+        X: tl.constexpr, B: tl.constexpr, STATES: tl.constexpr, SITES: tl.constexpr, VECTORS: tl.constexpr, JOINT: tl.constexpr,
     ):  # fmt: skip
-        """abu, brs, Pulrd, ds -> Pals."""
+        """abu, brs, Pulrd, ds -> Pals, for ``JOINT`` states at once as in ``_move_kernel``."""
         sample = tl.program_id(0)
-        state = tl.program_id(1)
+        state = tl.program_id(1) * JOINT
         DD: tl.constexpr = D * D
         m = m + sample * CHI * CHI * D
         behind = behind + sample * CHI * CHI * D
-        vectors = vectors + sample * D * CHI
-        site = site + (sample * STATES + state) * DD * DD
+        vectors = vectors + sample % VECTORS * D * CHI
+        site = site + (sample % SITES * STATES + state) * DD * DD
         out = out + (sample * STATES + state) * CHI * CHI * D
         b = tl.arange(0, PAD)
         au = tl.arange(0, X * D)
@@ -188,6 +217,10 @@ if jax_triton is not None:
         middle = tl.load(
             site + first[:, None] * D * DD + second[:, None] * D + first[None, :] * DD + second[None, :]
         )  # fmt: skip
+        if JOINT > 1:
+            other = tl.load(
+                site + DD * DD + first[:, None] * D * DD + second[:, None] * D + first[None, :] * DD + second[None, :]
+            )  # fmt: skip
         rows = tl.arange(0, X * B)
         bond = tl.program_id(2) * X + rows // B
         for j in range(CHI // B):
@@ -199,15 +232,23 @@ if jax_triton is not None:
             t = tl.reshape(
                 tl.permute(tl.reshape(t, (X, D, D, B)), (0, 3, 1, 2)), (X * B, DD)
             )
-            t = tl.dot(t, middle)
+            shared = t
             s = j * B + rows % B
-            t = t * tl.load(vectors + second[None, :] * CHI + s[:, None])
+            weights = tl.load(vectors + second[None, :] * CHI + s[:, None])
+            t = tl.dot(shared, middle) * weights
             t = tl.sum(tl.reshape(t, (X * B, D, D)), axis=2)
             left = tl.arange(0, D)
             tl.store(
                 out + bond[:, None] * D * CHI + left[None, :] * CHI + s[:, None],
                 t.to(tl.float16), mask=bond[:, None] < CHI,
             )  # fmt: skip
+            if JOINT > 1:
+                t = tl.dot(shared, other) * weights
+                t = tl.sum(tl.reshape(t, (X * B, D, D)), axis=2)
+                tl.store(
+                    out + CHI * CHI * D + bond[:, None] * D * CHI + left[None, :] * CHI + s[:, None],
+                    t.to(tl.float16), mask=bond[:, None] < CHI,
+                )  # fmt: skip
 
     @triton.jit
     def _hole_kernel(
@@ -328,7 +369,8 @@ def _sizes(chi):
     """Constants that depend on the bond dimension: tiles without padding where that is possible."""
     power = 1 << (chi.bit_length() - 1)
     rest = chi - power
-    pad = power if rest == 0 else 2 * power
+    # Triton multiplies matrices only if the inner dimension is at least 16.
+    pad = max(16, power if rest == 0 else 2 * power)
     whole = rest & (rest - 1) == 0
     tile = 16 if chi % 16 == 0 else 8
     return dict(
@@ -346,8 +388,13 @@ def _call(kernel, arguments, shape, grid, warps, dtype=None, **constants):
     return triton_call(kernel, arguments, out, grid, warps, **constants)
 
 
-def _batched(function):
-    """Let ``vmap`` call ``function`` once with a leading axis for all batch axes together."""
+def _batched(function, periodic=()):
+    """Let ``vmap`` call ``function`` once with a leading axis for all batch axes together.
+
+    The arguments at the positions ``periodic`` are not copied along an axis that they lack. Their
+    leading axis can be shorter than that of the others, and entry ``i % len(v)`` belongs to ``i``. All
+    samples then read the same site tensors, from the cache of the GPU.
+    """
 
     @jax.custom_batching.custom_vmap
     def flat(*arguments):
@@ -355,12 +402,23 @@ def _batched(function):
 
     @flat.def_vmap
     def merge(size, mapped, *arguments):
-        arguments = [
-            v if m else jnp.broadcast_to(v, (size, *v.shape))
-            for v, m in zip(arguments, mapped)
-        ]
-        inner = arguments[0].shape[1]
-        out = flat(*(v.reshape(size * inner, *v.shape[2:]) for v in arguments))
+        first = arguments[0]
+        inner = first.shape[1] if mapped[0] else len(first)
+
+        def expand(k, v):
+            if not mapped[k]:
+                if k in periodic:
+                    return v
+                v = jnp.broadcast_to(v, (size, *v.shape))
+            period = v.shape[1]
+            if period != inner:
+                shape = (size, inner // period, *v.shape[1:])
+                v = jnp.broadcast_to(v[:, None], shape).reshape(
+                    size, inner, *v.shape[2:]
+                )
+            return v.reshape(size * inner, *v.shape[2:])
+
+        out = flat(*(expand(k, v) for k, v in enumerate(arguments)))
         return out.reshape(size, inner, *out.shape[1:]), True
 
     return lambda *arguments: flat(*(v[None] for v in arguments))[0]
@@ -373,6 +431,11 @@ def _strides(legs, order, sizes):
         out[leg] = stride
         stride *= sizes[leg]
     return [out[leg] for leg in order]
+
+
+def _joint(states):
+    """States of a site per program: two, which share the first product, or one if their number is odd."""
+    return 2 - states % 2
 
 
 def _ladder(environment, top, site, bottom, out):
@@ -392,13 +455,14 @@ def _ladder(environment, top, site, bottom, out):
         ]  # fmt: skip
         constants, warps = _sizes(chi)
         shape = (n, states, *(sizes[leg] for leg in out))
-        grid = (n, states, -(-chi // constants["X"]))
+        joint = _joint(states)
+        grid = (n, states // joint, -(-chi // constants["X"]))
         return _call(
             _move_kernel, (env, upper, sites, lower), shape, grid, warps,
-            D=D, STATES=states, **constants, **dict(zip(names, strides)),
+            D=D, STATES=states, SITES=len(sites), JOINT=joint, **constants, **dict(zip(names, strides)),
         )  # fmt: skip
 
-    return _batched(call)
+    return _batched(call, periodic=(2,))
 
 
 #: ``einsum.move_right`` and ``move_left`` with an axis for the states of the site: the site is
@@ -430,7 +494,7 @@ def close(carry, m, site, behind):
     )
 
 
-@_batched
+@partial(_batched, periodic=(2, 3))
 def sketch(m, behind, sites, vectors):
     """``abu,brs,Pulrd,ds->Pals``."""
     n, chi, D, states = len(m), m.shape[1], sites.shape[-1], sites.shape[1]
@@ -439,10 +503,11 @@ def sketch(m, behind, sites, vectors):
         del constants[name]
     if chi % 16 == 0:
         constants["B"] = 16
-    grid = (n, states, -(-chi // constants["X"]))
+    joint = _joint(states)
+    grid = (n, states // joint, -(-chi // constants["X"]))
     return _call(
         _sketch_kernel, (m, behind, sites, vectors), (n, states, chi, D, chi), grid, warps,
-        D=D, STATES=states, **constants,
+        D=D, STATES=states, SITES=len(sites), JOINT=joint, VECTORS=len(vectors), **constants,
     )  # fmt: skip
 
 

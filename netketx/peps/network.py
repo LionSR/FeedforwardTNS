@@ -45,6 +45,11 @@ class Ket:
         kernel = kernels.choose(impl, chi, tensors.shape[-1], tensors.dtype)
         return cls(tensors, chi, kernel)
 
+    def truncated(self, chi):
+        """The same tensors, contracted with another bond dimension of the boundary."""
+        impl = "einsum" if self.kernel is kernels.einsum else "auto"
+        return Ket.build(self.tensors, chi, impl)
+
     def log_amplitude(self, qn):
         """Complex logarithm of the amplitude of the states ``qn`` (L, L)."""
         return log_amplitude(select(self.tensors, qn), self.chi, self.kernel)
@@ -95,9 +100,9 @@ class Ket:
         shape = (self.chi, self.tensors.shape[-1], self.chi)
         return jnp.zeros_like(self.tensors, shape=shape).at[0, 0, 0].set(1)
 
-    def move_right(self, left, top, y, x, state, bottom):
-        site = self.tensors[y, x, state][None]
-        return self.kernel.move_right(left, top, site, bottom)[0]
+    def move_right(self, left, top, y, x, states, bottom):
+        """``left`` moved across the column ``x``, for every one of the ``states`` (k,) of its site."""
+        return self.kernel.move_right(left, top, self.tensors[y, x, states], bottom)
 
     def move_left(self, right, top, y, x, state, bottom):
         site = self.tensors[y, x, state][None]

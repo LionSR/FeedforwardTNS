@@ -251,10 +251,13 @@ class Density:
         shape = (self.chi, D, D, self.chi)
         return jnp.zeros_like(self.tensors, shape=shape).at[0, 0, 0, 0].set(1)
 
-    def move_right(self, left, top, y, x, state, bottom):
-        A, B = self._layers(y, x, state)
-        out = _einsum("pcbvrdk,vpqek->cbrqde", _enter(left, top, A), B)
-        return _einsum("cbrqde,cfde->brqf", out, bottom)
+    def move_right(self, left, top, y, x, states, bottom):
+        def include(state):
+            A, B = self._layers(y, x, state)
+            out = _einsum("pcbvrdk,vpqek->cbrqde", _enter(left, top, A), B)
+            return _einsum("cbrqde,cfde->brqf", out, bottom)
+
+        return jax.vmap(include)(states)
 
     def move_left(self, right, top, y, x, state, bottom):
         A, B = self._layers(y, x, state)

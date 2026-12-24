@@ -14,6 +14,7 @@ from .boundary import (
     normalize,
     overlap,
     row_holes,
+    scan_columns,
     select,
     trivial_boundary,
 )
@@ -157,7 +158,7 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
     shape = top.shape[1], top.shape[-1], bottom.shape[1]
     closed = jnp.zeros_like(top, shape=shape).at[0, 0, 0].set(1)
     columns = top, tensors, states, bottom
-    return jax.lax.scan(visit, closed, columns, reverse=to_left)[1]
+    return scan_columns(visit, closed, columns, reverse=to_left)[1]
 
 
 def _row_energy(top, tensors, states, bottom, terms, kernel):
@@ -227,29 +228,36 @@ def _energy(network, qn, terms, derivative=False):
     rows = jax.tree.map(lambda a: a[:-1], rows)
     last, (boundaries, maps) = jax.lax.scan(absorb, start, rows)
     boundaries = jnp.concatenate([boundaries, last[None]])
-    tops, bottoms = jax.vmap(mirror)(boundaries[:, 0]), boundaries[::-1, 1]
-    top_maps, bottom_maps = maps[:, 0, ::-1], maps[::-1, 1]
-    tops, bottoms = jax.lax.optimization_barrier((tops, bottoms))
+    end = len(qn) - 1
 
     def visit(row):
-        top, tensors, states, bottom, sites, elements = row
+        y, tensors, states, sites, elements = row
+        # The boundaries below, and their maps, are in the order from the last row up.
+        top, bottom = mirror(boundaries[y, 0]), boundaries[end - y, 1]
         energy, lefts, rights, opened, partners = _row_energy(
             top, tensors, states, bottom, elements, kernel
         )
-        holes = None
+        halves = holes = None
+        if diagonal is not None:
+            # The compressed halves are smaller by the bond of a row. The map below the last row and
+            # the one above the first do not exist, and what the clipped index gives is not used.
+            below, above = (
+                maps[jnp.minimum(y, end - 1), 0],
+                maps[jnp.minimum(end - y, end - 1), 1],
+            )
+            left = jnp.einsum("xsapk,xjap->xsjk", opened[:-1], below[::-1][1:])
+            right = jnp.einsum("xtjqb,xkbq->xtjk", partners[1:], above[:-1])
+            halves = left, right
         if derivative:
             holes = row_holes(top, sites, bottom, lefts, rights, kernel)
-        return energy, (opened, partners) if diagonal is not None else None, holes
+        return energy, halves, holes
 
-    energies, halves, holes = jax.lax.map(
-        visit, (tops, site_tensors, qn, bottoms, sites, single)
-    )
+    rows = jnp.arange(len(qn)), site_tensors, qn, sites, single
+    energies, halves, holes = jax.lax.map(visit, rows)
     total = jnp.sum(energies)
     if diagonal is not None:
         # Rows y and y + 1 meet between the columns x and x + 1.
-        opened, partners = halves
-        left = jnp.einsum("yxsapk,yxjap->yxsjk", opened[:-1, :-1], top_maps[:, 1:])
-        right = jnp.einsum("yxtjqb,yxkbq->yxtjk", partners[1:, 1:], bottom_maps[:, :-1])
+        left, right = halves[0][:-1], halves[1][1:]
         total = total + _pair_energy(diagonal, left, right, qn[:-1, :-1], qn[1:, 1:])
     return total, holes
 

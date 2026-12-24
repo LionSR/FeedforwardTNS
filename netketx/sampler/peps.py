@@ -8,7 +8,7 @@ from netket.utils import struct
 
 from netketx._batch import map_samples
 from netketx.models.utils import local_indices
-from netketx.peps.boundary import normalize, overlap
+from netketx.peps.boundary import normalize, overlap, scan_columns
 
 from ._sweep import reset_without_amplitudes
 
@@ -58,7 +58,7 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
         new, lognorm = normalize(new)
         return new, (right, lognorm)
 
-    _, (rights, lognorms) = jax.lax.scan(
+    _, (rights, lognorms) = scan_columns(
         to_left, network.closed(), columns, reverse=True
     )
 
@@ -67,9 +67,6 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
         before = left
         x, key = inputs
         key_move, key_accept = jax.random.split(key)
-
-        def include(state):
-            return network.move_right(left, top[x], y, x, state, bottom[x])
 
         old = states[x]
         new, new_partner = _propose(move, key_move, states, x, sizes)
@@ -83,7 +80,9 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
             behind = network.move_left(
                 rights[partner], top[partner], y, partner, new_partner, bottom[partner]
             )
-        with_old, with_new = include(old), include(new)
+        with_old, with_new = network.move_right(
+            left, top[x], y, x, jnp.stack([old, new]), bottom[x]
+        )
         ratio = overlap(with_new, behind) / overlap(with_old, rights[x])
         if pairs:
             ratio = ratio * jnp.exp(-lognorms[partner]).astype(ratio.dtype)
@@ -95,7 +94,7 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
 
     accepted = jnp.zeros_like(states, int, shape=())
     start = (network.closed(), states, accepted, jnp.zeros_like(lognorms[0]))
-    (_, states, accepted, total), lefts = jax.lax.scan(
+    (_, states, accepted, total), lefts = scan_columns(
         visit, start, (columns, jax.random.split(key, L))
     )
     return states, accepted, lefts, total
@@ -171,23 +170,31 @@ class MetropolisPEPS(MetropolisSampler):
     every vertical pair once, or every site twice.
 
     The acceptance ratios carry the truncation error of the environments, as any truncated amplitude
-    does. It decreases with ``c`` of the model.
+    does. It decreases with the bond dimension ``chi`` of the boundaries.
 
     Args:
         hilbert: the Hilbert space.
         exchange: exchange neighbours, which conserves the magnetization, or redraw single sites.
+        chi: bond dimension of the boundaries, by default that of the model. The ratios need less
+            accuracy than the energy: for a trained state of 8x8 sites with ``D = 8``, ``chi = 16``
+            changes the logarithm of the weights by 0.001. The samples follow the amplitudes truncated
+            to ``chi``.
     """
 
     exchange: bool = struct.field(pytree_node=False, default=True)
+    chi: int | None = struct.field(pytree_node=False, default=None)
 
-    def __init__(self, hilbert, *, exchange=True, sweep_size=1, **kwargs):
+    def __init__(self, hilbert, *, exchange=True, sweep_size=1, chi=None, **kwargs):
         self.exchange = exchange
+        self.chi = chi
         super().__init__(hilbert, LocalRule(), sweep_size=sweep_size, **kwargs)
 
     _reset = reset_without_amplitudes
 
     def _sample_next(self, machine, parameters, state):
         network = machine.apply(parameters, method=machine.network)
+        if self.chi is not None:
+            network = network.truncated(self.chi)
         L = network.tensors.shape[0]
         moves = ("exchange" if self.exchange else "redraw",)
         sizes = (self.hilbert.local_size, 1)

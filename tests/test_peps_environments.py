@@ -203,8 +203,8 @@ def test_patch_operator_in_a_variational_state(chunk_size):
     )
 
 
-@pytest.mark.parametrize("exchange", [True, False])
-def test_sampler_reproduces_the_distribution(exchange):
+@pytest.mark.parametrize(("exchange", "chi"), [(True, None), (False, 6)])
+def test_sampler_reproduces_the_distribution(exchange, chi):
     """Correlations of independent chains agree with the sum over all states."""
     L, D = 4, 2
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0 if exchange else None)
@@ -219,7 +219,7 @@ def test_sampler_reproduces_the_distribution(exchange):
 
     chains = 2048
     sampler = MetropolisPEPS(
-        hilbert, exchange=exchange, n_chains=chains, machine_pow=power
+        hilbert, exchange=exchange, chi=chi, n_chains=chains, machine_pow=power
     )
     state = nk.vqs.MCState(
         sampler, model, variables=variables, n_samples=chains, n_discard_per_chain=30
@@ -282,13 +282,26 @@ def test_unavailable_implementation():
             Ket.build(tensors, 4, impl)
 
 
+def _batch(kernel, arrays, outer, inner):
+    """Map over the first two axes, but give an array without an axis that is None in ``outer`` or ``inner``."""
+    arrays = [
+        a if o == 0 else a[0] if i == 0 else a[0, 0]
+        for a, o, i in zip(arrays, outer, inner)
+    ]
+    return jax.vmap(jax.vmap(kernel, inner), outer)(*arrays)
+
+
 @pytest.mark.skipif(
     not triton.available(16, 8, jnp.float16),
     reason="needs a GPU and the extra `triton`",
 )
-@pytest.mark.parametrize("chi", [16, 24])
+@pytest.mark.parametrize("chi", [8, 16, 24])
 def test_triton_kernels(chi):
-    """Every Triton kernel gives the result of its ``einsum``, also under two batch axes."""
+    """Every Triton kernel gives the result of its ``einsum``, also under two batch axes.
+
+    ``move_right``, ``move_left`` and ``sketch`` also run with site tensors, and ``sketch`` with random
+    vectors, that lack the outer batch axis or both, as arrays shared by all samples do.
+    """
     D = 8
     m, environment, site = (chi, chi, D), (chi, D, chi), (D, D, D, D)
     shapes = dict(
@@ -305,7 +318,14 @@ def test_triton_kernels(chi):
         arrays = [jax.random.normal(next(keys), (2, 3, *n)) / chi**0.5 for n in inputs]
         half = [a.astype("float16") for a in arrays]
         exact = [a.astype("float32") for a in half]
-        got = jax.vmap(jax.vmap(getattr(triton, name)))(*half)
-        expected = jax.vmap(jax.vmap(getattr(einsum, name)))(*exact)
-        error = jnp.linalg.norm(got - expected) / jnp.linalg.norm(expected)
-        assert error < 2e-3, (name, error)
+        n = len(inputs)
+        batches = [((0,) * n, (0,) * n)]
+        if name in ("move_right", "move_left", "sketch"):
+            periodic = (2, 3) if name == "sketch" else (2,)
+            shared = tuple(None if k in periodic else 0 for k in range(n))
+            batches += [(shared, (0,) * n), (shared, shared)]
+        for outer, inner in batches:
+            got = _batch(getattr(triton, name), half, outer, inner)
+            expected = _batch(getattr(einsum, name), exact, outer, inner)
+            error = jnp.linalg.norm(got - expected) / jnp.linalg.norm(expected)
+            assert error < 2e-3, (name, outer, inner, error)

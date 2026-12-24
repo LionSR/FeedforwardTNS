@@ -31,6 +31,16 @@ import jax.numpy as jnp
 from .kernels.einsum import wide
 
 
+def scan_columns(visit, start, columns, reverse=False):
+    """``jax.lax.scan`` over the columns of a row, unrolled on a GPU.
+
+    A loop copies its input of every step out of one array and its result into another. For the
+    environments these copies take nearly as long as the contractions.
+    """
+    unroll = jax.default_backend() == "gpu"
+    return jax.lax.scan(visit, start, columns, reverse=reverse, unroll=unroll)
+
+
 def select(site_tensors, qn):
     """Site tensors (L, L, D, D, D, D) of the configuration ``qn`` (L, L)."""
     L = qn.shape[0]
@@ -105,7 +115,7 @@ def absorb_variants(boundary, tensors, states, kernel):
     # Only index 0 of the outer bonds of an open boundary carries the state.
     end = jnp.zeros_like(row, shape=(chi, D, chi)).at[0, 0].set(1)
     columns = boundary, tensors, states, vectors, mixtures
-    _, behind = jax.lax.scan(sketch, (end, end), columns, reverse=True)
+    _, behind = scan_columns(sketch, (end, end), columns, reverse=True)
     return project_row(boundary, row, behind, kernel)
 
 
@@ -148,7 +158,7 @@ def project_row(boundary, row, behind, kernel, complete=False):
         return carry, (Q, lognorm, carry)
 
     start = jnp.zeros_like(row, shape=(chi, chi, D)).at[0, 0, 0].set(1)
-    rest, (Q, lognorms, maps) = jax.lax.scan(project, start, (boundary, row, behind))
+    rest, (Q, lognorms, maps) = scan_columns(project, start, (boundary, row, behind))
     last = jnp.zeros_like(Q[-1]).at[:, :, 0].set(Q[-1] @ rest[:, 0, 0])
     return Q.at[-1].set(last).swapaxes(-1, -2), jnp.sum(lognorms), maps
 
@@ -198,8 +208,8 @@ def row_environments(top, row, bottom, kernel):
     def to_left(right, column):
         return normalize(kernel.move_left(right, *column)[0])[0], right
 
-    last, (lefts, lognorms) = jax.lax.scan(to_right, closed, columns)
-    _, rights = jax.lax.scan(to_left, closed, columns, reverse=True)
+    last, (lefts, lognorms) = scan_columns(to_right, closed, columns)
+    _, rights = scan_columns(to_left, closed, columns, reverse=True)
     return lefts, rights, last[0, 0, 0], jnp.sum(lognorms)
 
 
