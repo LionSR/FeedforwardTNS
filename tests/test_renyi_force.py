@@ -147,6 +147,32 @@ def test_phase_force():
         )
 
 
+def test_annealed_entropy_matches_enumeration():
+    """2 x 2 sites near the maximally mixed state, where S₂ is close to its bound."""
+    from netketx.vqs import annealed_entropy
+
+    v = make_driver(
+        L=2,
+        pattern="lines",
+        encoder="graph",
+        bond_dim=2,
+        beta_r=0.4,
+        initial_overlap=0.6,
+        chains=16,
+        samples=64,
+        seed=3,
+        lr=0.002,
+    ).state
+    exact = -jnp.log((jnp.abs(v.to_matrix()) ** 2).sum())
+    estimate = annealed_entropy(v, bridges=16, chains=512, seed=0)
+    assert estimate.error_of_mean < 0.05
+    np.testing.assert_allclose(estimate.mean, exact, atol=4 * estimate.error_of_mean)
+    v.chunk_size_entropy = 32
+    v.sampler = v.sampler.replace(reset_chains=True)
+    same = annealed_entropy(v, bridges=16, chains=512, seed=0)
+    np.testing.assert_allclose(same.mean, estimate.mean, rtol=1e-12)
+
+
 def test_thermal_entropy_on_independent_chains():
     """The two-layer transfer for noiseless line strings is r² per unequal site."""
     v = make_driver(
