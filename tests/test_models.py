@@ -305,26 +305,29 @@ def test_plaquette_sites_follow_convolution(shape, plaquettes):
     """The static site table is what ``lax.conv_general_dilated_patches`` reads."""
     p = plaquettes
     sites = _plaquette.plaquette_sites(p, shape)
-    image = jnp.arange(1.0, np.prod(shape) + 1).reshape(1, *shape, 1)
+    image = np.arange(1.0, np.prod(shape) + 1).reshape(1, *shape, 1)
     padding = p.padding
     if padding == "CIRCULAR":
         rhs = _plaquette.maybe_broadcast(p.rhs_dilation, p.filter_shape)
         span = [(k - 1) * r + 1 for k, r in zip(p.filter_shape, rhs)]
         pads = [(0, 0), *(((k - 1) // 2, k // 2) for k in span), (0, 0)]
-        image, padding = jnp.pad(image, pads, mode="wrap"), "VALID"
+        image, padding = np.pad(image, pads, mode="wrap"), "VALID"
     elif isinstance(padding, int):
         padding = [(padding, padding)] * len(shape)
     broadcast = partial(_plaquette.maybe_broadcast, filter_shape=p.filter_shape)
-    patches = jax.lax.conv_general_dilated_patches(
-        image,
-        p.filter_shape,
-        broadcast(p.window_strides),
-        padding,
-        broadcast(p.lhs_dilation),
-        broadcast(p.rhs_dilation),
-        ("NHWC", "HWIO", "NHWC") if len(shape) == 2 else ("NWC", "WIO", "NWC"),
-    )
-    expected = np.asarray(patches[0]).astype(int) - 1
+    # On a CUDA GPU a convolution needs cuDNN, which dropped Volta and older cards.
+    # NetKet sets a mesh of all GPUs, and a mesh overrides the default device.
+    with jax.set_mesh(jax.sharding.Mesh(jax.local_devices(backend="cpu"), "i")):
+        patches = jax.lax.conv_general_dilated_patches(
+            image,
+            p.filter_shape,
+            broadcast(p.window_strides),
+            padding,
+            broadcast(p.lhs_dilation),
+            broadcast(p.rhs_dilation),
+            ("NHWC", "HWIO", "NHWC") if len(shape) == 2 else ("NWC", "WIO", "NWC"),
+        )
+    expected = np.asarray(patches)[0].astype(int) - 1
     np.testing.assert_array_equal(sites.reshape(expected.shape), expected)
 
 
@@ -506,6 +509,58 @@ def test_truncated_peps_gradient(c, svd_type, dtype):
         for g, d in zip(jax.tree.leaves(gradient), jax.tree.leaves(direction))
     )
     np.testing.assert_allclose(along, slope, rtol=1e-5)
+
+
+@pytest.mark.parametrize("svd_type", ["eigh", "builtin"])
+def test_gradient_with_random_phases(svd_type, monkeypatch):
+    """The phases of singular vectors are free and must not enter the gradient.
+
+    A GPU that repeats a decomposition in the backward pass can return other
+    ones than in the forward pass. Here every decomposition draws new ones.
+    """
+    hi = nk.hilbert.Spin(0.5, 36)
+    model = nkx.models.PEPSOpen(
+        hi, bond_dim=2, c=2, svd_type=svd_type, param_dtype=complex
+    )
+    params, x, _ = setup(model, 36, batch=2)
+    expected = jax.grad(total(model, x))(params)
+
+    eigh, svd = jnp.linalg.eigh, jnp.linalg.svd
+    rng = np.random.default_rng(4)
+
+    def draw(s):
+        return np.exp(2j * np.pi * rng.random(s.shape))
+
+    def phases(s):
+        like = jax.ShapeDtypeStruct(s.shape, complex)
+        return jax.pure_callback(draw, like, s, vmap_method="expand_dims")
+
+    def turned_eigh(a):
+        w, v = eigh(a)
+        return w, v * phases(w)
+
+    def turned_svd(a, **kw):
+        u, s, vh = svd(a, **kw)
+        z = phases(s)
+        return u * z, s, z.conj()[:, None] * vh
+
+    monkeypatch.setattr(jnp.linalg, "eigh", turned_eigh)
+    monkeypatch.setattr(jnp.linalg, "svd", turned_svd)
+    got = jax.jit(jax.grad(total(model, x)))(params)
+    scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(expected))
+    close = partial(np.testing.assert_allclose, atol=1e-8 * scale)
+    jax.tree.map(close, got, expected)
+
+
+def test_truncated_peps_multiplies_in_full_precision():
+    """An A100 or newer GPU rounds float32 products to four digits by default."""
+    hi = nk.hilbert.Spin(0.5, 36)
+    model = nkx.models.PEPSOpen(hi, bond_dim=2, param_dtype=jnp.float32)
+    params, x, _ = setup(model, 36, batch=2)
+    gradient = jax.jit(jax.grad(jax.jit(total(model, x))))
+    program = str(jax.make_jaxpr(gradient)(params))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    assert program.count("dot_general[") == program.count(full) > 0
 
 
 def test_pepdo():

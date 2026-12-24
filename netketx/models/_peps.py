@@ -17,6 +17,7 @@ tensors of a row are selected when the row is absorbed, so only one row of
 (possibly double-layer) tensors per boundary is alive at a time.
 """
 
+from functools import partial
 from operator import itemgetter
 from typing import NamedTuple
 
@@ -24,6 +25,7 @@ import jax
 import jax.numpy as jnp
 
 from netketx.nn import (
+    STORE_FACTORS,
     tensor_svd,
     tensor_svd_eigh,
     tensor_svd_truncated,
@@ -88,7 +90,7 @@ def _truncate(boundary, max_bond, svd_type):
     left = pad((U * S).T, max_bond, D)
     carry = pad(support(S, Vh), max_bond, bond, D)
 
-    @jax.checkpoint
+    @partial(jax.checkpoint, policy=STORE_FACTORS)
     def step(carry, site):
         two = jnp.einsum("mio,ijk->mojk", carry, site)
         U, S, Vh = svd_truncated(two, [0, 1], [2, 3], max_bond)
@@ -127,6 +129,9 @@ def _sweep(pick, boundary, rows, max_bond, svd_type):
     return boundary
 
 
+# An A100 or newer GPU multiplies single-precision matrices with about four digits
+# by default. The truncations can amplify that error to the size of an amplitude.
+@jax.default_matmul_precision("highest")
 def contract(pick, sites, qn, max_bond=None, svd_type="eigh"):
     """Value of the network; exact when ``max_bond`` is None.
 

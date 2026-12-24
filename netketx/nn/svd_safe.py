@@ -3,6 +3,10 @@ SVD with a derivative for real and complex matrices that uses a safe inverse,
 "safe" in light of degenerate or vanishing singular values
 
 with various convenience wrappers
+
+Under `jax.checkpoint` use the policy `STORE_FACTORS`. The phases of singular
+vectors are free, and a GPU that repeats a decomposition in the backward pass can
+return other ones than in the forward pass. The gradient is then wrong.
 """
 
 from functools import partial
@@ -10,10 +14,22 @@ from math import prod
 
 import jax
 import jax.numpy as jnp
+from jax.ad_checkpoint import checkpoint_name
 
 from .linalg_ops import _safe_inverse
 
 DEFAULT_EPS = 1e-12
+STORE_FACTORS = jax.checkpoint_policies.save_only_these_names("svd_factors")
+
+
+def stored(x):
+    """Mark ``x`` for `STORE_FACTORS`, a complex array by its two real parts.
+
+    JAX 0.12 fails when a checkpoint stores a marked complex array.
+    """
+    if jnp.iscomplexobj(x):
+        return jax.lax.complex(stored(x.real), stored(x.imag))
+    return checkpoint_name(x, "svd_factors")
 
 
 @partial(jax.custom_jvp, nondiff_argnums=(1,))
@@ -34,7 +50,7 @@ def svd(A, epsilon=DEFAULT_EPS):
     3) U and Vh are isometric (`Hc(U) @ U == eye(k)` and `Vh @ Hc(Vh) == eye(k)`)
 
     The rule is a JVP that is linear in the tangent, so forward and reverse mode
-    both work, also inside `jax.lax.scan` and `jax.checkpoint`.
+    both work, also inside `jax.lax.scan`.
 
     Parameters
     ----------
@@ -61,10 +77,11 @@ def svd(A, epsilon=DEFAULT_EPS):
 @svd.defjvp
 def _svd_jvp(epsilon, primals, tangents):
     (A,), (dA,) = primals, tangents
-    factors = svd(A, epsilon)
+    factors = jax.tree.map(stored, svd(A, epsilon))
     return factors, svd_tangent(A, dA, factors, epsilon)
 
 
+@jax.default_matmul_precision("highest")
 def svd_tangent(A, dA, factors, epsilon=DEFAULT_EPS):
     """First-order change (dU, dS, dVh) of the SVD ``factors`` of A along dA.
 
