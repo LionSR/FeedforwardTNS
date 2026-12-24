@@ -24,6 +24,7 @@ from .spec import (
     SGD,
     SR,
     Adam,
+    DoubledSR,
     Experiment,
     Fresh,
     FromRun,

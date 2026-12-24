@@ -144,6 +144,10 @@ def evaluate(
     values = {"Energy": state.expect(ham)}
     if experiment.ansatz.mixed:
         values["Entropy"], values["Purity"] = state.entropy()
+        sampled = isinstance(state.sampler, nk.sampler.MetropolisSampler)
+        if experiment.amplitudes == "log" and sampled:
+            # The direct estimator needs e^{S₂} samples; this one scales with S₂.
+            values["Entropy"] = nkx.vqs.annealed_entropy(state, seed=experiment.seed)
         if hasattr(experiment.objective, "free_energy"):
             values["FreeEnergy"] = experiment.objective.free_energy(
                 values["Energy"], values["Entropy"], problem.n_sites

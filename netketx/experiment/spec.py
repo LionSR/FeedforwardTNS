@@ -227,6 +227,9 @@ class SR(SGD):
     def preconditioner(self, *, log, mixed):
         if log and mixed:
             return renyi_sr(self.diag_shift)
+        return self._doubled(log)
+
+    def _doubled(self, log):
         qgt = (nk if log else nkx).optimizer.qgt.QGTJacobianPyTree
         return nk.optimizer.SR(
             qgt=qgt,
@@ -236,7 +239,18 @@ class SR(SGD):
         )
 
 
-type Optimizer = Adam | SGD | SR
+class DoubledSR(SR):
+    """SR of a density operator with the metric of its doubled chain |ρ̃(s, s')|².
+
+    The metric is the covariance of ∂ log ρ̃(s, s'). It also takes complex
+    parameters, which the paired metric of :class:`SR` refuses.
+    """
+
+    def preconditioner(self, *, log, mixed):
+        return self._doubled(log)
+
+
+type Optimizer = Adam | SGD | SR | DoubledSR
 
 
 class Fresh(Choice):
@@ -292,6 +306,8 @@ class Experiment(Config):
             )
         if isinstance(self.start, Identity) and not self.ansatz.mixed:
             raise ValueError("Identity starts a density operator.")
+        if isinstance(self.optimizer, DoubledSR) and not self.ansatz.mixed:
+            raise ValueError("DoubledSR optimizes a density operator.")
 
     @property
     def identity(self) -> Experiment:
