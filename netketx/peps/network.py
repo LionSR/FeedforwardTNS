@@ -1,0 +1,96 @@
+"""An open PEPS as the one object that samplers, operators and drivers work with."""
+
+from dataclasses import dataclass, replace
+from functools import partial
+from types import ModuleType
+
+import jax
+import jax.numpy as jnp
+
+from . import kernels
+from .boundary import (
+    absorb_row,
+    log_amplitude,
+    log_derivative,
+    project_back,
+    reflect,
+    rotate,
+    select,
+    trivial_boundary,
+)
+
+
+@partial(
+    jax.tree_util.register_dataclass,
+    data_fields=["tensors"],
+    meta_fields=["chi", "kernel"],
+)
+@dataclass(frozen=True)
+class Ket:
+    """An open PEPS ready to be contracted. A site is in one of the ``d`` states.
+
+    Args:
+        tensors: (L, L, d, D, D, D, D), as from ``AbstractPEPSOpen.site_tensors``.
+        chi: bond dimension of the boundary MPS.
+        kernel: a module of ``kernels``.
+    """
+
+    tensors: jax.Array
+    chi: int
+    kernel: ModuleType
+
+    @classmethod
+    def build(cls, tensors, chi, impl="auto"):
+        """``impl`` is ``"auto"`` or a name in ``kernels.IMPLEMENTATIONS``."""
+        kernel = kernels.choose(impl, chi, tensors.shape[-1], tensors.dtype)
+        return cls(tensors, chi, kernel)
+
+    def log_amplitude(self, qn):
+        """Complex logarithm of the amplitude of the states ``qn`` (L, L)."""
+        return log_amplitude(select(self.tensors, qn), self.chi, self.kernel)
+
+    def log_derivative(self, qn):
+        """``log_amplitude``, and its derivatives with respect to the tensors of the states ``qn``."""
+        return log_derivative(select(self.tensors, qn), self.chi, self.kernel)
+
+    def rotated(self):
+        """The network on the lattice rotated by 90 degrees."""
+        return replace(self, tensors=rotate(self.tensors))
+
+    def reflected(self):
+        """The network on the lattice reflected about its diagonal."""
+        return replace(self, tensors=reflect(self.tensors))
+
+    def boundary(self):
+        return trivial_boundary(self.tensors, self.chi)
+
+    def absorb(self, boundary, y, states, from_below=False):
+        row = self.tensors[y, jnp.arange(len(states)), states]
+        row = row.swapaxes(-4, -1) if from_below else row
+        return absorb_row(boundary, row, self.kernel)[0]
+
+    def absorb_above(self, boundary, y, states, lefts):
+        """``absorb`` from above without random vectors: the lower boundary is the sketch.
+
+        ``lefts`` are the environments (L, chi, D, chi) left of every column of the row. They are the
+        product of the boundary and the row times the ``chi`` states of the lower boundary, which are
+        the directions that enter the amplitude, and a sweep has them already.
+
+        Returns:
+            The new boundary, and the logarithm of the norm that was divided out.
+        """
+        row = self.tensors[y, jnp.arange(len(states)), states]
+        return project_back(boundary, row, lefts, self.kernel)
+
+    def closed(self):
+        """The environment beyond the end of a row."""
+        shape = (self.chi, self.tensors.shape[-1], self.chi)
+        return jnp.zeros_like(self.tensors, shape=shape).at[0, 0, 0].set(1)
+
+    def move_right(self, left, top, y, x, state, bottom):
+        site = self.tensors[y, x, state][None]
+        return self.kernel.move_right(left, top, site, bottom)[0]
+
+    def move_left(self, right, top, y, x, state, bottom):
+        site = self.tensors[y, x, state][None]
+        return self.kernel.move_left(right, top, site, bottom)[0]

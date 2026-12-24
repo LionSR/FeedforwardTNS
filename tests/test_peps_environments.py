@@ -1,30 +1,42 @@
 """Amplitudes and local energies from reused boundary environments against full PEPS contractions."""
 
-from itertools import product
-
 import jax
+import jax.flatten_util
 import jax.numpy as jnp
 import netket as nk
 import numpy as np
+import optax
 import pytest
 from jax.nn.initializers import normal
 
-from netketx.models import PEPSOpenExact
-from netketx.models.peps_env import (
-    environments,
-    local_energy,
-    patch_amplitudes,
-    patch_terms,
-    select,
+from netketx.driver import VMC_SR_PEPS
+from netketx.models import (
+    PEPDOOpenExact,
+    PEPDOOpenSketched,
+    PEPSOpenExact,
+    PEPSOpenRotated,
+    PEPSOpenSketched,
 )
+from netketx.operator import PatchOperator
+from netketx.peps import (
+    Ket,
+    density,
+    local_energy,
+    local_energy_and_derivative,
+    patch_terms,
+)
+from netketx.peps.kernels import einsum, triton
+from netketx.sampler import MetropolisPEPS
 
 SAMPLES = 3
 
 
-def _random_peps(L, D):
+def _random_peps(L, D, dtype=jnp.float64):
     """A PEPS far from the identity initialisation, and its site tensors."""
     hilbert = nk.hilbert.Spin(0.5, L * L)
-    model = PEPSOpenExact(hilbert=hilbert, bond_dim=D, kernel_init=normal(0.5))
+    model = PEPSOpenExact(
+        hilbert=hilbert, bond_dim=D, kernel_init=normal(0.5), param_dtype=dtype
+    )
     samples = hilbert.random_state(jax.random.key(1), SAMPLES)
     variables = model.init(jax.random.key(0), samples)
     tensors = model.apply(variables, method=model.site_tensors)
@@ -32,77 +44,97 @@ def _random_peps(L, D):
     return hilbert, model, variables, tensors, samples, qn
 
 
-def _amplitudes(tensors, qn, chi, patch=(1, 1)):
-    def one(q):
-        top, bottom = environments(select(tensors, q), chi)
-        return patch_amplitudes(tensors, q, top, bottom, patch)
-
-    return jax.vmap(one)(qn)
-
-
 @pytest.mark.parametrize(
-    ("L", "D", "patch"),
+    ("dtype", "contraction_dtype", "rtol"),
     [
-        (4, 2, (1, 1)),
-        (4, 3, (1, 1)),
-        (6, 2, (1, 1)),
-        (4, 2, (1, 2)),
-        (4, 2, (2, 1)),
-        (4, 2, (2, 2)),
-        (4, 3, (2, 1)),
+        (jnp.float64, None, 1e-9),
+        (jnp.complex128, None, 1e-9),
+        (jnp.float64, jnp.float32, 1e-3),
     ],
 )
-def test_patch_amplitudes_match_full_contraction(L, D, patch):
-    """Without truncation every configuration of every patch reproduces the exact amplitude."""
-    hilbert, model, variables, tensors, samples, qn = _random_peps(L, D)
-    amplitudes = _amplitudes(tensors, qn, D ** (L - 1), patch)
-
-    height, width = patch
-    local_states = np.asarray(hilbert.local_states)
-    grid = np.asarray(samples).reshape(SAMPLES, L, L)
-    apply = jax.jit(model.apply)
-    for row, column in product(range(L - height + 1), range(L - width + 1)):
-        for states in product(range(2), repeat=height * width):
-            changed = grid.copy()
-            changed[:, row : row + height, column : column + width] = local_states[
-                list(states)
-            ].reshape(patch)
-            exact = apply(variables, jnp.asarray(changed.reshape(SAMPLES, -1)))
-            np.testing.assert_allclose(
-                amplitudes[(slice(None), row, column, *states)], exact, rtol=1e-8
-            )
-
-
-def test_rows_agree_on_the_unchanged_amplitude():
-    """Every row and column gives the same amplitude of the configuration itself."""
+def test_sketched_amplitude_and_gradient(dtype, contraction_dtype, rtol):
+    """Without truncation ln(psi) and its derivatives are those of the exact contraction."""
     L, D = 4, 2
-    _, model, variables, tensors, samples, qn = _random_peps(L, D)
-    amplitudes = _amplitudes(tensors, qn, D ** (L - 1))
-    unchanged = jnp.take_along_axis(amplitudes, qn[..., None], axis=-1)[..., 0]
+    hilbert, exact, variables, _, samples, _ = _random_peps(L, D, dtype)
+    exact = exact.copy(log_mode=True)
+    sketched = PEPSOpenSketched(
+        hilbert,
+        D,
+        c=D ** (L - 2),
+        param_dtype=dtype,
+        log_mode=True,
+        contraction_dtype=contraction_dtype,
+    )
+    _compare_derivatives(exact, sketched, variables, samples, rtol)
 
-    exact = model.apply(variables, samples)
-    np.testing.assert_allclose(
-        unchanged, jnp.broadcast_to(exact[:, None, None], unchanged.shape), rtol=1e-8
+
+def test_rotated_amplitude_is_invariant():
+    L = 4
+    hilbert = nk.hilbert.Spin(0.5, L * L)
+    x = hilbert.random_state(jax.random.key(0), SAMPLES)
+    model = PEPSOpenRotated(hilbert, 2, c=4, kernel_init=normal(0.3))
+    rotated = jnp.rot90(x.reshape(-1, L, L), axes=(1, 2)).reshape(-1, L * L)
+    amplitudes, variables = model.init_with_output(jax.random.key(1), x)
+    np.testing.assert_allclose(model.apply(variables, rotated), amplitudes, rtol=1e-10)
+
+
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+@pytest.mark.parametrize("fused", [2, 1])
+def test_sketched_density_matrix_and_gradient(dtype, fused, monkeypatch):
+    """Joined and separate layers of a PEPDO give the elements and derivatives of the exact one."""
+    monkeypatch.setattr(density, "FUSED", fused)
+    L, D, K = 4, 2, 3
+    hilbert = nk.hilbert.Spin(0.5, L * L)
+    options = dict(kernel_init=normal(0.5), param_dtype=dtype, log_mode=True)
+    exact = PEPDOOpenExact(hilbert, D, K, **options)
+    pairs = nk.hilbert.DoubledHilbert(hilbert).random_state(jax.random.key(1), SAMPLES)
+    variables = exact.init(jax.random.key(0), pairs)
+    sketched = PEPDOOpenSketched(hilbert, D, K, c=4, **options)
+    _compare_derivatives(exact, sketched, variables, pairs, 1e-8)
+
+
+def _compare_derivatives(exact, sketched, variables, samples, rtol):
+    """Values, directional derivatives and cotangents of two models agree."""
+    direction = jax.tree.map(jnp.ones_like, variables)
+    results = []
+    for model in (exact, sketched):
+
+        def value(v, model=model):
+            return jnp.exp(model.apply(v, samples))
+
+        out, change = jax.jvp(value, (variables,), (direction,))
+        _, pullback = jax.vjp(value, variables)
+        results.append((out, change, pullback(jnp.ones_like(out))))
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(
+            a, b, rtol=rtol, atol=rtol * float(jnp.max(jnp.abs(b)))
+        ),
+        results[1],
+        results[0],
     )
 
 
-def test_truncated_environments_converge():
-    """A boundary bond dimension below the exact one approaches the exact amplitudes."""
+def test_truncated_gradient_converges():
+    """Below the exact boundary bond dimension the gradient approaches the exact one."""
     L, D = 6, 2
-    _, model, variables, tensors, samples, qn = _random_peps(L, D)
-    exact = model.apply(variables, samples)
+    hilbert, exact, variables, _, samples, _ = _random_peps(L, D)
 
-    def worst_error(chi):
-        amplitudes = _amplitudes(tensors, qn, chi)
-        unchanged = jnp.take_along_axis(amplitudes, qn[..., None], axis=-1)[..., 0]
-        return float(jnp.max(jnp.abs(unchanged / exact[:, None, None] - 1)))
+    def gradient(model):
+        def total(v):
+            return jnp.sum(jnp.log(jnp.abs(model.apply(v, samples))))
 
-    errors = [worst_error(chi) for chi in (4, 8, 16, 32)]
-    assert errors[-1] < 1e-8
+        return jax.flatten_util.ravel_pytree(jax.grad(total)(variables))[0]
+
+    reference = gradient(exact)
+    errors = [
+        float(jnp.linalg.norm(gradient(PEPSOpenSketched(hilbert, D, c=c)) - reference))
+        for c in (1, 2, 4)
+    ]
+    assert errors[2] < 1e-7 * float(jnp.linalg.norm(reference))
     assert errors == sorted(errors, reverse=True)
 
 
-@pytest.mark.parametrize("name", ["heisenberg", "ising"])
+@pytest.mark.parametrize("name", ["heisenberg", "j1-j2", "ising"])
 def test_local_energy_matches_connected_configurations(name):
     """Contracting the local terms with patch amplitudes equals the sum over connected configurations."""
     L, D = 4, 2
@@ -110,24 +142,163 @@ def test_local_energy_matches_connected_configurations(name):
     graph = nk.graph.Square(L, pbc=False)
     if name == "heisenberg":
         operator = nk.operator.Heisenberg(hilbert, graph)
+    elif name == "j1-j2":
+        graph = nk.graph.Square(L, max_neighbor_order=2, pbc=False)
+        operator = nk.operator.Heisenberg(hilbert, graph, J=[1.0, 0.5])
     else:
         operator = nk.operator.Ising(hilbert, graph, h=3.0)
 
     terms = patch_terms(operator, L)
-    energies = jax.vmap(lambda q: local_energy(tensors, q, D ** (L - 1), terms))(qn)
+    network = Ket.build(tensors, D ** (L - 1))
+    energies = jax.vmap(lambda q: local_energy(network, q, terms))(qn)
 
     connected, elements = operator.get_conn_padded(samples)
     ratios = (
         model.apply(variables, connected) / model.apply(variables, samples)[:, None]
     )
-    np.testing.assert_allclose(energies, jnp.sum(elements * ratios, axis=-1), rtol=1e-8)
+    expected = jnp.sum(elements * ratios, axis=-1)
+    np.testing.assert_allclose(energies, expected, rtol=1e-8)
+    both = jax.vmap(lambda q: local_energy_and_derivative(network, q, terms))
+    np.testing.assert_allclose(both(qn)[0], expected, rtol=1e-8)
 
 
 def test_patch_terms_reject_distant_sites():
     hilbert = nk.hilbert.Spin(0.5, 16)
-    diagonal = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 5)
+    distant = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 10)
     with pytest.raises(NotImplementedError):
-        patch_terms(diagonal, 4)
+        patch_terms(distant, 4)
     wrapped = nk.operator.spin.sigmaz(hilbert, 3) @ nk.operator.spin.sigmaz(hilbert, 4)
     with pytest.raises(NotImplementedError):
         patch_terms(wrapped, 4)
+
+
+@pytest.mark.parametrize("chunk_size", [None, 8])
+def test_patch_operator_in_a_variational_state(chunk_size):
+    """NetKet gives the same energy and SR step for an operator and its patch form."""
+    L, D = 4, 2
+    hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0)
+    graph = nk.graph.Square(L, pbc=False)
+    operator = nk.operator.Heisenberg(hilbert, graph) + 0.5
+    model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.3), log_mode=True)
+    states = []
+    for form in (operator, PatchOperator(operator)):
+        sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
+        state = nk.vqs.MCState(
+            sampler, model, n_samples=32, seed=0, sampler_seed=1, chunk_size=chunk_size
+        )
+        energy = state.expect(form).mean
+        nk.driver.VMC_SR(
+            form, optax.sgd(0.05), diag_shift=0.01, variational_state=state
+        ).run(1, out=None, show_progress=False)
+        states.append((energy, state.parameters))
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-8), *states
+    )
+
+
+@pytest.mark.parametrize("exchange", [True, False])
+def test_sampler_reproduces_the_distribution(exchange):
+    """Correlations of independent chains agree with the sum over all states."""
+    L, D = 4, 2
+    hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0 if exchange else None)
+    model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.5), log_mode=True)
+    states = hilbert.all_states()
+    variables = model.init(jax.random.key(3), states[:1])
+    log_ψ = jax.lax.map(
+        lambda x: model.apply(variables, x[None])[0].real, states, batch_size=4096
+    )
+    power = 2 if exchange else 1
+    p = np.asarray(jax.nn.softmax(power * log_ψ))
+
+    chains = 2048
+    sampler = MetropolisPEPS(
+        hilbert, exchange=exchange, n_chains=chains, machine_pow=power
+    )
+    state = nk.vqs.MCState(
+        sampler, model, variables=variables, n_samples=chains, n_discard_per_chain=30
+    )
+    samples = np.asarray(state.samples).reshape(chains, -1)
+
+    def pairs(x):
+        x = np.asarray(x, float)
+        i, j = np.triu_indices(L * L, 1)
+        return np.concatenate([x, x[:, i] * x[:, j]], axis=1)
+
+    exact = p @ pairs(states)
+    found = pairs(samples)
+    error = np.sqrt((p @ pairs(states) ** 2 - exact**2) / chains)
+    deviation = (found.mean(axis=0) - exact) / error
+    assert np.abs(deviation).max() < 5
+    assert np.sqrt(np.mean(deviation**2)) < 1.5
+    assert 0.05 < state.sampler_state.acceptance < 1
+    # The last sweep also gives the amplitudes.
+    log_prob = power * model.apply(variables, samples).real
+    np.testing.assert_allclose(state.sampler_state.log_prob, log_prob, atol=1e-6)
+
+
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+@pytest.mark.parametrize("options", [{}, {"momentum": 0.8, "proj_reg": 1.0}])
+@pytest.mark.parametrize("family", [PEPSOpenSketched, PEPSOpenRotated])
+def test_sampled_jacobian_gives_the_update_of_netket(family, dtype, options):
+    """Two steps, so that the momentum enters."""
+    L, D = 4, 2
+    hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0)
+    graph = nk.graph.Square(L, pbc=False)
+    operator = nk.operator.Heisenberg(hilbert, graph)
+    model = family(
+        hilbert, D, c=4, kernel_init=normal(0.3), param_dtype=dtype, log_mode=True
+    )
+    if dtype == jnp.complex128 and options:
+        options = {"momentum": 0.8}
+    results = []
+    for driver in (nk.driver.VMC_SR, VMC_SR_PEPS):
+        sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
+        state = nk.vqs.MCState(sampler, model, n_samples=32, seed=0, sampler_seed=1)
+        driver(
+            operator if driver is nk.driver.VMC_SR else PatchOperator(operator),
+            optax.sgd(0.02),
+            diag_shift=0.01,
+            variational_state=state,
+            **options,
+        ).run(2, out=None, show_progress=False)
+        results.append(state.parameters)
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-8), *results
+    )
+
+
+def test_unavailable_implementation():
+    """A choice that does not apply is an error and not a silent fallback."""
+    tensors = jnp.ones((2, 2, 2, 2, 2, 2, 2))
+    for impl, message in (("triton", "do not cover"), ("cuda", "Unknown")):
+        with pytest.raises(ValueError, match=message):
+            Ket.build(tensors, 4, impl)
+
+
+@pytest.mark.skipif(
+    not triton.available(16, 8, jnp.float16),
+    reason="needs a GPU and the extra `triton`",
+)
+@pytest.mark.parametrize("chi", [16, 24])
+def test_triton_kernels(chi):
+    """Every Triton kernel gives the result of its ``einsum``, also under two batch axes."""
+    D = 8
+    m, environment, site = (chi, chi, D), (chi, D, chi), (D, D, D, D)
+    shapes = dict(
+        move_right=(environment, m, (2, *site), m),
+        move_left=(environment, m, (2, *site), m),
+        close=((chi, chi, D), m, site, environment),
+        project=((chi, chi, D), m, site, environment),
+        sketch=(m, environment, (2, *site), (D, chi)),
+        hole=(environment, m, environment, m),
+        orthonormal=((D * chi, chi),),
+    )
+    keys = iter(jax.random.split(jax.random.key(0), 40))
+    for name, inputs in shapes.items():
+        arrays = [jax.random.normal(next(keys), (2, 3, *n)) / chi**0.5 for n in inputs]
+        half = [a.astype("float16") for a in arrays]
+        exact = [a.astype("float32") for a in half]
+        got = jax.vmap(jax.vmap(getattr(triton, name)))(*half)
+        expected = jax.vmap(jax.vmap(getattr(einsum, name)))(*exact)
+        error = jnp.linalg.norm(got - expected) / jnp.linalg.norm(expected)
+        assert error < 2e-3, (name, error)

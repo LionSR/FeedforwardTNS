@@ -8,7 +8,7 @@ import jax.numpy as jnp
 import tyro
 
 from netketx import experiment as x
-from netketx.models.peps_env import local_energy, patch_terms
+from netketx.peps import local_energy, patch_terms
 
 
 def _seconds(fn, *args, repeats):
@@ -38,11 +38,9 @@ def main(L: int = 6, D: int = 4, c: int = 2, batch: int = 32, repeats: int = 3):
         ψ = model.apply(variables, connected) / model.apply(variables, samples)[:, None]
         return jnp.sum(elements * ψ, axis=-1)
 
-    tensors = model.apply(variables, method=model.site_tensors)
+    network = model.apply(variables, method=model.network)
     terms = patch_terms(operator, L)
-    by_environments = jax.jit(
-        jax.vmap(lambda qn: local_energy(tensors, qn, c * D, terms))
-    )
+    by_environments = jax.jit(jax.vmap(lambda qn: local_energy(network, qn, terms)))
 
     connected, elements = operator.get_conn_padded(samples)
     qn = hi.states_to_local_indices(samples).reshape(-1, L, L)
