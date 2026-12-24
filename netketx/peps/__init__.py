@@ -6,6 +6,7 @@
   sampler, the operators and the drivers need nothing else from an ansatz. ``density`` has the same
   for a density matrix.
 - ``energy``: local estimators from the environments of a network.
+- ``purification``: the density matrix of a purified PEPS applied to the purification, for the purity.
 
 A model only supplies ``network()``. A new implementation is a module in ``kernels``.
 """
@@ -13,11 +14,13 @@ A model only supplies ``network()``. A new implementation is a module in ``kerne
 from .density import density_network
 from .energy import local_energy, local_energy_and_derivative, patch_terms
 from .network import Ket
+from .purification import log_density_times_purification
 
 __all__ = [
     "Ket",
     "density_network",
     "local_energy",
     "local_energy_and_derivative",
+    "log_density_times_purification",
     "patch_terms",
 ]
