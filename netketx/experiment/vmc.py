@@ -87,7 +87,11 @@ def start(experiment: Experiment, state, root: Path):
 def train(
     experiment: Experiment, *, root: Path = ROOT, resources: Resources = Resources()
 ) -> Run:
-    """Run ``experiment`` until its checkpoint reaches ``experiment.steps``."""
+    """Run ``experiment`` until its checkpoint reaches ``experiment.steps``.
+
+    Only the paired SR of density operators reports a failed solve. It raises
+    ``FloatingPointError``, and the last checkpoint remains.
+    """
     run = Run.of(experiment, root)
     run.record(experiment)
     if (done := run.step) >= experiment.steps:
@@ -96,7 +100,10 @@ def train(
     state = variational_state(experiment, hi, lattice, ham, resources)
     if done == 0:
         start(experiment, state, root)
-    callbacks = [nkx.callbacks.stop_on_low_acceptance]
+    callbacks = [
+        nkx.callbacks.stop_on_low_acceptance,
+        nkx.callbacks.StopOnFailedSolve(),
+    ]
     if resources.auto_chunk:
         # The forward chunk counts amplitudes, the backward one samples.
         backward = resources.chunk_size_gradient or experiment.sampling.samples
