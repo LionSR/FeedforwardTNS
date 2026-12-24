@@ -52,6 +52,33 @@ class AbstractPEPSOpen(nn.Module, ABC):
 
         self.grid = site_tensors("grid", (L - 2, L - 2, d, D, D, D, D), D * D)
 
+    def site_tensors(self):
+        """All tensors as one zero-padded array (L, L, d, D, D, D, D).
+
+        The legs after the physical one are (up, left, right, down). A leg that an
+        open boundary lacks is padded to D and carries the tensor at index 0. The
+        parameters of the lower half are stored with their first leg pointing down,
+        so they are transposed here.
+        """
+        L, d, D = self._L, self.hilbert.local_size, self.bond_dim
+        half = (L - 2) // 2
+        T = jnp.zeros((L, L, d, D, D, D, D), self.param_dtype)
+
+        T = T.at[0, 0, :, 0, 0, :, :].set(self.left_up_corner)
+        T = T.at[0, L - 1, :, 0, :, 0, :].set(self.right_up_corner)
+        T = T.at[0, 1:-1, :, 0, :, :, :].set(self.up_border)
+        T = T.at[L - 1, 0, :, :, 0, :, 0].set(self.left_dn_corner.swapaxes(1, 2))
+        T = T.at[L - 1, L - 1, :, :, :, 0, 0].set(self.right_dn_corner.swapaxes(1, 2))
+        T = T.at[L - 1, 1:-1, :, :, :, :, 0].set(jnp.moveaxis(self.dn_border, 4, 2))
+
+        def upright(tensors, legs):
+            # Exchange the first and last of the trailing `legs` axes in the lower half.
+            return jnp.concatenate([tensors[:half], tensors[half:].swapaxes(-legs, -1)])
+
+        T = T.at[1:-1, 0, :, :, 0, :, :].set(upright(self.left_border, 3))
+        T = T.at[1:-1, L - 1, :, :, :, 0, :].set(upright(self.right_border, 3))
+        return T.at[1:-1, 1:-1].set(upright(self.grid, 4))
+
     def __call__(self, x):
         labels, batch_shape = local_indices(self.hilbert, x)
         ψ = jax.vmap(self.contract_peps)(labels.reshape(-1, self._L, self._L))
