@@ -14,12 +14,6 @@ def DoubledGraphSym(graph: AbstractGraph) -> Graph:
     return Graph(n_nodes=2 * graph.n_nodes, edges=edges)
 
 
-def _swap(σ, pairs):
-    rows = jnp.arange(len(σ))
-    i, j = pairs.T
-    return σ.at[rows, i].set(σ[rows, j]).at[rows, j].set(σ[rows, i])
-
-
 def _flip_second(σ):
     n = σ.shape[1] // 2
     return σ.at[:, n : 2 * n].multiply(-1)
@@ -34,10 +28,13 @@ class ExchangeRule(MetropolisRule):
         self.clusters = _NetKetExchangeRule(
             clusters=clusters, graph=graph, d_max=d_max
         ).clusters
+        if not len(self.clusters):
+            raise ValueError("An exchange rule requires at least one pair of sites.")
 
     def _exchange(self, key, σ):
         ids = jax.random.randint(key, (len(σ),), 0, len(self.clusters))
-        return _swap(σ, self.clusters[ids])
+        rows, (i, j) = jnp.arange(len(σ)), self.clusters[ids].T
+        return σ.at[rows, i].set(σ[rows, j]).at[rows, j].set(σ[rows, i])
 
     def transition(self, sampler, machine, parameters, state, key, σ):
         return self._exchange(key, σ), None
@@ -51,14 +48,3 @@ class CustomExchangeRule(ExchangeRule):
 
     def _exchange(self, key, σ):
         return _flip_second(super()._exchange(key, _flip_second(σ)))
-
-
-class CombineExchangeRule(ExchangeRule):
-    """Legacy mixture using a half-system offset into the cluster list."""
-
-    def _exchange(self, key, σ):
-        pair_key, choice_key = jax.random.split(key)
-        first, second = jax.random.randint(pair_key, (2, len(σ)), 0, len(self.clusters))
-        choose_first = jax.random.randint(choice_key, (len(σ),), 0, 2)
-        ids = jnp.where(choose_first, first, second + σ.shape[1] // 2)
-        return _swap(_flip_second(σ), self.clusters[ids])

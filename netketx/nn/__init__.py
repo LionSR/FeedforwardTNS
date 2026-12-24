@@ -1,37 +1,13 @@
-"""Load array and decomposition helpers independently."""
+"""Arrays of raw models and singular value decompositions with safe derivatives."""
 
-from importlib import import_module as _import_module
+from .svd_safe import STORE_FACTORS, svd, svd_eigh, tensor_svd
+from .utils import to_array, to_matrix
 
-_families = {
-    "utils": ("to_array", "to_matrix"),
-    "svd_safe_eigh": (
-        "svd_eigh",
-        "svd_truncated_static_eigh",
-        "tensor_svd_eigh",
-        "tensor_svd_truncated_eigh",
-    ),
-    "svd_safe": (
-        "STORE_FACTORS",
-        "svd",
-        "svd_truncated_static",
-        "tensor_svd",
-        "tensor_svd_truncated",
-    ),
-    "linalg_ops": (),
-}
-_exports = {name: module for module, names in _families.items() for name in names}
-__all__ = [*_families, *_exports]
-
-
-def __getattr__(name):
-    if name in _families:
-        return _import_module(f".{name}", __name__)
-    if name not in _exports:
-        raise AttributeError(name)
-    value = getattr(_import_module(f".{_exports[name]}", __name__), name)
-    globals()[name] = value
-    return value
-
-
-def __dir__():
-    return sorted(set(globals()) | set(__all__))
+__all__ = [
+    "STORE_FACTORS",
+    "svd",
+    "svd_eigh",
+    "tensor_svd",
+    "to_array",
+    "to_matrix",
+]

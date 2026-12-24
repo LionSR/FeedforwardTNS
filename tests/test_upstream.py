@@ -7,8 +7,7 @@ import numpy as np
 import pytest
 
 from netketx import jax as raw
-from netketx.operator.ham_long_range import long_range_Rydberg1D
-from netketx.optimizer.qgt.qgt_jacobian_dense import convert_tree_to_dense_format
+from netketx.operator import rydberg
 
 
 def test_jit_can_return_log_pullbacks():
@@ -37,24 +36,11 @@ def test_jit_can_return_log_pullbacks():
     np.testing.assert_allclose(g, direct(jnp.ones_like(x))[0], atol=1e-12)
 
 
-def test_tree_roundtrip():
-    tree = {"x": jnp.array([2.0, -3.0]), "b": jnp.array(1.0)}
-    flat, restore = convert_tree_to_dense_format(tree, "real")
-    for key, value in restore(flat).items():
-        np.testing.assert_array_equal(value, tree[key])
-
-
-def test_sampler_keeps_chunk_size():
-    sampler = nk.sampler.MetropolisLocal(
-        nk.hilbert.Spin(0.5, N=4), n_chains=16, chunk_size=4
-    )
-    assert sampler.chunk_size == 4
-
-
 @pytest.mark.parametrize("periodic", [False, True])
 def test_rydberg_endpoints(periodic):
     # Only the endpoints are occupied. Their separation is 3 (open) or 1 (ring).
-    h, _ = long_range_Rydberg1D(4, Omega=0.5, Delta=0.2, alpha=2, pbc=periodic)
+    chain = nk.graph.Chain(4, pbc=periodic)
+    h, _ = rydberg(chain, Omega=0.5, Delta=0.2, alpha=2)
     x = jnp.array([[1, -1, -1, 1]], dtype=jnp.int8)
     y, matrix = h.get_conn_padded(x)
     same = jnp.all(y == x[:, None], axis=-1)

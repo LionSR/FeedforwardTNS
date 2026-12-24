@@ -1,9 +1,12 @@
 """Check dψ/ψ analytically. Neither the old implementation nor ED is an oracle."""
 
+import jax
 import jax.numpy as jnp
+import netket as nk
 import numpy as np
 import pytest
 
+import netketx as nkx
 from netketx import jax as raw
 
 
@@ -71,3 +74,34 @@ def test_raw_jacobian(mode, dense):
             (4,) + (1,) * (expected.ndim - 1)
         )
         np.testing.assert_allclose(actual, target, atol=1e-12)
+
+
+def test_raw_metrics_match_netket():
+    """The metrics of ψ are NetKet's metrics of log ψ on the same samples."""
+    hi = nk.hilbert.Spin(0.5, N=4)
+    options = dict(n_samples=32, seed=1, sampler_seed=2)
+    psi, log = (
+        state(
+            sampler.MetropolisLocal(hi, n_chains=8),
+            nkx.models.MPSOpen(hi, 2, log_mode=log_mode),
+            **options,
+        )
+        for state, sampler, log_mode in (
+            (nkx.vqs.MCStatePsi, nkx.sampler, False),
+            (nk.vqs.MCState, nk.sampler, True),
+        )
+    )
+    for name in ("QGTJacobianDense", "QGTJacobianPyTree", "QGTOnTheFly"):
+        actual, expected = (
+            getattr(optimizer.qgt, name)(diag_shift=0.1)(state).to_dense()
+            for optimizer, state in ((nkx.optimizer, psi), (nk.optimizer, log))
+        )
+        np.testing.assert_allclose(actual, expected, atol=1e-12)
+    gradient = jax.tree.map(jnp.ones_like, psi.parameters)
+    actual, expected = (
+        optimizer.SR(diag_shift=0.1)(state, gradient, 0)
+        for optimizer, state in ((nkx.optimizer, psi), (nk.optimizer, log))
+    )
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-9), actual, expected
+    )

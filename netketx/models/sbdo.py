@@ -63,12 +63,7 @@ class Lifted2DSBDO(nn.Module):
 
 
 class Lines2DSBDO(nn.Module):
-    """
-    The LinesSBDOOpen class represents a String Bond Density Operator (SBDO) model.
-    It combines multiple MPDOOpen/MPDOPeriodic instances, each corresponding to a
-    horizontal and vertical string of sites, and computes the
-    resulting state as a product of the individual MPDOOpen/MPDOPeriodic states.
-    """
+    """The product of one MPDO per row and per column, each with its own parameters."""
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
@@ -114,12 +109,7 @@ class Lines2DSBDO(nn.Module):
 
 
 class SnakeSBDO(nn.Module):
-    """
-    The SnakeSBDO class represents a String Bond Density Operator (SBDO) model.
-    It combines multiple MPDOOpen/MPDOPeriodic instances, each corresponding to a
-    different snake ordering of sites, and computes the
-    resulting state as a product of the individual MPDOOpen/MPDOPeriodic states.
-    """
+    """The product of one MPDO per snake ordering of the sites."""
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""
@@ -128,7 +118,7 @@ class SnakeSBDO(nn.Module):
     kraus_dim: int = 2
     """Purification dimension of the MPDO tensors."""
     num_strings: int = 2
-    """The number of snake orderings (MPDOOpen instances) to use, at most four."""
+    """The number of snake orderings to use, at most four."""
     pbc: bool = False
     """Whether to use periodic boundary conditions."""
     param_dtype: Any = jnp.float64
@@ -166,9 +156,7 @@ class SnakeSBDO(nn.Module):
 
 
 class DiagSBDO(nn.Module):
-    r"""
-    A String Bond Density Operator (SBDO) model with diagonal tensors.
-    """
+    """The product of several `DiagMPDO` in the same site order."""
 
     hilbert: HomogeneousHilbert
     """Hilbert space on which the state is defined."""

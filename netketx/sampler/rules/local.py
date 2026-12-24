@@ -4,7 +4,7 @@ import jax
 import jax.numpy as jnp
 from netket.hilbert.random import flip_state
 from netket.sampler import MetropolisRule
-from netket.sampler.rules import LocalRule as LocalRule
+from netket.sampler.rules import LocalRule
 
 
 class TwoLocalRule(MetropolisRule):
@@ -23,14 +23,13 @@ class TwoLocalRule(MetropolisRule):
 class CustomLocalRule(MetropolisRule):
     """Mix one random flip with flips at corresponding sites in both replicas."""
 
-    def _local(self, sampler, machine, parameters, state, key, σ):
-        return LocalRule().transition(sampler, machine, parameters, state, key, σ)[0]
-
     def transition(self, sampler, machine, parameters, state, key, σ):
         local_key, site_key, first_key, second_key, choice_key = jax.random.split(
             key, 5
         )
-        local = self._local(sampler, machine, parameters, state, local_key, σ)
+        local, _ = LocalRule().transition(
+            sampler, machine, parameters, state, local_key, σ
+        )
         hilbert = sampler.hilbert
         n = hilbert.size // 2
         sites = jax.random.randint(site_key, (len(σ),), 0, n)
@@ -41,10 +40,3 @@ class CustomLocalRule(MetropolisRule):
 
     def __repr__(self):
         return type(self).__name__
-
-
-class CustomTwoLocalRule(CustomLocalRule):
-    """Mix two random flips with flips at corresponding sites in both replicas."""
-
-    def _local(self, sampler, machine, parameters, state, key, σ):
-        return TwoLocalRule().transition(sampler, machine, parameters, state, key, σ)[0]

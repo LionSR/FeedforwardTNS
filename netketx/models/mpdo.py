@@ -18,19 +18,12 @@ from .utils import _unit_cell_period, local_indices_mixed
 
 class MPDOPeriodic(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) with periodic boundary conditions for a quantum mixed state of discrete
-    degrees of freedom, wrapped as a Jax machine.
-
-    The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}} A^{\alpha_1}[s_1, s_1']
-    \dots A^{\alpha_{N-1}}[s_N, s_N'] \dots A^{\alpha_N}[s_1, s_1'],
-
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
-    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i` and
-    the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
-
-    The periodic boundary conditions imply that there are connections between the first and the last tensors:
-    .. math:: A^{\alpha_N}[s_1, s_1'] = A^{\alpha_1}[s_1, s_1'] \delta_{s_N, s_N'}
+    A Matrix Product Density Operator (MPDO) with periodic boundary conditions,
+    .. math:: \rho(s, s') = \mathrm{Tr} \left[ T_1[s_1, s_1'] \dots T_N[s_N, s_N'] \right] ,
+    .. math:: T_i[s, s'] = \sum_k A_i[s]_k \otimes \overline{A_i[s']_k} ,
+    where :math:`A_i[s]_k` is a matrix of dimension (bond_dim, bond_dim) for every
+    local quantum number :math:`s` and :math:`k` runs over the kraus_dim terms. The
+    sum over :math:`k` makes :math:`\rho` positive semidefinite.
     """
 
     hilbert: HomogeneousHilbert
@@ -78,19 +71,11 @@ class MPDOPeriodic(nn.Module):
 
 class MPDOOpen(nn.Module):
     r"""
-    A Matrix Product Density Operator (MPDO) with open boundary conditions for a quantum mixed state of discrete
-    degrees of freedom, wrapped as a Jax machine.
-
-    The MPDO is defined as
-    .. math:: \rho(s_1,\dots s_N, s_1',\dots s_N') = \sum_{\alpha_1, \dots, \alpha_{N-1}}
-    A[s_1, s_1']^{\alpha_1} \dots A[s_N, s_N']^{\alpha_{N-1}},
-
-    for arbitrary local quantum numbers :math:`s_i`, where :math:`A^{\alpha_i}[s_i, s_i']` is a tensor
-    of dimensions (bdim, bdim), depending on the value of the local quantum number :math:`s_i`
-    and the bond index :math:`\alpha_{i}` connecting the adjacent tensors.
-
-    The open boundary conditions imply that there are no connections between the first and the last tensors:
-    .. math:: A[s_1, s_1']^{\alpha_0} = A[s_N, s_N']^{\alpha_N} = \delta_{s_1, s_1'} \delta_{s_N, s_N'}
+    A Matrix Product Density Operator (MPDO) with open boundary conditions,
+    .. math:: \rho(s, s') = T_1[s_1, s_1'] \dots T_N[s_N, s_N'] ,
+    .. math:: T_i[s, s'] = \sum_k A_i[s]_k \otimes \overline{A_i[s']_k} ,
+    where :math:`A_i[s]_k` is a matrix of dimension (bond_dim, bond_dim) in the bulk
+    and a vector of dimension bond_dim on the first and the last site.
     """
 
     hilbert: HomogeneousHilbert

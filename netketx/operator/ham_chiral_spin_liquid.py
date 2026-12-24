@@ -41,11 +41,6 @@ _CHI = sum(
 )
 
 
-def Si_dot_Sj_cross_Sk(hi, i, j, k):
-    """Legacy normalization: the triple product of Pauli matrices, not S."""
-    return nk.operator.LocalOperator(hi, _CHI, [i, j, k])
-
-
 def obs_chiral(L, hi):
     """Sum of oriented Pauli triples. Divide by 8 for spin-1/2 chirality."""
     if hi.size != L * L:

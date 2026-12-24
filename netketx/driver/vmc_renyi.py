@@ -10,7 +10,7 @@ from netket.stats import Stats
 from netket.utils import struct
 from netket.utils.types import Optimizer, PyTree
 
-from netketx.vqs import MCMixedState, MCMixedStateRho
+from netketx.vqs import MCMixedState
 
 
 class VMC_Renyi(AbstractOptimizationDriver):
@@ -69,7 +69,7 @@ class VMC_Renyi(AbstractOptimizationDriver):
         monitor_entropy: bool = False,
         monitor_free_energy: bool = False,
         monitor_finite_energy: bool = False,
-        variational_state: MCMixedState | MCMixedStateRho | None = None,
+        variational_state: MCMixedState | None = None,
         preconditioner: PreconditionerT | None = identity_preconditioner,
         callbacks=(),
         **kwargs,

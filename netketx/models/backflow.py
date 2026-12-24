@@ -8,6 +8,8 @@ import numpy as np
 from flax import linen as nn
 from netket.hilbert import HomogeneousHilbert
 
+from ._chain import finish, sweep
+
 
 def _feature_activation(z):
     """Split tanh is bounded and non-holomorphic for complex parameters."""
@@ -82,35 +84,25 @@ def site_reference(kraus_dim: int | None, bond_dim: int, initial_overlap: float,
 
 
 def _contract(tensors, *, mixed, closed):
-    """One path: [copies, length, kraus, D, D]. Rescale the carry at each step."""
-    d = tensors.shape[-1]
-    eye = jnp.eye(d, dtype=tensors.dtype)
+    """log of one path from its site matrices, [length, copies, kraus, D, D]."""
+    D = tensors.shape[-1]
+    eye = jnp.eye(D * D if mixed else D, dtype=tensors.dtype)
     env = eye if closed else eye[0]
     if mixed:
-        env = (
-            jnp.eye(d * d, dtype=eye.dtype).reshape(d * d, d, d)
-            if closed
-            else jnp.outer(env, env)
-        )
+        env = env.reshape(*env.shape[:-1], D, D)
 
-    def step(state, a):
-        if mixed:
-            # Contract one layer at a time; no D² x D² transfer matrix for open strings.
-            tmp = jnp.einsum("...ij,cik->...cjk", state, a[0])
-            state = jnp.einsum("...cjk,cjl->...kl", tmp, a[1].conj())
-        else:
-            state = state @ a[0, 0]
-        scale = jax.lax.stop_gradient(jnp.max(jnp.abs(state)))
-        scale = jnp.where(scale > 0, scale, 1)
-        return state / scale, jnp.log(scale)
+    def step(env, a):
+        if not mixed:
+            return env @ a[0, 0]
+        # Contract one layer at a time; no D² x D² transfer matrix for open strings.
+        half = jnp.einsum("...ij,cik->...cjk", env, a[0])
+        return jnp.einsum("...cjk,cjl->...kl", half, a[1].conj())
 
     # Start with a data-dependent carry: under NetKet's sharded lazy NTK
     # the constant boundary and the sample-dependent tensors vary on different axes.
-    seq = tensors.swapaxes(0, 1)
-    env, initial_scale = step(env, seq[0])
-    env, scales = jax.lax.scan(step, env, seq[1:])
-    value = jnp.trace(env.reshape(env.shape[0], -1)) if closed else env.ravel()[0]
-    return jnp.log(value.astype(jnp.complex128)) + initial_scale + scales.sum()
+    env, lognorm = sweep(step, step(env, tensors[0]), tensors[1:], log=True)
+    value = jnp.trace(env.reshape(len(env), -1)) if closed else env.ravel()[0]
+    return finish(value.astype(jnp.complex128), lognorm, log=True)
 
 
 class BackflowSBS(nn.Module):
@@ -178,7 +170,8 @@ class BackflowSBS(nn.Module):
             ]
             if features is not None:
                 a = a + correction[:, sites]
-            a = a.reshape(-1, copies, len(group), length, k, d, d).swapaxes(1, 2)
+            a = a.reshape(-1, copies, len(group), length, k, d, d)
+            a = jnp.moveaxis(a, 1, 3)  # [batch, strings, length, copies, kraus, D, D]
             per_string = jax.vmap(
                 jax.vmap(lambda t: _contract(t, mixed=mixed, closed=self.closed))
             )

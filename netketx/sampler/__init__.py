@@ -19,4 +19,4 @@ from .thermal import (
     renyi_samplers,
 )
 
-Metropolis = MetropolisSampler = MetropolisSamplerPsi
+MetropolisSampler = MetropolisSamplerPsi

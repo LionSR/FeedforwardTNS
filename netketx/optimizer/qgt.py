@@ -1,10 +1,17 @@
-"""Adapt only the differentiable forward function, never the sampler."""
+"""NetKet metrics for raw ψ. For log ψ use netket.optimizer.qgt directly.
+
+Only the differentiable forward function is adapted, never the sampler.
+"""
 
 from copy import copy
+from functools import partial, wraps
 
 import netket as nk
+from netket.optimizer import qgt
 
 from netketx.jax import log_apply_fun
+
+__all__ = ["QGTAuto", "QGTJacobianDense", "QGTJacobianPyTree", "QGTOnTheFly"]
 
 
 class _SampledView:
@@ -28,8 +35,25 @@ def _log_state(state):
     return _SampledView(state)
 
 
-class QGTAuto(nk.optimizer.qgt.QGTAuto):
+class QGTAuto(qgt.QGTAuto):
     """Let NetKet choose the raw-amplitude metric for this solver and state."""
 
     def __call__(self, variational_state, *args, **kwargs):
         return super().__call__(_log_state(variational_state), *args, **kwargs)
+
+
+def _for_raw_amplitudes(metric):
+    """``metric`` of NetKet with the logarithmic derivatives of raw amplitudes."""
+
+    @wraps(metric)
+    def build(vstate=None, **kwargs):
+        if vstate is None:
+            return partial(build, **kwargs)
+        return metric(_log_state(vstate), **kwargs)
+
+    return build
+
+
+QGTJacobianDense = _for_raw_amplitudes(qgt.QGTJacobianDense)
+QGTJacobianPyTree = _for_raw_amplitudes(qgt.QGTJacobianPyTree)
+QGTOnTheFly = _for_raw_amplitudes(qgt.QGTOnTheFly)

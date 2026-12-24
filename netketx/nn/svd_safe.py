@@ -1,8 +1,8 @@
-"""
-SVD with a derivative for real and complex matrices that uses a safe inverse,
-"safe" in light of degenerate or vanishing singular values
+"""Singular value decompositions A = U S V^H of real and complex matrices.
 
-with various convenience wrappers
+Their derivative replaces 1/x by x/(x² + ε), which stays finite where singular
+values are degenerate or vanish. It is a JVP that is linear in the tangent, so
+forward and reverse mode both work, also inside `jax.lax.scan`.
 
 Under `jax.checkpoint` use the policy `STORE_FACTORS`. The phases of singular
 vectors are free, and a GPU that repeats a decomposition in the backward pass can
@@ -16,68 +16,72 @@ import jax
 import jax.numpy as jnp
 from jax.ad_checkpoint import checkpoint_name
 
-from .linalg_ops import _safe_inverse
-
 DEFAULT_EPS = 1e-12
 STORE_FACTORS = jax.checkpoint_policies.save_only_these_names("svd_factors")
 
 
-def stored(x):
-    """Mark ``x`` for `STORE_FACTORS`, a complex array by its two real parts.
+def _safe_inverse(x, eps):
+    return x / (x**2 + eps)
 
-    JAX 0.12 fails when a checkpoint stores a marked complex array.
-    """
+
+def _stored(x):
+    """Mark ``x`` for `STORE_FACTORS`, by real parts: JAX fails on complex arrays."""
     if jnp.iscomplexobj(x):
-        return jax.lax.complex(stored(x.real), stored(x.imag))
+        return jax.lax.complex(_stored(x.real), _stored(x.imag))
     return checkpoint_name(x, "svd_factors")
 
 
 @partial(jax.custom_jvp, nondiff_argnums=(1,))
 def svd(A, epsilon=DEFAULT_EPS):
+    """Factors U (m, k), S (k,) and Vh (k, n) of an m x n matrix, k = min(m, n).
+
+    They come from LAPACK or its GPU form. S is real and not negative, in
+    descending order; U and Vh are isometric.
+    ``epsilon`` is the small parameter of the safe inverse in the derivative.
     """
-    SVD with a differentiation rule for real and complex matrices and safe inverse
-    (for stability when singular values are degenerate or zero)
-
-    Computes `U`, `S`, `Vh` such that
-    1)
-        ```
-        A
-        == (U * S) @ Vh
-        == U @ jnp.diag(S) @ Vh
-        == U @ (S[:, None] * Vh)
-        ```
-    2) S is real, non-negative
-    3) U and Vh are isometric (`Hc(U) @ U == eye(k)` and `Vh @ Hc(Vh) == eye(k)`)
-
-    The rule is a JVP that is linear in the tangent, so forward and reverse mode
-    both work, also inside `jax.lax.scan`.
-
-    Parameters
-    ----------
-    A : jax.numpy.ndarray
-        The matrix to perform the SVD on. Shape (m,n)
-    epsilon : float
-        The control parameter for safe inverse. 1/x is replaced by x/(x**2 + epsilon)
-        Should be very small.
-
-    Returns
-    -------
-    U : jax.numpy.ndarray
-        2D array. shape (m,k) where k = min(m,n) and (m,n) = A.shape
-    S : jax.numpy.ndarray
-        1D array of real, non-negative singular values. shape (k,)  where k = min(m,n) and (m,n) = A.shape
-    Vh : jax.numpy.ndarray
-        2D array. shape (k,n) where k = min(m,n) and (m,n) = A.shape
-    """
-    assert epsilon > 0
-    U, S, Vh = jnp.linalg.svd(A, full_matrices=False)
-    return U, S, Vh
+    return tuple(jnp.linalg.svd(A, full_matrices=False))
 
 
 @svd.defjvp
 def _svd_jvp(epsilon, primals, tangents):
     (A,), (dA,) = primals, tangents
-    factors = jax.tree.map(stored, svd(A, epsilon))
+    factors = jax.tree.map(_stored, svd(A, epsilon))
+    return factors, svd_tangent(A, dA, factors, epsilon)
+
+
+@partial(jax.custom_jvp, nondiff_argnums=(1,))
+@jax.default_matmul_precision("highest")
+def svd_eigh(A, epsilon=DEFAULT_EPS):
+    """Like `svd`, from ``eigh`` of the smaller Gram matrix, which GPUs batch better.
+
+    The eigenvectors give the singular vectors on the short side and the
+    matrix maps them to those on the long side. Squaring the matrix halves the
+    precision: singular values below about sqrt(machine epsilon) times the
+    largest one cannot be told from zero. They are returned as exact zeros,
+    together with zero vectors on the long side. The product needs full precision,
+    which an A100 or newer GPU does not use by default for single-precision data.
+
+    The derivative describes the factors up to the phase of each pair of
+    singular vectors, which is all that a product of the factors depends on.
+    """
+    m, n = A.shape
+    short = A if m <= n else A.conj().T
+    E, W = jnp.linalg.eigh(short @ short.conj().T)
+    E, W = E[::-1], W[:, ::-1]
+
+    keep = E[0] * len(E) * jnp.finfo(E.dtype).eps < E
+    S = jnp.sqrt(jnp.where(keep, E, 0))
+    S_inv = jnp.where(keep, 1 / jnp.where(keep, S, 1), 0)
+    X = (short.conj().T @ W) * S_inv
+
+    U, V = (W, X) if m <= n else (X, W)
+    return U, S, V.conj().T
+
+
+@svd_eigh.defjvp
+def _svd_eigh_jvp(epsilon, primals, tangents):
+    (A,), (dA,) = primals, tangents
+    factors = jax.tree.map(_stored, svd_eigh(A, epsilon))
     return factors, svd_tangent(A, dA, factors, epsilon)
 
 
@@ -128,36 +132,16 @@ def svd_tangent(A, dA, factors, epsilon=DEFAULT_EPS):
     return dU, dS, dV.conj().T
 
 
-def truncate(factors, chi_max):
-    """Keep the ``chi_max`` largest singular values; None keeps all."""
-    U, S, Vh = factors
-    return U[:, :chi_max], S[:chi_max], Vh[:chi_max, :]
-
-
-def tensor_decomposition(svd, A, u_legs, vh_legs, chi_max=None):
-    """Group the legs of ``A`` into a matrix, apply ``svd``, and ungroup them.
+def tensor_svd(A, u_legs, vh_legs, chi_max=None, *, decompose=svd):
+    """Decompose a tensor between two groups of legs by `svd` or `svd_eigh`.
 
     Each leg of ``A`` appears once in ``u_legs`` or ``vh_legs``, whose orders set
     the leg orders of the isometries U, of shape (*u, k), and Vh, of shape (k, *vh).
+    At most the ``chi_max`` largest singular values are kept.
     """
     u_shape = [A.shape[leg] for leg in u_legs]
     vh_shape = [A.shape[leg] for leg in vh_legs]
     matrix = jnp.transpose(A, (*u_legs, *vh_legs)).reshape(prod(u_shape), -1)
-    U, S, Vh = truncate(svd(matrix), chi_max)
+    U, S, Vh = decompose(matrix)
+    U, S, Vh = U[:, :chi_max], S[:chi_max], Vh[:chi_max]
     return U.reshape(*u_shape, len(S)), S, Vh.reshape(len(S), *vh_shape)
-
-
-def svd_truncated_static(A, chi_max, epsilon=DEFAULT_EPS):
-    """Like `svd`, but keep at most ``chi_max`` singular values."""
-    return truncate(svd(A, epsilon), chi_max)
-
-
-def tensor_svd(A, u_legs, vh_legs, epsilon=DEFAULT_EPS):
-    """`svd` of a tensor between two groups of legs."""
-    return tensor_decomposition(partial(svd, epsilon=epsilon), A, u_legs, vh_legs)
-
-
-def tensor_svd_truncated(A, u_legs, vh_legs, chi_max=None, epsilon=DEFAULT_EPS):
-    """Like `tensor_svd`, but keep at most ``chi_max`` singular values."""
-    decompose = partial(svd, epsilon=epsilon)
-    return tensor_decomposition(decompose, A, u_legs, vh_legs, chi_max)

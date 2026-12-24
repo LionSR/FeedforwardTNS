@@ -78,7 +78,8 @@ def test_ground_state_step(kind):
         H, hi, g = nkx.operator.chiral_spin_liquid(4)
         sampler = nk.sampler.MetropolisExchange(hi, graph=g, n_chains=8)
     else:
-        H, hi = nkx.operator.quantum_ising2D(4, J=-1, h=3)
+        hi = nk.hilbert.Spin(0.5, N=16)
+        H = nk.operator.Ising(hi, nk.graph.Square(4, pbc=False), J=-1, h=3)
         sampler = nk.sampler.MetropolisLocal(hi, n_chains=8)
     model = nkx.models.SnakeSBS(
         hi, bond_dim=2, num_strings=1, param_dtype=jnp.complex128
