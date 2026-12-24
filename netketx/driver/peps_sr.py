@@ -26,8 +26,8 @@ from netket.utils import struct
 from netketx._batch import map_samples
 from netketx.models.peps import PEPSOpenRotated
 from netketx.operator import PatchOperator
-from netketx.peps import balance
 from netketx.peps.boundary import rotate
+from netketx.peps.gauge import balance, site_norms
 
 from ._overlaps import site_overlaps
 from ._srt import energies_and_jacobian
@@ -201,15 +201,16 @@ def _fold(environments, qn):
 
 
 @partial(jax.jit, static_argnames=("model", "sweeps"))
-def _balanced(model, parameters, sweeps):
-    """The parameters of the balanced tensors."""
+def _balanced(model, parameters, sweeps, like):
+    """The parameters of the balanced tensors, whose sites have the mean norm of those of ``like``."""
 
     def build(p):
         return model.apply({"params": p}, method=model.site_tensors)
 
     # The tensors are the parameters in another order plus a fixed offset.
     tensors, to_parameters = jax.vjp(build, parameters)
-    (change,) = to_parameters(balance(tensors, sweeps) - tensors)
+    norm = jnp.exp(jnp.mean(jnp.log(site_norms(build(like)))))
+    (change,) = to_parameters(balance(tensors, sweeps, norm) - tensors)
     return jax.tree.map(jnp.add, parameters, change)
 
 
@@ -236,8 +237,9 @@ class VMC_SR_PEPS(VMC_SR):
         max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate.
         jacobian_dtype: precision of the stored environments, by default that of the model. If a
             ``PatchOperator`` has the same, energies and derivatives share their boundaries.
-        balance: number of sweeps of ``netketx.peps.balance`` after every step, which keeps the state and
-            changes its tensors. It needs a tensor for every site and no ``momentum``, neither here nor in
+        balance: number of sweeps of ``netketx.peps.balance`` after every step, which changes the tensors
+            and keeps the state up to its scale. The mean norm of the sites stays that of the start.
+            Otherwise every step would increase it, and with it the weight of ``diag_shift``. It needs a tensor for every site and no ``momentum``, neither here nor in
             the optimizer.
     """
 
@@ -272,10 +274,11 @@ class VMC_SR_PEPS(VMC_SR):
         return statistics(local_energies), local_energies
 
     def update_parameters(self, dp):
+        before = self.state.parameters
         super().update_parameters(dp)
         if self._balance:
             self.state.parameters = _balanced(
-                self.state.model, self.state.parameters, self._balance
+                self.state.model, self.state.parameters, self._balance, before
             )
 
     def compute_loss_and_update(self):

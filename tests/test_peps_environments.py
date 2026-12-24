@@ -29,6 +29,7 @@ from netketx.peps import (
     purification,
 )
 from netketx.peps.boundary import log_amplitude
+from netketx.peps.gauge import site_norms
 from netketx.peps.kernels import einsum, layers_einsum, layers_triton, triton
 from netketx.sampler import MetropolisPEPS
 
@@ -147,19 +148,21 @@ def _purified_chain(dtype=jnp.float64, D=2):
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 def test_balanced_tensors_give_the_same_state(dtype):
-    """Balancing keeps the amplitudes, equalizes the norms and changes almost nothing the second time."""
+    """Balancing keeps the state, equalizes the norms and changes almost nothing the second time."""
     hilbert = nk.hilbert.Spin(0.5, 9)
     model = PEPSOpenSketched(
         hilbert, 3, c=6, log_mode=True, param_dtype=dtype, kernel_init=normal(0.4)
     )
     samples = hilbert.random_state(jax.random.key(1), 5)
     parameters = model.init(jax.random.key(0), samples)["params"]
-    balanced = peps_sr._balanced(model, parameters, 20)
+    balanced = peps_sr._balanced(model, parameters, 20, parameters)
     before, after = (
         model.apply({"params": p}, samples) for p in (parameters, balanced)
     )
-    np.testing.assert_allclose(jnp.exp(after - before), 1, rtol=1e-8)
-    again = peps_sr._balanced(model, balanced, 1)
+    # The state is the same up to its scale, which changes with the norm of the sites.
+    ratio = jnp.exp(after - before)
+    np.testing.assert_allclose(ratio, ratio[0].real, rtol=1e-8)
+    again = peps_sr._balanced(model, balanced, 1, balanced)
     jax.tree.map(
         lambda a, b: np.testing.assert_allclose(a, b, atol=1e-3), again, balanced
     )
@@ -246,6 +249,12 @@ def test_renyi_free_energy(dtype):
     driver.run(12, out=log, show_progress=False)
     loss = log.data["FreeEnergy"]
     assert abs(loss["Mean"][0].real - exact) < 5 * loss["Sigma"][0]
+    # Without the fixed norm every step makes the tensors larger.
+    start, end = (
+        site_norms(model.apply({"params": p}, method=model.site_tensors))
+        for p in (parameters, state.parameters)
+    )
+    np.testing.assert_allclose(end, jnp.exp(jnp.log(start).mean()), rtol=1e-8)
     final = free_energy(state.parameters)
     assert final < exact - 0.1
     assert abs(loss["Mean"][-1].real - final) < 5 * loss["Sigma"][-1] + 0.05

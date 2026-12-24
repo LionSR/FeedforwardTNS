@@ -71,7 +71,9 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         purity_chi: bond dimension of the boundary for the purity, see
             ``netketx.peps.log_density_times_purification``. The purity takes most of the time.
         trace_chi: bond dimension of the boundary for the trace, by default ``4 * D**2``.
-        balance: see ``VMC_SR_PEPS``. Without it the optimization becomes unstable at larger ``D``.
+        balance: see ``VMC_SR_PEPS``. Without it the ends of the bonds drift apart and the steps become
+            unstable. With it they can still be too large: watch the loss, above all at low temperature,
+            and reduce the learning rate or set ``max_change``.
     """
 
     _beta: object = struct.field(pytree_node=False, serialize=False)
