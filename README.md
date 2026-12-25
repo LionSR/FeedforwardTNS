@@ -175,7 +175,7 @@ python -m examples.spin_sbs --beta-r 0.4 --diagnostics
 uvx pre-commit install      # ruff on every commit; a commit stops when the hooks fix files
 ruff check . && ruff format --check .
 python -m pytest -q
-JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=2 python -m pytest -q
+JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=2 python -m pytest -q -n 4 --dist worksteal  # as in CI
 ~~~
 
 The [workflow](.github/workflows/spin-vmc.yml) runs on Python 3.14 with two logical CPU devices. These checks cover JIT and sharding compatibility, not multi-host performance. Update the NetKet pin deliberately: review upstream breaking changes, rerun the CPU job, then compare fixed-seed VMC estimates and warmed timings before adopting a new revision.
