@@ -27,4 +27,4 @@ jobs:
           .venv/bin/ruff check .
           .venv/bin/ruff format --check .
       - name: Run numerical regressions
-        run: .venv/bin/python -m pytest -q --tb=short
+        run: .venv/bin/python -m pytest -q --tb=short -n 4 --dist worksteal
