@@ -38,9 +38,9 @@ from netketx.sampler import MetropolisPEPS
 SAMPLES = 3
 
 
-def _random_peps(L, D, dtype=jnp.float64):
+def _random_peps(L, D, dtype=jnp.float64, hilbert=None):
     """A PEPS far from the identity initialisation, and its site tensors."""
-    hilbert = nk.hilbert.Spin(0.5, L * L)
+    hilbert = hilbert or nk.hilbert.Spin(0.5, L * L)
     model = PEPSOpenExact(
         hilbert=hilbert, bond_dim=D, kernel_init=normal(0.5), param_dtype=dtype
     )
@@ -430,12 +430,17 @@ def test_truncated_gradient_converges():
     assert errors == sorted(errors, reverse=True)
 
 
-@pytest.mark.parametrize("name", ["heisenberg", "j1-j2", "ising", "chiral", "diagonal"])
+@pytest.mark.parametrize(
+    "name", ["heisenberg", "j1-j2", "ising", "chiral", "diagonal", "purified"]
+)
 def test_local_energy_matches_connected_configurations(name):
     """Contracting the local terms with patch amplitudes equals the sum over connected configurations."""
     L, D = 4, 2
     hilbert, model, variables, tensors, samples, qn = _random_peps(
-        L, D, jnp.complex128 if name == "chiral" else jnp.float64
+        L,
+        D,
+        jnp.complex128 if name == "chiral" else jnp.float64,
+        nk.hilbert.Fock(n_max=3, N=L * L) if name == "purified" else None,
     )
     graph = nk.graph.Square(L, pbc=False)
     if name == "heisenberg":
@@ -448,10 +453,24 @@ def test_local_energy_matches_connected_configurations(name):
     elif name == "diagonal":
         diagonals = [(i, i + L + 1) for i in (0, 5, 10)]
         operator = nk.operator.Heisenberg(hilbert, nk.graph.Graph(diagonals, L * L))
+    elif name == "purified":
+        # Terms on the spins alone, whose ancillas are the last bit of the states.
+        rng = np.random.default_rng(0)
+        graph = nk.graph.Square(L, max_neighbor_order=2, pbc=False)
+        one = np.kron(rng.normal(size=(2, 2)), np.eye(2))
+        pair = np.einsum(
+            "abcd,ij,kl->aibkcjdl", rng.normal(size=(2,) * 4), *[np.eye(2)] * 2
+        )
+        operator = nk.operator.LocalOperator(
+            hilbert,
+            [one] * L**2 + [pair.reshape(16, 16)] * graph.n_edges,
+            [[i] for i in range(L**2)] + [list(edge) for edge in graph.edges()],
+        )
     else:
         operator = nk.operator.Ising(hilbert, graph, h=3.0)
 
     terms = patch_terms(operator, L)
+    assert (terms.coupled is not None) == (name == "purified")
     network = Ket.build(tensors, D ** (L - 1))
     energies = jax.vmap(lambda q: local_energy(network, q, terms))(qn)
 

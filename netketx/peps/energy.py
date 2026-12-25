@@ -4,6 +4,7 @@ Both amplitudes of a ratio come from the same environments, so norms cancel and 
 There is no list of connected configurations.
 """
 
+from dataclasses import dataclass, replace
 from functools import partial
 
 import jax
@@ -24,6 +25,43 @@ from .boundary import (
     select,
 )
 from .kernels.einsum import contract
+
+
+@jax.tree_util.register_dataclass
+@dataclass(frozen=True)
+class PatchTerms:
+    """The local terms of an operator, as from ``patch_terms``.
+
+    Args:
+        matrices: a dict from patch shape ``(h, w)`` to an array
+            (L - h + 1, L - |w| + 1, d**n, d**n) of matrix elements ``<current|O|replaced>`` for the n sites of
+            a patch in row-major order. The keys ``(h, w, y, x)`` have the terms that depend on the site at the
+            offset ``(y, x)`` from the upper left cell of the patch, whose state is an axis before the matrices.
+        coupled: (d, r), for every state of a site itself and then the states that a term can replace it with,
+            or None if these are all ``d``. For an operator on the spins of a purification, whose site also
+            has an ancilla, ``r`` is 2 for spins 1/2.
+    """
+
+    matrices: dict
+    coupled: jax.Array | None
+
+
+def _coupled_states(matrices, d):
+    """``PatchTerms.coupled`` of the ``matrices``, NumPy arrays."""
+    coupled = np.eye(d, dtype=bool)
+    for key, elements in matrices.items():
+        n = 1 if key == (1, 1) else 2
+        nonzero = np.any(elements, axis=tuple(range(elements.ndim - 2)))
+        nonzero = nonzero.reshape((d,) * (2 * n))
+        for site in range(n):
+            others = tuple(a for a in range(2 * n) if a % n != site)
+            coupled |= nonzero.any(axis=others)
+    r = coupled.sum(axis=1).max()
+    if r == d:
+        return None
+    # The state itself comes first. Shorter lists are filled up with states that are not coupled.
+    order = np.argsort(-(coupled + np.eye(d)), axis=1, kind="stable")
+    return jnp.asarray(order[:, :r])
 
 
 def _find_patch(cells):
@@ -72,11 +110,7 @@ def patch_terms(operator, L):
         L: linear size of the lattice.
 
     Returns:
-        A dict from patch shape ``(h, w)`` to an array
-        (L - h + 1, L - |w| + 1, d**n, d**n) of matrix elements
-        ``<current|O|replaced>`` for the n sites of a patch in row-major order. The keys
-        ``(h, w, y, x)`` have the terms that depend on the site at the offset ``(y, x)`` from the upper
-        left cell of the patch, whose state is an axis before the matrices.
+        ``PatchTerms``.
 
     Raises:
         NotImplementedError: for a term on sites further apart, or one that changes more than two.
@@ -113,13 +147,16 @@ def patch_terms(operator, L):
             continue
         for (i, j, k), part in _split_triple(matrix, d):
             add(part, (cells[i], cells[j]), cells[k])
-    return {key: jnp.asarray(matrices) for key, matrices in terms.items()}
+    return PatchTerms(jax.tree.map(jnp.asarray, terms), _coupled_states(terms, d))
 
 
 def _select_rows(terms, qn):
-    """The elements ``<current|O|replaced>`` of one configuration, (rows, columns, d**n) per patch."""
+    """The elements ``<current|O|replaced>`` of one configuration, (rows, columns, r**n) per patch.
+
+    ``r`` is the number of coupled states, or all ``d``.
+    """
     selected = {}
-    for key, matrices in terms.items():
+    for key, matrices in terms.matrices.items():
         (h, w), third = key[:2], key[2:]
         y, x = np.indices(matrices.shape[:2])
         # The last axis has the d**n states of the patch.
@@ -127,14 +164,22 @@ def _select_rows(terms, qn):
         if w < 0:
             first, last = (0, 1), (1, 0)
         current = qn[y + first[0], x + first[1]]
+        replaced = None if terms.coupled is None else terms.coupled[current]
         if (h, w) != (1, 1):
             d = round(matrices.shape[-1] ** 0.5)
-            current = current * d + qn[y + last[0], x + last[1]]
+            partner = qn[y + last[0], x + last[1]]
+            current = current * d + partner
+            if replaced is not None:
+                pairs = replaced[..., None] * d + terms.coupled[partner][..., None, :]
+                replaced = pairs.reshape(*partner.shape, -1)
         if third:
             # A position without this third site has only zeros.
             inside = (np.clip(a + b, 0, len(qn) - 1) for a, b in zip((y, x), third))
             matrices = matrices[y, x, qn[tuple(inside)]]
-        selected[h, w] = selected.get((h, w), 0) + matrices[y, x, current]
+        elements = matrices[y, x, current]
+        if replaced is not None:
+            elements = jnp.take_along_axis(elements, replaced, axis=-1)
+        selected[h, w] = selected.get((h, w), 0) + elements
     return selected
 
 
@@ -298,18 +343,28 @@ def _orientations(terms):
     return upright, rotated
 
 
+def _prepare(network, qn, terms):
+    """The network and its states with only the states that the terms couple, and the ``_orientations``."""
+    orientations = _orientations(_select_rows(terms, qn))
+    if terms.coupled is not None:
+        rows, columns = np.indices(qn.shape)[..., None]
+        tensors = network.tensors[rows, columns, terms.coupled[qn]]
+        network, qn = replace(network, tensors=tensors), jnp.zeros_like(qn)
+    return network, qn, *orientations
+
+
 def local_energy(network, qn, terms):
     r"""Local estimator :math:`\sum_{\sigma'} \langle\sigma|O|\sigma'\rangle \psi(\sigma')/\psi(\sigma)`.
 
     Args:
         network: a ``Ket``.
         qn: (L, L) local-state indices of one configuration.
-        terms: matrices per patch position, as from ``patch_terms``.
+        terms: from ``patch_terms``.
 
     Returns:
         The local estimator of the configuration.
     """
-    upright, rotated = _orientations(_select_rows(terms, qn))
+    network, qn, upright, rotated = _prepare(network, qn, terms)
     total = 0.0
     if upright:
         total = _energy(network, qn, upright)[0]
@@ -323,7 +378,7 @@ def local_energy_and_derivative(network, qn, terms):
 
     The derivatives reuse the environments of the horizontal terms.
     """
-    upright, rotated = _orientations(_select_rows(terms, qn))
+    network, qn, upright, rotated = _prepare(network, qn, terms)
     total, derivative = _energy(network, qn, upright, derivative=True)
     if rotated:
         total = total + _energy(network.rotated(), jnp.rot90(qn), rotated)[0]
