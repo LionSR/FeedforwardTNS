@@ -75,7 +75,7 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         purity_chi: bond dimension of the boundary for the purity, see
             ``netketx.peps.log_density_times_purification``. The purity takes most of the time.
         trace_chi: bond dimension of the boundary for the trace, by default ``4 * D**2``.
-        purity_impl: ``"triton"`` is about three times faster on a GPU, but wrong at high entropy, see
+        purity_impl: ``"triton"`` is faster on a GPU, but wrong at high entropy, see
             ``netketx.peps.log_density_times_purification``.
         balance: see ``VMC_SR_PEPS``. Without it the ends of the bonds drift apart and the steps become
             unstable. With it they can still be too large: watch the loss, above all at low temperature,

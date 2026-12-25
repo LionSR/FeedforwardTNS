@@ -22,8 +22,8 @@ def available(chi, D, dtype, legs):
 
 
 def table_size(D):
-    """Size of the bonds in a table."""
-    return D
+    """Size of the padded bonds in a table: None, every array has the bonds that exist."""
+    return
 
 
 def _scaled(v, factors):

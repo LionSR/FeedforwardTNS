@@ -564,8 +564,7 @@ def test_triton_kernels_for_layers(D, chi, d, K):
 
     site = normals(d, D, D, D, D, K)
     tables = [
-        purification._tables(site, m.table_size(D))
-        for m in (layers_einsum, layers_triton)
+        purification._tables(site, size) for size in (D, layers_triton.table_size(D))
     ]
     m, Q = normals(n, chi, D, chi), normals(n, chi, D, chi)
     vectors, before, after = (
