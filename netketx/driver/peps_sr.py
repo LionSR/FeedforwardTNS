@@ -29,6 +29,7 @@ from netketx.models.peps import PEPSOpenRotated
 from netketx.operator import PatchOperator
 from netketx.peps.boundary import rotate
 from netketx.peps.gauge import balance, site_norms
+from netketx.peps.kernels.einsum import wide
 
 from ._overlaps import site_overlaps, split_sites
 from ._srt import energies_and_jacobian
@@ -153,7 +154,7 @@ def sampled_srt(
     n = len(samples)
     p = jnp.full(n, 1 / n) if weights is None else weights / jnp.sum(weights)
     root = jnp.sqrt(p)
-    push, pull, states, used, double = _derivative_maps(
+    push, pull, _, states, used, double = _derivative_maps(
         model, parameters, environments, samples, p
     )
     prepare = _one_orbit if isinstance(model, PEPSOpenRotated) else _one_site
@@ -219,6 +220,8 @@ def _derivative_maps(model, parameters, environments, samples, p):
         push: the change :math:`\sqrt{p_\sigma} \sum_k (O - \langle O \rangle)_{\sigma k} v_k` along ``v``.
         pull: the parameters :math:`\sum_\sigma O^*_{\sigma k} c_\sigma` for the coefficients ``c``, or the
             same with the squares :math:`|O_{\sigma k}|^2`.
+        block_solver: a function of the shift ``a``. It returns the linear map :math:`(B + a)^{-1}`, where
+            ``B`` has only the elements of the metric within one tensor and one state.
         states, used, double: the arguments of ``site_overlaps``.
     """
     qn = model.labels(samples)
@@ -273,10 +276,61 @@ def _derivative_maps(model, parameters, environments, samples, p):
         out = tuple(map(collect, environments, states, tensors, strict=True))
         return to_parameters(out)[0]
 
-    return push, pull, states, used, double
+    def block_solver(shift):
+        def invert(E, states, used):
+            sites, d = used.shape[:2]
+
+            def at(index):
+                x, state = index
+                selected = (states[:, x] == state).reshape(n, -1)
+                rows = jnp.einsum(
+                    "nk,nkb->nb",
+                    selected,
+                    E[:, x].reshape(*selected.shape, -1),
+                    precision="highest",
+                )
+                rows = wide(rows) * used[x, state].reshape(-1)
+                # A sum, unlike a matrix product, needs no copy of all rows in double precision. They
+                # are centered first, as a difference of two products can lose positivity.
+                mean = jnp.sum(rows * p[:, None], axis=0)
+                rows = rows - mean.astype(rows.dtype)
+                rows = rows * root[:, None].astype(rows.real.dtype)
+                block = jnp.matmul(rows.conj().T, rows, precision="highest")
+                block = block.astype(double)
+                eye = jnp.eye(len(block), dtype=double)
+                factor = jnp.linalg.cholesky(block + shift * eye)
+                # The inverse of the block would need a second triangular solution.
+                inverse = jax.lax.linalg.triangular_solve(
+                    factor, eye, left_side=True, lower=True
+                )
+                return inverse.astype(rows.dtype)
+
+            index = jnp.indices((sites, d)).reshape(2, -1)
+            blocks = jax.lax.map(at, tuple(index))
+            return blocks.reshape(sites, d, *blocks.shape[1:])
+
+        inverse = tuple(map(invert, environments, states, used))
+
+        def solve(v):
+            _, change = jax.jvp(build, (parameters,), (v,))
+
+            def apply(blocks, change):
+                flat = change.reshape(*blocks.shape[:3]).astype(blocks.dtype)
+                half = jnp.einsum("xsab,xsb->xsa", blocks, flat, precision="highest")
+                # The conjugate of the vectors, since that of the blocks would copy them.
+                out = jnp.einsum(
+                    "xsba,xsb->xsa", blocks, half.conj(), precision="highest"
+                ).conj()
+                return out.reshape(change.shape).astype(change.dtype)
+
+            return to_parameters(tuple(map(apply, inverse, change)))[0]
+
+        return solve
+
+    return push, pull, block_solver, states, used, double
 
 
-@partial(jax.jit, static_argnames=("model", "max_steps"))
+@partial(jax.jit, static_argnames=("model", "max_steps", "preconditioner"))
 def sampled_cg(
     model,
     local_energies,
@@ -289,19 +343,23 @@ def sampled_cg(
     max_steps=1000,
     weights=None,
     start=None,
+    preconditioner="diagonal",
 ):
     """The update of ``sampled_srt`` from conjugate gradients in the space of the parameters.
 
-    The memory grows linearly with the number of samples, which can exceed that of the parameters. The
-    diagonal of the metric is the preconditioner. For a purification of 4x4 spins with ``D = 8``, 98304
-    samples and a shift of 1e-6, a tolerance of 1e-3 took 2.8 s on one A100, and the error of the update in the
-    norm of the metric was 2 %. In a time evolution such errors accumulate, less so if
-    ``start`` is the last update.
+    The memory grows linearly with the number of samples, which can exceed that of the parameters. For a
+    purification of 4x4 spins with ``D = 8``, 98304 samples and a shift of 1e-6, a tolerance of 1e-3 took
+    2.8 s on one A100, and the error of the update in the norm of the metric was 2 %. In a time evolution
+    such errors accumulate, less so if ``start`` is the last update.
 
     Args:
         tol: norm of the residual at which to stop, relative to the force.
         max_steps: number of steps after which the solution is returned as it is, without a warning.
         start: first guess of the update, by default zero.
+        preconditioner: ``"diagonal"`` divides by the diagonal of the metric. ``"blocks"`` inverts the part
+            of the metric within every tensor and state, matrices of up to ``D**4`` rows. For the same
+            purification, cooled to beta 3 and with 32768 samples, a tolerance of 1e-4 from the last solution
+            then took 178 steps instead of 524. Computing the blocks took 1.4 s, and they filled 1 GB.
 
     Returns:
         The update alone.
@@ -309,7 +367,9 @@ def sampled_cg(
     n = len(samples)
     p = jnp.full(n, 1 / n) if weights is None else weights / jnp.sum(weights)
     root = jnp.sqrt(p)
-    push, pull, *_ = _derivative_maps(model, parameters, environments, samples, p)
+    push, pull, block_solver, *_ = _derivative_maps(
+        model, parameters, environments, samples, p
+    )
 
     def centered(coefficients):
         return pull(root * coefficients - p * (root @ coefficients))
@@ -322,21 +382,30 @@ def sampled_cg(
     def metric(v):
         return jax.tree.map(lambda a, b: a + diag_shift * b, centered(push(v)), v)
 
-    # Sites that share a tensor add to the squares of its derivatives, so this is only an estimate.
-    diagonal = jax.tree.map(
-        lambda square, mean: (
-            jnp.maximum(square.real - jnp.abs(mean) ** 2, 0) + diag_shift
-        ),
-        pull(p, squares=True),
-        pull(p),
-    )
+    if preconditioner == "blocks":
+        precondition = block_solver(diag_shift)
+    elif preconditioner == "diagonal":
+        # Sites that share a tensor add to the squares of its derivatives, so this is only an estimate.
+        diagonal = jax.tree.map(
+            lambda square, mean: (
+                jnp.maximum(square.real - jnp.abs(mean) ** 2, 0) + diag_shift
+            ),
+            pull(p, squares=True),
+            pull(p),
+        )
+
+        def precondition(v):
+            return jax.tree.map(jnp.divide, v, diagonal)
+
+    else:
+        raise ValueError('preconditioner must be "diagonal" or "blocks".')
     return jax.scipy.sparse.linalg.cg(
         metric,
         centered(force),
         x0=start,
         tol=tol,
         maxiter=max_steps,
-        M=lambda v: jax.tree.map(jnp.divide, v, diagonal),
+        M=precondition,
     )[0]
 
 

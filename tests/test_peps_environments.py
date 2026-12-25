@@ -613,7 +613,12 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
     )
     solver = nk.optimizer.solver.cholesky
     found = []
-    for shared, tol in ((True, None), (True, 1e-9), (False, None)):
+    for shared, tol, preconditioner in (
+        (True, None, "diagonal"),
+        (True, 1e-9, "diagonal"),
+        (True, 1e-9, "blocks"),
+        (False, None, None),
+    ):
         state = nk.vqs.MCState(
             nk.sampler.MetropolisLocal(hilbert, n_chains=16),
             model,
@@ -625,7 +630,13 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
         if shared:
             generator = PatchOperator(operator)
             driver = TDVP_PEPS(
-                generator, state, heun, diag_shift=1e-3, cg_tol=tol, **options
+                generator,
+                state,
+                heun,
+                diag_shift=1e-3,
+                cg_tol=tol,
+                preconditioner=preconditioner,
+                **options,
             )
         else:
             options.update(qgt=metric, linear_solver=solver)
@@ -633,8 +644,10 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
         start = jax.flatten_util.ravel_pytree(state.parameters)[0]
         driver.run(T=0.01, out=nk.logging.RuntimeLog(), show_progress=False)
         found.append(jax.flatten_util.ravel_pytree(state.parameters)[0] - start)
-    np.testing.assert_allclose(found[0], found[2], rtol=1e-6, atol=1e-10)
-    np.testing.assert_allclose(found[1], found[2], rtol=1e-5, atol=1e-8)
+    direct, *iterative, expected = found
+    np.testing.assert_allclose(direct, expected, rtol=1e-6, atol=1e-10)
+    for update in iterative:
+        np.testing.assert_allclose(update, expected, rtol=1e-5, atol=1e-8)
 
 
 def test_unavailable_implementation():
