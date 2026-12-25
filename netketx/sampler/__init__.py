@@ -11,6 +11,7 @@ from .metropolis import (
     MetropolisSamplerPsi,
 )
 from .spin import weighted_spin_exchange
+from .sweep import SweepSampler
 from .thermal import (
     FlipRule,
     HubbardRule,

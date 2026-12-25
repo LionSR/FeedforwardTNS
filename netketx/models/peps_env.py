@@ -40,10 +40,11 @@ def select(site_tensors, qn):
     return site_tensors[rows, cols, qn]
 
 
-def trivial_boundary(L, chi, D, dtype):
-    """The boundary MPS before any row is absorbed: the scalar 1 on every site."""
-    boundary = jnp.zeros((L, chi, chi, D), dtype)
-    return boundary.at[:, 0, 0, 0].set(1)
+def trivial_boundary(sites, chi):
+    """The boundary MPS before any row of ``sites`` is absorbed: 1 on every site."""
+    # zeros_like keeps the varying axes of sites, which scans under shard_map require.
+    shape = (sites.shape[1], chi, chi, sites.shape[-1])
+    return jnp.zeros_like(sites, shape=shape).at[:, 0, 0, 0].set(1)
 
 
 def absorb_row(boundary, row, chi):
@@ -71,25 +72,33 @@ def absorb_row(boundary, row, chi):
     return jnp.concatenate([left_sites, last[None]])
 
 
+def boundaries(sites, chi):
+    """Boundary MPS that hold the first k rows of ``sites``, for k = 0, ..., L - 1.
+
+    ``sites`` is (L, L, D, D, D, D); the result is (L, L, chi, chi, D).
+    """
+    start = trivial_boundary(sites, chi)
+
+    def absorb(boundary, row):
+        boundary = absorb_row(boundary, row, chi)
+        return boundary, boundary
+
+    _, absorbed = jax.lax.scan(absorb, start, sites[:-1])
+    return jnp.concatenate([start[None], absorbed])
+
+
+def _upside_down(sites):
+    """The lattice with its rows reversed and the vertical legs exchanged."""
+    return jnp.swapaxes(sites, -4, -1)[::-1]
+
+
 def environments(sites, chi):
     """Boundaries above and below every row of ``sites`` (L, L, D, D, D, D).
 
     ``top[r]`` holds the rows above ``r`` and ``bottom[r]`` the rows below it; each
     has shape (L, L, chi, chi, D).
     """
-    L, D = sites.shape[0], sites.shape[-1]
-    start = trivial_boundary(L, chi, D, sites.dtype)
-
-    def absorb(boundary, row):
-        boundary = absorb_row(boundary, row, chi)
-        return boundary, boundary
-
-    _, top = jax.lax.scan(absorb, start, sites[:-1])
-    upside_down = jnp.swapaxes(sites, -4, -1)
-    _, bottom = jax.lax.scan(absorb, start, upside_down[:0:-1])
-    top = jnp.concatenate([start[None], top])
-    bottom = jnp.concatenate([start[None], bottom])[::-1]
-    return top, bottom
+    return boundaries(sites, chi), boundaries(_upside_down(sites), chi)[::-1]
 
 
 def _column(rows, physical=False, to_left=False):
@@ -117,6 +126,23 @@ def _column(rows, physical=False, to_left=False):
     return ",".join(["..." + old, *column]) + "->..." + states + new
 
 
+def _closed(top, rows):
+    """The strip environment beyond the first or the last column: the scalar 1."""
+    chi, D = top.shape[-2], top.shape[-1]
+    closed = jnp.zeros_like(top, shape=(chi,) + (D,) * rows + (chi,))
+    return closed.at[(0,) * (rows + 2)].set(1)
+
+
+def _rights(columns):
+    """Strip environments of the columns after each column of (top, *sites, bottom)."""
+    rows = len(columns) - 2
+
+    def to_left(right, column):
+        return jnp.einsum(_column(rows, to_left=True), right, *column), right
+
+    return jax.lax.scan(to_left, _closed(columns[0], rows), columns, reverse=True)[1]
+
+
 def _strip_amplitudes(top, sites, site_tensors, bottom, width):
     """Amplitudes with ``width`` adjacent columns of a strip of rows replaced.
 
@@ -130,20 +156,15 @@ def _strip_amplitudes(top, sites, site_tensors, bottom, width):
         (L - width + 1, d, ..., d) with ``width * rows`` state axes, columns first.
     """
     rows, L = sites.shape[:2]
-    chi, D = top.shape[-2], top.shape[-1]
-    closed = jnp.zeros((chi,) + (D,) * rows + (chi,), top.dtype)
-    closed = closed.at[(0,) * (rows + 2)].set(1)
+    closed = _closed(top, rows)
     columns = (top, *sites, bottom)
 
     def to_right(left, column):
         return jnp.einsum(_column(rows), left, *column), left
 
-    def to_left(right, column):
-        return jnp.einsum(_column(rows, to_left=True), right, *column), right
-
     # lefts[c] holds the columns before c and rights[c] those after it.
     _, lefts = jax.lax.scan(to_right, closed, columns)
-    _, rights = jax.lax.scan(to_left, closed, columns, reverse=True)
+    rights = _rights(columns)
 
     def patch(left, right, *block):
         for top_site, *replaced, bottom_site in block:
@@ -209,42 +230,53 @@ def patch_amplitudes(site_tensors, qn, top, bottom, patch=(1, 1)):
 def patch_terms(operator, L):
     """Split a sum of local terms into dense matrices per patch position.
 
-    A term on one site, or on two horizontally or vertically adjacent sites of the
-    row-major L x L lattice, is added to the matrix of the patch it acts on.
+    A term is added to the matrix of the smallest patch that holds its sites, on
+    the row-major L x L lattice: one site, two neighbours, or any sites of one
+    2 x 2 plaquette. It acts as the identity on the other sites of the patch.
 
     Args:
         operator: a NetKet operator with ``operators`` and ``acting_on``, or one
-            that converts with ``to_local_operator``. Its constant is not included.
+            that converts with ``to_local_operator``.
         L: linear size of the lattice.
 
     Returns:
         A dict from patch shape ``(h, w)`` to an array
         (L - h + 1, L - w + 1, d**(h*w), d**(h*w)) of matrix elements
-        ``<current|O|replaced>``, the sites of a patch in row-major order.
+        ``<current|O|replaced>``, the sites of a patch in row-major order. A
+        constant of the operator is added to the first matrix.
 
     Raises:
-        NotImplementedError: for a term on sites that are not adjacent.
+        NotImplementedError: for a term on sites that no 2 x 2 plaquette holds.
     """
-    if not hasattr(operator, "operators"):
+    if not hasattr(operator, "acting_on"):
         operator = operator.to_local_operator()
     d = operator.hilbert.local_size
     terms = {}
     for matrix, sites in zip(operator.operators, operator.acting_on):
         matrix = np.asarray(matrix.todense() if hasattr(matrix, "todense") else matrix)
-        order = np.argsort(sites)
-        cells = [divmod(int(sites[k]), L) for k in order]
-        (row, column), (last_row, last_column) = cells[0], cells[-1]
-        patch = (last_row - row + 1, last_column - column + 1)
-        if len(sites) > 2 or (len(sites) == 2 and patch not in ((1, 2), (2, 1))):
+        cells = np.array([divmod(int(site), L) for site in sites])
+        row, column = cells.min(axis=0)
+        height, width = cells.max(axis=0) - (row, column) + 1
+        if max(height, width) > 2:
             raise NotImplementedError(
-                f"A term on sites {tuple(sites)} is not a nearest-neighbour patch."
+                f"No 2 x 2 plaquette holds the sites {tuple(map(int, sites))}."
             )
-        # Put the sites of the term in row-major order.
-        n = len(sites)
-        axes = [*order, *(n + order)]
-        matrix = matrix.reshape((d,) * (2 * n)).transpose(axes).reshape(d**n, d**n)
-        shape = (L - patch[0] + 1, L - patch[1] + 1, d**n, d**n)
-        terms.setdefault(patch, np.zeros(shape, operator.dtype))[row, column] += matrix
+        # The sites of the term come first; put all sites of the patch in order.
+        size = height * width
+        slots = [int((r - row) * width + (c - column)) for r, c in cells]
+        order = np.argsort(slots + [k for k in range(size) if k not in slots])
+        matrix = np.kron(matrix, np.eye(d ** (size - len(slots))))
+        matrix = matrix.reshape((d,) * (2 * size)).transpose(*order, *(size + order))
+        shape = (L - height + 1, L - width + 1, d**size, d**size)
+        patch = terms.setdefault(
+            (int(height), int(width)), np.zeros(shape, operator.dtype)
+        )
+        patch[row, column] += matrix.reshape(d**size, d**size)
+    if constant := getattr(operator, "constant", 0):
+        # An operator without terms gets the matrices of single sites.
+        shape = next(iter(terms), (1, 1))
+        patch = terms.setdefault(shape, np.zeros((L, L, d, d), operator.dtype))
+        patch[0, 0] = patch[0, 0] + constant * np.eye(patch.shape[-1])
     return {patch: jnp.asarray(matrices) for patch, matrices in terms.items()}
 
 
@@ -280,3 +312,133 @@ def local_energy(site_tensors, qn, chi, terms):
         psi = jnp.take_along_axis(amplitudes, current[..., None], axis=-1)[..., 0]
         total = total + jnp.sum(jnp.sum(elements * amplitudes, axis=-1) / psi)
     return total
+
+
+def _strip_sweep(key, top, site_tensors, states, bottom, width, conserve):
+    r"""Resample ``width`` adjacent columns of a strip of rows, from left to right.
+
+    At each position the patch is drawn from :math:`|\psi|^2` over its
+    configurations, the rest of the lattice fixed; with ``conserve`` only over those
+    that keep the sum of its local states. Consecutive patches overlap.
+
+    Args:
+        key: a PRNG key.
+        top, bottom: boundaries (L, chi, chi, D) above and below the strip.
+        site_tensors: (rows, L, d, D, D, D, D), the strip for every local state.
+        states: (rows, L) local-state indices of the strip.
+        width: number of columns of a patch.
+        conserve: keep the sum of the local states of every patch.
+
+    Returns:
+        The local-state indices (rows, L) after the pass.
+    """
+    rows, L = states.shape
+    d = site_tensors.shape[2]
+    sites = site_tensors[jnp.arange(rows)[:, None], jnp.arange(L)[None, :], states]
+    rights = _rights((top, *sites, bottom))
+    # Local states of every configuration of a patch, columns first.
+    digits = np.indices((d,) * (rows * width)).reshape(rows * width, -1)
+    totals = digits.sum(axis=0)
+
+    def resample(carry, position):
+        left, states = carry
+        key, column, right, block = position
+        amplitudes = left
+        for k, (top_site, *replaced, bottom_site) in enumerate(block):
+            amplitudes = jnp.einsum(
+                _column(rows, physical=True),
+                amplitudes,
+                top_site,
+                *replaced,
+                bottom_site,
+            )
+            if k == 0:
+                first = amplitudes
+        amplitudes = jnp.tensordot(amplitudes, right, rows + 2).reshape(-1)
+        columns = column + jnp.arange(width)
+        current = states[:, columns]
+        logits = 2 * jnp.log(jnp.abs(amplitudes))
+        if conserve:
+            logits = jnp.where(totals == jnp.sum(current), logits, -jnp.inf)
+        choice = jax.random.categorical(key, logits)
+        new = jnp.asarray(digits, states.dtype)[:, choice].reshape(width, rows).T
+        # A patch without any weight keeps its configuration.
+        new = jnp.where(jnp.isfinite(logits[choice]), new, current)
+        # The first column of the patch joins the left environment in its new state.
+        return (first[tuple(new[:, 0])], states.at[:, columns].set(new)), None
+
+    positions = L - width + 1
+    block = tuple(
+        (
+            top[c : c + positions],
+            *site_tensors[:, c : c + positions],
+            bottom[c : c + positions],
+        )
+        for c in range(width)
+    )
+    keys = jax.random.split(key, positions)
+    (_, states), _ = jax.lax.scan(
+        resample,
+        (_closed(top, rows), states),
+        (keys, jnp.arange(positions), rights[width - 1 :], block),
+    )
+    return states
+
+
+def sweep(key, site_tensors, qn, chi, patches, conserve=False):
+    r"""Resample every patch of a configuration in turn, reusing the environments.
+
+    The rows are visited from top to bottom. At a row, the strip of ``h`` rows that
+    starts there is passed once for every shape ``(h, w)`` in ``patches``, and each
+    of its patches is drawn from :math:`|\psi|^2` given the rest of the lattice. A
+    pass therefore leaves :math:`|\psi|^2` invariant; ``patches`` and ``conserve``
+    decide which configurations it can reach.
+
+    The boundaries below a strip belong to rows not visited yet, so they are those
+    of ``qn``; the boundary above absorbs each row once it is final. One sweep
+    costs 2(L - 1) truncated row absorptions.
+
+    Args:
+        key: a PRNG key.
+        site_tensors: (L, L, d, D, D, D, D), as from ``AbstractPEPSOpen.site_tensors``.
+        qn: (L, L) local-state indices of one configuration.
+        chi: bond dimension of the boundary MPS.
+        patches: shapes ``(h, w)`` with ``h`` at most 2.
+        conserve: keep the sum of the local states of every patch.
+
+    Returns:
+        The (L, L) local-state indices after the sweep.
+    """
+    L = qn.shape[0]
+    below = boundaries(_upside_down(select(site_tensors, qn)), chi)[::-1]
+
+    def strips(key, qn, top, row, patches):
+        keys = jax.random.split(key, len(patches))
+        for strip_key, (height, width) in zip(keys, patches):
+            rows = row + jnp.arange(height)
+            new = _strip_sweep(
+                strip_key,
+                top,
+                site_tensors[rows],
+                qn[rows],
+                below[row + height - 1],
+                width,
+                conserve,
+            )
+            qn = qn.at[rows].set(new)
+        return qn
+
+    def advance(carry, step):
+        qn, top = carry
+        key, row = step
+        qn = strips(key, qn, top, row, patches)
+        final = site_tensors[row, jnp.arange(L), qn[row]]
+        return (qn, absorb_row(top, final, chi)), None
+
+    keys = jax.random.split(key, L)
+    # Nothing lies above the first row, as nothing lies below the last.
+    (qn, top), _ = jax.lax.scan(
+        advance, (qn, below[-1]), (keys[:-1], jnp.arange(L - 1))
+    )
+    single = [patch for patch in patches if patch[0] == 1]
+    return strips(keys[-1], qn, top, L - 1, single)

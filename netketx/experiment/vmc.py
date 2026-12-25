@@ -36,6 +36,8 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
     if not experiment.ansatz.mixed:
         sampler = sampling.pure(hi, lattice, ham, log=log)
         state = nk.vqs.MCState if log else nkx.vqs.MCStatePsi
+        if sampling.rule == "sweep":
+            state = nkx.vqs.MCStatePEPS
         return state(sampler, model, **common)
     sampler, diagonal = sampling.mixed(hi, lattice, ham, log=log)
     state = nkx.vqs.MCMixedState if log else nkx.vqs.MCMixedStateRho
