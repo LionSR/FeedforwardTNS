@@ -405,50 +405,54 @@ def test_deep_entangled_plaquettes():
 
 
 def dense_peps(sites, s):
-    """Contract a 4 x 4 network bond by bond with one einsum.
+    """Contract an L x L network bond by bond with one einsum.
 
     Legs after the physical index: the vertical leg towards the nearer
     horizontal boundary (middle rows only), left, right, and the vertical leg
-    towards the middle of the lattice.
+    towards the middle of the lattice. The middle row of an odd L is oriented
+    like the rows above it.
     """
+    L = len(s)
 
     def h(r, c):  # bond between (r, c) and (r, c + 1)
-        return 4 * r + c
+        return L * r + c
 
     def v(r, c):  # bond between (r, c) and (r + 1, c)
-        return 16 + 4 * r + c
+        return L * L + L * r + c
 
     rows = [
         (sites.left_up, sites.up, sites.right_up),
-        (sites.left[0], sites.grid[0], sites.right[0]),
-        (sites.left[1], sites.grid[1], sites.right[1]),
+        *zip(sites.left, sites.grid, sites.right),
         (sites.left_dn, sites.dn, sites.right_dn),
     ]
-    outer, inner = [None, 0, 2, None], [0, 1, 1, 2]
     operands = []
     for r, (left, middle, right) in enumerate(rows):
+        outer, inner = (r - 1, r) if r < (L + 1) // 2 else (r, r - 1)
         for c, tensor in enumerate((left, *middle, right)):
-            legs = [] if outer[r] is None else [v(outer[r], c)]
+            legs = [] if r in (0, L - 1) else [v(outer, c)]
             legs += [h(r, c - 1)] if c > 0 else []
-            legs += [h(r, c)] if c < 3 else []
-            legs += [v(inner[r], c)]
+            legs += [h(r, c)] if c < L - 1 else []
+            legs += [v(inner, c)]
             operands += [np.asarray(tensor)[s[r, c]], legs]
     return np.einsum(*operands, [], optimize="greedy")
 
 
 @pytest.mark.parametrize("dtype", DTYPES)
-def test_peps(dtype):
-    hi = nk.hilbert.Spin(0.5, 16)
+@pytest.mark.parametrize("L", [3, 4, 5])
+def test_peps(L, dtype):
+    hi = nk.hilbert.Spin(0.5, L * L)
     exact = nkx.models.PEPSOpenExact(hi, bond_dim=2, param_dtype=dtype)
-    params, x, labels = setup(exact, 16, batch=3)
+    params, x, labels = setup(exact, L * L, batch=3)
     sites = exact.bind(params).sites()
-    expected = [dense_peps(sites, s.reshape(4, 4)) for s in labels[:, 0]]
+    expected = [dense_peps(sites, s.reshape(L, L)) for s in labels[:, 0]]
     check(exact, params, x, expected)
-    # One row per boundary: bonds of 4 = c * bond_dim are not truncated, so the
-    # function and its gradient are the exact ones, also through the logarithm.
+    # A boundary holds at most (L + 1) // 2 rows: bonds of c * bond_dim are not
+    # truncated, so the function and its gradient are the exact ones, also
+    # through the logarithm.
+    c = 2 ** ((L + 1) // 2 - 1)
     for svd_type in ("eigh", "builtin"):
         model = nkx.models.PEPSOpen(
-            hi, bond_dim=2, c=2, svd_type=svd_type, param_dtype=dtype
+            hi, bond_dim=2, c=c, svd_type=svd_type, param_dtype=dtype
         )
         np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
         for log_mode in (False, True):
@@ -563,10 +567,11 @@ def test_truncated_peps_multiplies_in_full_precision():
     assert program.count("dot_general[") == program.count(full) > 0
 
 
-def test_pepdo():
-    hi = nk.hilbert.Spin(0.5, 16)
+@pytest.mark.parametrize("L", [3, 4])
+def test_pepdo(L):
+    hi = nk.hilbert.Spin(0.5, L * L)
     exact = nkx.models.PEPDOOpenExact(hi, bond_dim=2, kraus_dim=K)
-    params, x, labels = setup(exact, 16, mixed=True, batch=2)
+    params, x, labels = setup(exact, L * L, mixed=True, batch=2)
 
     def double(tensor):
         """All d^2 double-layer tensors of one site: [d, d, D^2, ...]."""
@@ -589,9 +594,9 @@ def test_pepdo():
     sites = exact.bind(params).sites()
     sites = type(sites)(*map(double_all, sites, [4, 4, 4, 4, 5, 5, 5, 5, 6]))
     pairs = labels[:, 0] * 2 + labels[:, 1]
-    expected = [dense_peps(sites, pair.reshape(4, 4)) for pair in pairs]
+    expected = [dense_peps(sites, pair.reshape(L, L)) for pair in pairs]
     check(exact, params, x, expected)
-    # c * bond_dim**2 = 16: the boundary bonds are not truncated.
+    # c * bond_dim**2 = 16: the boundary bonds of at most two rows are not truncated.
     wanted = jax.grad(total(exact, x))(params)
     scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
     for svd_type in ("eigh", "builtin"):

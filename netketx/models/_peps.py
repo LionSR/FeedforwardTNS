@@ -129,7 +129,8 @@ def contract(pick, sites, qn, max_bond=None, svd_type="eigh"):
     ``pick(tensor, *labels)`` fixes the physical index of one site tensor
     given one label per layer, and ``qn`` holds the labels of each layer as
     an [L, L] array. The top and the bottom boundary each absorb L // 2 - 1
-    rows.
+    rows; the top one also absorbs the middle row of an odd L, whose tensors
+    are oriented like those above it.
     """
     rows = sites.grid.shape[0] // 2
     inner = slice(1, -1)
@@ -156,9 +157,19 @@ def contract(pick, sites, qn, max_bond=None, svd_type="eigh"):
         both(sites.grid),
         tuple(both(q[inner]) for q in qn),
     )
-    left, right, middle = jax.vmap(
+    halves = jax.vmap(
         lambda boundary, rows: _sweep(pick, boundary, rows, max_bond, svd_type)
     )(boundary, mirrored)
+    top, bottom = (jax.tree.map(itemgetter(k), halves) for k in (0, 1))
+    if sites.grid.shape[0] % 2:
+        centre = slice(rows, rows + 1)
+        row = (
+            sites.left[centre],
+            sites.right[centre],
+            sites.grid[centre],
+            tuple(q[inner][centre] for q in qn),
+        )
+        top = _sweep(pick, top, row, max_bond, svd_type)
 
     @jax.checkpoint
     def step(edge, pair):
@@ -166,6 +177,7 @@ def contract(pick, sites, qn, max_bond=None, svd_type="eigh"):
         triangle = jnp.einsum("mi,ijl->mjl", edge, up)
         return jnp.einsum("mjl,mnl->nj", triangle, dn), None
 
-    edge = jnp.einsum("ml,il->mi", left[1], left[0])
-    edge, _ = jax.lax.scan(step, edge, (middle[0], middle[1]))
-    return jnp.sum(edge * jnp.einsum("ml,il->mi", right[1], right[0]))
+    (left_up, right_up, up), (left_dn, right_dn, dn) = top, bottom
+    edge = jnp.einsum("ml,il->mi", left_dn, left_up)
+    edge, _ = jax.lax.scan(step, edge, (up, dn))
+    return jnp.sum(edge * jnp.einsum("ml,il->mi", right_dn, right_up))

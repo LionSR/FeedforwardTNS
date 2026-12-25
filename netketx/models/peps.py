@@ -60,10 +60,11 @@ class AbstractPEPSOpen(nn.Module, ABC):
         The legs after the physical one are (up, left, right, down). A leg that an
         open boundary lacks is padded to D and carries the tensor at index 0. The
         parameters of the lower half are stored with their first leg pointing down,
-        so they are transposed here.
+        so they are transposed here; the middle row of an odd L belongs to the
+        upper half.
         """
         L, d, D = self._L, self.hilbert.local_size, self.bond_dim
-        half = (L - 2) // 2
+        half = (L - 1) // 2
         T = jnp.zeros((L, L, d, D, D, D, D), self.param_dtype)
 
         T = T.at[0, 0, :, 0, 0, :, :].set(self.left_up_corner)
