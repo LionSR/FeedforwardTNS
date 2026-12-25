@@ -5,6 +5,7 @@ from functools import cache, partial
 import jax
 import jax.numpy as jnp
 import netket as nk
+from jax.scipy.special import logsumexp
 
 from .cycle import cycle_pairs
 from .state import MCMixedState, entropy, purity
@@ -91,7 +92,9 @@ def _bridge(apply, chunk_size, variables, pairs):
 def _bridge_machine(apply, chunk_size, parameters, pairs):
     """Half the log weight of π_λ ∝ f₀^(1−λ) f₁^λ."""
     diagonal, ratio = _bridge(apply, chunk_size, parameters["variables"], pairs)
-    return (diagonal + parameters["lam"] * ratio) / 2
+    lam = parameters["lam"]
+    # Where ρ̃(s,t) = 0 the ratio is -inf, but f₀ still has weight there.
+    return (diagonal + jnp.where(lam == 0, 0, lam * ratio)) / 2
 
 
 def annealed_entropy(
@@ -99,22 +102,23 @@ def annealed_entropy(
     *,
     bridges: int | None = None,
     chains: int = 256,
-    sweeps: int = 16,
     burn_in: int = 64,
     seed: int = 0,
 ) -> nk.stats.Stats:
-    r"""Rényi-2 entropy from a ladder of distributions between P × P and Q.
+    r"""Rényi-2 entropy by annealed importance sampling from P × P to Q.
 
     tr ρ² / (tr ρ)² is the ratio of the normalizations of
     f₁ = |ρ̃(s,t)|² and f₀ = ρ̃(s,s) ρ̃(t,t). The direct estimator averages f₁/f₀
-    over f₀ and needs e^{S₂} samples. Here each of the ``bridges`` factors
-    ⟨(f₁/f₀)^{1/bridges}⟩ is sampled from π_λ ∝ f₀^{1−λ} f₁^λ, so the cost grows
-    with S₂ itself. The default is four bridges per site. Chains are carried from
-    one bridge to the next and run ``sweeps`` sweeps at each, the first half to
-    catch up: measuring on lagging chains overestimates the entropy.
+    over f₀ and needs e^{S₂} samples. Here every chain starts from f₀ and passes
+    through π_λ ∝ f₀^{1−λ} f₁^λ in ``bridges`` steps of one sweep each, by default 64
+    per site, so the cost grows with S₂ itself. It collects the weight
+    ∏ (f₁/f₀)^{1/bridges}, taken before each sweep, whose mean is the ratio even if
+    the chains lag behind λ (Neal, Stat. Comput. 11, 125 (2001)). Only the start has
+    to be in equilibrium, after ``burn_in`` sweeps. Lagging chains spread the weights
+    and so increase the error, which more bridges or chains reduce. If a few chains
+    carry most of the weight, the entropy tends to be too high and its error too low.
     """
-    hilbert = state.diagonal.hilbert
-    bridges = bridges or 4 * hilbert.size
+    bridges = bridges or 64 * state.diagonal.hilbert.size
     # Every device holds the same number of chains.
     chains += -chains % jax.device_count()
     # Hashable, so that a second call reuses the compiled sampler.
@@ -126,26 +130,18 @@ def annealed_entropy(
     chain = sampler.init_state(machine, parameters, seed=seed)
     chain = sampler.reset(machine, parameters, state=chain)
     _, chain = sampler.sample(machine, parameters, state=chain, chain_length=burn_in)
-    step = 1 / bridges
-    logs, variances = [], []
+    log_weight = 0
     for k in range(bridges):
-        parameters = parameters | dict(lam=jnp.asarray(k * step))
+        _, ratio = _bridge(*kernel, state.variables, chain.σ)
+        log_weight = log_weight + ratio / bridges
+        parameters = parameters | dict(lam=jnp.asarray((k + 1) / bridges))
         # The chain caches the log weight of its configuration: refresh it for this λ.
         chain = sampler.reset(machine, parameters, state=chain)
-        pairs, chain = sampler.sample(
-            machine, parameters, state=chain, chain_length=sweeps
-        )
-        # The first half of the sweeps lets the chains catch up with this λ.
-        pairs = pairs[:, sweeps // 2 :]
-        flat = pairs.reshape(-1, pairs.shape[-1])
-        _, ratio = _bridge(*kernel, state.variables, flat)
-        exponent = step * ratio.reshape(pairs.shape[:-1])
-        shift = exponent.max()
-        # One mean per chain: the sweeps of a chain are correlated.
-        factor = jnp.exp(exponent - shift).mean(axis=1)
-        logs.append(jnp.log(factor.mean()) + shift)
-        variances.append(factor.var(ddof=1) / chains / factor.mean() ** 2)
+        _, chain = sampler.sample(machine, parameters, state=chain, chain_length=1)
+    log_mean = logsumexp(log_weight) - jnp.log(chains)
+    weight = jnp.exp(log_weight - log_mean)  # Of mean one.
+    # The chains are independent, so their spread gives the error.
     return nk.stats.Stats(
-        mean=-jnp.sum(jnp.asarray(logs)),
-        error_of_mean=jnp.sqrt(jnp.sum(jnp.asarray(variances))),
+        mean=-log_mean,
+        error_of_mean=jnp.sqrt(weight.var(ddof=1) / chains),
     )
