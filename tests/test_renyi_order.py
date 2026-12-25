@@ -130,7 +130,7 @@ def test_force_matches_frozen_sample_reweighting(order, chunk):
         return beta * e + jnp.log(trace) / (order - 1)
 
     for beta in (0.0, 0.4):
-        _, grad = v.free_energy_and_grad(h, beta)
+        _, grad = nkx.vqs.energy_and_grad(v, nkx.observable.FreeEnergy(h, beta))
         np.testing.assert_allclose(
             ravel_pytree(grad)[0], jax.grad(objective)(params, beta), atol=1e-10
         )
