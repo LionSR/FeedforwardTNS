@@ -5,11 +5,13 @@ import jax.numpy as jnp
 import netket as nk
 import numpy as np
 import pytest
+from flax import linen as nn
 from jax.flatten_util import ravel_pytree
 
 from examples.spin_sbs.ising import make_driver, system
 from netketx.observable import FreeEnergy, TargetEnergy
-from netketx.vqs import energy_and_grad
+from netketx.sampler import renyi_samplers
+from netketx.vqs import MCMixedState, annealed_entropy, energy_and_grad
 
 
 @pytest.mark.parametrize("chunk", [None, 4, 8])
@@ -163,8 +165,6 @@ def test_phase_force():
 
 def test_annealed_entropy_matches_enumeration():
     """2 x 2 sites near the maximally mixed state, where S₂ is close to its bound."""
-    from netketx.vqs import annealed_entropy
-
     v = make_driver(
         L=2,
         pattern="lines",
@@ -178,13 +178,49 @@ def test_annealed_entropy_matches_enumeration():
         lr=0.002,
     ).state
     exact = -jnp.log((jnp.abs(v.to_matrix()) ** 2).sum())
-    estimate = annealed_entropy(v, bridges=16, chains=512, seed=0)
+    estimate = annealed_entropy(v, bridges=256, chains=512, seed=0)
     assert estimate.error_of_mean < 0.05
     np.testing.assert_allclose(estimate.mean, exact, atol=4 * estimate.error_of_mean)
     v.chunk_size_entropy = 32
     v.sampler = v.sampler.replace(reset_chains=True)
-    same = annealed_entropy(v, bridges=16, chains=512, seed=0)
+    same = annealed_entropy(v, bridges=256, chains=512, seed=0)
     np.testing.assert_allclose(same.mean, estimate.mean, rtol=1e-12)
+
+
+class _Ising(nn.Module):
+    """Ising weights on both sides of a positive kernel of the Hamming distance.
+
+    The kernel vanishes at distances above ``reach``.
+    """
+
+    coupling: float
+    reach: int = 8
+
+    @nn.compact
+    def __call__(self, pairs):
+        self.param("unused", lambda key: jnp.zeros(()))
+        s, t = jnp.split(pairs, 2, axis=-1)
+        bonds = sum((x * jnp.roll(x, 1, axis=-1)).sum(-1) for x in (s, t))
+        distance = (s != t).sum(-1)
+        values = self.coupling * bonds + jnp.log(0.6) * distance
+        return jnp.where(distance <= self.reach, values, -jnp.inf)
+
+
+@pytest.mark.parametrize("model", [_Ising(0.6), _Ising(0.1, reach=4)])
+def test_annealed_entropy_of_slow_chains(model):
+    """Chains that lag behind the ladder must not shift the entropy.
+
+    With the strong coupling, pairs of opposite magnetization have to cross a
+    barrier, which takes longer than the ladder. Pairs that start where the kernel
+    vanishes count with weight zero.
+    """
+    hilbert = nk.hilbert.Spin(0.5, 8)
+    q, p = renyi_samplers(hilbert, nk.graph.Chain(8))
+    v = MCMixedState(q, model, sampler_diag=p, n_samples=64, seed=1)
+    exact = -jnp.log((jnp.abs(v.to_matrix()) ** 2).sum())
+    estimate = annealed_entropy(v, chains=1024, seed=0)
+    assert estimate.error_of_mean < 0.03
+    np.testing.assert_allclose(estimate.mean, exact, atol=4 * estimate.error_of_mean)
 
 
 def test_thermal_entropy_on_independent_chains():
