@@ -51,7 +51,7 @@ class TDVP_PEPS(TDVPBaseDriver):
             spins with ``D = 6``, cooled from beta 0.5 to 2 with a shift of 1e-6, the error of the energy was
             0.028 with 1e-3 and 0.025 with the direct solver, but 0.049 when every solution started from zero.
         preconditioner: that of ``sampled_cg``, used with ``cg_tol``. The ``"blocks"`` save time in cold states:
-            for 4x4 spins with ``D = 8`` and 65536 samples, the way from beta 0.5 to 3 took 1691 s instead of
+            for 4x4 spins with ``D = 8`` and 65536 samples, the way from beta 0.5 to 3 took 1500 s instead of
             2212 s, with the same energies.
         chunk_size: number of samples per device whose environments are computed at once, by default that of
             the state.

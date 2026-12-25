@@ -15,6 +15,7 @@ accumulates the kernel site by site in double precision; :math:`E` itself and th
 single precision.
 """
 
+import math
 from functools import partial
 from typing import Any
 
@@ -31,7 +32,7 @@ from netketx.peps.boundary import rotate
 from netketx.peps.gauge import balance, site_norms
 from netketx.peps.kernels.einsum import wide
 
-from ._overlaps import site_overlaps, split_sites
+from ._overlaps import lower_product, site_overlaps, split_sites
 from ._srt import energies_and_jacobian
 
 
@@ -277,33 +278,54 @@ def _derivative_maps(model, parameters, environments, samples, p):
         return to_parameters(out)[0]
 
     def block_solver(shift):
+        # A state often occurs in a part of the samples only. On several devices, picking these would
+        # gather them.
+        devices = jax.sharding.get_abstract_mesh().shape.get("S", 1)
+        fractions = (1,) if devices > 1 else (5 / 16, 9 / 16, 1)
+        widths = [math.ceil(n * fraction) for fraction in fractions]
+
         def invert(E, states, used):
             sites, d = used.shape[:2]
 
             def at(index):
                 x, state = index
                 selected = (states[:, x] == state).reshape(n, -1)
-                rows = jnp.einsum(
-                    "nk,nkb->nb",
-                    selected,
-                    E[:, x].reshape(*selected.shape, -1),
-                    precision="highest",
-                )
-                rows = wide(rows) * used[x, state].reshape(-1)
-                # A sum, unlike a matrix product, needs no copy of all rows in double precision. They
-                # are centered first, as a difference of two products can lose positivity.
-                mean = jnp.sum(rows * p[:, None], axis=0)
-                rows = rows - mean.astype(rows.dtype)
-                rows = rows * root[:, None].astype(rows.real.dtype)
-                block = jnp.matmul(rows.conj().T, rows, precision="highest")
-                block = block.astype(double)
+                inside = jnp.any(selected, axis=1)
+                order = jnp.argsort(~inside)
+
+                def lower_block(width):
+                    """The lower triangle of the block, from ``width`` samples with all in the state."""
+                    # Even a reordering of all samples would gather them on several devices.
+                    some = slice(None) if width == n else order[:width]
+                    rows = jnp.einsum(
+                        "nk,nkb->nb",
+                        selected[some],
+                        E[some, x].reshape(width, selected.shape[1], -1),
+                        precision="highest",
+                    )
+                    rows = wide(rows) * used[x, state].reshape(-1)
+                    # The variance within the state, and that due to the other samples, whose rows are zero.
+                    # Both are positive, while a difference of two products can lose this.
+                    weights = jnp.where(inside[some], p[some], 0)
+                    share = jnp.sum(weights)
+                    mean = jnp.sum(rows * weights[:, None], axis=0)
+                    mean = mean / jnp.maximum(share, jnp.finfo(share.dtype).tiny)
+                    rows = rows - mean.astype(rows.dtype)
+                    rows = rows * jnp.sqrt(weights)[:, None].astype(rows.real.dtype)
+                    within = lower_product(rows.conj().T).astype(double)
+                    return within + share * (1 - share) * jnp.outer(mean.conj(), mean)
+
+                case = jnp.sum(jnp.sum(inside) > jnp.array(widths[:-1], int))
+                block = jax.lax.switch(case, [partial(lower_block, w) for w in widths])
                 eye = jnp.eye(len(block), dtype=double)
-                factor = jnp.linalg.cholesky(block + shift * eye)
+                factor = jnp.linalg.cholesky(
+                    block + shift * eye, symmetrize_input=False
+                )
                 # The inverse of the block would need a second triangular solution.
                 inverse = jax.lax.linalg.triangular_solve(
                     factor, eye, left_side=True, lower=True
                 )
-                return inverse.astype(rows.dtype)
+                return inverse.astype(wide(E[:0]).dtype)
 
             index = jnp.indices((sites, d)).reshape(2, -1)
             blocks = jax.lax.map(at, tuple(index))
@@ -359,7 +381,7 @@ def sampled_cg(
         preconditioner: ``"diagonal"`` divides by the diagonal of the metric. ``"blocks"`` inverts the part
             of the metric within every tensor and state, matrices of up to ``D**4`` rows. For the same
             purification, cooled to beta 3 and with 32768 samples, a tolerance of 1e-4 from the last solution
-            then took 178 steps instead of 524. Computing the blocks took 1.4 s, and they filled 1 GB.
+            then took 178 steps instead of 524. Computing the blocks took 0.6 s, and they filled 1 GB.
 
     Returns:
         The update alone.

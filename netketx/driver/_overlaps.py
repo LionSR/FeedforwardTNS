@@ -23,7 +23,7 @@ from jax.sharding import PartitionSpec
 from netketx.peps.kernels.einsum import wide
 
 
-def _lower_product(E):
+def lower_product(E):
     """``E @ E^dagger`` in at least single precision. Only the lower triangle is defined."""
     E = wide(E)
     if not jnp.iscomplexobj(E):
@@ -31,12 +31,12 @@ def _lower_product(E):
         return jax.lax.linalg.symmetric_product(E, zeros)
     # Two real products of half the work of the complex one.
     cross = jnp.matmul(E.imag, E.real.T, precision="highest")
-    even = _lower_product(jnp.concatenate([E.real, E.imag], axis=1))
+    even = lower_product(jnp.concatenate([E.real, E.imag], axis=1))
     return jax.lax.complex(even, cross - cross.T)
 
 
 def _add_masked(kernel, E, states):
-    product = _lower_product(E).astype(kernel.dtype)
+    product = lower_product(E).astype(kernel.dtype)
     return kernel + product * (states[:, None] == states)
 
 
@@ -49,14 +49,14 @@ def _add_sectors(width, kernel, E, states):
     order = jnp.argsort(states)
     for state, rows in enumerate((order[:width], order[-width:])):
         inside = (states[rows] == state).astype(E.real.dtype)
-        product = _lower_product(E[rows] * inside[:, None]).astype(kernel.dtype)
+        product = lower_product(E[rows] * inside[:, None]).astype(kernel.dtype)
         kernel = kernel.at[rows[:, None], rows].add(product)
     return kernel
 
 
 def _add_site(kernel, E, states, d):
     if states is None:
-        return kernel + _lower_product(E).astype(kernel.dtype)
+        return kernel + lower_product(E).astype(kernel.dtype)
     n = len(states)
     # Independent samples of a state with probability 1/2 exceed this width at about sqrt(n) / 8
     # standard deviations, so the general sum is rarely needed.
