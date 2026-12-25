@@ -70,30 +70,15 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
     return energy, result
 
 
-def _phase_weights(values):
-    """Normalized weights exp(i arg) of samples drawn from |exp(values)|.
-
-    The sum is real for a Hermitian kernel; dividing by its real part removes
-    the sampled imaginary part.
-    """
-    phase = jnp.exp(1j * values.imag)
-    return phase / phase.sum().real
-
-
-def _mean_score(apply, params, samples, chunk_size, mutable, is_raw, reweight=False):
+def _mean_score(apply, params, samples, chunk_size, mutable, is_raw):
     """Mean logarithmic derivative, keeping the original values for ratios."""
     ad = raw if is_raw else nkjax
-
-    def weights(values):
-        if reweight:
-            return _phase_weights(values)
-        return jnp.full(len(samples), 1 / len(samples))
-
+    weights = jnp.full(len(samples), 1 / len(samples))
     if mutable is not False:
         values, pull, updates = ad.vjp(
             lambda w: apply(w, samples), params, conjugate=True, has_aux=True
         )
-        return values, pull(weights(values))[0], updates
+        return values, pull(weights)[0], updates
     pull = ad.vjp_chunked(
         apply,
         params,
@@ -104,15 +89,43 @@ def _mean_score(apply, params, samples, chunk_size, mutable, is_raw, reweight=Fa
         conjugate=True,
         return_forward=True,
     )
-    if reweight:
-        # The weights need the values, and the chunked pullback needs the weights.
-        values = nkjax.apply_chunked(apply, in_axes=(None, 0), chunk_size=chunk_size)(
-            params, samples
-        )
-        _, (score,) = pull(weights(values))
-    else:
-        values, (score,) = pull(weights(None))
+    values, (score,) = pull(weights)
     return values, score, None
+
+
+def _phase_mean_score(apply, params, samples, chunk_size, mutable):
+    """Mean logarithmic derivative of samples drawn from |exp(values)|.
+
+    The normalized weights are exp(i arg). Their sum is real for a Hermitian
+    kernel; dividing by its real part removes the sampled imaginary part.
+    """
+
+    def weighted(w, x):
+        # The phases are factors of the function and not the cotangent: a chunked
+        # pullback takes its cotangent before it has computed any value.
+        out = apply(w, x)
+        values, updates = (out, None) if mutable is False else out
+        # Unit phases stay real: a complex factor would add backward passes.
+        if jnp.iscomplexobj(values):
+            phase = jax.lax.stop_gradient(jnp.exp(1j * values.imag))
+        else:
+            phase = jnp.ones_like(values)
+        return phase * values, (phase, updates)
+
+    pull = nkjax.vjp_chunked(
+        weighted,
+        params,
+        samples,
+        # Updates of mutable collections belong to the whole batch.
+        chunk_size=chunk_size if mutable is False else None,
+        chunk_argnums=1,
+        nondiff_argnums=1,
+        conjugate=True,
+        has_aux=True,
+    )
+    (score,), (phase, updates) = pull(jnp.ones(len(samples)))
+    norm = phase.sum().real
+    return jax.tree.map(lambda g: g / norm, score), updates
 
 
 @partial(
@@ -208,9 +221,7 @@ def _force(
         def cycle(w, x):
             return apply_cycle({"params": w, **model_state}, x, **kwargs)
 
-        _, mean_q, updates = _mean_score(
-            cycle, params, q, chunk_size, mutable, is_raw, reweight=True
-        )
+        mean_q, updates = _phase_mean_score(cycle, params, q, chunk_size, mutable)
         result = jax.tree.map(
             lambda r, d: (r - order * d) / (order - 1), mean_q, mean_p
         )

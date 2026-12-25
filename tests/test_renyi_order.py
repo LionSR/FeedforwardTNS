@@ -54,12 +54,12 @@ class Gram:
         return jnp.log((v[i] * v[j].conj()).sum(-1))
 
 
-def mixed(system, order, *, samples=64, chains=12, seed=3):
+def mixed(system, order, *, samples=64, chains=12, seed=3, model=None):
     graph, hi, rule = system()
     q, p = renyi_samplers(hi, graph, order=order, rule=rule, n_chains=chains)
     pair, _ = renyi_samplers(hi, graph, rule=rule, n_chains=chains)
     extra = {} if order == 2 else dict(order=order, sampler_cycle=q)
-    model = Gram(hi)
+    model = model or Gram(hi)
     return nkx.vqs.MCMixedState(
         pair, model, sampler_diag=p, n_samples=samples, n_samples_diag=samples,
         n_discard_per_chain=50, seed=seed, **extra,
@@ -134,6 +134,33 @@ def test_force_matches_frozen_sample_reweighting(order, chunk):
         np.testing.assert_allclose(
             ravel_pytree(grad)[0], jax.grad(objective)(params, beta), atol=1e-10
         )
+
+
+class Modulus(Gram):
+    """log |ρ̃(s, s')| of the Gram kernel, returned as a real or a complex number."""
+
+    dtype = float
+
+    def apply(self, variables, x, *, mutable=False, **kwargs):
+        values = super().apply(variables, x).real.astype(self.dtype)
+        return values if mutable is False else (values, {})
+
+
+@pytest.mark.parametrize("mutable", [False, "cache"])
+def test_cycle_force_of_a_real_kernel(mutable):
+    graph, hi, _ = spins()
+    h = nk.operator.Ising(hi, graph, h=0.7).to_jax_operator()
+    gradients = []
+    for dtype in (float, complex):
+        model = Modulus(hi)
+        model.dtype = dtype
+        v = mixed(spins, 3, model=model)
+        v.chunk_size_grad = 8
+        observable = nkx.observable.FreeEnergy(h, 0.4)
+        _, grad = nkx.vqs.energy_and_grad(v, observable, mutable=mutable)
+        gradients.append(ravel_pytree(grad)[0])
+    assert np.linalg.norm(gradients[0]) > 1e-3
+    np.testing.assert_allclose(*gradients, atol=1e-12)
 
 
 def test_only_declared_involutions_are_shared():
