@@ -10,8 +10,13 @@ from jax.flatten_util import ravel_pytree
 
 from examples.spin_sbs.ising import make_driver, system
 from netketx.observable import FreeEnergy, TargetEnergy
-from netketx.sampler import renyi_samplers
-from netketx.vqs import MCMixedState, annealed_entropy, energy_and_grad
+from netketx.sampler import ExactSampler, renyi_samplers
+from netketx.vqs import (
+    MCMixedState,
+    MCMixedStateRho,
+    annealed_entropy,
+    energy_and_grad,
+)
 
 
 @pytest.mark.parametrize("chunk", [None, 4, 8])
@@ -221,6 +226,34 @@ def test_annealed_entropy_of_slow_chains(model):
     estimate = annealed_entropy(v, chains=1024, seed=0)
     assert estimate.error_of_mean < 0.03
     np.testing.assert_allclose(estimate.mean, exact, atol=4 * estimate.error_of_mean)
+
+
+def test_raw_purity_error_covers_both_halves():
+    """The error is the spread over independent batches, for any chunk size."""
+    hilbert = nk.hilbert.Spin(0.5, 4)
+    v = MCMixedStateRho(
+        ExactSampler(nk.hilbert.DoubledHilbert(hilbert)),
+        nn.Sequential((_Ising(0.3), jnp.exp)),
+        sampler_diag=ExactSampler(hilbert),
+        n_samples=16,
+        n_samples_diag=256,
+        seed=1,
+    )
+    reference = v.entropy()
+    for chunk in (128, 48):
+        v.chunk_size_entropy = chunk
+        for new, old in zip(v.entropy(), reference):
+            np.testing.assert_allclose(new.mean, old.mean, rtol=1e-12)
+            np.testing.assert_allclose(new.error_of_mean, old.error_of_mean, rtol=1e-9)
+            np.testing.assert_allclose(new.variance, old.variance, rtol=1e-9)
+    means, errors = [], []
+    for _ in range(200):
+        v.reset()
+        purity = v.purity()
+        means.append(purity.mean)
+        errors.append(purity.error_of_mean)
+    ratio = np.std(means, ddof=1) / np.sqrt(np.mean(np.square(errors)))
+    np.testing.assert_allclose(ratio, 1, atol=0.2)
 
 
 def test_thermal_entropy_on_independent_chains():
