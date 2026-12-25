@@ -74,25 +74,42 @@ def _operators(hilbert, L):
         "plaquettes": nk.operator.Heisenberg(hilbert, graph, J=[1.0, 0.5]) + 2.5,
         # No plaquette holds every pair of sites: connected configurations.
         "distant": magnetisation @ magnetisation,
+        "constant": nk.operator.LocalOperator(hilbert, constant=1.5),
     }
 
 
-@pytest.mark.parametrize("name", ["neighbours", "converted", "plaquettes", "distant"])
-@pytest.mark.parametrize("chunk_size", [None, 8])
-def test_local_estimators_match_connected_configurations(name, chunk_size):
-    state = _state(4, chains=4, samples=16)
-    state.chunk_size = chunk_size
-    operator = _operators(state.hilbert, 4)[name].to_jax_operator()
+def _connected(state, operator):
+    """Local estimators of the samples from their connected configurations."""
     samples = state.samples.reshape(-1, state.hilbert.size)
-
     connected, elements = operator.get_conn_padded(samples)
     apply = jax.jit(state.model.apply)
     ratios = jnp.exp(
         apply(state.variables, connected) - apply(state.variables, samples)[:, None]
     )
+    return jnp.sum(elements * ratios, axis=-1)
+
+
+@pytest.mark.parametrize(
+    "name", ["neighbours", "converted", "plaquettes", "distant", "constant"]
+)
+@pytest.mark.parametrize("chunk_size", [None, 8])
+def test_local_estimators_match_connected_configurations(name, chunk_size):
+    state = _state(4, chains=4, samples=16)
+    state.chunk_size = chunk_size
+    operator = _operators(state.hilbert, 4)[name].to_jax_operator()
     estimators = state.local_estimators(operator).data
     np.testing.assert_allclose(
-        estimators.reshape(-1), jnp.sum(elements * ratios, axis=-1), rtol=1e-8
+        estimators.reshape(-1), _connected(state, operator), rtol=1e-8
+    )
+
+
+def test_environments_of_an_exact_peps_are_exact():
+    """On 5 x 5 a truncation meets blocks of higher rank than the boundary it builds."""
+    state = _state(5, chains=4, samples=8)
+    operator = _operators(state.hilbert, 5)["neighbours"].to_jax_operator()
+    estimators = state.local_estimators(operator).data
+    np.testing.assert_allclose(
+        estimators.reshape(-1), _connected(state, operator), rtol=1e-8
     )
 
 

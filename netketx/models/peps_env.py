@@ -273,7 +273,9 @@ def patch_terms(operator, L):
         )
         patch[row, column] += matrix.reshape(d**size, d**size)
     if constant := getattr(operator, "constant", 0):
-        patch = next(iter(terms.values()))
+        # An operator without terms gets the matrices of single sites.
+        shape = next(iter(terms), (1, 1))
+        patch = terms.setdefault(shape, np.zeros((L, L, d, d), operator.dtype))
         patch[0, 0] = patch[0, 0] + constant * np.eye(patch.shape[-1])
     return {patch: jnp.asarray(matrices) for patch, matrices in terms.items()}
 

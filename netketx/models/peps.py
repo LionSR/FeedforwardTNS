@@ -109,7 +109,8 @@ class AbstractPEPSOpen(nn.Module, ABC):
 
         Every site is drawn in turn from :math:`|\psi|^2` given the others. If the
         Hilbert space fixes the sum of the local states, every pair of neighbours
-        is drawn instead, among the configurations with the sum it has. The
+        is drawn instead, among the configurations with the sum it has; the local
+        states of a homogeneous space are evenly spaced, so indices are summed. The
         environments are reused along the pass and truncated to ``boundary_dim``.
 
         Args:
@@ -162,8 +163,10 @@ class PEPSOpenExact(AbstractPEPSOpen):
 
     @property
     def boundary_dim(self):
-        # The rank of a boundary bond is bounded by the legs on its shorter side.
-        return self.bond_dim ** (isqrt(self.hilbert.size) // 2)
+        # A truncation projects the block of the sites up to a bond. Its rank is
+        # bounded by their legs, of which a bond before the last has at most L - 2,
+        # and at the last bond by the one leg of the last site.
+        return self.bond_dim ** max(isqrt(self.hilbert.size) - 2, 1)
 
     def contract_peps(self, qn):
         return contract(_pick, self.sites(), (qn,))
