@@ -320,6 +320,7 @@ def test_renyi_free_energy(dtype, power):
         beta=beta,
         ancilla=2,
         purity_chi=16,
+        check_chi=20,
         diag_shift=1e-3,
         variational_state=state,
     )
@@ -342,6 +343,8 @@ def test_renyi_free_energy(dtype, power):
     log = nk.logging.RuntimeLog()
     driver.run(12, out=log, show_progress=False)
     loss = log.data["FreeEnergy"]
+    # The boundary for the purity is exact here.
+    np.testing.assert_allclose(log.data["EntropyError"].values, 0, atol=1e-5)
     assert abs(loss["Mean"][0].real - exact) < 5 * loss["Sigma"][0]
     # Without the fixed norm every step makes the tensors larger.
     start, end = (

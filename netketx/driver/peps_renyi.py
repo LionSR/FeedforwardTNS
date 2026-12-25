@@ -77,6 +77,12 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         trace_chi: bond dimension of the boundary for the trace, by default ``4 * D**2``.
         purity_impl: ``"triton"`` is faster on a GPU, but wrong at high entropy, see
             ``netketx.peps.log_density_times_purification``.
+        check_chi: a larger ``purity_chi`` for a test of the truncation, for example twice as large. The log
+            then contains ``EntropyError``, by how much the truncation makes the entropy too large. The
+            optimization can follow this error: the loss then falls below its minimum and the state is
+            lost. Stop when the error is no longer small, and set ``cancellation`` or a larger
+            ``purity_chi``.
+        check_samples: number of samples for this test.
         balance: see ``VMC_SR_PEPS``. Without it the ends of the bonds drift apart and the steps become
             unstable. With it they can still be too large: watch the loss, above all at low temperature,
             and reduce the learning rate or set ``max_change``.
@@ -87,6 +93,8 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
     _purity_chi: int = struct.field(pytree_node=False, serialize=False)
     _trace_chi: int = struct.field(pytree_node=False, serialize=False)
     _purity_impl: str = struct.field(pytree_node=False, serialize=False)
+    _check_chi: int | None = struct.field(pytree_node=False, serialize=False)
+    _check_samples: int = struct.field(pytree_node=False, serialize=False)
     _additional: dict = struct.field(serialize=False, default_factory=dict)
 
     def __init__(
@@ -99,6 +107,8 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         purity_chi,
         trace_chi=None,
         purity_impl="auto",
+        check_chi=None,
+        check_samples=128,
         balance=2,
         **kwargs,
     ):
@@ -108,25 +118,40 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         self._ancilla = ancilla
         self._purity_chi = purity_chi
         self._purity_impl = purity_impl
+        self._check_chi = check_chi
+        self._check_samples = check_samples
         self._trace_chi = trace_chi or 4 * self.state.model.bond_dim**2
 
     def _local_loss(self, samples, local_energies, weights):
         state = self.state
         beta = self._beta(self.step_count) if callable(self._beta) else self._beta
-        purities = purity_estimators(
+        estimate = partial(
+            purity_estimators,
             state.model,
             state.parameters,
-            samples,
             ancilla=self._ancilla,
-            chi=self._purity_chi,
             trace_chi=self._trace_chi,
             impl=self._purity_impl,
-            chunk_size=self.chunk_size_bwd,
-        ).reshape(local_energies.shape)
+        )
+        chunk_size = self.chunk_size_bwd
+        purities = estimate(samples, chi=self._purity_chi, chunk_size=chunk_size)
+        purities = purities.reshape(local_energies.shape)
         purity = weighted_statistics(purities, weights)
         mean = purity.mean.real
         energy = weighted_statistics(local_energies, weights)
         self._additional = {"Energy": energy, "Purity": purity}
+        if self._check_chi is not None:
+            few = slice(self._check_samples)
+            # The memory of a sample grows with the square of the bond dimension.
+            growth = (self._check_chi / self._purity_chi) ** 2
+            better = estimate(
+                samples[few],
+                chi=self._check_chi,
+                chunk_size=chunk_size and max(1, int(chunk_size / growth)),
+            )
+            p = jnp.ones(len(better)) if weights is None else weights[few]
+            ratio = (p @ better) / (p @ purities.ravel()[few])
+            self._additional["EntropyError"] = jnp.log(ratio.real)
         relative = purities / mean
         # The first-order change of ln(purity) with the samples gives the error of the entropy.
         loss = beta * local_energies.real + jnp.log(mean) + relative.real - 1
