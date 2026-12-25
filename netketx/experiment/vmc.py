@@ -11,7 +11,16 @@ from msgspec.structs import replace
 import netketx as nkx
 
 from .config import dump
-from .spec import SR, Experiment, FromRun, Identity, Resources
+from .spec import (
+    SR,
+    Experiment,
+    FromRun,
+    Identity,
+    ImaginaryTime,
+    Renyi,
+    Resources,
+    TargetEnergy,
+)
 from .store import ROOT, Run
 
 
@@ -46,6 +55,19 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
 def driver(experiment: Experiment, state, ham):
     optimizer, log = experiment.optimizer, experiment.amplitudes == "log"
     mixed = experiment.ansatz.mixed
+    if isinstance(experiment.objective, ImaginaryTime):
+        return nkx.driver.ThermalITE(
+            ham,
+            variational_state=state,
+            raw_model=experiment.ansatz.module(
+                experiment.problem, ham.hilbert, log=False
+            ),
+            delta_beta=optimizer.lr,
+            diag_shift=optimizer.diag_shift,
+            iterations=experiment.objective.iterations,
+            matrix_free=experiment.objective.matrix_free,
+            seed=experiment.seed,
+        )
     if isinstance(optimizer, SR) and log and not mixed:
         return nk.driver.VMC_SR(
             ham,
@@ -62,8 +84,8 @@ def driver(experiment: Experiment, state, ham):
         preconditioner=preconditioner or nk.optimizer.identity_preconditioner,
     )
     if mixed:
-        renyi = experiment.objective.renyi(experiment.problem.n_sites)
-        return nkx.VMC_Renyi(ham, optimizer.transform, **common, **renyi)
+        observable = experiment.objective.observable(ham)
+        return nkx.VMC_Renyi(observable, optimizer.transform, **common)
     return nk.VMC(ham, optimizer.transform, **common)
 
 
@@ -89,7 +111,12 @@ def start(experiment: Experiment, state, root: Path):
 def train(
     experiment: Experiment, *, root: Path = ROOT, resources: Resources = Resources()
 ) -> Run:
-    """Run ``experiment`` until its checkpoint reaches ``experiment.steps``."""
+    """Run ``experiment`` until its checkpoint reaches ``experiment.steps``.
+
+    An update that is not finite raises ``FloatingPointError``, and the last
+    checkpoint remains. A failed solve does the same even if its update is finite,
+    but only the paired SR of density operators reports one.
+    """
     run = Run.of(experiment, root)
     run.record(experiment)
     if (done := run.step) >= experiment.steps:
@@ -98,7 +125,10 @@ def train(
     state = variational_state(experiment, hi, lattice, ham, resources)
     if done == 0:
         start(experiment, state, root)
-    callbacks = [nkx.callbacks.stop_on_low_acceptance]
+    callbacks = [
+        nkx.callbacks.stop_on_low_acceptance,
+        nkx.callbacks.StopOnFailedSolve(),
+    ]
     if resources.auto_chunk:
         # The forward chunk counts amplitudes, the backward one samples.
         backward = resources.chunk_size_gradient or experiment.sampling.samples
@@ -109,7 +139,7 @@ def train(
         )
     with run.checkpointer(resources.checkpoint_every) as checkpointer:
         driver(experiment, state, ham).run(
-            experiment.steps,
+            n_iter=experiment.steps,
             out=str(run.path / "history"),
             obs=experiment.problem.observables(hi, lattice),
             callback=callbacks,
@@ -139,9 +169,13 @@ def evaluate(
     values = {"Energy": state.expect(ham)}
     if experiment.ansatz.mixed:
         values["Entropy"], values["Purity"] = state.entropy()
-        if hasattr(experiment.objective, "free_energy"):
-            values["FreeEnergy"] = experiment.objective.free_energy(
-                values["Energy"], values["Entropy"], problem.n_sites
+        sampled = isinstance(state.sampler, nk.sampler.MetropolisSampler)
+        if experiment.amplitudes == "log" and sampled:
+            # The direct estimator needs e^{S₂} samples; this one scales with S₂.
+            values["Entropy"] = nkx.vqs.annealed_entropy(state, seed=experiment.seed)
+        if isinstance(experiment.objective, Renyi | TargetEnergy):
+            values["FreeEnergy"] = experiment.objective.observable(ham).from_stats(
+                values["Energy"], values["Entropy"]
             )
     for key, op in problem.observables(hi, lattice, complete=True).items():
         values[key] = state.expect(op)
@@ -152,6 +186,8 @@ def evaluate(
         "diagonal_samples": diagonal_samples if experiment.ansatz.mixed else None,
         "values": {key: _record(stats) for key, stats in values.items()},
     }
+    if isinstance(experiment.objective, ImaginaryTime):
+        result["beta"] = result["step"] * experiment.optimizer.lr
     dump(run.path / "evaluation.json", result)
     return result
 

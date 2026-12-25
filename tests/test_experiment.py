@@ -1,10 +1,12 @@
 """Declarative experiments: configurations, runs on disk, training and evaluation."""
 
+from importlib import import_module
 from typing import get_args
 
 import jax
 import jax.numpy as jnp
 import msgspec
+import netket as nk
 import numpy as np
 import pytest
 
@@ -170,6 +172,57 @@ def test_backflow_grows_through_a_run(tmp_path, monkeypatch):
     )
 
 
+@pytest.mark.parametrize("dtype", ["float64", "complex128"])
+def test_doubled_metric_trains_density_operators(dtype, tmp_path):
+    ansatz = x.BackflowSBDO(bond_dim=2, encoder="graph", features=1, dtype=dtype)
+    e = experiment(ansatz, problem=SQUARE, optimizer=x.DoubledSR(), steps=2)
+    params = x.train(e, root=tmp_path).variables()["params"]
+    assert all(np.isfinite(p).all() for p in jax.tree.leaves(params))
+
+
+@pytest.mark.parametrize("amplitudes", ["log", "raw"])
+def test_doubled_metric_uses_the_gradient_chunks(amplitudes, monkeypatch):
+    e = experiment(x.MPDO(bond_dim=2), optimizer=x.DoubledSR(), amplitudes=amplitudes)
+    ham, hi, lattice = e.problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham, x.Resources(chunk_size=16))
+    sr = e.optimizer.preconditioner(log=amplitudes == "log", mixed=True)
+    chunks = []
+    jacobian = nk.jax.jacobian
+
+    def spy(*args, chunk_size=None, **kwargs):
+        chunks.append(chunk_size)
+        return jacobian(*args, chunk_size=chunk_size, **kwargs)
+
+    monkeypatch.setattr(nk.jax, "jacobian", spy)
+    grad = jax.tree.map(jnp.ones_like, state.parameters)
+    reference = sr(state, grad)
+    state.chunk_size_grad = 8
+    chunked = sr(state, grad)
+    assert chunks == [16, 8]
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-9),
+        chunked,
+        reference,
+    )
+
+
+def test_doubled_metric_needs_a_density_operator():
+    with pytest.raises(ValueError, match="density operator"):
+        experiment(optimizer=x.DoubledSR())
+
+
+def test_evaluated_entropy_is_consistent(tmp_path):
+    """The annealed entropy and the direct purity agree on 4 sites."""
+    sampling = replace(SMALL, rule="replica")
+    e = experiment(x.MPDO(bond_dim=2), sampling=sampling, start=x.Identity())
+    values = x.evaluate(
+        x.train(e, root=tmp_path), samples=4096, diagonal_samples=16384
+    )["values"]
+    entropy, purity = values["Entropy"], values["Purity"]
+    error = np.hypot(entropy["Sigma"], purity["Sigma"] / purity["Mean"])
+    assert abs(entropy["Mean"] + np.log(purity["Mean"])) < 5 * error + 1e-12
+
+
 def test_backflow_refuses_mixed_boundaries():
     ansatz = x.BackflowSBS(patterns=("lines", "loops"))
     with pytest.raises(ValueError, match="open and closed"):
@@ -225,6 +278,36 @@ def test_drivers_resume(optimizer, amplitudes, mixed, tmp_path):
         return
     x.train(e, root=tmp_path)
     assert x.train(replace(e, steps=2), root=tmp_path).step == 2
+
+
+def test_failed_solve_keeps_the_checkpoint(tmp_path, monkeypatch):
+    e = experiment(x.MPDO(bond_dim=2), optimizer=x.SR())
+    run = x.train(e, root=tmp_path)
+    before = run.variables()
+
+    def failed(qgt, force, *, x0=None):
+        return jnp.full_like(force, jnp.nan), {"solver_failed": jnp.array(True)}
+
+    # The package hides its submodules, so a dotted path may not resolve.
+    module = import_module("netketx.driver.renyi_sr")
+    monkeypatch.setattr(module, "_solve", failed)
+    with pytest.raises(FloatingPointError, match="SR solve failed at step 1"):
+        x.train(replace(e, steps=3), root=tmp_path)
+    assert run.step == 1
+    jax.tree.map(np.testing.assert_array_equal, run.variables(), before)
+
+
+@pytest.mark.parametrize("optimizer", [x.SR(lr=1e200), x.SGD(lr=1e200)])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_divergence_keeps_finite_parameters(optimizer, mixed, tmp_path):
+    ansatz = x.MPDO(bond_dim=2) if mixed else x.MPS(bond_dim=2)
+    e = experiment(ansatz, optimizer=optimizer, steps=4)
+    with pytest.raises(FloatingPointError):
+        x.train(e, root=tmp_path, resources=x.Resources(checkpoint_every=1))
+    run = x.Run.of(e, tmp_path)
+    assert run.step == 1
+    for leaf in jax.tree.leaves(run.variables()):
+        assert np.isfinite(leaf).all()
 
 
 @pytest.mark.parametrize("rule", get_args(x.Sampling.__annotations__["rule"]))

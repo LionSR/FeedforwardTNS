@@ -25,18 +25,26 @@ class GroundState(Objective):
     """Minimize the energy of a pure state."""
 
 
+class ImaginaryTime(Objective):
+    """Project exp(−Δβ H/2) ρ exp(−Δβ H/2); SR.lr is the fixed Δβ."""
+
+    iterations: int = 2
+    """Damped Gauss-Newton iterations per imaginary-time step."""
+    matrix_free: bool = False
+    """Use matrix-free conjugate gradients to save memory, at higher compute cost."""
+
+    def __post_init__(self):
+        if self.iterations < 1:
+            raise ValueError("Use iterations >= 1.")
+
+
 class Renyi(Objective):
     """Minimize the Rényi-2 free energy βE − S₂ of a density operator."""
 
     beta: float
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(beta_mode=True, multiplier=self.beta)
-
-    def free_energy(self, energy, entropy, n_sites):
-        return _stats(
-            self.beta * energy.mean - entropy.mean, self.beta, energy, entropy
-        )
+    def observable(self, ham):
+        return nkx.observable.FreeEnergy(ham, self.beta)
 
 
 class TargetEnergy(Objective):
@@ -45,40 +53,28 @@ class TargetEnergy(Objective):
     lamda: float
     energy_density: float
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(
-            lamda_mode=True,
-            multiplier=self.lamda,
-            Etarget=self.energy_density * n_sites,
-        )
-
-    def free_energy(self, energy, entropy, n_sites):
-        delta = energy.mean - self.energy_density * n_sites
-        mean = self.lamda**2 * delta**2 / 2 - entropy.mean
-        return _stats(mean, self.lamda**2 * delta, energy, entropy)
-
-
-def _stats(mean, slope, energy, entropy) -> nk.stats.Stats:
-    """First-order errors: marginal Stats lack the energy-entropy covariance."""
-    error = np.hypot(slope * energy.error_of_mean, entropy.error_of_mean)
-    return nk.stats.Stats(mean=mean, error_of_mean=error)
+    def observable(self, ham):
+        energy = self.energy_density * ham.hilbert.size
+        return nkx.observable.TargetEnergy(ham, energy, self.lamda)
 
 
 class MinEnergy(Objective):
     """Minimize the energy of a density operator."""
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(energy_mode=True)
+    def observable(self, ham):
+        return ham
 
 
 class MaxEntropy(Objective):
     """Maximize the Rényi-2 entropy of a density operator."""
 
-    def renyi(self, n_sites: int) -> dict:
-        return dict(entropy_mode=True)
+    def observable(self, ham):
+        return nkx.observable.FreeEnergy(ham, beta=0)
 
 
-type AnyObjective = GroundState | Renyi | TargetEnergy | MinEnergy | MaxEntropy
+type AnyObjective = (
+    GroundState | ImaginaryTime | Renyi | TargetEnergy | MinEnergy | MaxEntropy
+)
 
 
 class Sampling(Config):
@@ -236,16 +232,29 @@ class SR(SGD):
     def preconditioner(self, *, log, mixed):
         if log and mixed:
             return renyi_sr(self.diag_shift)
-        qgt = (nk if log else nkx).optimizer.qgt.QGTJacobianPyTree
+        return self._doubled()
+
+    def _doubled(self):
         return nk.optimizer.SR(
-            qgt=qgt,
+            qgt=nkx.optimizer.qgt.QGTJacobianPyTree,
             holomorphic=False,
             diag_shift=self.diag_shift,
             solver=partial(jsp.sparse.linalg.cg, maxiter=1000, tol=1e-5),
         )
 
 
-type Optimizer = Adam | SGD | SR
+class DoubledSR(SR):
+    """SR of a density operator with the metric of its doubled chain |ρ̃(s, s')|².
+
+    The metric is the covariance of ∂ log ρ̃(s, s'). It also takes complex
+    parameters, which the paired metric of :class:`SR` refuses.
+    """
+
+    def preconditioner(self, *, log, mixed):
+        return self._doubled()
+
+
+type Optimizer = Adam | SGD | SR | DoubledSR
 
 
 class Fresh(Choice):
@@ -299,8 +308,20 @@ class Experiment(Config):
             raise ValueError(
                 f"{type(self.objective).__name__} does not apply to {kind}."
             )
+        if isinstance(self.objective, ImaginaryTime):
+            if isinstance(self.start, Fresh):
+                raise ValueError("ImaginaryTime needs an Identity or FromRun start.")
+            opt = self.optimizer
+            if not isinstance(opt, SR) or opt.decay is not None or opt.minsr:
+                raise ValueError("ImaginaryTime requires fixed-step SR without MinSR.")
+            if not (0 < opt.lr < float("inf") and 0 < opt.diag_shift < float("inf")):
+                raise ValueError(
+                    "ImaginaryTime needs a finite, positive Δβ and SR diagonal shift."
+                )
         if isinstance(self.start, Identity) and not self.ansatz.mixed:
             raise ValueError("Identity starts a density operator.")
+        if isinstance(self.optimizer, DoubledSR) and not self.ansatz.mixed:
+            raise ValueError("DoubledSR optimizes a density operator.")
         swept = isinstance(self.ansatz, PEPS) and self.amplitudes == "log"
         if self.sampling.rule == "sweep" and not swept:
             raise ValueError("The sweep rule samples a PEPS with log amplitudes.")

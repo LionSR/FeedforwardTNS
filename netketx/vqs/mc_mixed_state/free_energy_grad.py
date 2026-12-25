@@ -1,7 +1,7 @@
 """Mixed-state forces on the physical (P) and replica (Q) sample supports.
 
-All objectives use the same normalized energy and log(tr ρⁿ) derivatives.
-Keep them complex until after combining the objective-specific weights.
+All observables use the same normalized energy and log(tr ρⁿ) derivatives.
+Keep them complex until after combining the observable-specific weights.
 """
 
 from functools import partial
@@ -9,6 +9,7 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 from netket import jax as nkjax
+from netket.operator import DiscreteJaxOperator
 from netket.stats import statistics
 from netket.vqs.mc import check_hilbert
 
@@ -26,7 +27,7 @@ def to_grad(force, params):
 
 
 def estimate(state, op, mutable, *, entropy, beta=None, target=None):
-    """Energy statistics of ``op`` and the derivative of one objective.
+    """Energy statistics of ``op`` and the derivative of one observable.
 
     With ``entropy=False`` it is the complex force of the energy E. Otherwise it is
     the gradient of -Sₙ (``op=None``), of beta * E - Sₙ, or, with a ``target``
@@ -34,15 +35,16 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
     """
     if mutable is None:
         mutable = state.mutable
-    chunk_size = state.chunk_size_grad
-    if chunk_size is None and op is None:
-        # The energy treats None as no chunks, the entropy as the size for values.
-        chunk_size = state.chunk_size
+    # As in NetKet, the backward pass uses the chunks of the values by default.
+    chunk_size = state.chunk_size_grad or state.chunk_size
     p = state.diagonal.samples
     connections = None
     if op is not None:
         check_hilbert(state.diagonal.hilbert, op.hilbert)
-        connections = op.get_conn_padded(p.reshape(-1, p.shape[-1]))
+        if not isinstance(op, DiscreteJaxOperator):
+            # Not traceable: find the connections of all samples before the jit.
+            connections = op.get_conn_padded(p.reshape(-1, p.shape[-1]))
+            op = None
     order, replicas = state.order, None
     if entropy:
         replicas = state.samples if order == 2 else state.cycle.samples
@@ -54,6 +56,7 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
         state.model_state,
         p,
         replicas,
+        op,
         connections,
         beta,
         target,
@@ -67,30 +70,15 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
     return energy, result
 
 
-def _phase_weights(values):
-    """Normalized weights exp(i arg) of samples drawn from |exp(values)|.
-
-    The sum is real for a Hermitian kernel; dividing by its real part removes
-    the sampled imaginary part.
-    """
-    phase = jnp.exp(1j * values.imag)
-    return phase / phase.sum().real
-
-
-def _mean_score(apply, params, samples, chunk_size, mutable, is_raw, reweight=False):
+def _mean_score(apply, params, samples, chunk_size, mutable, is_raw):
     """Mean logarithmic derivative, keeping the original values for ratios."""
     ad = raw if is_raw else nkjax
-
-    def weights(values):
-        if reweight:
-            return _phase_weights(values)
-        return jnp.full(len(samples), 1 / len(samples))
-
+    weights = jnp.full(len(samples), 1 / len(samples))
     if mutable is not False:
         values, pull, updates = ad.vjp(
             lambda w: apply(w, samples), params, conjugate=True, has_aux=True
         )
-        return values, pull(weights(values))[0], updates
+        return values, pull(weights)[0], updates
     pull = ad.vjp_chunked(
         apply,
         params,
@@ -101,15 +89,43 @@ def _mean_score(apply, params, samples, chunk_size, mutable, is_raw, reweight=Fa
         conjugate=True,
         return_forward=True,
     )
-    if reweight:
-        # The weights need the values, and the chunked pullback needs the weights.
-        values = nkjax.apply_chunked(apply, in_axes=(None, 0), chunk_size=chunk_size)(
-            params, samples
-        )
-        _, (score,) = pull(weights(values))
-    else:
-        values, (score,) = pull(weights(None))
+    values, (score,) = pull(weights)
     return values, score, None
+
+
+def _phase_mean_score(apply, params, samples, chunk_size, mutable):
+    """Mean logarithmic derivative of samples drawn from |exp(values)|.
+
+    The normalized weights are exp(i arg). Their sum is real for a Hermitian
+    kernel; dividing by its real part removes the sampled imaginary part.
+    """
+
+    def weighted(w, x):
+        # The phases are factors of the function and not the cotangent: a chunked
+        # pullback takes its cotangent before it has computed any value.
+        out = apply(w, x)
+        values, updates = (out, None) if mutable is False else out
+        # Unit phases stay real: a complex factor would add backward passes.
+        if jnp.iscomplexobj(values):
+            phase = jax.lax.stop_gradient(jnp.exp(1j * values.imag))
+        else:
+            phase = jnp.ones_like(values)
+        return phase * values, (phase, updates)
+
+    pull = nkjax.vjp_chunked(
+        weighted,
+        params,
+        samples,
+        # Updates of mutable collections belong to the whole batch.
+        chunk_size=chunk_size if mutable is False else None,
+        chunk_argnums=1,
+        nondiff_argnums=1,
+        conjugate=True,
+        has_aux=True,
+    )
+    (score,), (phase, updates) = pull(jnp.ones(len(samples)))
+    norm = phase.sum().real
+    return jax.tree.map(lambda g: g / norm, score), updates
 
 
 @partial(
@@ -132,6 +148,7 @@ def _force(
     model_state,
     p,
     q,
+    op,
     connections,
     beta,
     target,
@@ -154,9 +171,11 @@ def _force(
         diagonal, params, p, chunk_size, mutable, is_raw
     )
     energy = None
-    if connections is not None:
+    if op is not None or connections is not None:
 
-        def numerator(w, s, t, h, d):
+        def numerator(w, s, d, op, connections):
+            # A JAX operator holds the connections of one chunk at a time.
+            t, h = op.get_conn_padded(s) if connections is None else connections
             # Differentiate only the numerator. In the raw case the cotangent
             # is h/ρ(s,s), even where the connected amplitude is zero.
             pairs = jnp.concatenate(
@@ -174,10 +193,11 @@ def _force(
             numerator,
             params,
             p,
-            *connections,
             denominator,
+            op,
+            connections,
             chunk_size=chunk_size,
-            chunk_argnums=(1, 2, 3, 4),
+            chunk_argnums=(1, 2) if connections is None else (1, 2, 4),
             nondiff_argnums=(1, 2, 3, 4),
             conjugate=True,
             return_forward=True,
@@ -201,13 +221,11 @@ def _force(
         def cycle(w, x):
             return apply_cycle({"params": w, **model_state}, x, **kwargs)
 
-        _, mean_q, updates = _mean_score(
-            cycle, params, q, chunk_size, mutable, is_raw, reweight=True
-        )
+        mean_q, updates = _phase_mean_score(cycle, params, q, chunk_size, mutable)
         result = jax.tree.map(
             lambda r, d: (r - order * d) / (order - 1), mean_q, mean_p
         )
     if energy is not None:
-        weight = beta if target is None else beta * (energy.mean - target)
+        weight = beta if target is None else beta * (energy.mean.real - target)
         result = jax.tree.map(lambda g, f: g + weight * f, result, force)
     return energy, to_grad(result, params), updates
