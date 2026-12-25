@@ -12,6 +12,7 @@ from netket.vqs import MCState
 from .peps_sr import (
     energies_and_environments,
     sample_weights,
+    sampled_cg,
     sampled_srt,
     weighted_statistics,
 )
@@ -21,7 +22,7 @@ _FACTORS = {"imag": -1.0, "real": -1.0j}
 
 
 class TDVP_PEPS(TDVPBaseDriver):
-    r"""``netket.experimental.driver.TDVP`` for open PEPS, solved in the space of the samples.
+    r"""``netket.experimental.driver.TDVP`` for open PEPS, with the environments of the samples.
 
     It integrates the same equation of motion, with the metric ``S + diag_shift``. The metric is never
     formed, so the cost grows linearly with the number of parameters.
@@ -40,7 +41,10 @@ class TDVP_PEPS(TDVPBaseDriver):
         propagation_type: ``"imag"``, the default, or ``"real"`` for complex parameters. The default of
             NetKet's ``TDVP`` is ``"real"``.
         diag_shift: added to the diagonal of the metric.
-        linear_solver: solves the system in the space of the samples.
+        linear_solver: solves the system in the space of the samples, without ``cg_tol``.
+        cg_tol: solve with ``sampled_cg`` to this tolerance instead, for example 1e-3. It needs no matrix of
+            the size of the samples, so there can be more samples than parameters. With fewer, a small shift
+            gives a poor velocity.
         chunk_size: number of samples per device whose environments are computed at once, by default that of
             the state.
         jacobian_dtype: as in ``VMC_SR_PEPS``.
@@ -51,6 +55,7 @@ class TDVP_PEPS(TDVPBaseDriver):
     propagation_type: str = struct.field(pytree_node=False, serialize=False)
     diag_shift: float = struct.field(pytree_node=False, serialize=False)
     linear_solver: Any = struct.field(pytree_node=False, serialize=False)
+    cg_tol: float | None = struct.field(pytree_node=False, serialize=False)
     chunk_size: int | None = struct.field(pytree_node=False, serialize=False)
     jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
 
@@ -64,6 +69,7 @@ class TDVP_PEPS(TDVPBaseDriver):
         t0=0.0,
         diag_shift=1e-4,
         linear_solver=cholesky,
+        cg_tol=None,
         chunk_size=None,
         jacobian_dtype=None,
         error_norm="euclidean",
@@ -79,6 +85,7 @@ class TDVP_PEPS(TDVPBaseDriver):
         self.propagation_type = propagation_type
         self.diag_shift = diag_shift
         self.linear_solver = linear_solver
+        self.cg_tol = cg_tol
         self.chunk_size = state.chunk_size if chunk_size is None else chunk_size
         self.jacobian_dtype = jacobian_dtype
         super().__init__(operator, state, ode_solver, t0=t0, error_norm=error_norm)
@@ -98,16 +105,12 @@ def odefun_peps(state: MCState, driver: TDVP_PEPS, t, w, *, stage=0):
     )
     weights = sample_weights(state, samples, chunk_size=driver.chunk_size)
     driver._loss_stats = weighted_statistics(energies, weights)
-    update, _, _ = sampled_srt(
-        state.model,
-        energies,
-        environments,
-        w,
-        samples,
-        diag_shift=driver.diag_shift,
-        solver_fn=driver.linear_solver,
-        weights=weights,
-    )
+    system = (state.model, energies, environments, w, samples)
+    options = dict(diag_shift=driver.diag_shift, weights=weights)
+    if driver.cg_tol is None:
+        update, *_ = sampled_srt(*system, solver_fn=driver.linear_solver, **options)
+    else:
+        update = sampled_cg(*system, tol=driver.cg_tol, **options)
     # The update of the optimizer solves S x = 2 F.
     factor = _FACTORS[driver.propagation_type] / 2
     return jax.tree.map(lambda x: factor * x, update)

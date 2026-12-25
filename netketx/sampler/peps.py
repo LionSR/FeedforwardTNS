@@ -192,6 +192,8 @@ class MetropolisPEPS(MetropolisSampler):
             ratios: reweighted from ``chi = 16`` to 24, samples of doped Hubbard electrons on 8x8 sites
             with ``D = 8`` keep 99.8 % of their effective number, but almost none from ``chi = 8``.
             Give the model a larger ``chi``, because outliers dominate energies at that of the sampler.
+        chunk_size: number of chains per device that move at once. The one of the ``MCState`` does not reach
+            the sampler.
     """
 
     exchange: bool = struct.field(pytree_node=False, default=True)
@@ -201,6 +203,8 @@ class MetropolisPEPS(MetropolisSampler):
         self.exchange = exchange
         self.chi = chi
         super().__init__(hilbert, LocalRule(), sweep_size=sweep_size, **kwargs)
+        # ``MetropolisSampler`` checks it but does not keep it.
+        self.chunk_size = kwargs.get("chunk_size")
 
     _reset = reset_without_amplitudes
 

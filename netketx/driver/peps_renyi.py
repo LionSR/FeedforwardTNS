@@ -112,8 +112,10 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
             solved for with its own samples. This biases the update a little, as a small number of samples does
             in any reconfiguration, but its noise is much smaller than with one solution for all parts.
         purity_samples: the number of samples for every value of ``purity_chi`` but the first, each a multiple
-            of the number of devices. For 4x4 spins with ``beta = 2`` and ``D = 6`` the change from 32 to 96 on
-            128 of 4096 samples gave an update as good as that with 96 for all samples.
+            of the number of devices. If a value changes much from the one before it and has few samples,
+            the state is lost while the loss still looks good. For 4x4 spins with ``beta = 2``, ``D = 6`` and 8192 samples, 100 steps with
+            ``(32, 64, 128)`` and ``(1024, 128)`` lowered the exact free energy by 0.014, and 200 steps with
+            ``(32, 96)`` and 256 raised it by 0.055.
         trace_chi: bond dimension of the boundary for the trace, by default ``4 * D**2``.
         purity_impl: ``"triton"`` is faster on a GPU, but wrong at high entropy, see
             ``netketx.peps.log_density_times_purification``.

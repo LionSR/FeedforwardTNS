@@ -32,6 +32,8 @@ class MetropolisStrings(MetropolisSampler):
             states of single sites are redrawn.
         contraction_dtype: precision of the contraction, by default that of the model.
         impl: implementation of the contractions, see ``netketx.chains.kernels``.
+        chunk_size: number of chains per device that move at once. The one of the ``MCState`` does not reach
+            the sampler.
     """
 
     moves: tuple = struct.field(pytree_node=False)
@@ -59,6 +61,8 @@ class MetropolisStrings(MetropolisSampler):
         self.contraction_dtype = contraction_dtype
         self.impl = impl
         super().__init__(hilbert, LocalRule(), sweep_size=sweep_size, **kwargs)
+        # ``MetropolisSampler`` checks it but does not keep it.
+        self.chunk_size = kwargs.get("chunk_size")
 
     _reset = reset_without_amplitudes
 

@@ -518,8 +518,14 @@ def test_sampler_reproduces_the_distribution(exchange, chi):
 
     chains = 2048
     sampler = MetropolisPEPS(
-        hilbert, exchange=exchange, chi=chi, n_chains=chains, machine_pow=power
+        hilbert,
+        exchange=exchange,
+        chi=chi,
+        n_chains=chains,
+        machine_pow=power,
+        chunk_size=128,
     )
+    assert sampler.chunk_size == 128
     state = nk.vqs.MCState(
         sampler, model, variables=variables, n_samples=chains, n_discard_per_chain=30
     )
@@ -588,7 +594,7 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
     )
     solver = nk.optimizer.solver.cholesky
     found = []
-    for shared in (True, False):
+    for shared, tol in ((True, None), (True, 1e-9), (False, None)):
         state = nk.vqs.MCState(
             nk.sampler.MetropolisLocal(hilbert, n_chains=16),
             model,
@@ -599,14 +605,17 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
         heun = nkx.dynamics.Heun(dt=0.01)
         if shared:
             generator = PatchOperator(operator)
-            driver = TDVP_PEPS(generator, state, heun, diag_shift=1e-3, **options)
+            driver = TDVP_PEPS(
+                generator, state, heun, diag_shift=1e-3, cg_tol=tol, **options
+            )
         else:
             options.update(qgt=metric, linear_solver=solver)
             driver = nkx.driver.TDVP(operator, state, heun, **options)
         start = jax.flatten_util.ravel_pytree(state.parameters)[0]
         driver.run(T=0.01, out=nk.logging.RuntimeLog(), show_progress=False)
         found.append(jax.flatten_util.ravel_pytree(state.parameters)[0] - start)
-    np.testing.assert_allclose(found[0], found[1], rtol=1e-6, atol=1e-10)
+    np.testing.assert_allclose(found[0], found[2], rtol=1e-6, atol=1e-10)
+    np.testing.assert_allclose(found[1], found[2], rtol=1e-5, atol=1e-8)
 
 
 def test_unavailable_implementation():
