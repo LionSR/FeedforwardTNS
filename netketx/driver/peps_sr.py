@@ -288,17 +288,20 @@ def sampled_cg(
     tol,
     max_steps=1000,
     weights=None,
+    start=None,
 ):
     """The update of ``sampled_srt`` from conjugate gradients in the space of the parameters.
 
     The memory grows linearly with the number of samples, which can exceed that of the parameters. The
     diagonal of the metric is the preconditioner. For a purification of 4x4 spins with ``D = 8``, 98304
     samples and a shift of 1e-6, a tolerance of 1e-3 took 2.8 s on one A100, and the error of the update in the
-    norm of the metric was 2 %.
+    norm of the metric was 2 %. In a time evolution such errors accumulate, less so if
+    ``start`` is the last update.
 
     Args:
         tol: norm of the residual at which to stop, relative to the force.
         max_steps: number of steps after which the solution is returned as it is, without a warning.
+        start: first guess of the update, by default zero.
 
     Returns:
         The update alone.
@@ -330,6 +333,7 @@ def sampled_cg(
     return jax.scipy.sparse.linalg.cg(
         metric,
         centered(force),
+        x0=start,
         tol=tol,
         maxiter=max_steps,
         M=lambda v: jax.tree.map(jnp.divide, v, diagonal),

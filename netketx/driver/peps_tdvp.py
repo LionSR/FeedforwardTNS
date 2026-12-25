@@ -42,9 +42,11 @@ class TDVP_PEPS(TDVPBaseDriver):
             NetKet's ``TDVP`` is ``"real"``.
         diag_shift: added to the diagonal of the metric.
         linear_solver: solves the system in the space of the samples, without ``cg_tol``.
-        cg_tol: solve with ``sampled_cg`` to this tolerance instead, for example 1e-3. It needs no matrix of
-            the size of the samples, so there can be more samples than parameters. With fewer, a small shift
-            gives a poor velocity.
+        cg_tol: solve with ``sampled_cg`` to this tolerance instead, from the solution of the stage before.
+            It needs no matrix of the size of the samples, so there can be more samples than parameters. With
+            fewer, a small shift gives a poor velocity. Compare a new case with the direct solver: for 4x4
+            spins with ``D = 6``, cooled from beta 0.5 to 2 with a shift of 1e-6, the error of the energy was
+            0.028 with 1e-3 and 0.025 with the direct solver, but 0.049 when every solution started from zero.
         chunk_size: number of samples per device whose environments are computed at once, by default that of
             the state.
         jacobian_dtype: as in ``VMC_SR_PEPS``.
@@ -110,7 +112,10 @@ def odefun_peps(state: MCState, driver: TDVP_PEPS, t, w, *, stage=0):
     if driver.cg_tol is None:
         update, *_ = sampled_srt(*system, solver_fn=driver.linear_solver, **options)
     else:
-        update = sampled_cg(*system, tol=driver.cg_tol, **options)
+        # Solutions that start from zero miss the same directions at every stage, and the error accumulates.
+        update = driver._dw = sampled_cg(
+            *system, tol=driver.cg_tol, start=driver._dw, **options
+        )
     # The update of the optimizer solves S x = 2 F.
     factor = _FACTORS[driver.propagation_type] / 2
     return jax.tree.map(lambda x: factor * x, update)
