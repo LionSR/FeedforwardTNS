@@ -111,8 +111,9 @@ def train(
 ) -> Run:
     """Run ``experiment`` until its checkpoint reaches ``experiment.steps``.
 
-    Only the paired SR of density operators reports a failed solve. It raises
-    ``FloatingPointError``, and the last checkpoint remains.
+    An update that is not finite raises ``FloatingPointError``, and the last
+    checkpoint remains. A failed solve does the same even if its update is finite,
+    but only the paired SR of density operators reports one.
     """
     run = Run.of(experiment, root)
     run.record(experiment)
