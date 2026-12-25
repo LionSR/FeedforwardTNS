@@ -297,6 +297,19 @@ def test_failed_solve_keeps_the_checkpoint(tmp_path, monkeypatch):
     jax.tree.map(np.testing.assert_array_equal, run.variables(), before)
 
 
+@pytest.mark.parametrize("optimizer", [x.SR(lr=1e200), x.SGD(lr=1e200)])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_divergence_keeps_finite_parameters(optimizer, mixed, tmp_path):
+    ansatz = x.MPDO(bond_dim=2) if mixed else x.MPS(bond_dim=2)
+    e = experiment(ansatz, optimizer=optimizer, steps=4)
+    with pytest.raises(FloatingPointError):
+        x.train(e, root=tmp_path, resources=x.Resources(checkpoint_every=1))
+    run = x.Run.of(e, tmp_path)
+    assert run.step == 1
+    for leaf in jax.tree.leaves(run.variables()):
+        assert np.isfinite(leaf).all()
+
+
 @pytest.mark.parametrize("rule", get_args(x.Sampling.__annotations__["rule"]))
 def test_sampling_rules(rule):
     ham, hi, lattice = CHAIN.build()
