@@ -10,8 +10,9 @@ components do not enter :math:`\psi(\sigma)`, so the row of the Jacobian is
         (E^x E^{x \dagger})_{\sigma \sigma'},
 
 with the environments :math:`E^x` of ``netketx.peps``. Storing :math:`E` takes a factor ``d``
-less memory than the Jacobian. ``_overlaps`` accumulates the kernel site by site in double precision;
-:math:`E` itself and the products can be in single precision.
+less memory than the Jacobian, and the bonds that a site at the edge lacks take none. ``_overlaps``
+accumulates the kernel site by site in double precision; :math:`E` itself and the products can be in
+single precision.
 """
 
 from functools import partial
@@ -29,7 +30,7 @@ from netketx.operator import PatchOperator
 from netketx.peps.boundary import rotate
 from netketx.peps.gauge import balance, site_norms
 
-from ._overlaps import site_overlaps
+from ._overlaps import site_overlaps, split_sites
 from ._srt import energies_and_jacobian
 
 
@@ -37,7 +38,10 @@ from ._srt import energies_and_jacobian
 def sampled_environments(
     model, parameters, samples, terms=None, *, chunk_size=None, dtype=None
 ):
-    """The part (n_samples, L, L, D, D, D, D) of the Jacobian that the samples select.
+    """The part of the Jacobian that the samples select, a tuple of arrays from ``split_sites``.
+
+    An array has the axes of the samples, of the sites that lack the same bonds, and of the bonds. If four
+    sites share a tensor, it has an axis for them in front of the bonds.
 
     With the ``terms`` of a ``PatchOperator`` the same boundaries also give its local estimators.
 
@@ -49,8 +53,12 @@ def sampled_environments(
 
     def one(network, qn, terms):
         if terms is None:
-            return None, network.log_derivative(qn)[1]
-        return network.local_energy_and_derivative(qn, terms)
+            energy, derivative = None, network.log_derivative(qn)[1]
+        else:
+            energy, derivative = network.local_energy_and_derivative(qn, terms)
+        if isinstance(model, PEPSOpenRotated):
+            derivative = _fold(derivative[:, :, None])
+        return energy, split_sites(derivative, len(qn))
 
     return map_samples(one, (False, True, False), chunk_size)(network, qn, terms)
 
@@ -142,29 +150,29 @@ def sampled_srt(
         The update, the update to pass as ``old_updates`` next time, and the information of the solver.
     """
 
-    def build(p):
+    qn = model.labels(samples)
+    n, L = qn.shape[:2]
+    shared = isinstance(model, PEPSOpenRotated)
+    # The other tensors are rotated copies.
+    own = slice(L // 2 if shared else None)
+
+    def whole(p):
         return model.apply({"params": p}, method=model.site_tensors)
+
+    def build(p):
+        return split_sites(whole(p)[own, own], L)
+
+    def split_states(qn):
+        return split_sites(_fold(qn[:, :, None]) if shared else qn, L, bonds=False)
 
     # The tensors are an affine function of the parameters: a fixed offset, a permutation and padding.
     tensors, to_parameters = jax.vjp(build, parameters)
     _, used = jax.jvp(build, (parameters,), (jax.tree.map(jnp.ones_like, parameters),))
-    L, d = tensors.shape[1:3]
-    n = len(samples)
-    qn = model.labels(samples)
-    double = jnp.result_type(tensors.dtype, jnp.float64)
-    shared = isinstance(model, PEPSOpenRotated)
-    used = used.real.astype(environments.real.dtype)
-    arrays, prepare = (environments, qn), _one_site
-    if shared:
-        arrays, prepare = _fold(environments, qn), _one_orbit
-        used = used[: L // 2, : L // 2]
-    kernel = site_overlaps(
-        prepare, arrays, used, double, L=L, padded=environments.ndim == 7
-    )
-    # (sample, site, bonds). A transposed copy, to scan over the sites, would double the memory.
-    environments = environments.reshape(n, L * L, -1)
-    states = qn.reshape(n, L * L)
-    sites = jnp.arange(L * L)
+    used = [a.real.astype(environments[0].real.dtype) for a in used]
+    double = jnp.result_type(tensors[0].dtype, jnp.float64)
+    states = jax.vmap(split_states)(qn)
+    prepare = _one_orbit if shared else _one_site
+    kernel = site_overlaps(prepare, environments, states, used, double)
     p = jnp.full(n, 1 / n) if weights is None else weights / jnp.sum(weights)
     root = jnp.sqrt(p)
     kernel = kernel - p @ kernel - (kernel @ p)[:, None] + p @ kernel @ p
@@ -181,27 +189,33 @@ def sampled_srt(
     def pull(coefficients):
         """The parameters from the derivatives of the samples, conjugated, times ``coefficients``."""
 
-        def at_site(x):
-            E, state = environments[:, x], states[:, x]
-            weighted = E.astype(double).conj() * coefficients[:, None]
-            return jax.ops.segment_sum(weighted, state, d)
+        def collect(E, states, tensor):
+            def at_site(x):
+                bonds = tensor.shape[2:]
+                weighted = E[:, x].astype(double).conj().reshape(n, -1)
+                weighted = (weighted * coefficients[:, None]).reshape(-1, *bonds)
+                return jax.ops.segment_sum(
+                    weighted, states[:, x].reshape(-1), tensor.shape[1]
+                )
 
-        out = jax.lax.map(at_site, sites).reshape(tensors.shape)
-        # The transpose of a permutation with padding is its inverse on the used entries. It also adds
-        # the derivatives of the sites that share a tensor.
-        return to_parameters(out.astype(tensors.dtype))[0]
+            return jax.lax.map(at_site, jnp.arange(len(tensor))).astype(tensor.dtype)
+
+        # The transpose of a permutation with padding is its inverse on the used entries.
+        out = tuple(map(collect, environments, states, tensors, strict=True))
+        return to_parameters(out)[0]
 
     def push(update):
         """The change of the samples' ``ln(psi)`` along an update, without its mean and weighted."""
         _, new = jax.jvp(build, (parameters,), (update,))
-        new = new.reshape(L * L, d, -1)
 
-        def overlap(total, site):
-            x, new = site
-            E, state = environments[:, x], states[:, x]
-            return total + jnp.sum(E.astype(double) * new[state], axis=1), None
+        def overlaps(E, states, new):
+            def add(total, x):
+                product = E[:, x].astype(double) * new[x][states[:, x]]
+                return total + jnp.sum(product.reshape(n, -1), axis=1), None
 
-        change, _ = jax.lax.scan(overlap, jnp.zeros(n, double), (sites, new))
+            return jax.lax.scan(add, jnp.zeros(n, double), jnp.arange(len(new)))[0]
+
+        change = sum(map(overlaps, environments, states, new, strict=True))
         return root * (change - p @ change)
 
     if momentum is not None:
@@ -209,7 +223,8 @@ def sampled_srt(
     penalty_change, scale = 0, 1
     if cancellation:
         # (S + shift) x = F + g has the solution x = g / shift + y, (S + shift) y = F - S g / shift.
-        (grown,) = to_parameters(tensors / site_norms(tensors) ** 2)
+        full, back = jax.vjp(whole, parameters)
+        (grown,) = back(full / site_norms(full) ** 2)
         penalty = jax.tree.map(
             lambda a, b: (2 * cancellation / diag_shift * (a - b)).astype(a.dtype),
             grown,
@@ -256,22 +271,22 @@ def _one_orbit(E, states, used):
     return (rows * used.reshape(d, -1)).reshape(n, -1), None
 
 
-def _fold(environments, qn):
-    """Environments and states of the four sites that share a tensor, in the frame of the upper left one.
+def _fold(array):
+    """A quantity of the sites, in the frame of the upper left one of the four that share a tensor.
+
+    Args:
+        array: (L, L, 1, *bonds), or (L, L, 1) without bonds.
 
     Returns:
-        (n, L / 2, L / 2, 4, *bonds) and (n, L / 2, L / 2, 4).
+        (L / 2, L / 2, 4, *bonds).
     """
-    half = qn.shape[1] // 2
-    # ``rotate`` expects an axis of physical states. It becomes the axis of the four sites.
-    environments = environments[:, :, :, None]
-    folded, states = [], []
+    half = len(array) // 2
+    turn = rotate if array.ndim > 3 else jnp.rot90
+    folded = []
     for _ in range(4):
-        folded.append(environments[:, :half, :half])
-        states.append(qn[:, :half, :half])
-        environments = jax.vmap(rotate)(environments)
-        qn = jnp.rot90(qn, axes=(1, 2))
-    return jnp.concatenate(folded, 3), jnp.stack(states, 3)
+        folded.append(array[:half, :half])
+        array = turn(array)
+    return jnp.concatenate(folded, 2)
 
 
 @partial(jax.jit, static_argnames=("model", "sweeps"))
@@ -315,7 +330,8 @@ class VMC_SR_PEPS(VMC_SR):
         clip: bound the local energies in the gradient to this many mean absolute deviations from their
             median. A truncated amplitude is now and then far too small, and one such sample can spoil a
             step. The reported energies are not clipped.
-        max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate.
+        max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate. It
+            applies to every part of the force on its own.
         jacobian_dtype: precision of the stored environments, by default that of the model. If a
             ``PatchOperator`` has the same, energies and derivatives share their boundaries.
         balance: number of sweeps of ``netketx.peps.balance`` after every step, which changes the tensors
@@ -358,8 +374,12 @@ class VMC_SR_PEPS(VMC_SR):
             self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
 
     def _local_loss(self, samples, local_energies, weights):
-        """The statistics to report, and the local values whose covariance with the derivatives is the force."""
-        return weighted_statistics(local_energies, weights), local_energies
+        """The statistics to report, and the local values whose covariance with the derivatives is the force.
+
+        The last result lists the parts of the force that only some samples give, each as the indices of these
+        samples, their local values and their weights.
+        """
+        return weighted_statistics(local_energies, weights), local_energies, []
 
     def update_parameters(self, dp):
         before = self.state.parameters
@@ -378,28 +398,39 @@ class VMC_SR_PEPS(VMC_SR):
             dtype=self._jacobian_dtype,
         )
         weights = sample_weights(state, samples, chunk_size=self.chunk_size_bwd)
-        self._loss_stats, local_energies = self._local_loss(
+        self._loss_stats, local_energies, parts = self._local_loss(
             samples, local_energies, weights
         )
 
         def now(value):
             return value(self.step_count) if callable(value) else value
 
-        momentum = now(self.momentum)
-        self._dp, self._old_updates, self.info = sampled_srt(
+        solve = partial(
+            sampled_srt,
             state.model,
-            local_energies,
-            environments,
-            state.parameters,
-            samples,
+            parameters=state.parameters,
             diag_shift=now(self.diag_shift),
             solver_fn=self._linear_solver,
             proj_reg=now(self.proj_reg),
-            momentum=momentum,
-            old_updates=self._old_updates,
             clip=self._clip,
             max_change=self._max_change,
+        )
+        self._dp, old_updates, self.info = solve(
+            local_energies,
+            environments,
+            samples=samples,
+            momentum=now(self.momentum),
+            old_updates=self._old_updates,
             weights=weights,
             cancellation=self._cancellation,
         )
+        # The metric of the same samples bounds what their noise can do. In the metric of all samples their
+        # large weights would spoil the update.
+        for chosen, values, share in parts:
+            environments_of_part = tuple(a[chosen] for a in environments)
+            update, *_ = solve(
+                values, environments_of_part, samples=samples[chosen], weights=share
+            )
+            self._dp = jax.tree.map(jnp.add, self._dp, update)
+        self._old_updates = None if old_updates is None else self._dp
         return self._loss_stats, self._dp

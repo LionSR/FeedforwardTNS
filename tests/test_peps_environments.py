@@ -314,15 +314,18 @@ def test_renyi_free_energy(dtype, power):
         variables={"params": parameters},
         sampler_seed=1,
     )
-    driver = VMC_Renyi_PEPS(
-        PatchOperator(operator),
-        optax.sgd(0.05),
-        beta=beta,
-        ancilla=2,
-        purity_chi=16,
-        check_chi=20,
-        diag_shift=1e-3,
-        variational_state=state,
+    driver, direct = (
+        VMC_Renyi_PEPS(
+            PatchOperator(operator),
+            optax.sgd(0.05),
+            beta=beta,
+            ancilla=2,
+            purity_chi=chi,
+            purity_samples=count,
+            diag_shift=1e-3,
+            variational_state=state,
+        )
+        for chi, count in (((2, 16), 1024), (16, ()))
     )
     # The driver passes on the values whose force was compared above.
     samples = state.samples.reshape(-1, 4)
@@ -332,19 +335,34 @@ def test_renyi_free_energy(dtype, power):
     if power != 2:
         size = jnp.abs(jnp.exp(model.apply({"params": parameters}, samples)))
         np.testing.assert_allclose(weights, size / size.mean(), rtol=1e-6)
-    _, found = driver._local_loss(samples, energies, weights)
-    purities = peps_renyi.purity_estimators(
-        model, parameters, samples, ancilla=2, chi=16, trace_chi=16
-    ).reshape(energies.shape)
-    purity = jnp.average(purities.ravel(), weights=weights).real
-    expected = beta * energies + 2 * purities / purity
-    np.testing.assert_allclose(found, expected)
+    _, found, ((chosen, change, _),) = driver._local_loss(samples, energies, weights)
+    found = found.reshape(-1).at[chosen].add(change).reshape(found.shape)
+    truncated, purities = (
+        peps_renyi.purity_estimators(
+            model, parameters, samples, ancilla=2, chi=chi, trace_chi=16
+        )
+        for chi in (2, 16)
+    )
+    purity = jnp.average(purities, weights=weights).real
+    expected = beta * energies + 2 * (purities / purity).reshape(energies.shape)
+    # Corrected with all samples, the values are those of the larger bond dimension.
+    np.testing.assert_allclose(found, expected, rtol=1e-5)
+    error = jnp.log(purity / jnp.average(truncated, weights=weights).real)
+    assert abs(error) > 1e-3
+    np.testing.assert_allclose(
+        driver._additional["EntropyError"], error, rtol=1e-3, atol=1e-5
+    )
+
+    # The two parts of the force are solved for one after the other.
+    update, expected = (
+        jax.flatten_util.ravel_pytree(d.compute_loss_and_update()[1])[0]
+        for d in (driver, direct)
+    )
+    np.testing.assert_allclose(update, expected, atol=1e-3 * jnp.abs(expected).max())
 
     log = nk.logging.RuntimeLog()
     driver.run(12, out=log, show_progress=False)
     loss = log.data["FreeEnergy"]
-    # The boundary for the purity is exact here.
-    np.testing.assert_allclose(log.data["EntropyError"].values, 0, atol=1e-5)
     assert abs(loss["Mean"][0].real - exact) < 5 * loss["Sigma"][0]
     # Without the fixed norm every step makes the tensors larger.
     start, end = (
@@ -355,6 +373,20 @@ def test_renyi_free_energy(dtype, power):
     final = free_energy(state.parameters)
     assert final < exact - 0.1
     assert abs(loss["Mean"][-1].real - final) < 5 * loss["Sigma"][-1] + 0.05
+
+
+def test_choice_of_samples():
+    """Every sample is chosen as often as its chance says, and none twice."""
+    sizes = jax.random.exponential(jax.random.key(0), (40,)) ** 3
+    keys = jax.random.split(jax.random.key(1), 4000)
+    choose = jax.vmap(partial(peps_renyi.choose_samples, count=10), (0, None))
+    chosen, chances = choose(keys, sizes)
+    assert np.all(np.diff(chosen, axis=1) > 0)
+    totals = jnp.sum(sizes[chosen] / chances, axis=1)
+    error = totals.std() / len(keys) ** 0.5
+    assert abs(totals.mean() - sizes.sum()) < 5 * error
+    # The chances follow the sizes, so the totals hardly fluctuate.
+    assert totals.std() < 0.2 * totals.mean()
 
 
 def _compare_derivatives(exact, sketched, variables, samples, rtol):
