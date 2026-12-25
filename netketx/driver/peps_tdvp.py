@@ -1,5 +1,6 @@
 """Time evolution of an open PEPS with the integrators of NetKet and the environments of the samples."""
 
+import warnings
 from typing import Any
 
 import jax
@@ -122,13 +123,21 @@ def odefun_peps(state: MCState, driver: TDVP_PEPS, t, w, *, stage=0):
         update, *_ = sampled_srt(*system, solver_fn=driver.linear_solver, **options)
     else:
         # Solutions that start from zero miss the same directions at every stage, and the error accumulates.
-        update = driver._dw = sampled_cg(
+        update, residual = sampled_cg(
             *system,
             tol=driver.cg_tol,
             start=driver._dw,
             preconditioner=driver.preconditioner,
             **options,
         )
+        driver._dw = update
+        # Rounding can leave the true residual a little above the tolerance.
+        if residual > 2 * driver.cg_tol:
+            warnings.warn(
+                f"The conjugate gradients stopped at a relative residual of {residual:.1e}, above the "
+                f"tolerance {driver.cg_tol:.1e}.",
+                stacklevel=2,
+            )
     # The update of the optimizer solves S x = 2 F.
     factor = _FACTORS[driver.propagation_type] / 2
     return jax.tree.map(lambda x: factor * x, update)

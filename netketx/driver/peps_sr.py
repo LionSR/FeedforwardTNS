@@ -21,6 +21,7 @@ from typing import Any
 
 import jax
 import jax.numpy as jnp
+import optax
 from netket.driver import VMC_SR
 from netket.stats import statistics
 from netket.utils import struct
@@ -376,7 +377,7 @@ def sampled_cg(
 
     Args:
         tol: norm of the residual at which to stop, relative to the force.
-        max_steps: number of steps after which the solution is returned as it is, without a warning.
+        max_steps: number of steps after which the solution is returned as it is.
         start: first guess of the update, by default zero.
         preconditioner: ``"diagonal"`` divides by the diagonal of the metric. ``"blocks"`` inverts the part
             of the metric within every tensor and state, matrices of up to ``D**4`` rows. For the same
@@ -384,7 +385,8 @@ def sampled_cg(
             then took 178 steps instead of 524. Computing the blocks took 0.6 s, and they filled 1 GB.
 
     Returns:
-        The update alone.
+        The update, and the norm of its residual relative to the force. It is above ``tol`` if ``max_steps``
+        were too few.
     """
     n = len(samples)
     p = jnp.full(n, 1 / n) if weights is None else weights / jnp.sum(weights)
@@ -421,14 +423,12 @@ def sampled_cg(
 
     else:
         raise ValueError('preconditioner must be "diagonal" or "blocks".')
-    return jax.scipy.sparse.linalg.cg(
-        metric,
-        centered(force),
-        x0=start,
-        tol=tol,
-        maxiter=max_steps,
-        M=precondition,
-    )[0]
+    target = centered(force)
+    update, _ = jax.scipy.sparse.linalg.cg(
+        metric, target, x0=start, tol=tol, maxiter=max_steps, M=precondition
+    )
+    left = jax.tree.map(jnp.subtract, target, metric(update))
+    return update, optax.tree.norm(left) / optax.tree.norm(target)
 
 
 def _one_site(E, states, used):
