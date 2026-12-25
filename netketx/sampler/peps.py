@@ -8,7 +8,7 @@ from netket.utils import struct
 
 from netketx._batch import map_samples
 from netketx.models.utils import local_indices
-from netketx.peps.boundary import normalize, overlap, scan_columns
+from netketx.peps.boundary import absorb_rows, normalize, overlap, scan_columns
 
 from ._sweep import reset_without_amplitudes
 
@@ -19,7 +19,7 @@ def _propose(move, key, states, x, sizes):
     A state ``u * sizes[1] + v`` has two labels: the row and the column state of a density matrix, or the
     physical and the Kraus state of a purification. ``sizes[1]`` is 1 for a ket.
     """
-    partner = jnp.minimum(x + 1, len(states) - 1)
+    partner = min(x + 1, len(states) - 1)
     (u, v), (other_u, other_v) = (jnp.divmod(states[i], sizes[1]) for i in (x, partner))
     if move == "exchange":
         # Exchange the first labels, the second ones, or both.
@@ -50,7 +50,7 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
         logarithm of the absolute value of the closed row.
     """
     L = len(states)
-    columns = jnp.arange(L)
+    columns = list(range(L))
     pairs = move == "exchange"
 
     def to_left(right, x):
@@ -58,9 +58,8 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
         new, lognorm = normalize(new)
         return new, (right, lognorm)
 
-    _, (rights, lognorms) = scan_columns(
-        to_left, network.closed(), columns, reverse=True
-    )
+    _, out = scan_columns(to_left, network.closed(), columns, reverse=True)
+    rights, lognorms = zip(*out, strict=True)
 
     def visit(carry, inputs):
         left, states, accepted, total = carry
@@ -72,20 +71,22 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
         new, new_partner = _propose(move, key_move, states, x, sizes)
         changed = states.at[x].set(new)
         differs = new != old
-        behind = rights[x]
-        if pairs:
-            partner = jnp.minimum(x + 1, L - 1)
-            differs = (differs | (new_partner != states[partner])) & (x < L - 1)
+        behind, scale = rights[x], 1
+        if pairs and x == L - 1:
+            # The last column has no right neighbour.
+            differs = jnp.zeros_like(differs)
+        elif pairs:
+            partner = x + 1
+            differs = differs | (new_partner != states[partner])
             changed = changed.at[partner].set(new_partner)
             behind = network.move_left(
                 rights[partner], top[partner], y, partner, new_partner, bottom[partner]
             )
+            scale = jnp.exp(-lognorms[partner])
         with_old, with_new = network.move_right(
             left, top[x], y, x, jnp.stack([old, new]), bottom[x]
         )
-        ratio = overlap(with_new, behind) / overlap(with_old, rights[x])
-        if pairs:
-            ratio = ratio * jnp.exp(-lognorms[partner]).astype(ratio.dtype)
+        ratio = overlap(with_new, behind) / overlap(with_old, rights[x]) * scale
         accept = differs & (jax.random.uniform(key_accept) < jnp.abs(ratio) ** power)
         left = jnp.where(accept, with_new, with_old)
         states = jnp.where(accept, changed, states)
@@ -95,7 +96,7 @@ def _update_row(network, y, states, top, bottom, key, move, sizes, power):
     accepted = jnp.zeros_like(states, int, shape=())
     start = (network.closed(), states, accepted, jnp.zeros_like(lognorms[0]))
     (_, states, accepted, total), lefts = scan_columns(
-        visit, start, (columns, jax.random.split(key, L))
+        visit, start, list(zip(columns, jax.random.split(key, L), strict=True))
     )
     return states, accepted, lefts, total
 
@@ -107,31 +108,42 @@ def sweep_rows(network, states, key, move, sizes, power=2):
         The states, the number of accepted moves, and the logarithm of the absolute value of the
         amplitude of the new states.
     """
-    rows = jnp.arange(len(states))
+    L = len(states)
+    keys = jax.random.split(key, L)
 
-    def from_below(boundary, y):
-        return network.absorb(boundary, y, states[y], from_below=True), boundary
+    def from_below(boundary, row):
+        new = network.absorb(boundary, *row, from_below=True)
+        return new, None
 
-    start = network.boundary()
-    bottom, bottoms = jax.lax.scan(from_below, start, rows[1:], reverse=True)
-    bottoms = jnp.concatenate([bottom[None], bottoms])
+    rows = jnp.arange(L), states
+    below = jax.tree.map(lambda a: a[:0:-1], rows)
+    bottoms, *_ = absorb_rows(from_below, below)
 
-    def update(top, row):
-        y, old, bottom, key = row
-        return _update_row(network, y, old, top, bottom, key, move, sizes, power)
+    def update(y, top, bottom):
+        return _update_row(
+            network, y, states[y], top, bottom, keys[y], move, sizes, power
+        )
 
-    def visit(top, row):
-        new, accepted, lefts, _ = update(top, row)
-        top, lognorm = network.absorb_above(top, row[0], new, lefts)
+    def visit(top, y, above):
+        """Update a row and add it to the boundary ``above``, which is None for the first row."""
+        bottom = jax.tree.map(lambda a: a[L - 2 - y], bottoms)
+        new, accepted, lefts, _ = update(y, top, bottom)
+        top, lognorm = network.absorb_above(above, y, new, lefts)
         return top, (new, accepted, lognorm)
 
-    rows = rows, states, bottoms, jax.random.split(key, len(rows))
-    before = jax.tree.map(lambda a: a[:-1], rows)
-    last = jax.tree.map(lambda a: a[-1], rows)
-    top, (states, accepted, lognorms) = jax.lax.scan(visit, start, before)
-    new, more, _, lognorm = update(top, last)
-    states = jnp.concatenate([states, new[None]])
-    return states, jnp.sum(accepted) + more, jnp.sum(lognorms) + lognorm
+    trivial = network.boundary()
+    top, first = visit(trivial, 0, None)
+    top, between = jax.lax.scan(
+        lambda top, y: visit(top, y, top), top, jnp.arange(1, L - 1)
+    )
+    last, more, _, lognorm = update(L - 1, top, trivial)
+    updated, accepted, lognorms = jax.tree.map(
+        lambda a, b, c: jnp.concatenate([a[None], b, c[None]]),
+        first,
+        between,
+        (last, more, lognorm),
+    )
+    return updated, jnp.sum(accepted), jnp.sum(lognorms)
 
 
 def sweep(network, states, key, moves, sizes, power=2):

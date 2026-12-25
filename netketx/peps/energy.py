@@ -4,19 +4,24 @@ Both amplitudes of a ratio come from the same environments, so norms cancel and 
 There is no list of connected configurations.
 """
 
+from functools import partial
+
 import jax
 import jax.numpy as jnp
 import numpy as np
 
 from .boundary import (
+    absorb_rows,
     absorb_variants,
+    closed,
+    cut_row,
+    map_rows,
     mirror,
     normalize,
     overlap,
     row_holes,
     scan_columns,
     select,
-    trivial_boundary,
 )
 from .kernels.einsum import contract
 
@@ -142,11 +147,13 @@ def _matrix_elements(elements, amplitudes, current):
 def _open_row(top, tensors, states, bottom, kernel, to_left=False):
     """Pass over one row between two boundaries.
 
-    Returns:
-        The normalized environments before every column, and (L, d, chi, D, chi) after it with its site
-        in every state.
-    """
+    Args:
+        tensors: a tuple of tensors (d, up, left, right, down), see ``boundary.cut_row``.
 
+    Returns:
+        For every column the normalized environment before it, and (d, top chi, D, bottom chi) after it with
+        its site in every state.
+    """
     move = kernel.move_left if to_left else kernel.move_right
 
     def visit(environment, column):
@@ -156,35 +163,41 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
         scale = jnp.exp(-lognorm).astype(opened.dtype)
         return moved, (environment, opened * scale)
 
-    shape = top.shape[1], top.shape[-1], bottom.shape[1]
-    closed = jnp.zeros_like(top, shape=shape).at[0, 0, 0].set(1)
-    columns = top, tensors, states, bottom
-    return scan_columns(visit, closed, columns, reverse=to_left)[1]
+    columns = list(zip(top, tensors, states, bottom, strict=True))
+    _, out = scan_columns(visit, closed(tensors[0].dtype), columns, reverse=to_left)
+    return zip(*out, strict=True)
 
 
 def _row_energy(top, tensors, states, bottom, terms, kernel):
     """Terms on single sites and horizontal pairs of one row.
 
     Returns:
-        The energy, the normalized environments left and right of every column, and both with the last
-        site in every state.
+        The energy, and for every column the normalized environments left and right of it, and both with the
+        last site in every state.
     """
+    tensors = cut_row(tensors, top[0].shape[-1], bottom[0].shape[-1])
     lefts, opened = _open_row(top, tensors, states, bottom, kernel)
     rights, partners = _open_row(top, tensors, states, bottom, kernel, to_left=True)
-    total = 0.0
+    total = jnp.zeros((), tensors[0].dtype)
     if (1, 1) in terms:
-        amplitudes = overlap(opened, rights, "xs...,x...->xs")
-        total = _matrix_elements(terms[1, 1], amplitudes, states)
+        amplitudes = [
+            overlap(a, b, "s...,...->s") for a, b in zip(opened, rights, strict=True)
+        ]
+        total = _matrix_elements(terms[1, 1], jnp.stack(amplitudes), states)
     if (1, 2) in terms:
-        left, right = opened[:-1], partners[1:]
-        left, right = (a.reshape(*a.shape[:2], -1, a.shape[-1]) for a in (left, right))
-        total = total + _pair_energy(terms[1, 2], left, right, states[:-1], states[1:])
+        amplitudes = jnp.stack(list(map(_pair_amplitudes, opened[:-1], partners[1:])))
+        total = total + _pair_energy(terms[1, 2], amplitudes, states[:-1], states[1:])
     return total, lefts, rights, opened, partners
 
 
-def _pair_energy(elements, lefts, rights, left_states, right_states):
-    """Terms on pairs of neighbouring columns."""
-    amplitudes = overlap(lefts, rights, "...sab,...tab->...st")
+def _pair_amplitudes(lefts, rights):
+    """Closes the left parts (s, ...) of a network with the right parts (t, ...)."""
+    lefts, rights = (a.reshape(*a.shape[:2], -1) for a in (lefts, rights))
+    return overlap(lefts, rights, "sab,tab->st")
+
+
+def _pair_energy(elements, amplitudes, left_states, right_states):
+    """Terms on pairs of neighbouring columns, whose amplitudes have axes for the states of both sites."""
     d = amplitudes.shape[-1]
     amplitudes = amplitudes.reshape(*amplitudes.shape[:-2], d * d)
     return _matrix_elements(elements, amplitudes, left_states * d + right_states)
@@ -201,22 +214,21 @@ def _energy(network, qn, terms, derivative=False):
     the right half with the lower site replaced the upper row. Both follow from the environments of one
     row, and no tensor of two rows appears.
     """
-    site_tensors, kernel = network.tensors, network.kernel
+    site_tensors, chi, kernel = network.tensors, network.chi, network.kernel
     diagonal = terms.get((2, 2))
     single = {patch: m for patch, m in terms.items() if patch[0] == 1}
     sites = select(site_tensors, qn)
+    L = len(qn)
 
     # The mixtures are only useful for the diagonals.
     variants = site_tensors if diagonal is not None else sites[:, :, None]
     current = qn if diagonal is not None else jnp.zeros_like(qn)
 
-    def absorb(boundaries, rows):
-        new, _, maps = jax.vmap(lambda *row: absorb_variants(*row, kernel))(
-            boundaries, *rows
-        )
-        return new, (boundaries, maps)
+    @jax.vmap
+    def absorb(boundary, row):
+        new, _, maps = absorb_variants(boundary, *row, chi, kernel)
+        return new, maps
 
-    start = jnp.stack([trivial_boundary(sites, network.chi)] * 2)
     mirrored = variants[:, ::-1].swapaxes(-3, -2)
     upside_down = variants.swapaxes(-4, -1)[::-1]
     rows = (
@@ -227,39 +239,50 @@ def _energy(network, qn, terms, derivative=False):
     rows = jax.lax.optimization_barrier(rows)
     # Nothing lies behind the last row.
     rows = jax.tree.map(lambda a: a[:-1], rows)
-    last, (boundaries, maps) = jax.lax.scan(absorb, start, rows)
-    boundaries = jnp.concatenate([boundaries, last[None]])
-    end = len(qn) - 1
+    boundaries, first_maps, maps = absorb_rows(absorb, rows)
 
-    def visit(row):
-        y, tensors, states, sites, elements = row
-        # The boundaries below, and their maps, are in the order from the last row up.
-        top, bottom = mirror(boundaries[y, 0]), boundaries[end - y, 1]
+    def maps_of(k, way):
+        """The maps of the ``k``-th row from the top or from the bottom."""
+        if isinstance(k, int) and k == 0:
+            return [m[way] for m in first_maps]
+        return [m[k - 1, way] for m in maps]
+
+    def halves_of(y, opened, partners):
+        """The left halves of rows y and y + 1, and the right halves of rows y - 1 and y."""
+        # The last row has no left halves and the first row no right ones. Zeros stand in for them, because
+        # all rows must return the same shapes.
+        empty = jnp.zeros_like(site_tensors, shape=(L - 1, variants.shape[2], chi, chi))
+        left = right = empty
+        if not (isinstance(y, int) and y == L - 1):
+            # The upper boundary is mirrored.
+            below = maps_of(y, 0)[::-1]
+            left = map(partial(contract, "sapk,jap->sjk"), opened[:-1], below)
+        if not (isinstance(y, int) and y == 0):
+            above = maps_of(L - 1 - y, 1)
+            right = map(partial(contract, "tjqb,kbq->tjk"), partners[1:], above)
+        return jnp.stack(list(left)), jnp.stack(list(right))
+
+    def visit(y, top, bottom):
+        # The boundaries above are in the order from the last column.
+        top = mirror(top)
+        elements = jax.tree.map(lambda m: m[y], single)
         energy, lefts, rights, opened, partners = _row_energy(
-            top, tensors, states, bottom, elements, kernel
+            top, site_tensors[y], qn[y], bottom, elements, kernel
         )
         halves = holes = None
         if diagonal is not None:
-            # The compressed halves are smaller by the bond of a row. The map below the last row and
-            # the one above the first do not exist, and what the clipped index gives is not used.
-            below, above = (
-                maps[jnp.minimum(y, end - 1), 0],
-                maps[jnp.minimum(end - y, end - 1), 1],
-            )
-            left = contract("xsapk,xjap->xsjk", opened[:-1], below[::-1][1:])
-            right = contract("xtjqb,xkbq->xtjk", partners[1:], above[:-1])
-            halves = left, right
+            halves = halves_of(y, opened, partners)
         if derivative:
-            holes = row_holes(top, sites, bottom, lefts, rights, kernel)
+            holes = row_holes(top, sites[y], bottom, lefts, rights, kernel)
         return energy, halves, holes
 
-    rows = jnp.arange(len(qn)), site_tensors, qn, sites, single
-    energies, halves, holes = jax.lax.map(visit, rows)
+    energies, halves, holes = map_rows(visit, boundaries, site_tensors.dtype)
     total = jnp.sum(energies)
     if diagonal is not None:
         # Rows y and y + 1 meet between the columns x and x + 1.
         left, right = halves[0][:-1], halves[1][1:]
-        total = total + _pair_energy(diagonal, left, right, qn[:-1, :-1], qn[1:, 1:])
+        amplitudes = overlap(left, right, "yxsjk,yxtjk->yxst")
+        total = total + _pair_energy(diagonal, amplitudes, qn[:-1, :-1], qn[1:, 1:])
     return total, holes
 
 

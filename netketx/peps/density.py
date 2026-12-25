@@ -24,7 +24,6 @@ from .boundary import (
     both_ways,
     complex_log,
     log_amplitude,
-    mirror,
     normalize,
     reflect,
 )
@@ -40,6 +39,10 @@ def fuse(rows, cols):
     """The double-layer tensor (..., D**2, D**2, D**2, D**2) of two layers (..., D, D, D, D, K)."""
     out = contract("...ulrdk,...vpqek->...uvlprqde", rows, cols)
     return out.reshape(*out.shape[:-8], *(rows.shape[-2] ** 2,) * 4)
+
+
+def _mirror(boundary):
+    return boundary[::-1].swapaxes(1, 2)
 
 
 def _trivial_boundary(layer, chi):
@@ -237,16 +240,18 @@ class Density:
         return _trivial_boundary(self.tensors, self.chi)
 
     def absorb(self, boundary, y, states, from_below=False):
+        boundary = self.boundary() if boundary is None else boundary
         layers = self._layers(y, jnp.arange(len(states)), states)
         if from_below:
             layers = [layer.swapaxes(-5, -2) for layer in layers]
         return _absorb_row(boundary, *layers, self.chi)[0]
 
     def absorb_above(self, boundary, y, states, lefts):
+        boundary = self.boundary() if boundary is None else boundary
         layers = self._layers(y, jnp.arange(len(states)), states)
         layers = [layer[::-1].swapaxes(-4, -3) for layer in layers]
-        new, lognorm = _project_row(mirror(boundary), *layers, lefts[::-1])
-        return mirror(new), lognorm
+        new, lognorm = _project_row(_mirror(boundary), *layers, jnp.stack(lefts[::-1]))
+        return _mirror(new), lognorm
 
     def closed(self):
         D = self.tensors.shape[-2]

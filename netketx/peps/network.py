@@ -10,6 +10,8 @@ import jax.numpy as jnp
 from . import energy, kernels
 from .boundary import (
     absorb_row,
+    closed,
+    cut_row,
     log_amplitude,
     log_derivative,
     project_back,
@@ -75,35 +77,47 @@ class Ket:
         return replace(self, tensors=reflect(self.tensors))
 
     def boundary(self):
-        return trivial_boundary(self.tensors, self.chi)
+        return trivial_boundary(len(self.tensors), self.tensors.dtype)
 
     def absorb(self, boundary, y, states, from_below=False):
+        """The ``boundary``, None for the first row, with the row ``y`` absorbed.
+
+        Boundaries from below supply the test vectors of ``absorb_above``, so their first row is filled up to
+        ``chi``.
+        """
         row = self.tensors[y, jnp.arange(len(states)), states]
         row = row.swapaxes(-4, -1) if from_below else row
-        return absorb_row(boundary, row, self.kernel)[0]
+        return absorb_row(boundary, row, self.chi, self.kernel, from_below)[0]
 
     def absorb_above(self, boundary, y, states, lefts):
         """``absorb`` from above without random vectors: the lower boundary is the sketch.
 
-        ``lefts`` are the environments (L, chi, D, chi) left of every column of the row. They are the
-        product of the boundary and the row times the ``chi`` states of the lower boundary, which are
-        the directions that enter the amplitude, and a sweep has them already.
+        ``lefts`` are the environments (chi, D, chi) left of every column of the row. They are the product of
+        the boundary and the row times the ``chi`` states of the lower boundary, which are the directions
+        that enter the amplitude, and a sweep has them already.
 
         Returns:
             The new boundary, and the logarithm of the norm that was divided out.
         """
         row = self.tensors[y, jnp.arange(len(states)), states]
-        return project_back(boundary, row, lefts, self.kernel)
+        if boundary is None:
+            return absorb_row(None, row, self.chi, self.kernel)
+        return project_back(boundary, row, lefts, self.chi, self.kernel)
 
     def closed(self):
         """The environment beyond the end of a row."""
-        shape = (self.chi, self.tensors.shape[-1], self.chi)
-        return jnp.zeros_like(self.tensors, shape=shape).at[0, 0, 0].set(1)
+        return closed(self.tensors.dtype)
+
+    def _site(self, top, y, x, states, bottom):
+        """The site ``x`` of the row ``y`` in some states, with the bonds that it has."""
+        up, down = top.shape[-1], bottom.shape[-1]
+        return cut_row(self.tensors[y], up, down)[x][states]
 
     def move_right(self, left, top, y, x, states, bottom):
         """``left`` moved across the column ``x``, for every one of the ``states`` (k,) of its site."""
-        return self.kernel.move_right(left, top, self.tensors[y, x, states], bottom)
+        sites = self._site(top, y, x, states, bottom)
+        return self.kernel.move_right(left, top, sites, bottom)
 
     def move_left(self, right, top, y, x, state, bottom):
-        site = self.tensors[y, x, state][None]
-        return self.kernel.move_left(right, top, site, bottom)[0]
+        sites = self._site(top, y, x, state[None], bottom)
+        return self.kernel.move_left(right, top, sites, bottom)[0]

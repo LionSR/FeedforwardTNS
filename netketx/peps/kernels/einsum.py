@@ -32,20 +32,20 @@ def move_left(right, top, sites, bottom):
     return contract("xpy,axc,Pcipd,byd->Paib", right, top, sites, bottom)
 
 
-def _block(carry, m, site):
-    # ``close`` and ``project`` share it: XLA evaluates it once.
-    block = contract("kal,abu->klbu", carry, m)
-    return contract("klbu,ulrd->kdbr", block, site)
+def block(carry, m, site):
+    """``kal,abu,ulrd->kdbr``, which ``close`` and ``project`` share: XLA evaluates it once."""
+    out = contract("kal,abu->klbu", carry, m)
+    return contract("klbu,ulrd->kdbr", out, site)
 
 
 def close(carry, m, site, behind):
     """``kal,abu,ulrd,brs->kds``: the sketch of one site of the compressed boundary."""
-    return contract("kdbr,brs->kds", _block(carry, m, site), behind)
+    return contract("kdbr,brs->kds", block(carry, m, site), behind)
 
 
 def project(carry, m, site, Q):
     """``kal,abu,ulrd,kdq->qbr``: what is left of the row after the projection on ``Q``."""
-    return contract("kdq,kdbr->qbr", Q.conj(), _block(carry, m, site))
+    return contract("kdq,kdbr->qbr", Q.conj(), block(carry, m, site))
 
 
 def sketch(m, behind, sites, vectors):

@@ -398,7 +398,7 @@ def test_truncated_gradient_converges():
     assert errors == sorted(errors, reverse=True)
 
 
-@pytest.mark.parametrize("name", ["heisenberg", "j1-j2", "ising", "chiral"])
+@pytest.mark.parametrize("name", ["heisenberg", "j1-j2", "ising", "chiral", "diagonal"])
 def test_local_energy_matches_connected_configurations(name):
     """Contracting the local terms with patch amplitudes equals the sum over connected configurations."""
     L, D = 4, 2
@@ -413,6 +413,9 @@ def test_local_energy_matches_connected_configurations(name):
         operator = nk.operator.Heisenberg(hilbert, graph, J=[1.0, 0.5])
     elif name == "chiral":
         operator = chiral_spin_liquid(L)[0]
+    elif name == "diagonal":
+        diagonals = [(i, i + L + 1) for i in (0, 5, 10)]
+        operator = nk.operator.Heisenberg(hilbert, nk.graph.Graph(diagonals, L * L))
     else:
         operator = nk.operator.Ising(hilbert, graph, h=3.0)
 
