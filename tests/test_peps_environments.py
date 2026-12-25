@@ -217,6 +217,55 @@ def test_a_weight_counts_a_sample_again():
     )
 
 
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+def test_penalty_on_the_cancellation(dtype):
+    """The penalty adds its exact gradient to the force, also if ``max_change`` scales the update."""
+    shift, weight = 0.01, 0.3
+    hilbert, _, model = _purified_chain(dtype)
+    states = jnp.asarray(hilbert.all_states())
+    parameters = model.init(jax.random.key(0), states[:1])["params"]
+    flat, unravel = jax.flatten_util.ravel_pytree(parameters)
+
+    def log_psi(v):
+        return model.apply({"params": unravel(v)}, states)
+
+    def penalty(v):
+        tensors = model.apply({"params": unravel(v)}, method=model.site_tensors)
+        size = jnp.sum(jnp.abs(jnp.exp(log_psi(v))) ** 2)
+        return 2 * jnp.sum(jnp.log(site_norms(tensors))) - jnp.log(size)
+
+    p = jax.nn.softmax(2 * log_psi(flat).real)
+    holomorphic = dtype == jnp.complex128
+    jacobian = jax.jacfwd(log_psi, holomorphic=holomorphic)(flat)
+    jacobian = jnp.sqrt(p)[:, None] * (jacobian - p @ jacobian)
+    metric = jacobian.conj().T @ jacobian + shift * jnp.eye(len(flat))
+    values = jax.random.normal(jax.random.key(1), (len(states),))
+    _, environments = peps_sr.sampled_environments(model, parameters, states)
+
+    def update(**options):
+        out = peps_sr.sampled_srt(
+            model,
+            values,
+            environments,
+            parameters,
+            states,
+            diag_shift=shift,
+            solver_fn=nk.optimizer.solver.cholesky,
+            weights=p * len(p),
+            **options,
+        )[0]
+        return jax.flatten_util.ravel_pytree(out)[0]
+
+    plain, new = update(), update(cancellation=weight)
+    expected = weight * jax.grad(penalty)(flat).conj()
+    np.testing.assert_allclose(metric @ (new - plain), expected, atol=1e-6)
+    limited = update(cancellation=weight, max_change=0.1)
+    np.testing.assert_allclose(jnp.linalg.norm(jacobian @ limited), 0.1, rtol=1e-6)
+    np.testing.assert_allclose(
+        limited * jnp.vdot(new, new), new * jnp.vdot(new, limited), atol=1e-6
+    )
+
+
 @pytest.mark.parametrize(("dtype", "power"), [(jnp.float64, 1), (jnp.complex128, 2)])
 def test_renyi_free_energy(dtype, power):
     """The force of the driver is the exact gradient of the free energy, and its loss agrees with it."""

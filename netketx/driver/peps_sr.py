@@ -109,7 +109,7 @@ def weighted_statistics(values, weights):
     return statistics(mean + weights * (values - mean)).replace(variance=variance)
 
 
-@partial(jax.jit, static_argnames=("model", "solver_fn"))
+@partial(jax.jit, static_argnames=("model", "solver_fn", "cancellation"))
 def sampled_srt(
     model,
     local_energies,
@@ -125,6 +125,7 @@ def sampled_srt(
     clip=None,
     max_change=None,
     weights=None,
+    cancellation=0,
 ):
     """The update of ``netket``'s minSR and SPRING from sampled environments.
 
@@ -134,7 +135,7 @@ def sampled_srt(
         environments: from ``sampled_environments``, in any precision.
         parameters: the parameters of the model, all real or all complex.
         samples: (n_samples, L * L).
-        clip, max_change: see ``VMC_SR_PEPS``.
+        clip, max_change, cancellation: see ``VMC_SR_PEPS``.
         weights: from ``sample_weights``.
 
     Returns:
@@ -176,37 +177,63 @@ def sampled_srt(
     if clip is not None:
         local_energies = _clip(local_energies, clip, p)
     rhs = 2 * root * (local_energies - p @ local_energies)
-    if momentum is not None:
-        _, old = jax.jvp(build, (parameters,), (old_updates,))
-        old = old.reshape(L * L, d, -1)
+
+    def pull(coefficients):
+        """The parameters from the derivatives of the samples, conjugated, times ``coefficients``."""
+
+        def at_site(x):
+            E, state = environments[:, x], states[:, x]
+            weighted = E.astype(double).conj() * coefficients[:, None]
+            return jax.ops.segment_sum(weighted, state, d)
+
+        out = jax.lax.map(at_site, sites).reshape(tensors.shape)
+        # The transpose of a permutation with padding is its inverse on the used entries. It also adds
+        # the derivatives of the sites that share a tensor.
+        return to_parameters(out.astype(tensors.dtype))[0]
+
+    def push(update):
+        """The change of the samples' ``ln(psi)`` along an update, without its mean and weighted."""
+        _, new = jax.jvp(build, (parameters,), (update,))
+        new = new.reshape(L * L, d, -1)
 
         def overlap(total, site):
-            x, old = site
+            x, new = site
             E, state = environments[:, x], states[:, x]
-            return total + jnp.sum(E.astype(double) * old[state], axis=1), None
+            return total + jnp.sum(E.astype(double) * new[state], axis=1), None
 
-        change, _ = jax.lax.scan(overlap, jnp.zeros(n, double), (sites, old))
-        rhs = rhs - momentum * root * (change - p @ change)
+        change, _ = jax.lax.scan(overlap, jnp.zeros(n, double), (sites, new))
+        return root * (change - p @ change)
+
+    if momentum is not None:
+        rhs = rhs - momentum * push(old_updates)
+    penalty_change, scale = 0, 1
+    if cancellation:
+        # (S + shift) x = F + g has the solution x = g / shift + y, (S + shift) y = F - S g / shift.
+        (grown,) = to_parameters(tensors / site_norms(tensors) ** 2)
+        penalty = jax.tree.map(
+            lambda a, b: (2 * cancellation / diag_shift * (a - b)).astype(a.dtype),
+            grown,
+            pull(p),
+        )
+        penalty_change = push(penalty)
+        rhs = rhs - penalty_change
     rhs = rhs if jnp.iscomplexobj(kernel) else rhs.real
 
     solution = solver_fn(kernel, rhs)
     solution, info = solution if isinstance(solution, tuple) else (solution, None)
     if max_change is not None:
         # The change of ln(psi) along the update, without the momentum.
-        change = jnp.linalg.norm(metric @ solution)
-        solution = solution * jnp.minimum(1, max_change / change)
+        change = metric @ solution + penalty_change
+        scale = jnp.minimum(1, max_change / jnp.linalg.norm(change))
+        solution = solution * scale
     solution = root * solution
     solution = solution - p * jnp.sum(solution)
 
-    def pull(x):
-        E, state = environments[:, x], states[:, x]
-        weighted = E.astype(double).conj() * solution[:, None]
-        return jax.ops.segment_sum(weighted, state, d)
-
-    update = jax.lax.map(pull, sites).reshape(tensors.shape)
-    # The transpose of a permutation with padding is its inverse on the used entries. It also adds
-    # the derivatives of the sites that share a tensor.
-    (update,) = to_parameters(update.astype(tensors.dtype))
+    update = pull(solution)
+    if cancellation:
+        update = jax.tree.map(
+            lambda a, b: a + (scale * b).astype(a.dtype), update, penalty
+        )
     if momentum is not None:
         update = jax.tree.map(
             lambda new, old: new + momentum * old, update, old_updates
@@ -295,12 +322,17 @@ class VMC_SR_PEPS(VMC_SR):
             and keeps the state up to its scale. The mean norm of the sites stays that of the start.
             Otherwise every step would increase it, and with it the weight of ``diag_shift``. It needs a
             tensor for every site and no ``momentum``, neither here nor in the optimizer.
+        cancellation: weight of a penalty on :math:`\sum_i \ln |A_i|^2 - \ln \sum_\sigma |\psi(\sigma)|^2`
+            for the site tensors :math:`A_i`. This difference grows when the terms of the contraction cancel, and
+            then the truncation and the rounding lose the result. The gradient of the penalty needs no
+            further contraction. ``diag_shift`` must not be zero.
     """
 
     _jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
     _clip: float | None = struct.field(pytree_node=False, serialize=False)
     _max_change: float | None = struct.field(pytree_node=False, serialize=False)
     _balance: int = struct.field(pytree_node=False, serialize=False)
+    _cancellation: float = struct.field(pytree_node=False, serialize=False)
 
     def __init__(
         self,
@@ -309,6 +341,7 @@ class VMC_SR_PEPS(VMC_SR):
         max_change=None,
         jacobian_dtype=None,
         balance=0,
+        cancellation=0,
         **kwargs,
     ):
         super().__init__(*args, use_ntk=True, on_the_fly=True, **kwargs)
@@ -316,6 +349,7 @@ class VMC_SR_PEPS(VMC_SR):
         self._clip = clip
         self._max_change = max_change
         self._balance = balance
+        self._cancellation = float(cancellation)
         if balance and isinstance(self.state.model, PEPSOpenRotated):
             raise ValueError("The sites share tensors, so they cannot be balanced.")
         if balance and self.momentum is not None:
@@ -366,5 +400,6 @@ class VMC_SR_PEPS(VMC_SR):
             clip=self._clip,
             max_change=self._max_change,
             weights=weights,
+            cancellation=self._cancellation,
         )
         return self._loss_stats, self._dp
