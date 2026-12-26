@@ -1,6 +1,5 @@
 """Local operators evaluated from the partial products of string-bond states and MPS."""
 
-import jax.numpy as jnp
 from netket.hilbert import DoubledHilbert
 from netket.operator import AbstractOperator
 from netket.utils import HashablePartial
@@ -31,13 +30,11 @@ class PairOperator(AbstractOperator):
 
     def __init__(self, operator, *, dtype=None, impl="auto"):
         super().__init__(operator.hilbert)
-        if not hasattr(operator, "operators"):
-            operator = operator.to_local_operator()
         self._operator = operator
         self.contraction_dtype = dtype
         self.impl = impl
         self.terms = pair_terms(operator)
-        self.constant = jnp.asarray(operator.constant)
+        self.constant = self.terms.constant
 
     @property
     def dtype(self):
@@ -48,7 +45,10 @@ class PairOperator(AbstractOperator):
         return self._operator.is_hermitian
 
     def to_local_operator(self):
-        return self._operator
+        operator = self._operator
+        # Only Hamiltonians with a class of their own have the conversion.
+        convert = getattr(operator, "to_local_operator", None)
+        return operator if convert is None else convert()
 
 
 def _pair_kernel(logpsi, variables, σ, args, *, model, dtype, impl, chunk_size=None):
