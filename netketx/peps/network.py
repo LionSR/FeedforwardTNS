@@ -64,6 +64,13 @@ class Ket:
         """See ``energy.local_energy``."""
         return energy.local_energy(self, qn, terms)
 
+    def local_energies(self, states, terms):
+        """``local_energy`` of many configurations (samples, L * L)."""
+        L = len(self.tensors)
+        return jax.vmap(lambda qn: self.local_energy(qn, terms))(
+            states.reshape(-1, L, L)
+        )
+
     def local_energy_and_derivative(self, qn, terms):
         """See ``energy.local_energy_and_derivative``."""
         return energy.local_energy_and_derivative(self, qn, terms)

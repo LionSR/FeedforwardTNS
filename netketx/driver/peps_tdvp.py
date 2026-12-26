@@ -35,7 +35,7 @@ class TDVP_PEPS(TDVPBaseDriver):
     shift dominates, and the state cools too slowly. Apply one layer of two-site gates first.
 
     Args:
-        operator: the generator, or a function of the time that returns it. Best a ``PatchOperator``; its
+        operator: the generator, or a function of the time that returns it. Best a ``NetworkOperator``; its
             energies then share the contractions of the derivatives if its precision is ``jacobian_dtype``.
         state: an ``MCState`` with an open PEPS. Its chains continue from stage to stage, so with small steps
             ``n_discard_per_chain=0`` and one sweep per sample can be enough. For 4x4 spins with ``D = 6``,

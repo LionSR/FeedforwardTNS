@@ -11,6 +11,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from netketx._terms import local_terms
+
 from .boundary import (
     absorb_rows,
     absorb_variants,
@@ -40,10 +42,12 @@ class PatchTerms:
         coupled: (d, r), for every state of a site itself and then the states that a term can replace it with,
             or None if these are all ``d``. For an operator on the spins of a purification, whose site also
             has an ancilla, ``r`` is 2 for spins 1/2.
+        constant: added to every local estimator.
     """
 
     matrices: dict
     coupled: jax.Array | None
+    constant: jax.Array
 
 
 def _coupled_states(matrices, d):
@@ -105,18 +109,19 @@ def patch_terms(operator, L):
     spin 1/2 the chirality :math:`S_i \cdot (S_j \times S_k)` is such a term.
 
     Args:
-        operator: a NetKet operator with ``operators`` and ``acting_on``, or one
-            that converts with ``to_local_operator``. Its constant is not included.
+        operator: a NetKet operator that is a sum of local terms, see ``local_terms``.
         L: linear size of the lattice.
 
     Returns:
         ``PatchTerms``.
 
     Raises:
-        NotImplementedError: for a term on sites further apart, or one that changes more than two.
+        NotImplementedError: for another operator, a term on sites further apart, or one that changes
+            more than two.
     """
-    if not hasattr(operator, "operators"):
-        operator = operator.to_local_operator()
+    if (known := local_terms(operator)) is None:
+        raise NotImplementedError(f"{type(operator)} has no known local terms.")
+    local, constant = known
     d = operator.hilbert.local_size
     terms = {}
 
@@ -128,15 +133,14 @@ def patch_terms(operator, L):
         shape = (L - patch[0] + 1, L - abs(patch[1]) + 1, *matrix.shape)
         terms.setdefault(key, np.zeros(shape, operator.dtype))[row, column] += matrix
 
-    for matrix, sites in zip(operator.operators, operator.acting_on):
-        matrix = np.asarray(matrix.todense() if hasattr(matrix, "todense") else matrix)
+    for sites, matrix in local:
         order = np.argsort(sites)
         cells = [divmod(int(sites[k]), L) for k in order]
         n = len(sites)
         extent = [max(c) - min(c) for c in zip(*cells)]
         if n > 3 or max(extent) > 1:
             raise NotImplementedError(
-                f"A term on sites {tuple(sites)} is not on a nearest or a diagonal pair, or on "
+                f"A term on sites {sites} is not on a nearest or a diagonal pair, or on "
                 "three sites of a plaquette."
             )
         # Put the sites of the term in row-major order.
@@ -147,7 +151,11 @@ def patch_terms(operator, L):
             continue
         for (i, j, k), part in _split_triple(matrix, d):
             add(part, (cells[i], cells[j]), cells[k])
-    return PatchTerms(jax.tree.map(jnp.asarray, terms), _coupled_states(terms, d))
+    return PatchTerms(
+        jax.tree.map(jnp.asarray, terms),
+        _coupled_states(terms, d),
+        jnp.asarray(constant),
+    )
 
 
 def _select_rows(terms, qn):
@@ -367,9 +375,9 @@ def local_energy(network, qn, terms):
         The local estimator of the configuration.
     """
     network, qn, upright, rotated = _prepare(network, qn, terms)
-    total = 0.0
+    total = terms.constant
     if upright:
-        total = _energy(network, qn, upright)[0]
+        total = total + _energy(network, qn, upright)[0]
     if rotated:
         total = total + _energy(network.rotated(), jnp.rot90(qn), rotated)[0]
     return total
@@ -384,4 +392,4 @@ def local_energy_and_derivative(network, qn, terms):
     total, derivative = _energy(network, qn, upright, derivative=True)
     if rotated:
         total = total + _energy(network.rotated(), jnp.rot90(qn), rotated)[0]
-    return total, derivative
+    return total + terms.constant, derivative

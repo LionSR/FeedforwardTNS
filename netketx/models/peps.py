@@ -71,11 +71,13 @@ class AbstractPEPSOpen(nn.Module, ABC):
         L = isqrt(self.hilbert.size)
         return local_indices(self.hilbert, x)[0].reshape(-1, L, L)
 
-    def network(self, dtype=None):
-        """What ``MetropolisPEPS``, ``PatchOperator`` and ``VMC_SR_PEPS`` contract, in the precision ``dtype``."""
-        return Ket.build(
-            self.site_tensors().astype(dtype or self.param_dtype), self.boundary_dim
-        )
+    def network(self, dtype=None, impl="auto"):
+        """What ``MetropolisPEPS``, ``NetworkOperator`` and ``VMC_SR_PEPS`` contract, in the precision ``dtype``.
+
+        ``impl`` is an implementation in ``netketx.peps.kernels``.
+        """
+        tensors = self.site_tensors().astype(dtype or self.param_dtype)
+        return Ket.build(tensors, self.boundary_dim, impl)
 
     def __call__(self, x):
         labels, batch_shape = local_indices(self.hilbert, x)
@@ -151,15 +153,15 @@ class PEPSOpenSketched(AbstractPEPSOpen):
     """
 
     contraction_dtype: Any = None
-    """Precision of the contraction alone, for example ``jnp.float16``. ``MetropolisPEPS``, ``PatchOperator``
+    """Precision of the contraction alone, for example ``jnp.float16``. ``MetropolisPEPS``, ``NetworkOperator``
     and ``VMC_SR_PEPS`` follow it; the last two can be set apart."""
     impl: str = "auto"
     """Implementation of the contractions, ``"einsum"`` or ``"triton"``; see ``netketx.peps.kernels``."""
 
-    def network(self, dtype=None):
-        tensors = self.site_tensors()
-        dtype = dtype or self.contraction_dtype or self.param_dtype
-        return Ket.build(tensors.astype(dtype), self.boundary_dim, self.impl)
+    def network(self, dtype=None, impl="auto"):
+        return super().network(
+            dtype or self.contraction_dtype, self.impl if impl == "auto" else impl
+        )
 
     def __call__(self, x):
         labels, batch_shape = local_indices(self.hilbert, x)

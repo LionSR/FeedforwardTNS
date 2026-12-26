@@ -29,7 +29,6 @@ from netket.utils import struct
 
 from netketx._batch import map_samples
 from netketx.models.peps import PEPSOpenRotated
-from netketx.operator import PatchOperator
 from netketx.peps.boundary import rotate
 from netketx.peps.gauge import balance, site_norms
 from netketx.peps.kernels.einsum import wide
@@ -47,7 +46,7 @@ def sampled_environments(
     An array has the axes of the samples, of the sites that lack the same bonds, and of the bonds. If four
     sites share a tensor, it has an axis for them in front of the bonds.
 
-    With the ``terms`` of a ``PatchOperator`` the same boundaries also give its local estimators.
+    With the ``terms`` of a ``NetworkOperator`` the same boundaries also give its local estimators.
 
     Returns:
         The local estimators, or None, and the environments.
@@ -76,7 +75,7 @@ def energies_and_environments(state, operator, *, chunk_size=None, dtype=None):
         chunk_size=chunk_size,
         dtype=dtype,
     )
-    return energies_and_jacobian(state, operator, PatchOperator, dtype, sample)
+    return energies_and_jacobian(state, operator, dtype, sample)
 
 
 def sample_weights(state, samples, *, chunk_size=None):
@@ -518,7 +517,7 @@ class VMC_SR_PEPS(VMC_SR):
         max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate. It
             applies to every part of the force on its own.
         jacobian_dtype: precision of the stored environments, by default that of the model. If a
-            ``PatchOperator`` has the same, energies and derivatives share their boundaries.
+            ``NetworkOperator`` has the same, energies and derivatives share their boundaries.
         balance: number of sweeps of ``netketx.peps.balance`` after every step, which changes the tensors
             and keeps the state up to its scale. The mean norm of the sites stays that of the start.
             Otherwise every step would increase it, and with it the weight of ``diag_shift``. It needs a

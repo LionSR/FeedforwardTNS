@@ -20,7 +20,7 @@ from netketx.models import (
     PEPSOpenRotated,
     PEPSOpenSketched,
 )
-from netketx.operator import PatchOperator, chiral_spin_liquid
+from netketx.operator import NetworkOperator, chiral_spin_liquid
 from netketx.peps import (
     Ket,
     density,
@@ -316,7 +316,7 @@ def test_renyi_free_energy(dtype, power):
     )
     driver, direct = (
         VMC_Renyi_PEPS(
-            PatchOperator(operator),
+            NetworkOperator(operator),
             optax.sgd(0.05),
             beta=beta,
             ancilla=2,
@@ -508,15 +508,15 @@ def test_patch_terms_reject_distant_sites():
 
 
 @pytest.mark.parametrize("chunk_size", [None, 8])
-def test_patch_operator_in_a_variational_state(chunk_size):
-    """NetKet gives the same energy and SR step for an operator and its patch form."""
+def test_network_operator_in_a_variational_state(chunk_size):
+    """NetKet gives the same energy and SR step for an operator and its form for a tensor network."""
     L, D = 4, 2
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0)
     graph = nk.graph.Square(L, pbc=False)
     operator = nk.operator.Heisenberg(hilbert, graph) + 0.5
     model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.3), log_mode=True)
     states = []
-    for form in (operator, PatchOperator(operator)):
+    for form in (operator, NetworkOperator(operator)):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
         state = nk.vqs.MCState(
             sampler, model, n_samples=32, seed=0, sampler_seed=1, chunk_size=chunk_size
@@ -597,7 +597,7 @@ def test_sampled_jacobian_gives_the_update_of_netket(family, dtype, options):
         state = nk.vqs.MCState(sampler, model, n_samples=32, seed=0, sampler_seed=1)
         log = nk.logging.RuntimeLog()
         driver(
-            operator if driver is nk.driver.VMC_SR else PatchOperator(operator),
+            operator if driver is nk.driver.VMC_SR else NetworkOperator(operator),
             optax.sgd(0.02),
             diag_shift=0.01,
             variational_state=state,
@@ -641,7 +641,7 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
         )
         heun = nkx.dynamics.Heun(dt=0.01)
         if shared:
-            generator = PatchOperator(operator)
+            generator = NetworkOperator(operator)
             driver = TDVP_PEPS(
                 generator,
                 state,

@@ -1,6 +1,7 @@
 """Local operators evaluated from the partial contractions of a tensor network."""
 
 from functools import partial
+from math import isqrt
 
 from netket.hilbert import DoubledHilbert
 from netket.operator import AbstractOperator
@@ -18,7 +19,9 @@ from netketx.models import (
     MPSPeriodic,
     SnakeSBS,
 )
+from netketx.models.peps import AbstractPEPSOpen
 from netketx.models.utils import local_indices
+from netketx.peps import patch_terms
 
 
 @partial(dispatch, precedence=-1)
@@ -56,12 +59,19 @@ def _(model, operator):
     return pair_terms(operator)
 
 
+@network_terms.dispatch
+def _(model: AbstractPEPSOpen, operator: AbstractOperator):
+    return patch_terms(operator, isqrt(operator.hilbert.size))
+
+
 class NetworkOperator(AbstractOperator):
     r"""An operator whose local estimators the tensor network of a pure state evaluates in one go.
 
     It is the operator it wraps. Its estimator uses amplitude ratios from the partial contractions of the
     network, in place of one full contraction per connected configuration. The model of the state selects
-    how, see ``network_terms``. Pass it to ``MCState.expect`` or to a NetKet driver like any operator::
+    how, see ``network_terms``. Chains take terms on one and two sites. An open PEPS takes terms on single
+    sites, on nearest or diagonal pairs, and on three sites of a plaquette of which they change at most two.
+    Pass it to ``MCState.expect`` or to a NetKet driver like any operator::
 
         driver = nk.driver.VMC_SR(NetworkOperator(hamiltonian), optimizer, ...)
 
