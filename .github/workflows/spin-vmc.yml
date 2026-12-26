@@ -3,15 +3,21 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   cpu:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       JAX_PLATFORMS: cpu
       JAX_NUM_CPU_DEVICES: 2
+      JAX_COMPILATION_CACHE_DIR: /tmp/jax_cache
+      JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS: "0"  # most programs are small
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,5 +32,27 @@ jobs:
         run: |
           .venv/bin/ruff check .
           .venv/bin/ruff format --check .
+      # Compiling takes most of the time of the tests. The runners have several processor
+      # models, and JAX compiles for the model, so each model has its own cache.
+      - id: cpu
+        run: |
+          model=$(awk -F': ' '/^model name/ {gsub(/[^A-Za-z0-9]+/, "-", $2); print $2; exit}' /proc/cpuinfo)
+          echo "model=$model" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/jax_cache
+          key: &key jax-${{ runner.os }}-py3.14-${{ steps.cpu.outputs.model }}-${{ github.run_id }}
+          restore-keys: |
+            jax-${{ runner.os }}-py3.14-${{ steps.cpu.outputs.model }}-
+      - name: Drop the cache once programs of older code have piled up
+        run: |
+          mkdir -p /tmp/jax_cache
+          if [ "$(du -sm /tmp/jax_cache | cut -f1)" -gt 800 ]; then rm -rf /tmp/jax_cache; fi
       - name: Run numerical regressions
-        run: .venv/bin/python -m pytest -q --tb=short -n 4 --dist worksteal
+        run: .venv/bin/python -m pytest -q --tb=short --durations=15 -n 4 --dist worksteal
+      # Pull requests only read the cache of main.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && !cancelled()
+        with:
+          path: /tmp/jax_cache
+          key: *key
