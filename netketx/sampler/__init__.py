@@ -3,6 +3,7 @@
 from netket.sampler import MetropolisRule
 
 from . import rules
+from .direct import DirectSampler
 from .exact import ExactSampler
 from .metropolis import (
     MetropolisExchange,

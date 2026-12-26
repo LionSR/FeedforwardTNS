@@ -34,12 +34,12 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
         seed=experiment.seed,
     )
     if not experiment.ansatz.mixed:
-        sampler = sampling.pure(hi, lattice, ham, log=log)
+        sampler = sampling.pure(hi, lattice, ham, log=log, model=model)
         state = nk.vqs.MCState if log else nkx.vqs.MCStatePsi
         if sampling.rule == "sweep":
             state = nkx.vqs.MCStatePEPS
         return state(sampler, model, **common)
-    sampler, diagonal = sampling.mixed(hi, lattice, ham, log=log)
+    sampler, diagonal = sampling.mixed(hi, lattice, ham, log=log, model=model)
     state = nkx.vqs.MCMixedState if log else nkx.vqs.MCMixedStateRho
     return state(
         sampler,
@@ -168,7 +168,10 @@ def evaluate(
 
     values = {"Energy": state.expect(ham)}
     if experiment.ansatz.mixed:
-        values["Entropy"], values["Purity"] = state.entropy()
+        direct = experiment.sampling.rule == "direct"
+        values["Entropy"], values["Purity"] = (
+            _exact_entropy(state) if direct else state.entropy()
+        )
         sampled = isinstance(state.sampler, nk.sampler.MetropolisSampler)
         if experiment.amplitudes == "log" and sampled:
             # The direct estimator needs e^{S₂} samples; this one scales with S₂.
@@ -190,6 +193,19 @@ def evaluate(
         result["beta"] = result["step"] * experiment.optimizer.lr
     dump(run.path / "evaluation.json", result)
     return result
+
+
+def _exact_entropy(state) -> tuple[nk.stats.Stats, nk.stats.Stats]:
+    """S₂ and tr ρ² of an open MPDO, from exact contractions of both traces."""
+    squared = state.sampler.log_norm(state.variables)
+    trace = nkx.sampler.DirectSampler(state.model, diagonal=True).log_norm(
+        state.variables
+    )
+    log_purity = squared - 2 * trace
+    return tuple(
+        nk.stats.Stats(mean=value, error_of_mean=0.0, variance=0.0)
+        for value in (-log_purity, np.exp(log_purity))
+    )
 
 
 def _record(stats: nk.stats.Stats) -> dict:
