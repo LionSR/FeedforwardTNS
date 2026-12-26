@@ -12,7 +12,7 @@ from netket.operator import AbstractOperator
 from netket.utils import HashablePartial
 from netket.utils.dispatch import dispatch
 
-from netketx.chains import local_energy, pair_terms
+from netketx.chains import pair_terms
 from netketx.models import (
     Lifted2DSBDO,
     Lines2DSBDO,
@@ -59,7 +59,7 @@ def _bonds(variables, samples, bonds, *, model):
 def _chains(variables, samples, terms, *, model):
     labels, _ = local_indices(model.hilbert, samples)
     network = model.apply(variables, None, "diagonal", method=model.network)
-    energies = local_energy(network, labels, terms) + terms.constant
+    energies = network.local_energies(labels, terms)
     # The diagonal is positive.
     return energies, network.log_amplitude(labels).real
 

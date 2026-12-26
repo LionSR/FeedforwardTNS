@@ -1,5 +1,8 @@
 """String-bond states and MPS from cached partial products against full contractions."""
 
+from dataclasses import replace
+
+import flax.linen as nn
 import jax
 import jax.numpy as jnp
 import netket as nk
@@ -7,6 +10,7 @@ import numpy as np
 import optax
 import pytest
 from jax.nn.initializers import normal
+from netket.operator import AbstractOperator
 
 from netketx.chains import local_energy_and_factors, pair_terms
 from netketx.chains.kernels import einsum, triton
@@ -26,7 +30,7 @@ from netketx.models import (
     SnakeSBS,
 )
 from netketx.models.utils import local_indices
-from netketx.operator.pairs import PairOperator
+from netketx.operator import NetworkOperator, PairOperator, network_terms
 from netketx.sampler.strings import MetropolisStrings
 from netketx.vqs import MCMixedState
 
@@ -165,7 +169,7 @@ def test_factorized_jacobian_gives_the_update_of_netket(name, dtype, options):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
         state = nk.vqs.MCState(sampler, model, n_samples=32, seed=0, sampler_seed=1)
         vmc = driver(
-            operator if driver is nk.driver.VMC_SR else PairOperator(operator),
+            operator if driver is nk.driver.VMC_SR else NetworkOperator(operator),
             optax.sgd(0.02),
             diag_shift=0.01,
             variational_state=state,
@@ -330,6 +334,69 @@ def test_sampler_of_the_diagonal(family, options, graph):
     np.testing.assert_allclose(
         diagonal.sampler_state.log_prob, diagonal.log_value(samples).real, atol=1e-6
     )
+
+
+class _Doubled(nn.Module):
+    """A model of a user: the square of an MPS, whose operators the test registers."""
+
+    mps: MPSOpen
+
+    @property
+    def hilbert(self):
+        return self.mps.hilbert
+
+    def __call__(self, x):
+        return 2 * self.mps(x)
+
+    def network(self, dtype=None, impl="auto"):
+        one = self.mps.network(dtype, impl)
+        tensors = jnp.concatenate([one.tensors, one.tensors])
+        return replace(one, tensors=tensors, paths=2 * one.paths)
+
+
+@network_terms.dispatch
+def _(model: _Doubled, operator: AbstractOperator):
+    return pair_terms(operator)
+
+
+@pytest.mark.parametrize(
+    ("name", "chunk_size"),
+    [*((name, 2) for name in MODELS), ("lines", None), ("own", None)],
+)
+def test_network_operator(name, chunk_size):
+    """It gives the estimators of the operator it wraps, for the models it knows and new ones."""
+    hilbert = nk.hilbert.Spin(0.5, N)
+    model = _Doubled(_model("mps", hilbert)) if name == "own" else _model(name, hilbert)
+    sampler = nk.sampler.MetropolisLocal(hilbert, n_chains=4)
+    state = nk.vqs.MCState(
+        sampler, model, n_samples=8, seed=0, sampler_seed=1, chunk_size=chunk_size
+    )
+    operator = _j1_j2(hilbert, pbc=True) + 0.7
+    wrapped = NetworkOperator(operator)
+    found, expected = (state.local_estimators(o).data for o in (wrapped, operator))
+    np.testing.assert_allclose(found, expected, rtol=1e-9)
+    np.testing.assert_allclose(
+        state.expect(wrapped).mean, state.expect(operator).mean, rtol=1e-9
+    )
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-7, atol=1e-10),
+        *(state.expect_and_grad(o)[1] for o in (wrapped, operator)),
+    )
+    assert wrapped.terms(model) is wrapped.terms(model)
+
+
+def test_network_operator_refuses():
+    """What has no fast evaluation is an error and not a silent fallback."""
+    hilbert = nk.hilbert.Spin(0.5, N)
+    z = nk.operator.spin.sigmaz
+    flip = nk.operator.spin.sigmax(hilbert, 0)
+    with pytest.raises(NotImplementedError, match=r"DiagMPS has no network"):
+        NetworkOperator(flip).terms(DiagMPS(hilbert, bond_dim=2))
+    triple = z(hilbert, 0) @ z(hilbert, 1) @ z(hilbert, 2)
+    with pytest.raises(NotImplementedError, match="3 sites"):
+        NetworkOperator(triple).terms(_model("lines", hilbert))
+    with pytest.raises(NotImplementedError, match="3 sites"):
+        PairOperator(triple)
 
 
 def test_density_matrix_energy_is_refused():

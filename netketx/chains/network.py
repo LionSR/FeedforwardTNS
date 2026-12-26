@@ -10,6 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from . import kernels
+from .energy import local_energy
 
 
 def as_paths(paths):
@@ -67,6 +68,10 @@ class Chains:
     def log_amplitude(self, states):
         """Complex logarithms of the amplitudes of the states (samples, sites)."""
         return self.kernel.log_amplitude(self, states)
+
+    def local_energies(self, states, terms):
+        """Local estimators of the ``pair_terms`` of an operator, (samples,)."""
+        return local_energy(self, states, terms)
 
     def diagonal(self):
         r"""The chains of :math:`\rho(s, s)` with states ``s``, from those of ``double``."""

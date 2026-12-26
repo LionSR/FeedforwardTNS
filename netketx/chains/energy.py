@@ -26,8 +26,7 @@ class PairTerms:
     """Terms on one and two sites, with the diagonal parts apart.
 
     ``site`` (terms, d, d) and ``pair`` (terms, d * d, d * d) hold the matrix elements
-    ``<current|O|replaced>`` off the diagonal, on the ``sites`` and ``pairs``. The estimators of this
-    module do not add the ``constant``.
+    ``<current|O|replaced>`` off the diagonal, on the ``sites`` and ``pairs``.
     """
 
     site: jax.Array
@@ -185,7 +184,7 @@ def _estimate(chains, states, terms, factors):
         label = states[:, i].T * d + states[:, j].T
         elements = terms.pair[n, label] * ratios.reshape(len(i), samples, d * d)
         total = total + jnp.sum(elements, axis=(0, 2))
-    return jnp.broadcast_to(total, (samples,)), derivative
+    return jnp.broadcast_to(total, (samples,)) + terms.constant, derivative
 
 
 def local_energy(chains, states, terms):
