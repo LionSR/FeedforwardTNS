@@ -7,7 +7,8 @@ from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
-from netketx.chains import Chains, double, pack
+from netketx.chains import Chains, as_paths, double, pack
+from netketx.chains.kernels import diagonal
 
 from ._chain import (
     closed_chain,
@@ -22,10 +23,13 @@ def chain_network(tensors, paths, closed, dtype=None, impl="auto", mixed=False):
     """``Chains`` from chains stacked along a leading axis, as they come from ``chain()``.
 
     A chain of a density matrix (``mixed``) has a Kraus leg. Its states are ``s * d + t`` for the row state
-    ``s`` and the column state ``t``.
+    ``s`` and the column state ``t``. With ``impl="diagonal"`` its states are instead the ``s`` of the
+    elements ``rho(s, s)``, and a replaced state is one of the row, see ``chains.kernels.diagonal``.
     """
     tensors = tensors if closed else pack(*tensors)
     tensors = tensors.astype(dtype or tensors.dtype)
+    if mixed and impl == "diagonal":
+        return Chains(tensors, as_paths(paths), closed, diagonal)
     return Chains.build(double(tensors) if mixed else tensors, paths, closed, impl)
 
 

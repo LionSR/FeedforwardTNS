@@ -13,10 +13,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from netketx._terms import local_terms
+
 
 @partial(
     jax.tree_util.register_dataclass,
-    data_fields=["site", "pair", "site_diagonal", "pair_diagonal"],
+    data_fields=["site", "pair", "site_diagonal", "pair_diagonal", "constant"],
     meta_fields=["sites", "pairs", "diagonal_sites", "diagonal_pairs"],
 )
 @dataclass(frozen=True)
@@ -24,13 +26,15 @@ class PairTerms:
     """Terms on one and two sites, with the diagonal parts apart.
 
     ``site`` (terms, d, d) and ``pair`` (terms, d * d, d * d) hold the matrix elements
-    ``<current|O|replaced>`` off the diagonal, on the ``sites`` and ``pairs``.
+    ``<current|O|replaced>`` off the diagonal, on the ``sites`` and ``pairs``. The estimators of this
+    module do not add the ``constant``.
     """
 
     site: jax.Array
     pair: jax.Array
     site_diagonal: jax.Array
     pair_diagonal: jax.Array
+    constant: jax.Array
     sites: tuple
     pairs: tuple
     diagonal_sites: tuple
@@ -38,24 +42,22 @@ class PairTerms:
 
 
 def pair_terms(operator):
-    """Split a sum of local terms into ``PairTerms``. The constant is not included.
+    """Split a sum of local terms into ``PairTerms``.
 
     Args:
-        operator: a NetKet operator with ``operators`` and ``acting_on``, or one that converts with
-            ``to_local_operator``.
+        operator: a NetKet operator that is a sum of local terms, see ``local_terms``.
 
     Raises:
-        NotImplementedError: for a term on three or more sites.
+        NotImplementedError: for another operator, or a term on three or more sites.
     """
-    if not hasattr(operator, "operators"):
-        operator = operator.to_local_operator()
+    if (known := local_terms(operator)) is None:
+        raise NotImplementedError(f"{type(operator)} has no known local terms.")
+    local, constant = known
     d = operator.hilbert.local_size
     total = {1: {}, 2: {}}
-    for matrix, sites in zip(operator.operators, operator.acting_on):
-        sites = tuple(int(i) for i in sites)
+    for sites, matrix in local:
         if len(sites) > 2:
             raise NotImplementedError(f"A term acts on {len(sites)} sites: {sites}.")
-        matrix = np.asarray(matrix.todense() if hasattr(matrix, "todense") else matrix)
         if sites != tuple(sorted(sites)):
             sites = sites[::-1]
             matrix = (
@@ -80,7 +82,8 @@ def pair_terms(operator):
     site, sites, site_diagonal, diagonal_sites = split(total[1], d)
     pair, pairs, pair_diagonal, diagonal_pairs = split(total[2], d * d)
     return PairTerms(
-        site, pair, site_diagonal, pair_diagonal, sites, pairs, diagonal_sites, diagonal_pairs
+        site, pair, site_diagonal, pair_diagonal, jnp.asarray(constant),
+        sites, pairs, diagonal_sites, diagonal_pairs,
     )  # fmt: skip
 
 

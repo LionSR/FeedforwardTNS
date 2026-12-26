@@ -5,14 +5,18 @@ The state chunks its entropy and its gradients by ``chunk_size_entropy`` and
 that ``expect`` measures.
 """
 
+from functools import partial
+
 import jax
+import jax.numpy as jnp
 from netket.operator import AbstractOperator, DiscreteJaxOperator, DiscreteOperator
-from netket.stats import Stats
+from netket.stats import LocalEstimators, Stats
 from netket.utils.dispatch import dispatch
 from netket.utils.types import PyTree
-from netket.vqs import expect, expect_and_grad
-from netket.vqs.mc import check_hilbert
+from netket.vqs import MCState, expect, expect_and_grad
+from netket.vqs.mc import check_hilbert, local_estimators
 
+from netketx._batch import in_chunks
 from netketx.observable import (
     EnergyEntropyObservable,
     FreeEnergy,
@@ -20,8 +24,48 @@ from netketx.observable import (
     TargetEnergy,
 )
 
+from .connected import connected_sum, local_value
 from .free_energy_grad import estimate
 from .state import MCMixedState
+
+
+@partial(jax.jit, static_argnames=("kernel", "apply", "is_raw", "chunk_size"))
+def _local_estimators(kernel, apply, is_raw, variables, samples, args, chunk_size):
+    def evaluate(variables, s, args):
+        diagonal = apply(variables, jnp.concatenate((s, s), axis=-1))
+        return local_value(*kernel(variables, s, args), diagonal, is_raw)
+
+    batch = samples.reshape(-1, samples.shape[-1])
+    values = in_chunks(evaluate, (False, True, False), chunk_size)(
+        variables, batch, args
+    )
+    return values.reshape(samples.shape[:-1])
+
+
+# A superoperator is a discrete operator too, but on the doubled space.
+@local_estimators.dispatch_multi(
+    (MCMixedState, DiscreteOperator, None),
+    (MCMixedState, DiscreteOperator, int),
+)
+def _(state, operator, chunk_size):
+    rule = None
+    if operator.hilbert == state.diagonal.hilbert:
+        rule = connected_sum(state.model, operator)
+    if rule is None:
+        size = type(chunk_size)
+        generic = local_estimators.invoke(MCState, AbstractOperator, size)
+        return generic(state, operator, chunk_size)
+    kernel, args = rule
+    values = _local_estimators(
+        kernel,
+        state._apply_fun,
+        state.raw,
+        state.variables,
+        state.diagonal.samples,
+        args,
+        chunk_size,
+    )
+    return LocalEstimators(values)
 
 
 @expect.dispatch
