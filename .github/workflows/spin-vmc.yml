@@ -6,9 +6,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A new push to a pull request cancels the run that it replaces. Every merge has its own run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   cpu:
     runs-on: ubuntu-latest

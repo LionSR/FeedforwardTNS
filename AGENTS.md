@@ -40,7 +40,7 @@ A package imports only packages that stand before it in this table, and never in
 - Samples and local indices are often `int8`. Convert them to `int32` before arithmetic such as `s * d + t`, which otherwise overflows without a warning.
 - `chunk_size` counts samples per device. Evaluate many configurations with `_batch.in_chunks`, which works with and without a chunk size and on several devices. The function given to it must not close over arrays.
 - For real parameters and a complex output `netket.jax.vjp` makes separate backward passes for the real and the imaginary part. If only the real part is needed, differentiate only the real part.
-- Read a tensor at a physical index with `models._chain.pick`. The transpose of plain indexing is slow on a GPU.
+- Read a tensor at a physical index with `models._chain.pick`, and an array that also has an axis of samples with `pick` of `chains/kernels/einsum.py`. The transpose of plain indexing is slow on a GPU.
 - Differentiate singular value decompositions with those of `netketx.nn`, and use the policy `STORE_FACTORS` under `jax.checkpoint`. Otherwise a GPU can repeat the decomposition with other phases, and the gradient is wrong.
 - Code runs on a CPU, on CUDA and on ROCm. A kernel for one of them, such as those in Triton, stands next to an implementation for all (`chains/kernels`). gaussianx lists [further differences between CPUs and GPUs](https://github.com/LionSR/gaussianx/blob/main/AGENTS.md#precision-devices-and-dependencies).
 - Look for a better algorithm first, then measure, and only then tune a kernel.
