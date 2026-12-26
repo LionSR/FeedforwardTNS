@@ -7,21 +7,22 @@ from importlib import import_module as _import_module
 from .strings import strings
 
 _families = {
-    "jastrow": ("Jastrow",),
-    "mps": ("MPSPeriodic", "MPSOpen", "DiagMPS"),
-    "mpdo": ("MPDOPeriodic", "MPDOOpen", "DiagMPDO"),
-    "sbs": ("SnakeSBS", "Lines2DSBS", "Lifted2DSBS", "DiagSBS"),
-    "sbdo": ("SnakeSBDO", "Lines2DSBDO", "Lifted2DSBDO", "DiagSBDO"),
-    "eps": ("EPS", "EPS_shared"),
-    "epdo": ("EPDO", "EPDO_shared"),
-    "deep_eps": ("EPSFirstLayer", "EPSMiddleLayer", "EPSFinalLayer"),
-    "deep_epdo": ("EPDOFirstLayer",),
-    "deep_sbdo": ("DiagSBDOLayer",),
-    "rbm": ("RBM",),
-    "ndm": ("NDM",),
+    "mps": (
+        *("MPSPeriodic", "MPSOpen", "DiagMPS"),
+        *("MPDOPeriodic", "MPDOOpen", "DiagMPDO"),
+    ),
+    "sbs": (
+        *("SnakeSBS", "Lines2DSBS", "Lifted2DSBS", "DiagSBS"),
+        *("SnakeSBDO", "Lines2DSBDO", "Lifted2DSBDO", "DiagSBDO", "DiagSBDOLayer"),
+    ),
+    "eps": (
+        *("EPS", "EPS_shared", "EPSFirstLayer", "EPSMiddleLayer", "EPSFinalLayer"),
+        *("EPDO", "EPDO_shared", "EPDOFirstLayer"),
+    ),
     "peps": ("PEPSOpen", "PEPSOpenExact"),
     "pepdo": ("PEPDOOpen", "PEPDOOpenExact"),
     "backflow": ("BackflowSBS", "DenseFeatures", "GraphFeatures"),
+    "neural": ("RBM", "NDM", "Jastrow"),
     "product": ("Product",),
     "surgery": ("identity_start", "enlarge"),
 }

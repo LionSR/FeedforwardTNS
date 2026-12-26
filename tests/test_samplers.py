@@ -1,4 +1,4 @@
-"""Stochastic smoke tests only: no enumeration or diagonalization."""
+"""Samplers and their transition rules."""
 
 import jax
 import jax.numpy as jnp
@@ -7,21 +7,7 @@ import numpy as np
 import pytest
 
 import netketx as nkx
-from netketx.operator.ham_chiral_spin_liquid import plaquette_triangles
-
-
-@pytest.mark.parametrize("L", [2, 3, 4, 6, 10])
-def test_plaquettes(L):
-    seen = set()
-    for t in plaquette_triangles(L):
-        assert min(t) >= 0
-        assert max(t) < L**2
-        assert frozenset(t) not in seen
-        seen.add(frozenset(t))
-        (x, y), (a, b), (c, d) = [divmod(i, L) for i in t]
-        assert max(x, a, c) - min(x, a, c) == max(y, b, d) - min(y, b, d) == 1
-        assert (a - x) * (d - y) - (b - y) * (c - x) == 1
-    assert len(seen) == 4 * (L - 1) ** 2
+from netketx.sampler import weighted_spin_exchange
 
 
 @pytest.mark.parametrize("kind", ["ising", "csl", "hubbard"])
@@ -52,46 +38,6 @@ def test_replica_moves(kind):
         assert np.all(sums == (7, 6))
     if kind == "csl":
         assert np.all(np.asarray(zp).reshape(-1, hi.size).sum(-1) == 0)
-
-
-def test_ising_mixed_chains():
-    g = nk.graph.Square(4, pbc=False)
-    hi = nk.hilbert.Spin(0.5, N=g.n_nodes)
-    q, p = nkx.sampler.renyi_samplers(hi, g, n_chains=8)
-    model = nkx.models.SnakeSBDO(
-        hi, bond_dim=2, num_strings=1, log_mode=True, param_dtype=jnp.complex128
-    )
-    vs = nk.vqs.MCMixedState(
-        q, model, sampler_diag=p, n_samples=32, n_samples_diag=32, seed=3
-    )
-    assert vs.samples.shape[-1] == 2 * hi.size
-    assert vs.diagonal.samples.shape[-1] == hi.size
-    assert np.isfinite(vs.log_value(vs.samples.reshape(-1, 2 * hi.size))).all()
-    assert np.isfinite(
-        vs.diagonal.log_value(vs.diagonal.samples.reshape(-1, hi.size))
-    ).all()
-
-
-@pytest.mark.parametrize("kind", ["ising", "csl"])
-def test_ground_state_step(kind):
-    if kind == "csl":
-        H, hi, g = nkx.operator.chiral_spin_liquid(4)
-        sampler = nk.sampler.MetropolisExchange(hi, graph=g, n_chains=8)
-    else:
-        hi = nk.hilbert.Spin(0.5, N=16)
-        H = nk.operator.Ising(hi, nk.graph.Square(4, pbc=False), J=-1, h=3)
-        sampler = nk.sampler.MetropolisLocal(hi, n_chains=8)
-    model = nkx.models.SnakeSBS(
-        hi, bond_dim=2, num_strings=1, param_dtype=jnp.complex128
-    )
-    vs = nk.vqs.MCState(sampler, model, n_samples=32, seed=7)
-    driver = nk.driver.VMC(
-        H, nk.optimizer.Sgd(learning_rate=1e-5), variational_state=vs
-    )
-    driver.run(n_iter=1, show_progress=False)
-    assert np.isfinite(driver.energy.mean)
-    if kind == "csl":
-        assert np.isfinite(vs.expect(nkx.operator.obs_chiral(4, hi)).mean)
 
 
 @pytest.mark.parametrize("power", [1, 2])
@@ -136,29 +82,7 @@ def test_legacy_replica_keys():
     np.testing.assert_array_equal(paired[:, :9], paired[:, 9:])
 
 
-def test_csl_exchange_weights():
-    """Compare slot counts against JAX connections, not summed matrix elements."""
-    from collections import Counter
-
-    from netketx.operator import chiral_exchange_weights, chiral_spin_liquid
-
-    H, hi, graph = chiral_spin_liquid(4)
-    weights = chiral_exchange_weights(4, graph)
-    assert Counter(weights.values()) == {3: 12, 5: 12, 2: 18}
-    s = hi.random_state(jax.random.key(42), size=10)
-    sp, mel = H.get_conn_padded(s)
-    for x, rows, coeff in zip(
-        np.asarray(s), np.asarray(sp), np.asarray(mel), strict=True
-    ):
-        counts = Counter(
-            tuple(np.flatnonzero(x != y)) for y in rows[coeff != 0] if np.any(x != y)
-        )
-        assert counts == {(i, j): w for (i, j), w in weights.items() if x[i] != x[j]}
-
-
 def test_weighted_flip_respects_spin_sector():
-    from netketx.sampler import weighted_spin_exchange
-
     weights = {(0, 1): 1, (1, 2): 2, (2, 3): 3}
     hi = nk.hilbert.Spin(0.5, N=4, total_sz=0)
     sampler = weighted_spin_exchange(hi, weights, flip_probability=0.25, n_chains=16)

@@ -60,6 +60,27 @@ def test_frozen_probe(beta_r):
         assert m["variance_per_site"] >= 0
 
 
+def test_even_ground_state_projection():
+    state = make_driver(
+        L=2,
+        pattern="lines",
+        encoder="bare",
+        bond_dim=2,
+        beta_r=None,
+        chains=8,
+        samples=32,
+        seed=3,
+        lr=1e-4,
+    ).state
+    even = nk.symmetry.spin_flip_representation(state.hilbert).project(
+        state, label="+1"
+    )
+    samples = state.hilbert.random_state(jax.random.key(42), size=8)
+    np.testing.assert_allclose(
+        jnp.exp(even.log_value(samples)), jnp.exp(even.log_value(-samples)), atol=1e-12
+    )
+
+
 @pytest.mark.parametrize("beta_r", [None, 0.4])
 def test_native_diagnostics(beta_r, tmp_path):
     import json
