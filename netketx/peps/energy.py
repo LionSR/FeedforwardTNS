@@ -345,6 +345,8 @@ def _orientations(terms):
 
 def _prepare(network, qn, terms):
     """The network and its states with only the states that the terms couple, and the ``_orientations``."""
+    # The samples can be stored in eight bits, too few for the joint labels of a pair.
+    qn = qn.astype(jnp.int32)
     orientations = _orientations(_select_rows(terms, qn))
     if terms.coupled is not None:
         rows, columns = np.indices(qn.shape)[..., None]

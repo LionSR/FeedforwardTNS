@@ -225,7 +225,7 @@ class VMC_Renyi_PEPS(VMC_SR_PEPS):
         loss = beta * local_energies.real + jnp.log(mean) + relative.real - 1
         force = beta * local_energies + 2 * common.reshape(loss.shape) / mean
         parts = [(chosen, 2 * part / mean, share) for chosen, part, share in parts]
-        return weighted_statistics(loss, weights), force, parts
+        return loss, force, parts
 
     def _log_additional_data(self, log_dict):
         super()._log_additional_data(log_dict)

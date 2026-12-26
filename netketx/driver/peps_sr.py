@@ -22,8 +22,9 @@ from typing import Any
 import jax
 import jax.numpy as jnp
 import optax
+from netket._src.driver.vmc_sr import _MCMC_DIAGNOSTICS_MAX_LAG
 from netket.driver import VMC_SR
-from netket.stats import statistics
+from netket.stats import online_statistics, statistics
 from netket.utils import struct
 
 from netketx._batch import map_samples
@@ -106,6 +107,15 @@ def sampled_log_amplitudes(model, parameters, samples, *, chunk_size=None):
     return map_samples(one, (False, True), chunk_size)(network, qn)
 
 
+def _reweighted(values, weights):
+    """Values whose plain average is the weighted one."""
+    if weights is None:
+        return values
+    weights = weights.reshape(values.shape)
+    mean = jnp.mean(weights * values)
+    return mean + weights * (values - mean)
+
+
 def weighted_statistics(values, weights):
     """``netket.stats.statistics`` of a weighted average.
 
@@ -117,7 +127,7 @@ def weighted_statistics(values, weights):
     weights = weights.reshape(values.shape)
     mean = jnp.mean(weights * values)
     variance = jnp.mean(weights * jnp.abs(values - mean) ** 2)
-    return statistics(mean + weights * (values - mean)).replace(variance=variance)
+    return statistics(_reweighted(values, weights)).replace(variance=variance)
 
 
 @partial(jax.jit, static_argnames=("model", "solver_fn", "cancellation"))
@@ -549,12 +559,30 @@ class VMC_SR_PEPS(VMC_SR):
             self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
 
     def _local_loss(self, samples, local_energies, weights):
-        """The statistics to report, and the local values whose covariance with the derivatives is the force.
+        """The local values of the loss, and those whose covariance with the derivatives is the force.
 
         The last result lists the parts of the force that only some samples give, each as the indices of these
         samples, their local values and their weights.
         """
-        return weighted_statistics(local_energies, weights), local_energies, []
+        return local_energies, local_energies, []
+
+    def _update_statistics(self, values, weights):
+        """The statistics of this step, and the moving average that ``VMC_SR`` logs next to them.
+
+        With weights, the variance and ``R_hat`` of the moving average are those of the reweighted values, not
+        of the local values.
+        """
+        self._loss_stats = weighted_statistics(values, weights)
+        decay = self._mcmc_convergence_diagnostics_ema_decay
+        if decay is None:
+            return
+        old = self._loss_stats_online
+        self._loss_stats_online = online_statistics(
+            _reweighted(values, weights),
+            old_estimator=None if old is None or old.n_samples == 0 else old,
+            decay=decay,
+            max_lag=_MCMC_DIAGNOSTICS_MAX_LAG,
+        )
 
     def update_parameters(self, dp):
         before = self.state.parameters
@@ -573,9 +601,10 @@ class VMC_SR_PEPS(VMC_SR):
             dtype=self._jacobian_dtype,
         )
         weights = sample_weights(state, samples, chunk_size=self.chunk_size_bwd)
-        self._loss_stats, local_energies, parts = self._local_loss(
+        values, local_energies, parts = self._local_loss(
             samples, local_energies, weights
         )
+        self._update_statistics(values, weights)
 
         def now(value):
             return value(self.step_count) if callable(value) else value

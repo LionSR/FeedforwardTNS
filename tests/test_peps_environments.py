@@ -431,7 +431,8 @@ def test_truncated_gradient_converges():
 
 
 @pytest.mark.parametrize(
-    "name", ["heisenberg", "j1-j2", "ising", "chiral", "diagonal", "purified"]
+    "name",
+    ["heisenberg", "j1-j2", "ising", "chiral", "diagonal", "purified", "12 states"],
 )
 def test_local_energy_matches_connected_configurations(name):
     """Contracting the local terms with patch amplitudes equals the sum over connected configurations."""
@@ -440,7 +441,10 @@ def test_local_energy_matches_connected_configurations(name):
         L,
         D,
         jnp.complex128 if name == "chiral" else jnp.float64,
-        nk.hilbert.Fock(n_max=3, N=L * L) if name == "purified" else None,
+        {
+            "purified": nk.hilbert.Fock(n_max=3, N=L * L),
+            "12 states": nk.hilbert.Fock(n_max=11, N=L * L),
+        }.get(name),
     )
     graph = nk.graph.Square(L, pbc=False)
     if name == "heisenberg":
@@ -465,6 +469,12 @@ def test_local_energy_matches_connected_configurations(name):
             hilbert,
             [one] * L**2 + [pair.reshape(16, 16)] * graph.n_edges,
             [[i] for i in range(L**2)] + [list(edge) for edge in graph.edges()],
+        )
+    elif name == "12 states":
+        # The labels of a pair do not fit into the eight bits of the samples.
+        pair = np.random.default_rng(0).normal(size=(144, 144))
+        operator = nk.operator.LocalOperator(
+            hilbert, [pair] * graph.n_edges, [list(edge) for edge in graph.edges()]
         )
     else:
         operator = nk.operator.Ising(hilbert, graph, h=3.0)
@@ -581,21 +591,24 @@ def test_sampled_jacobian_gives_the_update_of_netket(family, dtype, options):
     )
     if dtype == jnp.complex128 and options:
         options = {"momentum": 0.8}
-    results = []
+    results, averages = [], []
     for driver in (nk.driver.VMC_SR, VMC_SR_PEPS):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
         state = nk.vqs.MCState(sampler, model, n_samples=32, seed=0, sampler_seed=1)
+        log = nk.logging.RuntimeLog()
         driver(
             operator if driver is nk.driver.VMC_SR else PatchOperator(operator),
             optax.sgd(0.02),
             diag_shift=0.01,
             variational_state=state,
             **options,
-        ).run(2, out=None, show_progress=False)
+        ).run(2, out=log, show_progress=False)
         results.append(state.parameters)
+        averages.append(log.data["Energy_ema"]["Mean"])
     jax.tree.map(
         lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-8), *results
     )
+    np.testing.assert_allclose(*averages, rtol=1e-6)
 
 
 @pytest.mark.parametrize(("dtype", "propagation"), [(float, "imag"), (complex, "real")])
