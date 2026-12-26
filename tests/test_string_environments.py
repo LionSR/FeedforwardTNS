@@ -1,5 +1,8 @@
 """String-bond states and MPS from cached partial products against full contractions."""
 
+from dataclasses import replace
+
+import flax.linen as nn
 import jax
 import jax.numpy as jnp
 import netket as nk
@@ -7,6 +10,7 @@ import numpy as np
 import optax
 import pytest
 from jax.nn.initializers import normal
+from netket.operator import AbstractOperator
 
 from netketx.chains import local_energy_and_factors, pair_terms
 from netketx.chains.kernels import einsum, triton
@@ -19,14 +23,16 @@ from netketx.models import (
     Lines2DSBDO,
     Lines2DSBS,
     MPDOOpen,
+    MPDOPeriodic,
     MPSOpen,
     MPSPeriodic,
     SnakeSBDO,
     SnakeSBS,
 )
 from netketx.models.utils import local_indices
-from netketx.operator.pairs import PairOperator
+from netketx.operator import NetworkOperator, PairOperator, network_terms
 from netketx.sampler.strings import MetropolisStrings
+from netketx.vqs import MCMixedState
 
 L = 4
 N = L * L
@@ -163,7 +169,7 @@ def test_factorized_jacobian_gives_the_update_of_netket(name, dtype, options):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
         state = nk.vqs.MCState(sampler, model, n_samples=32, seed=0, sampler_seed=1)
         vmc = driver(
-            operator if driver is nk.driver.VMC_SR else PairOperator(operator),
+            operator if driver is nk.driver.VMC_SR else NetworkOperator(operator),
             optax.sgd(0.02),
             diag_shift=0.01,
             variational_state=state,
@@ -280,6 +286,117 @@ def test_many_local_states():
     states, _ = local_indices(hilbert, x)
     energies = local_energy_and_factors(network, states, pair_terms(operator))[0]
     np.testing.assert_allclose(energies, jnp.sum(elements * ratios, axis=-1), rtol=1e-9)
+
+
+@pytest.mark.parametrize("graph", [True, False])
+@pytest.mark.parametrize(
+    ("family", "options"),
+    [
+        (Lines2DSBDO, {}),
+        (SnakeSBDO, {"param_dtype": complex}),
+        (MPDOOpen, {}),
+        (MPDOPeriodic, {}),
+    ],
+)
+def test_sampler_of_the_diagonal(family, options, graph):
+    """The default ``sampler_diag`` of a mixed state keeps the diagonal of the density matrix."""
+    hilbert = nk.hilbert.Spin(0.5, 4)
+    model = family(
+        hilbert, bond_dim=2, kernel_init=normal(0.4), log_mode=True, **options
+    )
+    chains = 4096
+    sampler = MetropolisStrings(
+        nk.hilbert.DoubledHilbert(hilbert),
+        graph=nk.graph.Square(2, pbc=False) if graph else None,
+        n_chains=chains,
+        sweep_size=3,
+    )
+    state = MCMixedState(
+        sampler, model, n_samples=chains, n_samples_diag=chains,
+        n_discard_per_chain_diag=0, seed=1, sampler_seed=2,
+    )  # fmt: skip
+    diagonal = state.diagonal
+    everything = np.asarray(hilbert.all_states())
+    # An exchange conserves the magnetization: start and end with total zero.
+    kept = np.flatnonzero((everything.sum(axis=1) == 0) | (not graph))
+    weights = np.diag(state.to_matrix()).real[kept]
+    p = weights / weights.sum()
+    start = kept[np.random.default_rng(0).choice(len(p), chains, p=p)]
+    σ = jnp.asarray(everything[start], diagonal.sampler_state.σ.dtype)
+    diagonal.sampler_state = diagonal.sampler_state.replace(σ=σ)
+    samples = diagonal.samples.reshape(chains, -1)
+    numbers = np.asarray(hilbert.states_to_numbers(samples))
+    counts = np.bincount(numbers, minlength=hilbert.n_states)[kept]
+    assert counts.sum() == chains
+    χ2 = np.sum((counts - chains * p) ** 2 / (chains * p))
+    assert χ2 < len(p) + 5 * np.sqrt(2 * len(p))
+    assert np.mean(numbers != start) > 0.2
+    np.testing.assert_allclose(
+        diagonal.sampler_state.log_prob, diagonal.log_value(samples).real, atol=1e-6
+    )
+
+
+class _Doubled(nn.Module):
+    """A model of a user: the square of an MPS, whose operators the test registers."""
+
+    mps: MPSOpen
+
+    @property
+    def hilbert(self):
+        return self.mps.hilbert
+
+    def __call__(self, x):
+        return 2 * self.mps(x)
+
+    def network(self, dtype=None, impl="auto"):
+        one = self.mps.network(dtype, impl)
+        tensors = jnp.concatenate([one.tensors, one.tensors])
+        return replace(one, tensors=tensors, paths=2 * one.paths)
+
+
+@network_terms.dispatch
+def _(model: _Doubled, operator: AbstractOperator):
+    return pair_terms(operator)
+
+
+@pytest.mark.parametrize(
+    ("name", "chunk_size"),
+    [*((name, 2) for name in MODELS), ("lines", None), ("own", None)],
+)
+def test_network_operator(name, chunk_size):
+    """It gives the estimators of the operator it wraps, for the models it knows and new ones."""
+    hilbert = nk.hilbert.Spin(0.5, N)
+    model = _Doubled(_model("mps", hilbert)) if name == "own" else _model(name, hilbert)
+    sampler = nk.sampler.MetropolisLocal(hilbert, n_chains=4)
+    state = nk.vqs.MCState(
+        sampler, model, n_samples=8, seed=0, sampler_seed=1, chunk_size=chunk_size
+    )
+    operator = _j1_j2(hilbert, pbc=True) + 0.7
+    wrapped = NetworkOperator(operator)
+    found, expected = (state.local_estimators(o).data for o in (wrapped, operator))
+    np.testing.assert_allclose(found, expected, rtol=1e-9)
+    np.testing.assert_allclose(
+        state.expect(wrapped).mean, state.expect(operator).mean, rtol=1e-9
+    )
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-7, atol=1e-10),
+        *(state.expect_and_grad(o)[1] for o in (wrapped, operator)),
+    )
+    assert wrapped.terms(model) is wrapped.terms(model)
+
+
+def test_network_operator_refuses():
+    """What has no fast evaluation is an error and not a silent fallback."""
+    hilbert = nk.hilbert.Spin(0.5, N)
+    z = nk.operator.spin.sigmaz
+    flip = nk.operator.spin.sigmax(hilbert, 0)
+    with pytest.raises(NotImplementedError, match=r"DiagMPS has no network"):
+        NetworkOperator(flip).terms(DiagMPS(hilbert, bond_dim=2))
+    triple = z(hilbert, 0) @ z(hilbert, 1) @ z(hilbert, 2)
+    with pytest.raises(NotImplementedError, match="3 sites"):
+        NetworkOperator(triple).terms(_model("lines", hilbert))
+    with pytest.raises(NotImplementedError, match="3 sites"):
+        PairOperator(triple)
 
 
 def test_density_matrix_energy_is_refused():
