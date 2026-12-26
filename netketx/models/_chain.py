@@ -7,7 +7,13 @@ per sample rather than one tensor per sample and site.
 
 The scan advances several sites per iteration and checkpoints each iteration.
 Reverse mode then stores one environment per block instead of one per site and
-recomputes inside the block.
+recomputes inside the block. An open chain has vectors for environments and stores
+all of them, which is a quarter faster.
+
+Reverse mode through the scan is already the product of the environments to the
+left and to the right of every site: its backward pass is the pass from the right.
+Computing both explicitly takes the same products and holds more in memory. What
+does cost time is the transpose of indexing, see ``pick``.
 
 With ``log=True`` the environment is rescaled once per block and the result is
 ``log(value)`` as a complex number. Long chains then neither overflow nor
@@ -16,6 +22,7 @@ underflow, also in single precision.
 
 from functools import partial
 from math import isqrt, prod
+from operator import getitem
 
 import jax
 import jax.numpy as jnp
@@ -42,11 +49,35 @@ def finish(value, lognorm, log):
     return jnp.log(value.astype(dtype_complex(value.dtype))) + lognorm
 
 
-def sweep(step, env, xs, log):
+@partial(jax.custom_jvp, nondiff_argnums=(1, 2))
+def _pick(a, size, dtype, label):
+    return a[label]
+
+
+@_pick.defjvp
+def _pick_jvp(size, dtype, primals, tangents):
+    a, label = primals
+    selected = jax.nn.one_hot(label, size, dtype=dtype)
+    return a[label], jnp.tensordot(selected, tangents[0], axes=1)
+
+
+def pick(a, label):
+    """``a[label]`` with the derivative of a product with a one-hot vector.
+
+    The transpose of indexing adds into a zero array per sample. On a GPU this is
+    slow, and for complex numbers a hundred times slower than the rest of a chain.
+    The transpose of a product is a product. The derivative is linear and exact, so
+    forward mode, reverse mode and higher derivatives all follow.
+    """
+    return _pick(a, a.shape[0], a.dtype, label)
+
+
+def sweep(step, env, xs, log, *, remat=True):
     """Fold ``step(env, x)`` over the leading axis of ``xs``.
 
     Returns the final environment and, in log mode, the logarithm of the
-    positive factor that was divided out of it.
+    positive factor that was divided out of it. With ``remat`` reverse mode
+    stores one environment per block, otherwise one per site.
     """
     length = jax.tree.leaves(xs)[0].shape[0]
     block = max(1, min(MAX_BLOCK, isqrt(length)))
@@ -59,7 +90,6 @@ def sweep(step, env, xs, log):
         # cotangent per site, where indexing ``xs`` by hand would pad and add.
         return jax.lax.scan(lambda e, x: (step(e, x), None), env, xs, unroll=block)[0]
 
-    @jax.checkpoint
     def body(carry, xs):
         env, lognorm = carry
         env = advance(env, xs)
@@ -69,6 +99,7 @@ def sweep(step, env, xs, log):
             env, lognorm = env / scale, lognorm + jnp.log(scale)
         return (env, lognorm), None
 
+    body = jax.checkpoint(body) if remat else body
     blocks = jax.tree.map(
         lambda a: a[: count * block].reshape(count, block, *a.shape[1:]), xs
     )
@@ -85,14 +116,18 @@ def open_chain(tensors, s, *, log=False):
     """
     left, middle, right = tensors
 
+    # For real vectors the transpose of indexing is as fast, and a Jacobian per sample
+    # takes half the memory.
+    select = pick if jnp.iscomplexobj(middle) else getitem
+
     def step(env, x):
         a, q = x
         # One product with the whole site tensor, then pick the physical
         # index: batched over samples this is a single matrix product.
-        return jnp.tensordot(env, a, axes=(0, 1))[q]
+        return select(jnp.tensordot(env, a, axes=(0, 1)), q)
 
-    env, lognorm = sweep(step, left[s[0]], (middle, s[1:-1]), log)
-    return finish(env @ right[s[-1]], lognorm, log)
+    env, lognorm = sweep(step, select(left, s[0]), (middle, s[1:-1]), log, remat=False)
+    return finish(env @ select(right, s[-1]), lognorm, log)
 
 
 def closed_chain(tensors, s, *, log=False):
@@ -100,10 +135,10 @@ def closed_chain(tensors, s, *, log=False):
 
     def step(env, x):
         a, q = x
-        return env @ a[q]
+        return env @ pick(a, q)
 
     # Start from the first site rather than from a constant identity.
-    env, lognorm = sweep(step, tensors[0, s[0]], (tensors[1:], s[1:]), log)
+    env, lognorm = sweep(step, pick(tensors[0], s[0]), (tensors[1:], s[1:]), log)
     return finish(jnp.trace(env), lognorm, log)
 
 
@@ -118,12 +153,13 @@ def open_chain_mixed(tensors, s, t, *, log=False):
 
     def step(env, x):
         a, q, p = x
-        tmp = jnp.einsum("il,ijk->jkl", env, a[q])
-        return jnp.einsum("jkl,lmk->jm", tmp, a[p].conj())
+        tmp = jnp.einsum("il,ijk->jkl", env, pick(a, q))
+        return jnp.einsum("jkl,lmk->jm", tmp, pick(a, p).conj())
 
-    env = left[s[0]] @ left[t[0]].conj().T
+    env = pick(left, s[0]) @ pick(left, t[0]).conj().T
     env, lognorm = sweep(step, env, (middle, s[1:-1], t[1:-1]), log)
-    return finish(jnp.sum(env * (right[s[-1]] @ right[t[-1]].conj().T)), lognorm, log)
+    last = pick(right, s[-1]) @ pick(right, t[-1]).conj().T
+    return finish(jnp.sum(env * last), lognorm, log)
 
 
 def open_chain_mixed_bonds(tensors, s, *, log=False):
@@ -174,7 +210,7 @@ def closed_chain_mixed(tensors, s, t, *, log=False):
     D = tensors.shape[2]
 
     def transfer(a, q, p):
-        pair = jnp.einsum("ijk,lmk->iljm", a[q], a[p].conj())
+        pair = jnp.einsum("ijk,lmk->iljm", pick(a, q), pick(a, p).conj())
         return pair.reshape(D * D, D * D)
 
     def step(env, x):
@@ -237,9 +273,9 @@ def diagonal_chain(tensors, s, *, log=False):
 
     def step(env, x):
         a, q = x
-        return env * a[q]
+        return env * pick(a, q)
 
-    env, lognorm = sweep(step, tensors[0, s[0]], (tensors[1:], s[1:]), log)
+    env, lognorm = sweep(step, pick(tensors[0], s[0]), (tensors[1:], s[1:]), log)
     return finish(env.sum(), lognorm, log)
 
 
@@ -253,9 +289,10 @@ def diagonal_chain_mixed(tensors, s, t, *, log=False):
 
     def step(env, x):
         a, q, p = x
-        return env * jnp.einsum("rik,clk->rcil", a, a.conj())[q, p]
+        pairs = jnp.einsum("rik,clk->rcil", a, a.conj())
+        return env * pick(pick(pairs, q), p)
 
-    env = tensors[0, s[0]] @ tensors[0, t[0]].conj().T
+    env = pick(tensors[0], s[0]) @ pick(tensors[0], t[0]).conj().T
     env, lognorm = sweep(step, env, (tensors[1:], s[1:], t[1:]), log)
     return finish(env.sum(), lognorm, log)
 

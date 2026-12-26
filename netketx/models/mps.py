@@ -1,10 +1,13 @@
 from typing import Any
 
+import jax
 from flax import linen as nn
 from jax import numpy as jnp
 from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
+
+from netketx.chains import Chains, double, pack
 
 from ._chain import (
     closed_chain,
@@ -13,6 +16,24 @@ from ._chain import (
     open_chain,
 )
 from .utils import _unit_cell_period, local_indices
+
+
+def chain_network(tensors, paths, closed, dtype=None, impl="auto", mixed=False):
+    """``Chains`` from chains stacked along a leading axis, as they come from ``chain()``.
+
+    A chain of a density matrix (``mixed``) has a Kraus leg. Its states are ``s * d + t`` for the row state
+    ``s`` and the column state ``t``.
+    """
+    tensors = tensors if closed else pack(*tensors)
+    tensors = tensors.astype(dtype or tensors.dtype)
+    return Chains.build(double(tensors) if mixed else tensors, paths, closed, impl)
+
+
+def single_chain_network(module, closed, dtype=None, impl="auto", mixed=False):
+    """``chain_network`` of the one chain of an MPS or MPDO, which runs through the sites in order."""
+    path = range(module.hilbert.size if module.L is None else module.L)
+    tensors = jax.tree.map(lambda a: a[None], module.chain())
+    return chain_network(tensors, (path,), closed, dtype, impl, mixed)
 
 
 class MPSPeriodic(nn.Module):
@@ -58,6 +79,10 @@ class MPSPeriodic(nn.Module):
         """Site tensors of the whole chain, [L, d, D, D]."""
         return jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1))
 
+    def network(self, dtype=None, impl="auto"):
+        """What the sampler, operator and driver for strings contract, in the precision ``dtype``."""
+        return single_chain_network(self, True, dtype, impl)
+
     def __call__(self, x):
         labels, batch_shape = local_indices(self.hilbert, x)
         ψ = contract(closed_chain, self.chain(), labels, log=self.log_mode)
@@ -100,6 +125,10 @@ class MPSOpen(nn.Module):
     def chain(self):
         """Boundary vectors [d, D] around the bulk tensors [L - 2, d, D, D]."""
         return self.left_tensors, self.middle_tensors, self.right_tensors
+
+    def network(self, dtype=None, impl="auto"):
+        """What the sampler, operator and driver for strings contract, in the precision ``dtype``."""
+        return single_chain_network(self, False, dtype, impl)
 
     def __call__(self, x):
         labels, batch_shape = local_indices(self.hilbert, x)

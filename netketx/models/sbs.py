@@ -16,8 +16,9 @@ from ._chain import (
     diagonal_chain,
     every_string,
     open_chain,
+    stack,
 )
-from .mps import MPSOpen, MPSPeriodic
+from .mps import MPSOpen, MPSPeriodic, chain_network
 from .utils import local_indices, snake_orderings
 
 
@@ -60,7 +61,8 @@ class Lifted2DSBS(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     @nn.compact
-    def __call__(self, x):
+    def strings(self):
+        """Stacked chains and their paths."""
         L = isqrt(self.hilbert.size)
         module = partial(
             MPSPeriodic if self.pbc else MPSOpen,
@@ -72,8 +74,15 @@ class Lifted2DSBS(nn.Module):
             log_mode=self.log_mode,
         )
         tensors = lifted_strings(module, L, ("sbs_horizontal", "sbs_vertical"))
+        return tensors, np.concatenate((_rows(L), _rows(L).T))
+
+    def network(self, dtype=None, impl="auto"):
+        """What the sampler, operator and driver for strings contract, in the precision ``dtype``."""
+        return chain_network(*self.strings(), self.pbc, dtype, impl)
+
+    def __call__(self, x):
+        tensors, paths = self.strings()
         labels, batch_shape = local_indices(self.hilbert, x)
-        paths = np.concatenate((_rows(L), _rows(L).T))
         kernel = closed_chain if self.pbc else open_chain
         ψ = contract_strings(kernel, tensors, labels[:, paths], log=self.log_mode)
         return ψ.reshape(batch_shape)
@@ -109,12 +118,21 @@ class Lines2DSBS(nn.Module):
         self.horizontal_mps_list = [module() for _ in range(L)]
         self.vertical_mps_list = [module() for _ in range(L)]
 
-    def __call__(self, x):
-        labels, batch_shape = local_indices(self.hilbert, x)
+    def strings(self):
+        """The chains and their paths."""
         # The "horizontal" strings historically run along the columns.
         paths = np.concatenate((_rows(self._L).T, _rows(self._L)))
         strings = (*self.horizontal_mps_list, *self.vertical_mps_list)
-        tensors = [m.chain() for m in strings]
+        return [m.chain() for m in strings], paths
+
+    def network(self, dtype=None, impl="auto"):
+        """What the sampler, operator and driver for strings contract, in the precision ``dtype``."""
+        tensors, paths = self.strings()
+        return chain_network(stack(tensors), paths, self.pbc, dtype, impl)
+
+    def __call__(self, x):
+        tensors, paths = self.strings()
+        labels, batch_shape = local_indices(self.hilbert, x)
         kernel = closed_chain if self.pbc else open_chain
         ψ = contract_strings(kernel, tensors, labels[:, paths], log=self.log_mode)
         return ψ.reshape(batch_shape)
@@ -152,10 +170,19 @@ class SnakeSBS(nn.Module):
             for _ in range(self.num_strings)
         ]
 
-    def __call__(self, x):
-        labels, batch_shape = local_indices(self.hilbert, x)
+    def strings(self):
+        """The chains and their paths."""
         paths = np.stack(self.orderings[: self.num_strings])
-        tensors = [m.chain() for m in self.mps_list[: len(paths)]]
+        return [m.chain() for m in self.mps_list[: len(paths)]], paths
+
+    def network(self, dtype=None, impl="auto"):
+        """What the sampler, operator and driver for strings contract, in the precision ``dtype``."""
+        tensors, paths = self.strings()
+        return chain_network(stack(tensors), paths, self.pbc, dtype, impl)
+
+    def __call__(self, x):
+        tensors, paths = self.strings()
+        labels, batch_shape = local_indices(self.hilbert, x)
         kernel = closed_chain if self.pbc else open_chain
         ψ = contract_strings(kernel, tensors, labels[:, paths], log=self.log_mode)
         return ψ.reshape(batch_shape)

@@ -15,8 +15,10 @@ from ._chain import (
     diagonal_chain_mixed,
     every_string,
     open_chain_mixed,
+    stack,
 )
 from .mpdo import MPDOOpen, MPDOPeriodic
+from .mps import chain_network
 from .sbs import _rows, lifted_strings
 from .utils import local_indices_mixed, snake_orderings
 
@@ -40,7 +42,8 @@ class Lifted2DSBDO(nn.Module):
     """Whether to compute the log of the wavefunction."""
 
     @nn.compact
-    def __call__(self, x):
+    def strings(self):
+        """Stacked chains and their paths."""
         L = isqrt(self.hilbert.size)
         module = partial(
             MPDOPeriodic if self.pbc else MPDOOpen,
@@ -53,8 +56,16 @@ class Lifted2DSBDO(nn.Module):
             log_mode=self.log_mode,
         )
         tensors = lifted_strings(module, L, ("sbdo_horizontal", "sbdo_vertical"))
+        return tensors, np.concatenate((_rows(L), _rows(L).T))
+
+    def network(self, dtype=None, impl="auto"):
+        """What ``MetropolisStrings`` contracts, in the precision ``dtype``."""
+        tensors, paths = self.strings()
+        return chain_network(tensors, paths, self.pbc, dtype, impl, mixed=True)
+
+    def __call__(self, x):
+        tensors, paths = self.strings()
         s, t, batch_shape = local_indices_mixed(self.hilbert, x)
-        paths = np.concatenate((_rows(L), _rows(L).T))
         kernel = closed_chain_mixed if self.pbc else open_chain_mixed
         ρ = contract_strings(
             kernel, tensors, s[:, paths], t[:, paths], log=self.log_mode
@@ -95,12 +106,21 @@ class Lines2DSBDO(nn.Module):
         self.horizontal_mpdo_list = [module() for _ in range(L)]
         self.vertical_mpdo_list = [module() for _ in range(L)]
 
-    def __call__(self, x):
-        s, t, batch_shape = local_indices_mixed(self.hilbert, x)
+    def strings(self):
+        """The chains and their paths."""
         # The "horizontal" strings historically run along the columns.
         paths = np.concatenate((_rows(self._L).T, _rows(self._L)))
         strings = (*self.horizontal_mpdo_list, *self.vertical_mpdo_list)
-        tensors = [m.chain() for m in strings]
+        return [m.chain() for m in strings], paths
+
+    def network(self, dtype=None, impl="auto"):
+        """What ``MetropolisStrings`` contracts, in the precision ``dtype``."""
+        tensors, paths = self.strings()
+        return chain_network(stack(tensors), paths, self.pbc, dtype, impl, mixed=True)
+
+    def __call__(self, x):
+        tensors, paths = self.strings()
+        s, t, batch_shape = local_indices_mixed(self.hilbert, x)
         kernel = closed_chain_mixed if self.pbc else open_chain_mixed
         ρ = contract_strings(
             kernel, tensors, s[:, paths], t[:, paths], log=self.log_mode
@@ -144,10 +164,19 @@ class SnakeSBDO(nn.Module):
             for _ in range(self.num_strings)
         ]
 
-    def __call__(self, x):
-        s, t, batch_shape = local_indices_mixed(self.hilbert, x)
+    def strings(self):
+        """The chains and their paths."""
         paths = np.stack(self.orderings[: self.num_strings])
-        tensors = [m.chain() for m in self.mpdo_list[: len(paths)]]
+        return [m.chain() for m in self.mpdo_list[: len(paths)]], paths
+
+    def network(self, dtype=None, impl="auto"):
+        """What ``MetropolisStrings`` contracts, in the precision ``dtype``."""
+        tensors, paths = self.strings()
+        return chain_network(stack(tensors), paths, self.pbc, dtype, impl, mixed=True)
+
+    def __call__(self, x):
+        tensors, paths = self.strings()
+        s, t, batch_shape = local_indices_mixed(self.hilbert, x)
         kernel = closed_chain_mixed if self.pbc else open_chain_mixed
         ρ = contract_strings(
             kernel, tensors, s[:, paths], t[:, paths], log=self.log_mode
