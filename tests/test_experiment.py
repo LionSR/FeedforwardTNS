@@ -314,13 +314,14 @@ def test_divergence_keeps_finite_parameters(optimizer, mixed, tmp_path):
 def test_sampling_rules(rule):
     ham, hi, lattice = CHAIN.build()
     sampling = replace(SMALL, rule=rule)
+    pure, mixed = (a.module(CHAIN, hi) for a in (x.MPS(), x.MPDO()))
     density_only = {"replica", "custom-local", "local-exchange"}
     if rule in density_only:
         with pytest.raises(ValueError, match="density operators only"):
-            sampling.pure(hi, lattice, ham, log=True)
+            sampling.pure(hi, lattice, ham, log=True, model=pure)
     else:
-        assert sampling.pure(hi, lattice, ham, log=True).hilbert == hi
-    q, p = sampling.mixed(hi, lattice, ham, log=True)
+        assert sampling.pure(hi, lattice, ham, log=True, model=pure).hilbert == hi
+    q, p = sampling.mixed(hi, lattice, ham, log=True, model=mixed)
     assert (q.hilbert.size, p.hilbert.size) == (2 * hi.size, hi.size)
 
 
