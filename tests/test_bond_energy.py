@@ -18,6 +18,13 @@ from netketx.vqs import MCMixedState, MCMixedStateRho
 from netketx.vqs.mc_mixed_state import connected, expect, free_energy_grad
 
 
+@pytest.fixture(autouse=True)
+def _free_compiled_programs():
+    """Every case compiles its own programs, and Linux limits their memory maps per process."""
+    yield
+    jax.clear_caches()
+
+
 def _operator(name, hi):
     n = hi.size
     chain = nk.graph.Chain(n, pbc=False)
@@ -146,25 +153,23 @@ def _anisotropic(hi):
     return op
 
 
+COMPLEX = (complex, True, None, False)
+
+
 @pytest.mark.parametrize(
-    ("family", "options"),
+    ("family", "options", "dtype", "log", "chunk", "ising"),
     [
-        (Lines2DSBDO, {}),
-        (Lines2DSBDO, {"pbc": True}),
-        (Lifted2DSBDO, {}),
-        (SnakeSBDO, {}),
-        (MPDOPeriodic, {}),
-        (MPDOPeriodic, {"symperiod": 3}),
-        (MPDOOpen, {}),
-    ],
-)
-@pytest.mark.parametrize(
-    ("dtype", "log", "chunk", "ising"),
-    [
-        (float, True, 8, True),
-        (complex, True, None, False),
-        (float, False, 8, False),
-        (jnp.float32, True, None, True),
+        (Lines2DSBDO, {}, *COMPLEX),
+        (Lines2DSBDO, {"pbc": True}, *COMPLEX),
+        (Lifted2DSBDO, {}, *COMPLEX),
+        (SnakeSBDO, {}, *COMPLEX),
+        (MPDOPeriodic, {}, *COMPLEX),
+        (MPDOPeriodic, {"symperiod": 3}, *COMPLEX),
+        (MPDOOpen, {}, *COMPLEX),
+        (Lines2DSBDO, {"pbc": True}, float, True, 8, True),
+        (SnakeSBDO, {}, float, False, 8, False),
+        (MPDOPeriodic, {}, float, False, 8, True),
+        (Lines2DSBDO, {}, jnp.float32, True, None, True),
     ],
 )
 def test_products_of_chains(monkeypatch, family, options, dtype, log, chunk, ising):

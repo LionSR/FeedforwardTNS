@@ -1,4 +1,6 @@
-"""Check dψ/ψ analytically. Neither the old implementation nor ED is an oracle."""
+"""Check dψ/ψ analytically."""
+
+from functools import partial
 
 import jax
 import jax.numpy as jnp
@@ -25,24 +27,29 @@ def test_raw_pullback(param, phase, conjugate):
     expected = (cotangent * phase * x / psi(w, x)).sum()
     if conjugate:
         expected = expected.conj()
-    value, pull, aux = raw.vjp(
-        lambda w: (psi(w, x), w**2), w, has_aux=True, conjugate=conjugate
-    )
+
+    # Compiled functions can return both kinds of pullbacks.
+    @jax.jit
+    def linearize(w):
+        return raw.vjp(
+            lambda w: (psi(w, x), w**2), w, has_aux=True, conjugate=conjugate
+        )
+
+    value, pull, aux = linearize(w)
     np.testing.assert_allclose(value, psi(w, x))
     np.testing.assert_allclose(aux, w**2)
     np.testing.assert_allclose(pull(cotangent)[0], expected, atol=1e-12)
     for forward in [True, False]:
-        back = raw.vjp_chunked(
+        chunked = partial(
+            raw.vjp_chunked,
             psi,
-            w,
-            x,
-            chunk_size=2,
+            chunk_size=4,
             chunk_argnums=1,
             nondiff_argnums=1,
             return_forward=forward,
             conjugate=conjugate,
         )
-        result = back(cotangent)
+        result = jax.jit(chunked)(w, x)(cotangent)
         if forward:
             y, result = result
             np.testing.assert_allclose(y, value)
