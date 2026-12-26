@@ -18,13 +18,6 @@ from netketx.vqs import MCMixedState, MCMixedStateRho
 from netketx.vqs.mc_mixed_state import connected, expect, free_energy_grad
 
 
-@pytest.fixture(autouse=True)
-def _free_compiled_programs():
-    """Every case compiles its own programs, and Linux limits their memory maps per process."""
-    yield
-    jax.clear_caches()
-
-
 def _operator(name, hi):
     n = hi.size
     chain = nk.graph.Chain(n, pbc=False)
