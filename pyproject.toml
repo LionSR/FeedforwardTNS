@@ -26,6 +26,7 @@ allow-direct-references = true
 test = ["pytest>=8", "pytest-xdist>=3.2", "ruff==0.17.7"]
 plot = ["matplotlib"]
 notebook = ["matplotlib", "ipykernel", "nbformat", "nbclient"]
+triton = ["jax-triton>=0.5", "triton>=3.9"]
 
 [tool.hatch.build]
 include = ["netketx"]

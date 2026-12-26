@@ -13,6 +13,7 @@ from ._chain import (
     identity_offset,
     open_chain_mixed,
 )
+from .mps import single_chain_network
 from .utils import _unit_cell_period, local_indices_mixed
 
 
@@ -63,6 +64,10 @@ class MPDOPeriodic(nn.Module):
         """Site tensors of the whole chain, [L, d, D, D, K]."""
         return jnp.tile(self.tensors, (self._L // self._symperiod, 1, 1, 1, 1))
 
+    def network(self, dtype=None, impl="auto"):
+        """What ``MetropolisStrings`` contracts, in the precision ``dtype``."""
+        return single_chain_network(self, True, dtype, impl, mixed=True)
+
     def __call__(self, x):
         s, t, batch_shape = local_indices_mixed(self.hilbert, x)
         ρ = contract(closed_chain_mixed, self.chain(), s, t, log=self.log_mode)
@@ -106,6 +111,10 @@ class MPDOOpen(nn.Module):
     def chain(self):
         """Boundary tensors [d, D, K] around the bulk tensors [L - 2, d, D, D, K]."""
         return self.left_tensors, self.middle_tensors, self.right_tensors
+
+    def network(self, dtype=None, impl="auto"):
+        """What ``MetropolisStrings`` contracts, in the precision ``dtype``."""
+        return single_chain_network(self, False, dtype, impl, mixed=True)
 
     def __call__(self, x):
         s, t, batch_shape = local_indices_mixed(self.hilbert, x)

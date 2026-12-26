@@ -5,9 +5,11 @@ from .ham_chiral_spin_liquid import (
 )
 from .ham_long_range import long_range, rydberg
 from .hamiltonians import XY, quantum_ising
+from .pairs import PairOperator
 
 __all__ = [
     "XY",
+    "PairOperator",
     "chiral_exchange_weights",
     "chiral_spin_liquid",
     "long_range",
