@@ -14,6 +14,10 @@ from netket.stats import statistics
 from netket.vqs.mc import check_hilbert
 
 from netketx import jax as raw
+from netketx.models import MPDOOpen
+from netketx.models._chain import contract, open_chain_mixed_bonds
+from netketx.models.utils import local_indices
+from netketx.operator.bonds import bond_matrices
 
 
 @jax.jit
@@ -24,6 +28,17 @@ def to_grad(force, params):
         force,
         params,
     )
+
+
+def _bond_energy(model, variables, s, d, bonds):
+    """sum_t H[s, t] ρ(t, s) / ρ(s, s) in one pass, where ``d`` is the model at (s, s)."""
+    labels, _ = local_indices(model.hilbert, s)
+    tensors = (model.apply(variables, method=model.chain), bonds)
+    values, scale = contract(
+        open_chain_mixed_bonds, tensors, labels, log=model.log_mode
+    )
+    values = values * jnp.exp(scale - d) if model.log_mode else values / d
+    return values.astype(jnp.result_type(values, bonds))
 
 
 def estimate(state, op, mutable, *, entropy, beta=None, target=None):
@@ -38,10 +53,14 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
     # As in NetKet, the backward pass uses the chunks of the values by default.
     chunk_size = state.chunk_size_grad or state.chunk_size
     p = state.diagonal.samples
-    connections = None
+    connections = bonds = None
     if op is not None:
         check_hilbert(state.diagonal.hilbert, op.hilbert)
-        if not isinstance(op, DiscreteJaxOperator):
+        if isinstance(state.model, MPDOOpen) and state.model.L in (None, p.shape[-1]):
+            bonds = bond_matrices(op)
+        if bonds is not None:
+            op = None
+        elif not isinstance(op, DiscreteJaxOperator):
             # Not traceable: find the connections of all samples before the jit.
             connections = op.get_conn_padded(p.reshape(-1, p.shape[-1]))
             op = None
@@ -58,12 +77,14 @@ def estimate(state, op, mutable, *, entropy, beta=None, target=None):
         replicas,
         op,
         connections,
+        bonds,
         beta,
         target,
         chunk_size,
         mutable,
         state.raw,
         order,
+        None if bonds is None else state.model,
     )
     if mutable is not False:
         state.model_state = updates
@@ -138,6 +159,7 @@ def _phase_mean_score(apply, params, samples, chunk_size, mutable):
         "mutable",
         "is_raw",
         "order",
+        "model",
     ),
 )
 def _force(
@@ -150,12 +172,14 @@ def _force(
     q,
     op,
     connections,
+    bonds,
     beta,
     target,
     chunk_size,
     mutable,
     is_raw,
     order,
+    model,
 ):
     chain_shape = p.shape[:-1]
     p = p.reshape(-1, p.shape[-1])
@@ -171,9 +195,11 @@ def _force(
         diagonal, params, p, chunk_size, mutable, is_raw
     )
     energy = None
-    if op is not None or connections is not None:
+    if op is not None or connections is not None or bonds is not None:
 
         def numerator(w, s, d, op, connections):
+            if bonds is not None:
+                return _bond_energy(model, {"params": w, **model_state}, s, d, bonds)
             # A JAX operator holds the connections of one chunk at a time.
             t, h = op.get_conn_padded(s) if connections is None else connections
             # Differentiate only the numerator. In the raw case the cotangent
