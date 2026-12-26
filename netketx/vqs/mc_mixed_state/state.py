@@ -13,7 +13,7 @@ from netket.vqs import MCState
 from netket.vqs.mc.mc_state.state import deserialize_MCState, serialize_MCState
 
 from .cycle import Cycle
-from .free_energy_grad import estimate, to_grad
+from .free_energy_grad import estimate
 
 
 class MCMixedState(NetKetMixedState):
@@ -94,14 +94,13 @@ class MCMixedState(NetKetMixedState):
         self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None
     ) -> tuple[Stats, PyTree]:
         """E = tr(ρ Ô) and its complex force, which contains both sides of ρ."""
-        return estimate(self, Ô, mutable, entropy=False)
+        return estimate(self, Ô, mutable, force=True)
 
     def expect_and_grad_operator(
         self, Ô: DiscreteOperator, mutable: CollectionFilter | None = None
     ) -> tuple[Stats, PyTree]:
         """E = tr(ρ Ô) and its gradient."""
-        energy, force = self.expect_and_forces_operator(Ô, mutable)
-        return energy, to_grad(force, self.parameters)
+        return estimate(self, Ô, mutable)
 
     def __repr__(self):
         base = super().__repr__().removesuffix(")")

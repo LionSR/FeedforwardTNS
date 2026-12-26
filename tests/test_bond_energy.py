@@ -91,6 +91,9 @@ def test_energy_and_grad(monkeypatch, name, dtype, log, n, chunk):
     )
     op = _operator(name, hi)
     energy, grad = state.expect_and_grad_operator(op)
+    # Gradients of real parameters skip the imaginary part that the force keeps.
+    _, force = state.expect_and_forces_operator(op)
+    same_part = free_energy_grad.to_grad(force, state.parameters)
     monkeypatch.setattr(free_energy_grad, "bond_matrices", lambda op: None)
     reference, expected = state.expect_and_grad_operator(op)
     tol = 1e-4 if dtype == jnp.float32 else 1e-9
@@ -98,6 +101,11 @@ def test_energy_and_grad(monkeypatch, name, dtype, log, n, chunk):
         lambda x, y: np.testing.assert_allclose(x, y, rtol=tol, atol=tol),
         (energy.mean, energy.variance, grad),
         (reference.mean, reference.variance, expected),
+    )
+    jax.tree.map(
+        lambda x, y: np.testing.assert_allclose(x, y, rtol=tol, atol=tol),
+        grad,
+        same_part,
     )
     same = jax.tree.map(
         lambda x, y: jnp.asarray(x).dtype == jnp.asarray(y).dtype,
