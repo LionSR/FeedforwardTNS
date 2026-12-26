@@ -1,11 +1,12 @@
 """Implementations of the contractions of a product of chains.
 
 An implementation is a module with the functions of ``einsum``, including ``available(D, dtype, closed)``.
+``diagonal`` is not one of them: it is another product of chains, see there.
 """
 
 import jax
 
-from . import einsum, triton
+from . import diagonal, einsum, triton
 
 #: In the order of preference.
 IMPLEMENTATIONS = {"triton": triton, "einsum": einsum}

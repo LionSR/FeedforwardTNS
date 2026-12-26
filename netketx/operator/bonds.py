@@ -1,9 +1,8 @@
 """Nearest-neighbour operators on an open chain as one matrix per bond."""
 
 import numpy as np
-from netket.operator import DiscreteOperator, IsingJax, LocalOperatorJax
-from netket.utils.dispatch import dispatch
-from scipy.sparse import issparse
+
+from netketx._terms import local_terms
 
 
 def _on_bonds(hilbert, terms, constant):
@@ -33,31 +32,11 @@ def _on_bonds(hilbert, terms, constant):
     return total.reshape(n - 1, d, d, d, d)
 
 
-@dispatch
-def bond_matrices(operator: DiscreteOperator):
+def bond_matrices(operator):
     """Matrices h with ``operator`` = Σᵢ hᵢ, where hᵢ acts on the sites i and i + 1.
 
     The shape is [size - 1, d, d, d, d], with the row labels of the two sites before
     the column labels. Returns None if the operator is not known to have this form.
     """
-    return
-
-
-@dispatch
-def bond_matrices(operator: LocalOperatorJax):  # noqa: F811
-    # Products of NetKet operators store sparse matrices.
-    matrices = (m.toarray() if issparse(m) else m for m in operator.operators)
-    terms = zip(operator.acting_on, matrices, strict=True)
-    return _on_bonds(operator.hilbert, terms, operator.constant)
-
-
-@dispatch
-def bond_matrices(operator: IsingJax):  # noqa: F811
-    hilbert = operator.hilbert
-    # IsingJax compares the local states and does not use their values.
-    z = np.diag([-1, 1])
-    field = -np.asarray(operator.h) * (1 - np.eye(2))
-    coupling = np.asarray(operator.J) * np.kron(z, z)
-    terms = [((i,), field) for i in range(hilbert.size)]
-    terms += [(tuple(edge), coupling) for edge in operator.edges.tolist()]
-    return _on_bonds(hilbert, terms, 0)
+    split = local_terms(operator)
+    return None if split is None else _on_bonds(operator.hilbert, *split)
