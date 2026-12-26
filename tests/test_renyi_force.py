@@ -7,10 +7,12 @@ import numpy as np
 import pytest
 from flax import linen as nn
 from jax.flatten_util import ravel_pytree
+from jax.nn.initializers import normal
 
 from examples.spin_sbs.ising import make_driver, system
+from netketx.models import MPDOOpen
 from netketx.observable import FreeEnergy, TargetEnergy
-from netketx.sampler import ExactSampler, renyi_samplers
+from netketx.sampler import ExactSampler, MetropolisStrings, renyi_samplers
 from netketx.vqs import (
     MCMixedState,
     MCMixedStateRho,
@@ -190,6 +192,23 @@ def test_annealed_entropy_matches_enumeration():
     v.sampler = v.sampler.replace(reset_chains=True)
     same = annealed_entropy(v, bridges=256, chains=512, seed=0)
     np.testing.assert_allclose(same.mean, estimate.mean, rtol=1e-12)
+
+
+@pytest.mark.parametrize("total_sz", [None, 0])
+def test_annealed_entropy_with_the_sampler_of_strings(total_sz):
+    """The bridges are no product of chains, so other moves of the same kind take over."""
+    hilbert = nk.hilbert.Spin(0.5, 4, total_sz=total_sz)
+    graph = None if total_sz is None else nk.graph.Chain(4)
+    v = MCMixedState(
+        MetropolisStrings(nk.hilbert.DoubledHilbert(hilbert), graph=graph),
+        MPDOOpen(hilbert, bond_dim=2, kernel_init=normal(0.4), log_mode=True),
+        n_samples=64,
+        seed=1,
+    )
+    exact = -jnp.log((jnp.abs(v.to_matrix()) ** 2).sum())
+    estimate = annealed_entropy(v, bridges=128, chains=512, seed=0)
+    assert estimate.error_of_mean < 0.05
+    np.testing.assert_allclose(estimate.mean, exact, atol=4 * estimate.error_of_mean)
 
 
 class _Ising(nn.Module):
