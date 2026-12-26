@@ -444,7 +444,9 @@ def dense_peps(sites, s):
             legs += [h(r, c)] if c < L - 1 else []
             legs += [v(inner, c)]
             operands += [np.asarray(tensor)[s[r, c]], legs]
-    return np.einsum(*operands, [], optimize="greedy")
+    # Without a limit of its own, NumPy keeps no intermediate larger than a tensor
+    # and sums over all the remaining bonds at once.
+    return np.einsum(*operands, [], optimize=("greedy", 10**6))
 
 
 @pytest.mark.parametrize("dtype", DTYPES)

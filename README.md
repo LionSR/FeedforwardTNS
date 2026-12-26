@@ -23,42 +23,24 @@ The force uses diagonal and doubled samples. Effective stochastic reconfiguratio
 
 ## Shared notation
 
-Use the [FlowNGS notation and basis conventions](https://github.com/LionSR/FlowNGS/blob/dbd7dffecab216a71e19b4db5f8f4fbaa49275d1/NOTATION.md) at the boundary between the two independent libraries. Spinful occupation vectors are ordered down then up. A doubled replica $(s,s')$ is not the Nambu operator $C=(c,c^\dagger)^T$. For cross-benchmarks, `energy` is per physical site, `mx` per site and `zz` per bond. Report $S_2=-\ln\mathcal P$ and $\mathcal P=\operatorname{tr}\rho^2$ separately from von Neumann entropy $S$; a common numeric value of $\beta_R$ and $\beta$ does not imply the same state.
+In comparisons with [gaussianx](https://github.com/LionSR/gaussianx), the library for Gaussian states, its [notation and basis conventions](https://github.com/LionSR/gaussianx/blob/main/NOTATION.md) hold. Spinful occupation vectors are ordered down then up. A doubled replica $(s,s')$ is not the Nambu operator $C=(c,c^\dagger)^T$. For cross-benchmarks, `energy` is per physical site, `mx` per site and `zz` per bond. Report $S_2=-\ln\mathcal P$ and $\mathcal P=\operatorname{tr}\rho^2$ separately from von Neumann entropy $S$; a common numeric value of $\beta_R$ and $\beta$ does not imply the same state.
 
-## Table of Contents
+## Models
 
-1. [Description](#description)
-2. [Supported Models](#supported-models)
-3. [Installation](#installation)
-4. [Usage](#usage)
-5. [Examples](#examples)
+The names below are those of the [experiment layer](netketx/experiment/ansatz.py). The Flax modules behind them are in `netketx.models` and also work in variational states that you build yourself.
 
-<a name="description"></a>
+| Family | Pure state | Density operator |
+|---|---|---|
+| Matrix product states, also with diagonal matrices | `MPS`, `DiagMPS` | `MPDO`, `DiagMPDO` |
+| String-bond states: products of matrix product chains along snakes | `SnakeSBS` | `SnakeSBDO` |
+| The same along all rows and columns of a square lattice, with two ways to store the tensors | `LinesSBS`, `LiftedSBS` | `LinesSBDO`, `LiftedSBDO` |
+| The same with diagonal matrices | `DiagSBS` | `DiagSBDO` |
+| String-bond states with neural backflow | `BackflowSBS` | `BackflowSBDO` |
+| Projected entangled pair states on an open square lattice | `PEPS` | `PEPDO` |
+| Entangled plaquette states with one layer, and deep feedforward networks of plaquette tensors | `EPS`, `DeepEPS` | `EPDO`, `DeepEPDO` |
+| Neural networks, and products of a network with plaquettes | `RBM`, `Jastrow`, `EPSxRBM` | `NDM`, `EPDOxNDM` |
 
-## Description
-
-This project is a simulator for feedforward tensor networks, which are used to model the equilibrium states of quantum many-body systems. We use the variational principle to simulate the ground state and thermal states of a given many-body Hamiltonian. For ground state simulations, we use variational Monte Carlo (VMC) to optimize the variational parameters so as to minimize the energy. For thermal states, use projected imaginary-time evolution to prepare a Gibbs state, or minimize the Rényi-2 free energy for a distinct variational ensemble.
-
-The simulator is written in Python and uses Jax, Flax, and the NetKet library. The simulator is designed to be efficient and easy to use, allowing users to quickly set up and run simulations of various tensor network architectures.
-
-<a name="supported-models"></a>
-
-### Supported Models
-
-The supported models include the following shallow architectures:
-
-- Matrix Product States (MPS) and Matrix Product Density Operators (MPDO)
-- Entangled Plaquette States (EPS) and Entangled Plaquette Density Operators (EPDO)
-- String-Bond States (SBD) and String-Bond Density Operators (SBDO)
-- Restricted Boltzmann Machine States (RBM) and Restricted Boltzmann Machine Density Operators (Neural Density Operators)
-- Jastrow wavefunctions (JWF) and Jastrow Density Operators (JDO)
-
-And deep architectures:
-
-- Feedforward Tensor Networks (FTN) and Feedforward Tensor Density Operators (FTDO)
-- ...
-
-<a name="installation"></a>
+Ground states are found by variational Monte Carlo. For thermal states, projected imaginary-time evolution prepares a Gibbs state. Minimizing the Rényi-2 free energy at $\beta_R$ gives the Rényi-2 ensemble, which is in general not a Gibbs state.
 
 ## Installation
 
@@ -172,11 +154,4 @@ python -m examples.peps --L 6 --D 4         # PEPS: full contractions against re
 
 ## Development
 
-~~~sh
-uvx pre-commit install      # ruff on every commit; a commit stops when the hooks fix files
-ruff check . && ruff format --check .
-python -m pytest -q
-JAX_PLATFORMS=cpu JAX_NUM_CPU_DEVICES=2 python -m pytest -q -n 4 --dist worksteal  # as in CI
-~~~
-
-The [workflow](.github/workflows/spin-vmc.yml) runs on Python 3.14 with two logical CPU devices. These checks cover JIT and sharding compatibility, not multi-host performance. Update the NetKet pin deliberately: review upstream breaking changes, rerun the CPU job, then compare fixed-seed VMC estimates and warmed timings before adopting a new revision.
+[AGENTS.md](AGENTS.md) says where code belongs, which conventions and numerical rules hold, and how to run the checks.

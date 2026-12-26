@@ -86,4 +86,4 @@ python -m examples.spin_sbs --L 4 --encoder bare graph --seed 42 43 44 --beta-r 
 
 Each record includes pre-update training energies and frozen-state validation on fresh chains (2,048 draws, 16 chains, 32 discarded sweeps per chain). The reported error within a run is the standard error of independent chain means; the notebook table reports the sample standard deviation over training seeds. At this budget graph backflow reduced the ground-state energy and variance relative to bare strings. The runs do not establish thermal convergence: energy alone does not rank Rényi free energies. Inspect the off-diagonal fraction as well as acceptance.
 
-[Timing](timing.py) measures synchronized update blocks after a first update and a warm-up block. Raw draws/s are not effective samples/s. Compare at matched wall time before scaling. The legacy raw-amplitude examples and cluster scripts are not part of this benchmark.
+[Timing](timing.py) measures synchronized update blocks after a first update and a warm-up block. Raw draws/s are not effective samples/s. Compare at matched wall time before scaling.
