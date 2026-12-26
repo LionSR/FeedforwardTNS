@@ -1,7 +1,6 @@
 """Ansatz models against independent NumPy contractions on small lattices."""
 
 from functools import partial
-from itertools import product
 from operator import itemgetter
 
 import jax
@@ -172,7 +171,8 @@ def test_string_bond(name, pbc, mixed):
     L = 3
     hi = nk.hilbert.Spin(0.5, L * L)
     kind, unit = ("SBDO", "mpdo") if mixed else ("SBS", "mps")
-    kw = dict(bond_dim=2, pbc=pbc, param_dtype=jnp.complex128)
+    # np.all(graph.pbc) is a boolean of NumPy.
+    kw = dict(bond_dim=2, pbc=np.bool_(pbc), param_dtype=jnp.complex128)
     if mixed:
         kw["kraus_dim"] = K
     if name == "Snake":
@@ -194,6 +194,16 @@ def test_string_bond(name, pbc, mixed):
         tensors = mps_tensors(stored)
         expected *= [reference(*tensors, *(s[path] for s in b)) for b in labels]
     check(model, params, x, expected)
+
+
+def test_shapes_that_do_not_fit():
+    """A cell that does not tile the chain, and rows of a lattice that is no square."""
+    chain = nkx.models.MPSPeriodic(nk.hilbert.Spin(0.5, 6), bond_dim=2, symperiod=4)
+    lattice = nkx.models.Lifted2DSBS(nk.hilbert.Spin(0.5, 8), bond_dim=2)
+    with pytest.raises(ValueError, match="does not divide"):
+        setup(chain, 6)
+    with pytest.raises(ValueError, match="do not form"):
+        setup(lattice, 8)
 
 
 @pytest.mark.parametrize("mixed", [False, True])
@@ -611,44 +621,13 @@ def test_pepdo(L):
         )
 
 
-@pytest.mark.parametrize("alpha", [1, 2])
-def test_ndm_is_a_purification(alpha):
-    """For real weights the NDM is a sum over 2^M ancilla configurations h of
-    |φ_h><φ_h|, with M = beta * n ancillas, because cosh(y) = Σ_h exp(h y) / 2.
-    """
-    n = 4
-    hi = nk.hilbert.Spin(0.5, n)
-    model = nkx.models.NDM(alpha=alpha, beta=1)
-    states = np.asarray(hi.all_states())
-    rows, cols = (
-        np.repeat(states, len(states), axis=0),
-        np.tile(states, (len(states), 1)),
-    )
-    x = jnp.asarray(np.concatenate([rows, cols], axis=-1))
-    params = model.init(jax.random.key(0), x)
-    noise = np.random.default_rng(0)
-    params = jax.tree.map(lambda p: p + 0.3 * noise.normal(size=p.shape), params)
-    p = jax.tree.map(np.asarray, params["params"])
-
-    def log_rbm(rbm, σ):
-        """Σ_j log cosh(b_j + Σ_i σ_i W_ij) + Σ_i a_i σ_i."""
-        hidden = np.log(np.cosh(σ @ rbm["Dense"]["kernel"] + rbm["Dense"]["bias"]))
-        return hidden.sum(-1) + σ @ rbm["visible_bias"]
-
-    ψ = np.exp(
-        (log_rbm(p["PureSymm"], states) + 1j * log_rbm(p["PureASymm"], states)) / 2
-    )
-    mixed = p["Mixed"]
-    coupling = (mixed["Symm"]["kernel"] + 1j * mixed["ASymm"]["kernel"]) / 2
-    h = np.array(list(product((-1, 1), repeat=len(mixed["bias"]))))
-    ancilla = (states @ coupling)[:, None, :] + mixed["bias"] / 2
-    φ = ψ[:, None] * np.exp((h * ancilla).sum(-1))
-    rho = φ @ φ.conj().T / len(h)
-
-    check(model, params, x, rho.reshape(-1))
-    # A single configuration and extra batch axes are evaluated alike.
-    log = model.clone(log_mode=True)
-    np.testing.assert_allclose(np.exp(log.apply(params, x[3])), rho.flat[3], rtol=1e-10)
-    np.testing.assert_allclose(
-        np.exp(log.apply(params, x.reshape(16, 16, -1))), rho, rtol=1e-10
-    )
+@pytest.mark.parametrize("name", ["RBM", "NDM", "Jastrow"])
+def test_neural_models_are_those_of_netket(name):
+    hi = nk.hilbert.Spin(0.5, 4)
+    x = hi.random_state(jax.random.key(0), (5, 2 if name == "NDM" else 1))
+    x = x.reshape(5, -1)
+    model = getattr(nkx.models, name)()
+    params = model.init(jax.random.key(1), x)
+    log = getattr(nk.models, name)().apply(params, x)
+    np.testing.assert_allclose(model.clone(log_mode=True).apply(params, x), log)
+    np.testing.assert_allclose(model.apply(params, x), np.exp(log))
