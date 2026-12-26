@@ -1,7 +1,8 @@
 """A product of chains as the one object that samplers, operators and drivers work with."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
+from math import isqrt
 from types import ModuleType
 
 import jax
@@ -66,6 +67,11 @@ class Chains:
     def log_amplitude(self, states):
         """Complex logarithms of the amplitudes of the states (samples, sites)."""
         return self.kernel.log_amplitude(self, states)
+
+    def diagonal(self):
+        r"""The chains of :math:`\rho(s, s)` with states ``s``, from those of ``double``."""
+        d = isqrt(self.tensors.shape[2])
+        return replace(self, tensors=self.tensors[:, :, :: d + 1])
 
 
 def pack(left, middle, right):
