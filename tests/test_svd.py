@@ -1,11 +1,13 @@
 """The safe SVD: its factors and its derivative in forward and reverse mode."""
 
+from functools import partial
+
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from netketx.nn import svd, svd_eigh, tensor_svd_truncated, tensor_svd_truncated_eigh
+from netketx.nn import STORE_FACTORS, svd, svd_eigh, tensor_svd
 
 jax.config.update("jax_enable_x64", True)
 
@@ -89,7 +91,7 @@ def test_gradient_through_checkpointed_scan(decompose, dtype):
     a = random((3, 2, 3), dtype)
 
     def loss(decompose, a):
-        @jax.checkpoint
+        @partial(jax.checkpoint, policy=STORE_FACTORS)
         def step(carry, site):
             two = jnp.einsum("mi,ijk->mjk", carry, site)
             _u, s, vh = decompose(two.reshape(-1, two.shape[-1]))
@@ -128,10 +130,10 @@ def test_vanishing_singular_values(decompose, padding, dtype):
     np.testing.assert_allclose(gradient, expected, atol=1e-9)
 
 
-@pytest.mark.parametrize("truncated", [tensor_svd_truncated, tensor_svd_truncated_eigh])
-def test_tensor_svd_truncated_keeps_the_largest(truncated):
+@pytest.mark.parametrize("decompose", DECOMPOSITIONS)
+def test_tensor_svd_keeps_the_largest(decompose):
     a = random((2, 3, 3, 2), jnp.complex128)
-    u, s, vh = truncated(a, [0, 1], [2, 3], 4)
+    u, s, vh = tensor_svd(a, [0, 1], [2, 3], 4, decompose=decompose)
     assert u.shape == (2, 3, 4)
     assert s.shape == (4,)
     assert vh.shape == (4, 3, 2)

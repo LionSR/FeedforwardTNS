@@ -135,7 +135,7 @@ def identity_start(
     if kraus_dim != 2:
         raise ValueError(f"identity_start needs kraus_dim == 2, got {kraus_dim}")
 
-    bell_pair = jnp.eye(2) / jnp.sqrt(2)
+    bell_pair = (jnp.eye(2) / jnp.sqrt(2)).astype(dtype)
     num_strings = sum(name.startswith("mpdo_list_") for name in params)
     layout = _tensor_layout(model, pbc=pbc, num_strings=num_strings, params=params)
     for path, legs in layout:

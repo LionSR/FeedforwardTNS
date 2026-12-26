@@ -15,6 +15,24 @@ import jax.numpy as jnp
 import numpy as np
 from jax import lax
 
+from ._base import TensorLayer, option
+
+
+class PlaquetteLayer(TensorLayer):
+    """A layer that reads its input plaquette by plaquette, like a convolution.
+
+    Subclasses have a field ``filter_shape``, the shape of a plaquette.
+    """
+
+    window_strides: int | Sequence[int] = option(1)
+    """The distance between neighboring plaquettes."""
+    padding: str | Sequence[tuple[int, int]] = option("VALID")
+    """The padding of the input, as in ``flax.linen.Conv``."""
+    lhs_dilation: Sequence[int] | None = option(None)
+    """The dilation of the input."""
+    rhs_dilation: Sequence[int] | None = option(None)
+    """The dilation of the plaquettes."""
+
 
 def maybe_broadcast(x: int | Sequence[int] | None, filter_shape) -> tuple[int, ...]:
     """One value per filter axis; None means 1, as in ``lax.conv_general_dilated``."""

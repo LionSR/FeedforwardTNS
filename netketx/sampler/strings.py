@@ -61,8 +61,6 @@ class MetropolisStrings(MetropolisSampler):
         self.contraction_dtype = contraction_dtype
         self.impl = impl
         super().__init__(hilbert, LocalRule(), sweep_size=sweep_size, **kwargs)
-        # ``MetropolisSampler`` checks it but does not keep it.
-        self.chunk_size = kwargs.get("chunk_size")
 
     _reset = reset_without_amplitudes
 

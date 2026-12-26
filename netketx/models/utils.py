@@ -18,7 +18,13 @@ def local_indices_mixed(hilbert, x):
 
 
 def snake_orderings(N):
-    """Four boustrophedon paths over an L x L lattice: by rows, by columns, mirrored."""
+    """Four orderings of the sites of an L x L lattice.
+
+    The first and the third are snakes along the rows, one from each side. The second
+    and the fourth read the array of the first snake column by column, so that
+    consecutive sites are in general not neighbors. Trained parameters depend on this
+    choice; ``strings(shape, "snakes")`` gives a nearest-neighbor path along every axis.
+    """
     L = isqrt(N)
     snake = np.arange(N).reshape(L, L)
     snake[1::2] = snake[1::2, ::-1]
@@ -26,13 +32,3 @@ def snake_orderings(N):
         path.flatten()
         for path in (snake, snake.T, np.fliplr(snake), np.flipud(snake.T))
     )
-
-
-def _unit_cell_period(length, period):
-    if period is None:
-        period = length
-    if period <= 0 or length % period:
-        raise AssertionError(
-            "The MPS period must be a positive divisor of the chain length"
-        )
-    return period

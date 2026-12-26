@@ -162,14 +162,16 @@ def test_factorized_jacobian_gives_the_update_of_netket(name, dtype, options):
     for driver in (nk.driver.VMC_SR, VMC_SR_Strings):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
         state = nk.vqs.MCState(sampler, model, n_samples=32, seed=0, sampler_seed=1)
-        driver(
+        vmc = driver(
             operator if driver is nk.driver.VMC_SR else PairOperator(operator),
             optax.sgd(0.02),
             diag_shift=0.01,
             variational_state=state,
             **options,
-        ).run(2, out=None, show_progress=False)
-        results.append(state.parameters)
+        )
+        vmc.run(2, out=None, show_progress=False)
+        average = vmc._loss_stats_online
+        results.append((state.parameters, average.mean, average.variance))
     jax.tree.map(
         lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-7, atol=1e-9), *results
     )
@@ -256,6 +258,38 @@ def test_density_matrix_sampler(family, options, graph):
     assert (
         np.mean(numbers != np.asarray(space.states_to_numbers(everything[start]))) > 0.3
     )
+
+
+def test_many_local_states():
+    """The labels of a pair of sites do not fit in the eight bits of the samples."""
+    hilbert = nk.hilbert.Fock(n_max=11, N=4)
+    a, n = nk.operator.boson.destroy, nk.operator.boson.number
+    operator = sum(
+        a(hilbert, i) @ a(hilbert, i + 1).H + a(hilbert, i + 1) @ a(hilbert, i).H
+        + n(hilbert, i) @ n(hilbert, i + 1)
+        for i in range(3)
+    ).to_jax_operator()  # fmt: skip
+    model = _model("mps", hilbert, D=2)
+    x = hilbert.random_state(jax.random.key(0), 20, dtype=jnp.int8)
+    variables = model.init(jax.random.key(1), x)
+    network = model.apply(variables, method=model.network)
+    connected, elements = operator.get_conn_padded(x)
+    ratios = jnp.exp(
+        model.apply(variables, connected) - model.apply(variables, x)[:, None]
+    )
+    states, _ = local_indices(hilbert, x)
+    energies = local_energy_and_factors(network, states, pair_terms(operator))[0]
+    np.testing.assert_allclose(energies, jnp.sum(elements * ratios, axis=-1), rtol=1e-9)
+
+
+def test_density_matrix_energy_is_refused():
+    hilbert = nk.hilbert.Spin(0.5, 2)
+    space = nk.hilbert.DoubledHilbert(hilbert)
+    model = MPDOOpen(hilbert, bond_dim=2, log_mode=True)
+    state = nk.vqs.MCState(nk.sampler.MetropolisLocal(space), model, n_samples=16)
+    operator = PairOperator(nk.operator.spin.sigmaz(space, 0))
+    with pytest.raises(NotImplementedError, match="density matrices"):
+        state.expect(operator)
 
 
 def test_unavailable_implementation():

@@ -15,8 +15,8 @@ _EXCHANGE = (np.kron(_X, _X) + np.kron(_Y, _Y)).real
 _DOT = _EXCHANGE + _ZZ
 
 
-def quantum_ising(N, J=1.0, hx=-1.05, hz=0.5, pbc=False, jax_op=False):
-    """Tilted Ising chain. NetKet now defaults to JAX for either jax_op value."""
+def quantum_ising(N, J=1.0, hx=-1.05, hz=0.5, pbc=False):
+    """Ising chain in a tilted field, and its Hilbert space."""
     hi = nk.hilbert.Spin(s=0.5, N=N)
     # Keep one bond per site on a ring, including the two-site convention.
     bonds = [(i, i + 1) for i in range(N - 1)]
@@ -29,26 +29,6 @@ def quantum_ising(N, J=1.0, hx=-1.05, hz=0.5, pbc=False, jax_op=False):
         constant=J if pbc and N == 1 else 0,
     )
     return ham, hi
-
-
-def quantum_ising2D(L, J, h, pbc=False, jax_op=False):
-    """Square-lattice Ising model. The default operator already uses JAX."""
-    g = nk.graph.Square(L, pbc=pbc)
-    hi = nk.hilbert.Spin(s=0.5, N=g.n_nodes)
-    return nk.operator.Ising(hi, graph=g, J=J, h=h), hi
-
-
-def _heisenberg(graph, sign_rule):
-    hi = nk.hilbert.Spin(s=0.5, N=graph.n_nodes)
-    return nk.operator.Heisenberg(hi, graph=graph, sign_rule=sign_rule), hi
-
-
-def heisenberg1D(N, pbc=False, sign_rule=True):
-    return _heisenberg(nk.graph.Chain(N, pbc=pbc), sign_rule)
-
-
-def heisenberg2D(L, pbc=False, sign_rule=True):
-    return _heisenberg(nk.graph.Square(L, pbc=pbc), sign_rule)
 
 
 def XY(

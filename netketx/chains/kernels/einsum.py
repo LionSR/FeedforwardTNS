@@ -11,6 +11,7 @@ but writing one matrix per sample to memory takes longer. The products ask for f
 a GPU for single precision can be TF32, which changes one Metropolis decision in a few thousand.
 """
 
+from functools import partial
 from itertools import groupby
 
 import jax
@@ -33,28 +34,58 @@ def _backward(environment, sites):
     return jnp.einsum("cnrb,csab->cnrsa", environment, sites, precision="highest")
 
 
-def _pick(opened, states):
-    """The part of ``_forward`` or ``_backward`` with the states (chains, samples)."""
-    index = states[..., None, None, None]
-    return jnp.take_along_axis(opened, index, axis=3)[..., 0, :]
+@partial(jax.custom_jvp, nondiff_argnums=(2,))
+def pick(array, states, axis=3):
+    """The part of (chains, samples, ...) with the states (chains, samples) on ``axis``.
+
+    The default is that of ``_forward`` and ``_backward``. The derivative is the one of a product with a
+    one-hot vector, because the transpose of indexing is slow on a GPU. See ``netketx.models._chain.pick``.
+    """
+    index = jnp.expand_dims(states, tuple(range(2, array.ndim)))
+    return jnp.take_along_axis(array, index, axis=axis).squeeze(axis)
+
+
+@pick.defjvp
+def _pick_jvp(axis, primals, tangents):
+    array, states = primals
+    selected = jax.nn.one_hot(states, array.shape[axis], dtype=array.dtype)
+    others = [k for k in range(2, array.ndim) if k != axis]
+    selected = jnp.expand_dims(selected, others)
+    return pick(array, states, axis), jnp.sum(tangents[0] * selected, axis=axis)
+
+
+def _forward_all(environment, sites, states):
+    return _forward(environment, sites)
+
+
+def _backward_all(environment, sites, states):
+    return _backward(environment, sites)
 
 
 def _rescale(environment):
     scale = jnp.max(jnp.abs(environment), axis=(-2, -1), keepdims=True)
-    scale = jnp.where(scale > 0, scale, 1)
+    # Every result is independent of the scale, and so is its derivative.
+    scale = jax.lax.stop_gradient(jnp.where(scale > 0, scale, 1))
     return environment / scale, scale
 
 
 def log_amplitude(chains, states):
+    return fold(chains, states, chains.ends(len(states)), _forward_all)
+
+
+def fold(chains, states, end, forward):
+    """The logarithm of the product of all chains.
+
+    ``end`` is the empty product, and ``forward(environment, site, state)`` appends a site in every state.
+    """
     labels, sites = chains.labels(states), chains.tensors.swapaxes(0, 1)
 
     def visit(carry, column):
         environment, lognorm = carry
         site, state = column
-        environment, scale = _rescale(_pick(_forward(environment, site), state))
+        environment, scale = _rescale(pick(forward(environment, site, state), state))
         return (environment, lognorm + jnp.log(scale[..., 0, 0])), None
 
-    end = chains.ends(len(states))
     start = end, jnp.zeros_like(end.real, shape=end.shape[:2])
     (environment, lognorm), _ = jax.lax.scan(visit, start, (sites, labels))
     value = jnp.sum(environment * end, axis=(-2, -1))
@@ -77,38 +108,54 @@ def tables(chains, labels, *, pairs=(), factors=False):
             :math:`\partial \ln\psi / \partial A_{ab} = \sum_r \mathrm{left}_{ra} \mathrm{right}_{rb}`
             for the tensor of the selected state, or ``None``.
     """
-    sites = chains.tensors.swapaxes(0, 1)
     end = chains.ends(labels.shape[-1])
+    return replacements(
+        chains.tensors, labels, end, _forward_all, _backward_all, pairs, factors
+    )
+
+
+def replacements(tensors, labels, end, forward, backward, pairs, factors=False):
+    """``tables`` for any environments.
+
+    ``end`` is the empty product (chains, samples, rows, D). ``forward(environment, site, state)`` and
+    ``backward`` append a site in every state to an environment, (chains, samples, rows, d, D). The ratio
+    is the sum of the products of the entries of the left and the right environment.
+    """
+    sites = tensors.swapaxes(0, 1)
 
     def to_left(right, column):
         site, state = column
-        opened = _backward(right, site)
-        return _rescale(_pick(opened, state))[0], (opened, right if factors else None)
+        opened = backward(right, site, state)
+        return _rescale(pick(opened, state))[0], (opened, right if factors else None)
 
     _, (partners, rights) = jax.lax.scan(to_left, end, (sites, labels), reverse=True)
 
     def to_right(left, column):
         site, state, partner = column
-        opened = _forward(left, site)
+        opened = forward(left, site, state)
         amplitudes = jnp.einsum("cnra,cnrsa->cns", left, partner)
-        value = jnp.take_along_axis(amplitudes, state[..., None], axis=-1)
+        value = pick(amplitudes, state, 2)[..., None]
         gradient = left / value[..., None] if factors else None
-        new = _rescale(_pick(opened, state))[0]
+        new = _rescale(pick(opened, state))[0]
         return new, (amplitudes / value, opened if pairs else None, gradient)
 
     _, (single, opened, lefts) = jax.lax.scan(to_right, end, (sites, labels, partners))
-    joint = _joint(sites, labels, opened, partners, pairs) if pairs else None
+    joint = None
+    if pairs:
+        joint = _joint(sites, labels, opened, partners, pairs, forward)
     return single, joint, (lefts, rights) if factors else None
 
 
-def _joint(sites, labels, opened, partners, pairs):
+def _joint(sites, labels, opened, partners, pairs, forward):
     """Carry the chains that are open at ``p`` to every ``q``, for all pairs at the same time."""
     chain, first, last = np.array(pairs).T
     out, distance = [], 1
     # One row per open position. The rows that have no pair at a larger distance are dropped.
     rows = sorted({(p, c) for c, p, _ in pairs})
     p, c = np.array(rows).T
-    carried = opened[p, c]
+    # The state of the open position becomes a part of the rows.
+    n, bond = opened.shape[2], opened.shape[-1]
+    carried = opened[p, c].reshape(len(rows), n, -1, bond)
     for gap, group in groupby(range(len(pairs)), lambda k: last[k] - first[k]):
         group = np.fromiter(group, int)
         remaining = {(first[k], chain[k]) for k in range(group[0], len(pairs))}
@@ -116,19 +163,16 @@ def _joint(sites, labels, opened, partners, pairs):
         rows = [rows[k] for k in keep]
         carried, (p, c) = carried[keep], np.array(rows).T
         for step in range(distance, gap):
-            site, state = sites[p + step, c], labels[p + step, c]
-            moved = jnp.einsum("knrsa,ktab->knrstb", carried, site)
-            index = state[:, :, None, None, None, None]
-            moved = jnp.take_along_axis(moved, index, axis=4)[..., 0, :]
-            carried = moved / jnp.max(jnp.abs(moved), axis=(2, 3, 4), keepdims=True)
+            state = labels[p + step, c]
+            moved = forward(carried, sites[p + step, c], state)
+            carried = _rescale(pick(moved, state))[0]
         distance = gap
         place = np.array([rows.index((first[k], chain[k])) for k in group])
         c, p, q = chain[group], first[group], last[group]
-        amplitudes = jnp.einsum("knrsb,knrtb->knst", carried[place], partners[q, c])
-        n = np.arange(amplitudes.shape[1])
-        value = amplitudes[
-            np.arange(len(group))[:, None], n, labels[p, c], labels[q, c]
-        ]
+        partner = partners[q, c]
+        left = carried[place].reshape(len(group), n, *partner.shape[2:])
+        amplitudes = jnp.einsum("knrsb,knrtb->knst", left, partner)
+        value = pick(pick(amplitudes, labels[p, c], 2), labels[q, c], 2)
         out.append(amplitudes / value[..., None, None])
     return jnp.concatenate(out)
 
@@ -177,7 +221,7 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
 
     def to_left(right, column):
         site, state = column
-        right = _rescale(_pick(_backward(right, site), state))[0]
+        right = _rescale(pick(_backward(right, site), state))[0]
         return right, right
 
     columns = tensors.swapaxes(0, 1), chains.labels(states)
@@ -196,7 +240,7 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
             cut = start + direction * k
             position = jnp.where(active, cut - (direction == -1), 0)
             state = local_states(states, chain, position)
-            new = _pick(extend(environment, tensors[chain, position]), state)
+            new = pick(extend(environment, tensors[chain, position]), state)
             new = jnp.where(active[:, None, None, None], _rescale(new)[0], environment)
             target = jnp.where(active, cut + direction, length + 1)
             environments = environments.at[target, chain].set(new, mode="drop")
@@ -230,7 +274,7 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
 
         # The two branches: the old states and the new ones.
         opened = _forward(left, tensors[chain, first])
-        branches = jnp.stack([_pick(opened, now[which]) for now in (old, new)], 2)
+        branches = jnp.stack([pick(opened, now[which]) for now in (old, new)], 2)
         branches = branches.reshape(len(chain), samples, -1, *left.shape[2:])
         if any_pair:
             joined = last > first
@@ -243,8 +287,7 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
                     local_states(states, chain, position),
                 )
                 moved = jnp.einsum("cnkra,csab->cnkrsb", branches, site)
-                index = state[:, :, None, None, None, None]
-                moved = jnp.take_along_axis(moved, index, axis=4)[..., 0, :]
+                moved = pick(moved, state, 4)
                 scale = jnp.max(jnp.abs(moved), axis=(2, 3, 4), keepdims=True)
                 return jnp.where(
                     active[:, None, None, None, None], moved / scale, branches
@@ -256,7 +299,7 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
                 )
             closing = _backward(right, tensors[chain, last])
             partners = jnp.stack(
-                [_pick(closing, now[1 - which]) for now in (old, new)], 2
+                [pick(closing, now[1 - which]) for now in (old, new)], 2
             )
             behind = jnp.where(
                 joined[:, None, None, None, None], partners, right[:, :, None]

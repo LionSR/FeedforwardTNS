@@ -3,6 +3,7 @@
 from netket.sampler import MetropolisRule
 
 from . import rules
+from .direct import DirectSampler
 from .exact import ExactSampler
 from .metropolis import (
     MetropolisExchange,
@@ -13,6 +14,13 @@ from .metropolis import (
 from .peps import MetropolisPEPS
 from .spin import weighted_spin_exchange
 from .strings import MetropolisStrings
-from .thermal import HubbardRule, ReplicaRule, renyi_samplers
+from .sweep import SweepSampler
+from .thermal import (
+    FlipRule,
+    HubbardRule,
+    ReplicaRule,
+    UniformExchangeRule,
+    renyi_samplers,
+)
 
-Metropolis = MetropolisSampler = MetropolisSamplerPsi
+MetropolisSampler = MetropolisSamplerPsi

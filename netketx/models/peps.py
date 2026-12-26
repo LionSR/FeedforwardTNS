@@ -7,11 +7,13 @@ from flax import linen as nn
 from jax import numpy as jnp
 from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
+from netket.hilbert.constraint import SumConstraint
 from netket.utils.types import NNInitFunc
 
 from netketx.peps import Ket
 from netketx.peps.boundary import rotate
 
+from . import peps_env as env
 from ._chain import finish, identity_offset
 from ._peps import Sites, contract
 from .utils import local_indices
@@ -79,6 +81,50 @@ class AbstractPEPSOpen(nn.Module, ABC):
         labels, batch_shape = local_indices(self.hilbert, x)
         ψ = jax.vmap(self.contract_peps)(labels.reshape(-1, self._L, self._L))
         return finish(ψ, 0.0, self.log_mode).reshape(batch_shape)
+
+    def local_estimators(self, x, terms):
+        r"""Local estimators :math:`\sum_{\sigma'} \langle\sigma|O|\sigma'\rangle \psi(\sigma')/\psi(\sigma)`.
+
+        The boundary environments of each configuration are contracted once and
+        shared by all terms, so no connected configuration is contracted again.
+        They are truncated to ``boundary_dim`` with their own scheme, and agree
+        with ``__call__`` up to the truncation error of both.
+
+        Args:
+            x: configurations [..., n].
+            terms: the operator as matrices per patch, from ``peps_env.patch_terms``.
+        """
+        labels, batch_shape = local_indices(self.hilbert, x)
+        tensors, chi = self.site_tensors(), self.boundary_dim
+        estimators = jax.vmap(lambda qn: env.local_energy(tensors, qn, chi, terms))
+        return estimators(labels.reshape(-1, self._L, self._L)).reshape(batch_shape)
+
+    def sweep(self, key, x):
+        r"""Configurations after one pass of heat-bath updates over the lattice.
+
+        Every site is drawn in turn from :math:`|\psi|^2` given the others. If the
+        Hilbert space fixes the sum of the local states, every pair of neighbours
+        is drawn instead, among the configurations with the sum it has; the local
+        states of a homogeneous space are evenly spaced, so indices are summed. The
+        environments are reused along the pass and truncated to ``boundary_dim``.
+
+        Args:
+            key: a PRNG key.
+            x: configurations [..., n].
+        """
+        constraint = self.hilbert.constraint
+        if not isinstance(constraint, SumConstraint | None):
+            raise NotImplementedError(f"No sweep preserves {constraint}.")
+        patches = ((1, 1),) if constraint is None else ((1, 2), (2, 1))
+        labels, _ = local_indices(self.hilbert, x)
+        tensors, chi = self.site_tensors(), self.boundary_dim
+        swept = jax.vmap(
+            lambda key, qn: env.sweep(
+                key, tensors, qn, chi, patches, conserve=constraint is not None
+            )
+        )(jax.random.split(key, len(labels)), labels.reshape(-1, self._L, self._L))
+        states = self.hilbert.local_indices_to_states(swept.reshape(labels.shape))
+        return states.reshape(jnp.shape(x)).astype(jnp.result_type(x))
 
     def sites(self):
         """The site tensors, grouped by their position on the lattice."""
@@ -170,6 +216,13 @@ class PEPSOpenRotated(PEPSOpenSketched):
 class PEPSOpenExact(AbstractPEPSOpen):
     """Exact contraction: the boundary bonds grow with every row."""
 
+    @property
+    def boundary_dim(self):
+        # A truncation projects the block of the sites up to a bond. Its rank is
+        # bounded by their legs, of which a bond before the last has at most L - 2,
+        # and at the last bond by the one leg of the last site.
+        return self.bond_dim ** max(isqrt(self.hilbert.size) - 2, 1)
+
     def contract_peps(self, qn):
         return contract(_pick, self.sites(), (qn,))
 
@@ -197,10 +250,11 @@ def _site_tensors(sites):
 
     The legs after the physical one are (up, left, right, down). A leg that an open boundary lacks is
     padded to D and carries the tensor at index 0. The parameters of the lower half are stored with
-    their first leg pointing down, so they are transposed here.
+    their first leg pointing down, so they are transposed here. The middle row of an odd L belongs to the
+    upper half.
     """
     rows, _, d, D, *_ = sites.grid.shape
-    L, half, extra = rows + 2, rows // 2, sites.grid.shape[7:]
+    L, half, extra = rows + 2, (rows + 1) // 2, sites.grid.shape[7:]
     T = jnp.zeros_like(sites.grid, shape=(L, L, d, D, D, D, D, *extra))
 
     T = T.at[0, 0, :, 0, 0].set(sites.left_up)
