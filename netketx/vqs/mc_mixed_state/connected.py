@@ -36,10 +36,12 @@ def connected_sum(model: object, operator: AbstractOperator):
             return kernel, args
 
     Returns:
-        A hashable function ``kernel`` and a pytree of arrays ``args``. ``kernel(variables, samples, args)``
-        returns ``value`` and ``lognorm`` (samples,), where the sum over ``t`` is
-        ``value * exp(lognorm)``. It has a derivative with respect to the variables. ``samples`` are configurations (samples, sites) of the physical
-        space. None if the model has no such contraction for the operator: then the estimators evaluate
+        A hashable function ``kernel`` and a pytree of arrays ``args``.
+        ``kernel(variables, samples, args)`` returns ``value`` and ``lognorm`` (samples,), where the
+        sum over ``t`` is ``value * exp(lognorm)``. It has a derivative with respect to the variables.
+        ``samples`` are configurations (samples, sites) of the physical space.
+
+        None if the model has no such contraction for the operator: then the estimators evaluate
         every connected configuration.
     """
     return
