@@ -12,7 +12,18 @@ from msgspec.structs import replace
 import netketx as nkx
 from netketx.driver.renyi_sr import renyi_sr
 
-from .ansatz import MPDO, MPS, PEPS, AnyAnsatz
+from .ansatz import (
+    MPDO,
+    MPS,
+    PEPS,
+    AnyAnsatz,
+    LiftedSBDO,
+    LiftedSBS,
+    LinesSBDO,
+    LinesSBS,
+    SnakeSBDO,
+    SnakeSBS,
+)
 from .config import Choice, Config
 from .problems import AnyProblem, Ising
 
@@ -88,6 +99,7 @@ class Sampling(Config):
         "local-exchange",
         "sweep",
         "direct",
+        "strings",
     ] = "local"
     """Proposal. For density operators with log amplitudes prefer ``replica``, the
     paired ket/bra moves of :func:`netketx.sampler.renyi_samplers`; it and
@@ -96,7 +108,12 @@ class Sampling(Config):
     local estimators that both reuse the boundary environments, exact up to the
     truncation at ``c * bond_dim``. ``direct`` draws independent samples of an open
     MPS or MPDO with log amplitudes, by :class:`netketx.sampler.DirectSampler`;
-    ``chains`` then only groups them."""
+    ``chains`` then only groups them. ``strings`` applies to log amplitudes of an MPS,
+    MPDO or string-bond state with matrices of its own on every string: passes of
+    single-site moves, or of exchanges if the problem fixes ``total_sz``, by
+    :class:`netketx.sampler.MetropolisStrings`. The moves, MinSR and the energies
+    of a Hamiltonian without terms on more than two sites then reuse the partial
+    products of every string."""
     diagonal_rule: Literal["same", "two-local", "hamiltonian"] = "same"
     """Proposal for the diagonal (s, s) chains of a density operator."""
     chains: int = 32
@@ -126,6 +143,9 @@ class Sampling(Config):
                 return nkx.sampler.SweepSampler(hi, **common)
             case "direct":
                 return nkx.sampler.DirectSampler(model, **common)
+            case "strings":
+                graph = lattice if hi.constrained else None
+                return nkx.sampler.MetropolisStrings(hi, graph=graph, **common)
             case rule:
                 raise ValueError(f"The {rule} rule samples density operators only.")
 
@@ -165,6 +185,11 @@ class Sampling(Config):
                 direct = partial(nkx.sampler.DirectSampler, model, dtype=np.int8)
                 q = direct(n_chains=q_args["n_chains"])
                 p = direct(n_chains=p_args["n_chains"], diagonal=True)
+            case "strings":
+                graph = lattice if hi.constrained else None
+                strings = partial(nkx.sampler.MetropolisStrings, graph=graph)
+                q = strings(doubled, **q_args)
+                p = strings(hi, diagonal_of=model, **p_args)
             case "local-exchange":
                 pair = rules.CustomLocalExchangeRule(
                     graph=rules.DoubledGraphSym(lattice), d_max=2
@@ -344,6 +369,17 @@ class Experiment(Config):
             raise ValueError(
                 "The direct rule samples an open MPS or MPDO with log amplitudes "
                 "and no fixed total_sz."
+            )
+        strings = (
+            MPS | LinesSBS | LiftedSBS | SnakeSBS
+            | MPDO | LinesSBDO | LiftedSBDO | SnakeSBDO
+        )  # fmt: skip
+        if self.sampling.rule == "strings" and not (
+            isinstance(self.ansatz, strings) and self.amplitudes == "log"
+        ):
+            raise ValueError(
+                "The strings rule samples an MPS, an MPDO, or a string-bond state of "
+                "lines or snakes, with log amplitudes."
             )
 
     @property

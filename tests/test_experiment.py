@@ -14,6 +14,7 @@ from netketx import experiment as x
 from netketx.experiment import replace, vmc
 from netketx.experiment.__main__ import main
 from netketx.models import surgery
+from netketx.operator import NetworkOperator
 
 SMALL = x.Sampling(chains=4, samples=32, diagonal_samples=32)
 CHAIN = x.Ising(L=4)
@@ -323,6 +324,49 @@ def test_sampling_rules(rule):
         assert sampling.pure(hi, lattice, ham, log=True, model=pure).hilbert == hi
     q, p = sampling.mixed(hi, lattice, ham, log=True, model=mixed)
     assert (q.hilbert.size, p.hilbert.size) == (2 * hi.size, hi.size)
+
+
+@pytest.mark.parametrize(
+    ("ansatz", "problem", "optimizer"),
+    [
+        (x.LinesSBS(bond_dim=2), SQUARE, x.SR(minsr=True)),
+        (x.SnakeSBS(bond_dim=2), SQUARE, x.Adam()),
+        (x.MPS(bond_dim=2), x.Heisenberg(L=4, total_sz=0.0), x.SR()),
+        (
+            x.LiftedSBS(bond_dim=2),
+            x.ChiralSpinLiquid(L=3, total_sz=0.5),
+            x.SR(minsr=True),
+        ),
+        (x.LinesSBDO(bond_dim=2), x.Ising(L=3, dim=2), x.SR()),
+        (x.MPDO(bond_dim=2), x.Heisenberg(L=4, total_sz=0.0), x.Adam()),
+    ],
+    ids=lambda v: type(v).__name__,
+)
+def test_strings_rule(ansatz, problem, optimizer, tmp_path):
+    """Training, a continued run and the evaluation, against the plain estimators."""
+    sampling = replace(SMALL, rule="strings")
+    e = experiment(ansatz, problem=problem, optimizer=optimizer, sampling=sampling)
+    x.train(e, root=tmp_path)
+    run = x.train(replace(e, steps=2), root=tmp_path)
+    assert run.step == 2
+    values = x.evaluate(run, samples=32, diagonal_samples=32)["values"]
+    assert all(np.isfinite(v["Mean"]) for v in values.values())
+
+    ham, hi, lattice = problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham)
+    fast = vmc._reusing(e, state, ham)
+    # The chirality acts on three sites, and density operators need no wrapper.
+    plain = ansatz.mixed or isinstance(problem, x.ChiralSpinLiquid)
+    assert isinstance(fast, NetworkOperator) != plain
+    np.testing.assert_allclose(
+        state.expect(fast).mean, state.expect(ham).mean, rtol=1e-9, atol=1e-12
+    )
+
+
+def test_strings_rule_needs_strings():
+    for changes in (dict(ansatz=x.DiagMPS()), dict(amplitudes="raw")):
+        with pytest.raises(ValueError, match="strings rule"):
+            experiment(sampling=x.Sampling(rule="strings"), **changes)
 
 
 def test_command_line(tmp_path, capsys):

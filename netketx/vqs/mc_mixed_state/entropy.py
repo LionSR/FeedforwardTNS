@@ -7,6 +7,8 @@ import jax.numpy as jnp
 import netket as nk
 from jax.scipy.special import logsumexp
 
+from netketx.sampler import MetropolisStrings, UniformExchangeRule, renyi_samplers
+
 from .cycle import cycle_pairs
 from .state import MCMixedState, entropy, purity
 
@@ -97,6 +99,21 @@ def _bridge_machine(apply, chunk_size, parameters, pairs):
     return (diagonal + jnp.where(lam == 0, 0, lam * ratio)) / 2
 
 
+def _any_machine(sampler):
+    """A sampler with the moves of ``sampler`` for amplitudes that are a function."""
+    if not isinstance(sampler, MetropolisStrings):
+        return sampler
+    if sampler.exchange:
+        rule = UniformExchangeRule(nk.graph.Graph(edges=list(sampler.moves)))
+    else:
+        rule = nk.sampler.rules.LocalRule()
+    # ``MetropolisStrings`` counts passes and NetKet moves, by default one per label.
+    sweep_size = sampler.sweep_size * sampler.hilbert.size
+    physical = sampler.hilbert.physical
+    generic, _ = renyi_samplers(physical, rule=rule, sweep_size=sweep_size)
+    return generic.replace(dtype=sampler.dtype)
+
+
 def annealed_entropy(
     state: MCMixedState,
     *,
@@ -117,6 +134,9 @@ def annealed_entropy(
     to be in equilibrium, after ``burn_in`` sweeps. Lagging chains spread the weights
     and so increase the error, which more bridges or chains reduce. If a few chains
     carry most of the weight, the entropy tends to be too high and its error too low.
+
+    The sweeps are those of ``state.sampler``. π_λ is not a product of chains, so for
+    ``MetropolisStrings`` a sampler of the same kind of moves evaluates the model.
     """
     bridges = bridges or 64 * state.diagonal.hilbert.size
     # Every device holds the same number of chains.
@@ -125,7 +145,8 @@ def annealed_entropy(
     kernel = (state._apply_fun, state.chunk_size_entropy)
     machine = nk.jax.HashablePartial(_bridge_machine, *kernel)
     # The chains are carried from one λ to the next, so they must not restart.
-    sampler = state.sampler.replace(n_chains=chains, machine_pow=2, reset_chains=False)
+    sampler = _any_machine(state.sampler)
+    sampler = sampler.replace(n_chains=chains, machine_pow=2, reset_chains=False)
     parameters = dict(variables=state.variables, lam=jnp.zeros(()))
     chain = sampler.init_state(machine, parameters, seed=seed)
     chain = sampler.reset(machine, parameters, state=chain)
