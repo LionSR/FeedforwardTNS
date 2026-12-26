@@ -15,7 +15,8 @@ from netket import jax as nkjax
 from netket.jax import HashablePartial
 
 
-def _log_value(value):
+def log_value(value):
+    """Logarithm whose derivative is that of a raw amplitude, dψ/ψ."""
     # Signed real models need d log |ψ|, not log of a negative number.
     return jnp.log(value) if jnp.iscomplexobj(value) else jnp.log(jnp.abs(value))
 
@@ -32,7 +33,7 @@ def vjp(fun, *primals, has_aux=False, conjugate=False):
 
 
 def _log_apply(fun, *args):
-    return _log_value(fun(*args))
+    return log_value(fun(*args))
 
 
 def log_apply_fun(apply_fun):
@@ -42,7 +43,7 @@ def log_apply_fun(apply_fun):
 
 def _log_with_value(fun, *args):
     value = fun(*args)
-    return _log_value(value), value
+    return log_value(value), value
 
 
 def vjp_chunked(fun, *primals, return_forward=False, has_aux=False, **kwargs):
