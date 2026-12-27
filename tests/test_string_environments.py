@@ -446,16 +446,28 @@ def test_unavailable_implementation():
             model.apply(variables, None, impl, method=model.network)
 
 
+def test_real_matrices():
+    """The products of the real matrices are those of the complex ones, as the fused sweep needs them."""
+    keys = jax.random.split(jax.random.key(0), 4)
+    left, right = (jax.random.normal(key, 3, complex) for key in keys[:2])
+    a, b = (jax.random.normal(key, (3, 3), complex) for key in keys[2:])
+    row = jnp.concatenate([left.real, left.imag])
+    column = jnp.concatenate([right.real, -right.imag])
+    found = row @ triton._real_matrices(a) @ triton._real_matrices(b) @ column
+    np.testing.assert_allclose(found, (left @ a @ b @ right).real, rtol=1e-12)
+
+
 @pytest.mark.skipif(
     not triton.available(8, jnp.dtype("float64"), False),
     reason="needs a GPU and the extra `triton`",
 )
 @pytest.mark.parametrize("name", ["lines", "snakes"])
 @pytest.mark.parametrize("D", [3, 16])
-def test_triton_kernels(name, D):
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128, jnp.complex64])
+def test_triton_kernels(name, D, dtype):
     """With the same random numbers the kernels move every sample as ``einsum`` does."""
     hilbert = nk.hilbert.Spin(0.5, N)
-    model = _model(name, hilbert, D=D, spread=0.5 / D**0.5)
+    model = _model(name, hilbert, D=D, dtype=dtype, spread=0.5 / D**0.5)
     x = hilbert.random_state(jax.random.key(0), 100)
     variables = model.init(jax.random.key(1), x)
     network = model.apply(variables, method=model.network)
@@ -473,9 +485,11 @@ def test_triton_kernels(name, D):
         assert np.any(expected[0] != states)
 
     keys = jax.random.split(jax.random.key(3))
-    left, right = (jax.random.normal(key, (5, 100, D)) for key in keys)
+    left, right = (jax.random.normal(key, (5, 100, D), dtype) for key in keys)
     labels = jax.random.randint(jax.random.key(4), (5, 100), 0, 2)
     expected, found = (
         kernel.overlaps(left, right, labels) for kernel in (einsum, triton)
     )
-    np.testing.assert_allclose(found, expected, atol=1e-6 * float(jnp.max(expected)))
+    np.testing.assert_allclose(
+        found, expected, atol=1e-6 * float(jnp.max(jnp.abs(expected)))
+    )
