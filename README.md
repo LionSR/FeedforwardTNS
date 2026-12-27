@@ -9,7 +9,7 @@ Variational ground and thermal states with feedforward tensor networks on NetKet
 We purify the state as $\tilde\rho=\Psi\Psi^\dagger$ and normalize by its trace. The encoder reads the physical spin configuration only. This lets us sum over the auxiliary indices in each string contraction. Following [Lu, Giudice & Cirac](https://arxiv.org/abs/2401.14243v2), we minimize
 
 $$
-\mathcal F_R = \beta_R \operatorname{tr}(\rho H) + \ln\operatorname{tr}(\rho^2)
+\mathcal F_R = \beta_R \mathrm{tr}(\rho H) + \ln\mathrm{tr}(\rho^2)
              = \beta_R E - S_2.
 $$
 
@@ -23,7 +23,7 @@ The force uses diagonal and doubled samples. Effective stochastic reconfiguratio
 
 ## Shared notation
 
-In comparisons with [gaussianx](https://github.com/LionSR/gaussianx), the library for Gaussian states, its [notation and basis conventions](https://github.com/LionSR/gaussianx/blob/main/NOTATION.md) hold. Spinful occupation vectors are ordered down then up. A doubled replica $(s,s')$ is not the Nambu operator $C=(c,c^\dagger)^T$. For cross-benchmarks, `energy` is per physical site, `mx` per site and `zz` per bond. Report $S_2=-\ln\mathcal P$ and $\mathcal P=\operatorname{tr}\rho^2$ separately from von Neumann entropy $S$; a common numeric value of $\beta_R$ and $\beta$ does not imply the same state.
+In comparisons with [gaussianx](https://github.com/LionSR/gaussianx), the library for Gaussian states, its [notation and basis conventions](https://github.com/LionSR/gaussianx/blob/main/NOTATION.md) hold. Spinful occupation vectors are ordered down then up. A doubled replica $(s,s')$ is not the Nambu operator $C=(c,c^\dagger)^T$. For cross-benchmarks, `energy` is per physical site, `mx` per site and `zz` per bond. Report $S_2=-\ln\mathcal P$ and $\mathcal P=\mathrm{tr}\rho^2$ separately from von Neumann entropy $S$; a common numeric value of $\beta_R$ and $\beta$ does not imply the same state.
 
 ## Models
 
