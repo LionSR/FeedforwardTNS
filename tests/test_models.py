@@ -633,3 +633,27 @@ def test_neural_models_are_those_of_netket(name):
     log = getattr(nk.models, name)().apply(params, x)
     np.testing.assert_allclose(model.clone(log_mode=True).apply(params, x), log)
     np.testing.assert_allclose(model.apply(params, x), np.exp(log))
+
+
+@pytest.mark.parametrize("log", [False, True])
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+def test_shared_products_of_a_density_matrix(dtype, log):
+    """Both forms of a step of ``open_chain_mixed`` agree, also in their derivatives."""
+    n, d, D, K, samples = 7, 3, 4, 2, 5
+    keys = iter(jax.random.split(jax.random.key(3), 5))
+    tensors = tuple(
+        jax.random.normal(next(keys), shape, dtype)
+        for shape in ((d, D, K), (n - 2, d, D, D, K), (d, D, K))
+    )
+    s, t = (jax.random.randint(next(keys), (samples, n), 0, d) for _ in range(2))
+    cotangent = jnp.arange(1.0, samples + 1).astype(jnp.complex128 if log else dtype)
+
+    def evaluate(shared):
+        kernel = partial(_chain.open_chain_mixed, shared=shared)
+        values, pullback = jax.vjp(
+            lambda x: _chain.contract(kernel, x, s, t, log=log), tensors
+        )
+        return values, pullback(cotangent)
+
+    check_equal = partial(np.testing.assert_allclose, rtol=1e-10)
+    jax.tree.map(check_equal, evaluate(True), evaluate(False))

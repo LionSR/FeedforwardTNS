@@ -142,17 +142,28 @@ def closed_chain(tensors, s, *, log=False):
     return finish(jnp.trace(env), lognorm, log)
 
 
-def open_chain_mixed(tensors, s, t, *, log=False):
+def open_chain_mixed(tensors, s, t, *, log=False, shared=None):
     """Open MPDO element between the row configuration ``s`` and column ``t``.
 
     ``tensors`` is (left [d, D, K], middle [m, d, D, D, K], right [d, D, K]).
     The two layers are contracted one after the other, which costs D^3 K per
     site rather than the D^4 of a transfer matrix.
+
+    With ``shared`` a step multiplies with the site tensor in every state, which all
+    samples share, and picks the state afterwards. This is d times the arithmetic of
+    one matrix per sample, but on a GPU up to three times faster, because writing
+    these matrices takes longer than the products. On a CPU it is slower for large D.
+    The default follows the backend; both forms give the same values.
     """
     left, middle, right = tensors
+    if shared is None:
+        shared = jax.default_backend() != "cpu"
 
     def step(env, x):
         a, q, p = x
+        if shared:
+            tmp = pick(jnp.einsum("il,qijk->qjkl", env, a), q)
+            return pick(jnp.einsum("jkl,plmk->pjm", tmp, a.conj()), p)
         tmp = jnp.einsum("il,ijk->jkl", env, pick(a, q))
         return jnp.einsum("jkl,lmk->jm", tmp, pick(a, p).conj())
 
@@ -205,14 +216,18 @@ def open_chain_mixed_bonds(tensors, s, t, *, log=False):
 def closed_chain_mixed(tensors, s, t, *, log=False):
     """Periodic MPDO element with ``tensors`` [L, d, D, D, K].
 
-    The trace needs the full D^2 x D^2 transfer matrix of every site, so each
-    step is one matrix product of that size.
+    A step is one product with a D^2 x D^2 transfer matrix. The d^2 matrices of a
+    site do not depend on the configuration, so under ``vmap`` they are built once
+    and the samples only select from them. One layer after the other is less
+    arithmetic for D > 2 K, but was slower up to D = 6.
     """
-    D = tensors.shape[2]
+    d, D = tensors.shape[1:3]
 
     def transfer(a, q, p):
-        pair = jnp.einsum("ijk,lmk->iljm", pick(a, q), pick(a, p).conj())
-        return pair.reshape(D * D, D * D)
+        pairs = jnp.einsum("qijk,plmk->qpiljm", a, a.conj())
+        # Labels can be stored in eight bits, too few for the joint label.
+        label = q.astype(jnp.int32) * d + p
+        return pick(pairs.reshape(d * d, D * D, D * D), label)
 
     def step(env, x):
         return env @ transfer(*x)
