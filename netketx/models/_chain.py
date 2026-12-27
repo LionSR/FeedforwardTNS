@@ -194,23 +194,25 @@ def open_chain_mixed_bonds(tensors, s, t, *, log=False):
     def open_bond(identity, done, h, p, p_next):
         # identity [q, D, D] has the row label q on the site just added.
         started = jnp.tensordot(h[p, p_next], identity, axes=(0, 0))
-        return jnp.concatenate((identity[p][None], started.at[p_next].add(done)))
+        same = jax.nn.one_hot(p_next, len(started), dtype=started.dtype)
+        started = started + same[:, None, None] * done
+        return jnp.concatenate((pick(identity, p)[None], started))
 
     def step(env, x):
         a, h, p, p_next, column = x
-        bra = a[column].conj()
+        bra = pick(a, column).conj()
         identity = jnp.einsum("il,qijk->qjkl", env[0], a)
         done = jnp.einsum("qil,qijk->jkl", env[1:], a)
         layers = jnp.concatenate((identity, done[None]))
         layers = jnp.einsum("qjkl,lmk->qjm", layers, bra)
         return open_bond(layers[:-1], layers[-1], h, p, p_next)
 
-    identity = (left @ left[t[0]].conj().T).astype(dtype)
+    identity = (left @ pick(left, t[0]).conj().T).astype(dtype)
     env = open_bond(identity, 0, bonds[0], s[0], s[1])
     env, lognorm = sweep(step, env, (middle, bonds[1:], s[1:-1], s[2:], t[1:-1]), log)
-    last = right @ right[t[-1]].conj().T
+    last = right @ pick(right, t[-1]).conj().T
     # The sum can vanish, so do not take its logarithm as ``finish`` does.
-    return jnp.sum(env[1:] * last), jnp.sum(env[0] * last[s[-1]]), lognorm
+    return jnp.sum(env[1:] * last), jnp.sum(env[0] * pick(last, s[-1])), lognorm
 
 
 def closed_chain_mixed(tensors, s, t, *, log=False):
