@@ -53,12 +53,17 @@ def _solve(qgt, force, *, x0=None):
 
     # Check the reconstructed update, not just the dual solve. NetKet applies
     # the shifted metric via X and Xᵀ without forming a parameter matrix.
-    residual = jnp.linalg.norm(qgt @ update - force)
+    error = qgt @ update - force
+    residual = jnp.linalg.norm(error)
     norm = jnp.linalg.norm(force)
     # With a zero force the exact solution and its absolute residual are zero.
     relative = residual / jnp.where(norm == 0, 1, norm)
-    # Failure to beat a zero update is a breakdown, not an accuracy tolerance.
-    failed = ~((residual == 0) | (residual < norm))
+    # Failure to beat a zero update is a breakdown, not an accuracy tolerance. SR
+    # minimizes u·Su/2 − u·f, which is 0 at u = 0, so an update that beats zero has
+    # u·(Su − f) < u·f. The residual ‖Su − f‖ cannot decide this: a single pair near
+    # a zero of ρ(s,t) can make S so large that the rounding errors of a good update
+    # alone leave a residual above ‖f‖.
+    failed = ~((residual == 0) | (update @ error < update @ force))
     return update, {
         "residual": residual,
         "relative_residual": relative,
@@ -67,7 +72,12 @@ def _solve(qgt, force, *, x0=None):
 
 
 def renyi_sr(diag_shift: float = 0.05) -> nk.optimizer.SR:
-    """Precondition the two-distribution gradient; SR.info reports ‖S update − g‖₂."""
+    """Precondition the two-distribution gradient.
+
+    ``SR.info`` holds ‖S update − g‖ as ``residual``, its ratio to ‖g‖ as
+    ``relative_residual``, and ``solver_failed``. The ratio of a good update can be far
+    above 1 if the derivatives of a pair of samples are very large.
+    """
     return nk.optimizer.SR(
         qgt=_paired_qgt, solver=_solve, diag_shift=positive_shift(diag_shift)
     )
