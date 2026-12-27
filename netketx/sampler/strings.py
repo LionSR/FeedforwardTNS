@@ -24,6 +24,11 @@ class MetropolisStrings(MetropolisSampler):
     passes over all moves, in an order that keeps the next move on every chain close to the last one. This
     fixed order leaves the distribution invariant, as a random one does.
 
+    A move with a single alternative, a flip of a spin or an exchange, is accepted with the probability
+    :math:`r / (1 + r)` of the heat bath, where :math:`r` is the ratio of the probabilities. With
+    :math:`\min(1, r)` a pass would flip almost every spin at a high temperature, and the next one would
+    flip it back.
+
     Args:
         hilbert: the Hilbert space of the samples. For a density matrix it is a ``DoubledHilbert``, and the
             two labels of a site are treated as one state.
@@ -92,14 +97,17 @@ class MetropolisStrings(MetropolisSampler):
             rows, columns = jnp.split(labels, 2, axis=-1)
             labels = rows * d + columns
         shape = len(labels), len(plan.moves)
-        # ``u < ratio ** power``, solved for the ratio.
-        uniforms = jax.random.uniform(key_accept, shape, jnp.float32)
-        uniforms = uniforms ** (1 / self.machine_pow)
         # See ``kernels.einsum.propose``.
         if not self.exchange:
             bounds = 1, sizes[0] * sizes[1]
         else:
             bounds = 0, 3 if doubled else 1
+        uniforms = jax.random.uniform(key_accept, shape, jnp.float32)
+        if bounds[1] - bounds[0] == 1:
+            # ``u < r / (1 + r)``, solved for the ratio of the probabilities.
+            uniforms = uniforms / (1 - uniforms)
+        # ``u < ratio ** power``, solved for the ratio of the amplitudes.
+        uniforms = uniforms ** (1 / self.machine_pow)
         proposals = jax.random.randint(key_propose, shape, *bounds, labels.dtype)
 
         def advance(network, labels, uniforms, proposals):

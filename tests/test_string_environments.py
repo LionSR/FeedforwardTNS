@@ -12,6 +12,7 @@ import pytest
 from jax.nn.initializers import normal
 from netket.operator import AbstractOperator
 
+from netketx import experiment as x
 from netketx.chains import local_energy_and_factors, pair_terms
 from netketx.chains.kernels import einsum, triton
 from netketx.chains.schedule import schedule
@@ -151,6 +152,32 @@ def test_sampler_leaves_the_distribution_invariant(name, exchange, power):
     assert np.mean(np.any(samples != everything[start], axis=1)) > 0.5
     log_prob = power * model.apply(variables, samples).real
     np.testing.assert_allclose(state.sampler_state.log_prob, log_prob, atol=1e-6)
+
+
+@pytest.mark.parametrize("graph", [True, False])
+def test_chains_do_not_cycle_at_infinite_temperature(graph):
+    """Every move is as good as its inverse there, and the moves have a fixed order."""
+    problem, ansatz = x.Heisenberg(L=8), x.MPDO(bond_dim=1)
+    hi = nk.hilbert.Spin(0.5, 8, total_sz=0 if graph else None)
+    model = ansatz.module(problem, hi, log=True)
+    pairs = nk.hilbert.DoubledHilbert(hi).random_state(jax.random.key(0), 1)
+    params = model.init(jax.random.key(1), pairs)["params"]
+    variables = {"params": ansatz.identity(params, problem)}
+
+    def diagonal(variables, s):
+        return model.apply(variables, jnp.concatenate((s, s), axis=-1))
+
+    sampler = MetropolisStrings(
+        hi,
+        graph=nk.graph.Chain(8) if graph else None,
+        diagonal_of=model,
+        machine_pow=1,
+        n_chains=512,
+    )
+    state = sampler.init_state(diagonal, variables, seed=2)
+    samples, _ = sampler.sample(diagonal, variables, state=state, chain_length=9)
+    overlaps = (samples[:, :1] * samples[:, 1:]).mean(axis=(0, 2))
+    assert np.abs(overlaps).max() < 0.2
 
 
 @pytest.mark.parametrize("name", ["lines", "periodic lines"])
