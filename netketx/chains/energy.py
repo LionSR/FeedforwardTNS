@@ -141,12 +141,16 @@ def _product(table, rows):
     return jnp.prod(table[rows], axis=1)
 
 
-def _estimate(chains, states, terms, factors):
-    d = chains.tensors.shape[2]
-    samples = len(states)
+def diagonal_energy(states, terms, d):
+    """The local estimator of the diagonal parts of ``terms``, which no amplitude enters.
+
+    Args:
+        states: (samples, sites) indices of the ``d`` local states.
+        terms: from ``pair_terms``.
+    """
     # The samples can be stored in eight bits, too few for the joint labels of a pair.
     states = states.astype(jnp.int32)
-    total = jnp.zeros((), chains.tensors.dtype)
+    total = jnp.asarray(terms.constant, jnp.result_type(float, terms.constant))
     if terms.diagonal_sites:
         (i,) = np.array(terms.diagonal_sites).T
         n = np.arange(len(i))[:, None]
@@ -156,6 +160,16 @@ def _estimate(chains, states, terms, factors):
         n = np.arange(len(i))[:, None]
         label = states[:, i].T * d + states[:, j].T
         total = total + jnp.sum(terms.pair_diagonal[n, label], axis=0)
+    return jnp.broadcast_to(total, (len(states),))
+
+
+def _estimate(chains, states, terms, factors):
+    d = chains.tensors.shape[2]
+    samples = len(states)
+    # The samples can be stored in eight bits, too few for the joint labels of a pair.
+    states = states.astype(jnp.int32)
+    total = diagonal_energy(states, terms, d)
+    total = total.astype(jnp.result_type(total, chains.tensors))
     derivative = None
     if terms.sites or terms.pairs or factors:
         entries, alone, together, flipped = _index(
@@ -184,7 +198,7 @@ def _estimate(chains, states, terms, factors):
         label = states[:, i].T * d + states[:, j].T
         elements = terms.pair[n, label] * ratios.reshape(len(i), samples, d * d)
         total = total + jnp.sum(elements, axis=(0, 2))
-    return jnp.broadcast_to(total, (samples,)) + terms.constant, derivative
+    return total, derivative
 
 
 def local_energy(chains, states, terms):

@@ -17,7 +17,7 @@ from netket.vqs.mc import check_hilbert
 
 from netketx import jax as raw
 
-from .connected import connected_sum, local_value
+from .connected import local_rule
 
 
 @jax.jit
@@ -45,7 +45,7 @@ def estimate(state, op, mutable, *, entropy=False, beta=None, target=None, force
     connections = kernel = args = None
     if op is not None:
         check_hilbert(state.diagonal.hilbert, op.hilbert)
-        if (rule := connected_sum(state.model, op)) is not None:
+        if (rule := local_rule(state.model, op)) is not None:
             kernel, args = rule
             op = None
         elif not isinstance(op, DiscreteJaxOperator):
@@ -104,8 +104,13 @@ def _pullback(fun, params, *args, real, chunk_size, chunk_argnums=1):
     )
 
 
-def _mean_score(apply, params, samples, chunk_size, mutable, is_raw, real):
-    """Mean logarithmic derivative, keeping the original values for ratios."""
+def _mean_score(
+    apply, params, samples, chunk_size, mutable, is_raw, real, weights=None
+):
+    """Mean logarithmic derivative, keeping the original values for ratios.
+
+    ``weights`` multiply the derivatives of the samples.
+    """
 
     def log_amplitude(w, x):
         out = apply(w, x)
@@ -115,7 +120,9 @@ def _mean_score(apply, params, samples, chunk_size, mutable, is_raw, real):
     # Updates of mutable collections belong to the whole batch.
     chunk_size = chunk_size if mutable is False else None
     pull = _pullback(log_amplitude, params, samples, real=real, chunk_size=chunk_size)
-    (score,), (values, updates) = pull(jnp.full(len(samples), 1 / len(samples)))
+    if weights is None:
+        weights = jnp.ones(len(samples))
+    (score,), (values, updates) = pull(weights / len(samples))
     return values, score, updates
 
 
@@ -187,71 +194,96 @@ def _force(
     def kernel(w, pairs):
         return apply({"params": w, **model_state}, pairs, **kwargs)
 
-    denominator, mean_p, updates = _mean_score(
-        diagonal, params, p, chunk_size, mutable, is_raw, real
-    )
-    energy = None
-    if not (op is None and connections is None and sum_connected is None):
+    def score(function, samples, weights=None):
+        return _mean_score(
+            function, params, samples, chunk_size, mutable, is_raw, real, weights
+        )
 
-        def numerator(w, s, d, op, connections, args):
-            if sum_connected is not None:
-                variables = {"params": w, **model_state}
-                local = local_value(*sum_connected(variables, s, args), d, is_raw)
-                return local, local
-            # A JAX operator holds the connections of one chunk at a time.
-            t, h = op.get_conn_padded(s) if connections is None else connections
-            # Differentiate only the numerator. In the raw case the cotangent
-            # is h/ρ(s,s), even where the connected amplitude is zero.
-            pairs = jnp.concatenate(
-                (t, jnp.broadcast_to(s[:, None, :], t.shape)), axis=-1
-            )
-            values = kernel(w, pairs.reshape(-1, pairs.shape[-1]))
-            if mutable is not False:
-                values, _ = values
-            values = values.reshape(h.shape)
-            ratio = values / d[:, None] if is_raw else jnp.exp(values - d[:, None])
-            local = jnp.sum(h * ratio, axis=1)
+    # The result is weight * dE - dSₙ. The derivatives of log ρ(s, s) in both terms are
+    # those of the trace, and take one backward pass.
+    trace = 0 if q is None else -order / (order - 1)
+    weight, energy, force = 1, None, None
+
+    def weight_of(energy):
+        if beta is None:
+            return 1
+        return beta if target is None else beta * (energy.mean.real - target)
+
+    if sum_connected is not None:
+
+        def estimator(w, s, args):
+            local = sum_connected({"params": w, **model_state}, s, args)
+            if not is_raw:
+                local = local.astype(nkjax.dtype_complex(local.dtype))
             return local, local
 
-        # Reduce inside chunks instead of materializing a per-sample Jacobian.
-        pull_h = _pullback(
-            numerator,
-            params,
-            p,
-            denominator,
-            op,
-            connections,
-            args,
-            real=real,
-            chunk_size=chunk_size,
-            chunk_argnums=(1, 2) if connections is None else (1, 2, 4),
-        )
-        (mean_h,), local = pull_h(jnp.full(len(p), 1 / len(p)))
+        pull = _pullback(estimator, params, p, args, real=real, chunk_size=chunk_size)
+        (force,), local = pull(jnp.full(len(p), 1 / len(p)))
         energy = statistics(local.reshape(chain_shape))
-        # tr(ρH)/tr ρ is real for Hermitian H: a sampled imaginary part of
-        # the mean is noise and must not enter the trace derivative.
-        force = jax.tree.map(lambda h, d: h - energy.mean.real * d, mean_h, mean_p)
-        if q is None:
-            return energy, force if return_force else to_grad(force, params), updates
-
-    q = q.reshape(-1, q.shape[-1])
-    # Gradient of log(tr ρⁿ)/(n - 1) = -Sₙ. For n = 2 the pair (s, s') is drawn
-    # from |ρ(s, s')|², which is positive, and both factors have the same score.
-    if order == 2:
-        _, mean_q, updates = _mean_score(
-            kernel, params, q, chunk_size, mutable, is_raw, real
-        )
-        result = jax.tree.map(lambda r, d: 2 * (r - d), mean_q, mean_p)
+        weight = weight_of(energy)
+        # The estimators were differentiated with their denominators ρ(s, s). The
+        # derivative of tr(ρH)/tr ρ needs (local - E) d log ρ(s, s) in addition.
+        excess = local - energy.mean.real
+        weights = trace + weight * (excess.real if real else excess)
+        _, mean_p, updates = score(diagonal, p, weights)
     else:
+        denominator, mean_p, updates = score(diagonal, p)
+        if not (op is None and connections is None):
 
-        def cycle(w, x):
-            return apply_cycle({"params": w, **model_state}, x, **kwargs)
+            def numerator(w, s, d, op, connections):
+                # A JAX operator holds the connections of one chunk at a time.
+                t, h = op.get_conn_padded(s) if connections is None else connections
+                # Differentiate only the numerator. In the raw case the cotangent
+                # is h/ρ(s,s), even where the connected amplitude is zero.
+                pairs = jnp.concatenate(
+                    (t, jnp.broadcast_to(s[:, None, :], t.shape)), axis=-1
+                )
+                values = kernel(w, pairs.reshape(-1, pairs.shape[-1]))
+                if mutable is not False:
+                    values, _ = values
+                values = values.reshape(h.shape)
+                ratio = values / d[:, None] if is_raw else jnp.exp(values - d[:, None])
+                local = jnp.sum(h * ratio, axis=1)
+                return local, local
 
-        mean_q, updates = _phase_mean_score(cycle, params, q, chunk_size, mutable, real)
-        result = jax.tree.map(
-            lambda r, d: (r - order * d) / (order - 1), mean_q, mean_p
-        )
+            # Reduce inside chunks instead of materializing a per-sample Jacobian.
+            pull = _pullback(
+                numerator,
+                params,
+                p,
+                denominator,
+                op,
+                connections,
+                real=real,
+                chunk_size=chunk_size,
+                chunk_argnums=(1, 2) if connections is None else (1, 2, 4),
+            )
+            (force,), local = pull(jnp.full(len(p), 1 / len(p)))
+            energy = statistics(local.reshape(chain_shape))
+            weight = weight_of(energy)
+            # tr(ρH)/tr ρ is real for Hermitian H: a sampled imaginary part of
+            # the mean is noise and must not enter the trace derivative.
+            trace = trace - weight * energy.mean.real
+        mean_p = jax.tree.map(lambda d: trace * d, mean_p)
+
+    result = mean_p
     if energy is not None:
-        weight = beta if target is None else beta * (energy.mean.real - target)
-        result = jax.tree.map(lambda g, f: g + weight * f, result, force)
-    return energy, to_grad(result, params), updates
+        result = jax.tree.map(lambda f, d: weight * f + d, force, mean_p)
+    if q is not None:
+        q = q.reshape(-1, q.shape[-1])
+        # Gradient of log(tr ρⁿ)/(n - 1) = -Sₙ. For n = 2 the pair (s, s') is drawn
+        # from |ρ(s, s')|², which is positive, and both factors have the same score.
+        if order == 2:
+            factor = 2
+            _, mean_q, updates = score(kernel, q)
+        else:
+
+            def cycle(w, x):
+                return apply_cycle({"params": w, **model_state}, x, **kwargs)
+
+            factor = 1 / (order - 1)
+            mean_q, updates = _phase_mean_score(
+                cycle, params, q, chunk_size, mutable, real
+            )
+        result = jax.tree.map(lambda d, r: d + factor * r, result, mean_q)
+    return energy, result if return_force else to_grad(result, params), updates
