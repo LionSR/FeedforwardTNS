@@ -23,6 +23,10 @@ from .spec import (
 )
 from .store import ROOT, Run
 
+IN_CHUNKS = Resources(chunk_size=8192, chunk_size_entropy=8192)
+"""For evaluations, which take many samples and measure observables with many connected
+configurations. A single batch of 32,768 samples on 4 x 4 sites needed up to 70 GB."""
+
 
 def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resources()):
     log = experiment.amplitudes == "log"
@@ -173,9 +177,12 @@ def evaluate(
     *,
     samples: int = 65536,
     diagonal_samples: int = 65536,
-    resources: Resources = Resources(),
+    resources: Resources = IN_CHUNKS,
 ) -> dict:
-    """Measure the checkpoint with more samples; write and return the values."""
+    """Measure the checkpoint with more samples; write and return the values.
+
+    By default in chunks of 8,192 samples per device.
+    """
     experiment = run.experiment
     sampling = replace(
         experiment.sampling, samples=samples, diagonal_samples=diagonal_samples

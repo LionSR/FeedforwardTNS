@@ -403,6 +403,9 @@ class ThermalITE(nk.driver.AbstractDynamicsDriver):
     def _log_additional_data(self, log_dict):
         super()._log_additional_data(log_dict)
         log_dict["Beta"] = self.t
+        acceptance = getattr(self.state.diagonal.sampler_state, "acceptance", None)
+        if acceptance is not None:
+            log_dict["acceptance_diag"] = acceptance
 
 
 @get_forward_operator.dispatch
