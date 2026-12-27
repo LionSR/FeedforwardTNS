@@ -2,6 +2,7 @@
 
 from math import inf
 
+import jax
 import jax.numpy as jnp
 import netket as nk
 from netket.optimizer.qgt.qgt_jacobian import QGTJacobian_DefaultConstructor
@@ -40,6 +41,7 @@ def _paired_qgt(state, **kwargs):
     )
 
 
+@jax.default_matmul_precision("highest")
 def _solve(qgt, force, *, x0=None):
     """Use the smaller system. A general Rényi force need not lie in range(Xᵀ)."""
     x, shift = qgt.O, qgt.diag_shift

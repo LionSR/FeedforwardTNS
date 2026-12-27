@@ -120,6 +120,7 @@ class DirectSampler(Sampler):
         return samples, state
 
 
+@jax.default_matmul_precision("highest")
 def _site_matrices(model, diagonal, parameters):
     """The amplitude, or the diagonal of ρ, as one chain of matrices.
 
@@ -183,12 +184,14 @@ def _weights(vectors, env, diagonal):
 
 
 @partial(jax.jit, static_argnums=(0, 1))
+@jax.default_matmul_precision("highest")
 def _log_norm(model, diagonal, parameters):
     chain = _site_matrices(model, diagonal, parameters)
     envs, log_scale = _right_sums(chain, diagonal)
     return jnp.log(_weights(chain[0][None], envs[0], diagonal).sum()) + log_scale
 
 
+@jax.default_matmul_precision("highest")
 def _draw(key, chain, n, diagonal):
     """Labels [n, L] of independent samples."""
     left, middle, right = chain
