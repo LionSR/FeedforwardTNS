@@ -125,6 +125,7 @@ class BackflowSBS(nn.Module):
     initial_overlap: float = 0.0
 
     @nn.compact
+    @jax.default_matmul_precision("highest")  # as in _chain.contract
     def __call__(self, x):
         n, d = self.hilbert.size, self.bond_dim
         mixed = self.kraus_dim is not None
