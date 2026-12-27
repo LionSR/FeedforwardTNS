@@ -1,62 +1,37 @@
-"""Train and validate spin SBS on the open square Ising model. Add --beta-r for Rényi VMC."""
+from pathlib import Path
 
-import argparse
-import json
+import pandas as pd
+import tyro
 
-from .study import experiment
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--encoder", nargs="+", choices=["bare", "mlp", "graph"], default=["graph"]
-    )
-    parser.add_argument("--seed", nargs="+", type=int, default=[42])
-    parser.add_argument("--beta-r", type=float)
-    parser.add_argument("--L", type=int, default=3)
-    parser.add_argument("--steps", type=int, default=60)
-    parser.add_argument("--samples", type=int, default=128)
-    parser.add_argument("--validation", type=int, default=2048)
-    parser.add_argument("--initial-overlap", type=float)
-    parser.add_argument("--lr", type=float)
-    parser.add_argument(
-        "--pattern", choices=["lines", "loops", "diagonals", "snakes"], default="lines"
-    )
-    parser.add_argument("--bond-dim", type=int, default=2)
-    parser.add_argument("--chains", type=int, default=16)
-    parser.add_argument("--shift", type=float, default=0.05)
-    parser.add_argument(
-        "--sgd", dest="minsr", action="store_false", help="Use plain SGD instead of SR."
-    )
-    parser.add_argument(
-        "--benchmark",
-        metavar="BLOCKS",
-        type=int,
-        default=0,
-        help="Time BLOCKS groups of --steps updates instead of measuring a frozen state.",
-    )
-    parser.add_argument(
-        "--diagnostics",
-        action="store_true",
-        help="Run fresh-chain NetKet diagnostics after validation.",
-    )
-    parser.add_argument(
-        "--auto-chunk",
-        action="store_true",
-        help="Tune NetKet ground-state chunk sizes before training.",
-    )
-    parser.add_argument(
-        "--log-prefix", help="Append NetKet per-step logs to PREFIX.log for one run."
-    )
-    args = vars(parser.parse_args())
-    if args["log_prefix"] and len(args["encoder"]) * len(args["seed"]) != 1:
-        parser.error("Use a separate log prefix for each run.")
-    seeds = args.pop("seed")
-    for encoder in args.pop("encoder"):
-        for seed in seeds:
-            record = experiment(encoder=encoder, seed=seed, **args)
-            print(json.dumps(record, allow_nan=False), flush=True)
+from .study import study
 
 
-if __name__ == "__main__":
-    main()
+def main(
+    L: tuple[int, ...] = (3,),
+    beta: float = 0.4,
+    seeds: tuple[int, ...] = (42, 43, 44),
+    steps: int = 400,
+    save: Path | None = None,
+):
+    """Compare string-bond states with and without backflow.
+
+    Prints how far the energy of the ground states and the free energy βE − S₂ of
+    the Rényi-2 states are above their exact minimum, as the mean and the standard
+    deviation over the seeds. --save writes one row per run to a CSV file.
+    """
+    rows = pd.concat(
+        [
+            study(objective, L=size, seeds=seeds, steps=steps)
+            for objective in (None, beta)
+            for size in L
+        ],
+        ignore_index=True,
+    )
+    if save is not None:
+        rows.to_csv(save, index=False, float_format="%.6g")
+    model = ["beta", "L", "encoder", "bond_dim", "parameters"]
+    groups = rows.groupby(model, dropna=False, sort=False)["excess"]
+    print(groups.agg(["mean", "std"]).reset_index().to_string(index=False))
+
+
+tyro.cli(main)

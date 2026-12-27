@@ -311,6 +311,27 @@ def test_divergence_keeps_finite_parameters(optimizer, mixed, tmp_path):
         assert np.isfinite(leaf).all()
 
 
+@pytest.mark.parametrize(
+    "e",
+    [
+        experiment(),
+        experiment(x.MPDO(bond_dim=2)),
+        experiment(
+            x.MPDO(bond_dim=2),
+            objective=x.ImaginaryTime(),
+            optimizer=x.SR(),
+            start=x.Identity(),
+        ),
+    ],
+    ids=lambda e: type(e.objective).__name__,
+)
+def test_low_acceptance_stops_a_run(e, tmp_path, monkeypatch):
+    monkeypatch.setattr("netketx.callbacks.acceptance.THRESHOLD", 1.1)
+    run = x.train(replace(e, steps=20), root=tmp_path)
+    assert run.step == 7
+    assert ("acceptance_diag" in run.history) == e.ansatz.mixed
+
+
 @pytest.mark.parametrize("rule", get_args(x.Sampling.__annotations__["rule"]))
 def test_sampling_rules(rule):
     ham, hi, lattice = CHAIN.build()
