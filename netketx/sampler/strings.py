@@ -24,10 +24,10 @@ class MetropolisStrings(MetropolisSampler):
     passes over all moves, in an order that keeps the next move on every chain close to the last one. This
     fixed order leaves the distribution invariant, as a random one does.
 
-    A move with a single alternative, a flip of a spin or an exchange, is accepted with the probability
-    :math:`r / (1 + r)` of the heat bath, where :math:`r` is the ratio of the probabilities. With
-    :math:`\min(1, r)` a pass would flip almost every spin at a high temperature, and the next one would
-    flip it back.
+    For pure states and for the diagonal of a density matrix, the flip of a spin and an exchange have a
+    single alternative. They are accepted with the probability :math:`r / (1 + r)` of the heat bath, where
+    :math:`r` is the ratio of the probabilities. With :math:`\min(1, r)` a pass would flip almost every
+    spin at a high temperature, and the next one would flip it back.
 
     Args:
         hilbert: the Hilbert space of the samples. For a density matrix it is a ``DoubledHilbert``, and the
