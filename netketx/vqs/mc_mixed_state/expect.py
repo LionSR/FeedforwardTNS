@@ -8,7 +8,7 @@ that ``expect`` measures.
 from functools import partial
 
 import jax
-import jax.numpy as jnp
+from netket.jax import dtype_complex
 from netket.operator import AbstractOperator, DiscreteJaxOperator, DiscreteOperator
 from netket.stats import LocalEstimators, Stats
 from netket.utils.dispatch import dispatch
@@ -24,21 +24,15 @@ from netketx.observable import (
     TargetEnergy,
 )
 
-from .connected import connected_sum, local_value
+from .connected import local_rule
 from .free_energy_grad import estimate
 from .state import MCMixedState
 
 
-@partial(jax.jit, static_argnames=("kernel", "apply", "is_raw", "chunk_size"))
-def _local_estimators(kernel, apply, is_raw, variables, samples, args, chunk_size):
-    def evaluate(variables, s, args):
-        diagonal = apply(variables, jnp.concatenate((s, s), axis=-1))
-        return local_value(*kernel(variables, s, args), diagonal, is_raw)
-
+@partial(jax.jit, static_argnames=("kernel", "chunk_size"))
+def _local_estimators(kernel, variables, samples, args, chunk_size):
     batch = samples.reshape(-1, samples.shape[-1])
-    values = in_chunks(evaluate, (False, True, False), chunk_size)(
-        variables, batch, args
-    )
+    values = in_chunks(kernel, (False, True, False), chunk_size)(variables, batch, args)
     return values.reshape(samples.shape[:-1])
 
 
@@ -50,21 +44,18 @@ def _local_estimators(kernel, apply, is_raw, variables, samples, args, chunk_siz
 def _(state, operator, chunk_size):
     rule = None
     if operator.hilbert == state.diagonal.hilbert:
-        rule = connected_sum(state.model, operator)
+        rule = local_rule(state.model, operator)
     if rule is None:
         size = type(chunk_size)
         generic = local_estimators.invoke(MCState, AbstractOperator, size)
         return generic(state, operator, chunk_size)
     kernel, args = rule
     values = _local_estimators(
-        kernel,
-        state._apply_fun,
-        state.raw,
-        state.variables,
-        state.diagonal.samples,
-        args,
-        chunk_size,
+        kernel, state.variables, state.diagonal.samples, args, chunk_size
     )
+    if not state.raw:
+        # As for every other estimator from complex logarithms.
+        values = values.astype(dtype_complex(values.dtype))
     return LocalEstimators(values)
 
 
