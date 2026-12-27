@@ -14,7 +14,7 @@ from netketx.operator import (
     obs_chiral,
     rydberg,
 )
-from netketx.operator.ham_chiral_spin_liquid import plaquette_triangles
+from netketx.operator.hamiltonians import plaquette_triangles
 
 
 @pytest.mark.parametrize("periodic", [False, True])
