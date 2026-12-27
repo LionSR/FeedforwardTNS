@@ -4,6 +4,7 @@ import netket as nk
 import numpy as np
 import pytest
 from jax.flatten_util import ravel_pytree
+from netket.optimizer.qgt.qgt_jacobian_dense import QGTJacobianDenseT
 
 from examples.spin_sbs import make_driver
 from examples.spin_sbs.ising import _solve_ntk
@@ -51,6 +52,46 @@ def test_renyi_sr_matches_netket(draws):
     )
     assert sr.info["residual"] < 1e-9
     assert not sr.info["solver_failed"]
+
+
+def _system(parameters, *, largest=1.0, shift=0.05):
+    """A metric of 24 pairs, with derivatives ``largest`` times larger in one of them."""
+    rng = np.random.default_rng(7)
+    rows, force = rng.normal(size=(24, parameters)), rng.normal(size=parameters)
+    rows[0] *= largest
+    rows -= rows.mean(0)
+    qgt = QGTJacobianDenseT(O=jnp.array(rows), mode="real", diag_shift=shift)
+    return qgt, jnp.array(force), renyi_sr(shift).solver
+
+
+@pytest.mark.parametrize("parameters", [12, 40])
+def test_pair_near_a_zero(parameters):
+    """Its huge derivatives must not make a good update count as failed.
+
+    With more parameters than pairs, the residual is even larger than the force.
+    """
+    qgt, force, solver = _system(parameters, largest=1e6)
+    update, info = qgt.solve(solver, force)
+    _, s, v = np.linalg.svd(qgt.O, full_matrices=False)
+    weights = s**2 / (s**2 + qgt.diag_shift)
+    exact = (force - v.T @ (weights * (v @ force))) / qgt.diag_shift
+    np.testing.assert_allclose(update, exact, rtol=0, atol=1e-3)
+    assert (info["relative_residual"] > 1) == (parameters > 24)
+    assert not info["solver_failed"]
+
+
+@pytest.mark.parametrize(
+    ("factor", "failed"),
+    [(1.9, False), (2.1, True), (-0.1, True), (np.nan, True)],
+)
+def test_update_worse_than_zero(factor, failed, monkeypatch):
+    """A multiple of the solution beats zero if the factor lies between 0 and 2."""
+    qgt, force, solver = _system(12)
+    solution, _ = solver(qgt, force)
+    monkeypatch.setattr(
+        nk.optimizer.solver, "cholesky", lambda matrix, rhs: (factor * solution, None)
+    )
+    assert solver(qgt, force)[1]["solver_failed"] == failed
 
 
 def _driver(beta_r, shift=0.05):
