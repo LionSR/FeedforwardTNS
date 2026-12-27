@@ -47,6 +47,20 @@ def test_kernel_on_random_pairs(encoder, closed):
         )
 
 
+def test_products_in_full_precision():
+    """A GPU rounds float32 products to three digits by default, also those of the derivative."""
+    hi, x = nk.hilbert.Spin(0.5, N=9), jnp.ones((2, 18), jnp.float32)
+    encoder = DenseFeatures(param_dtype=jnp.float32)
+    model = BackflowSBS(
+        hi, strings((3, 3)), 2, encoder, kraus_dim=2, param_dtype=jnp.float32
+    )
+    params = model.init(jax.random.key(0), x)
+    gradient = jax.grad(lambda params: model.apply(params, x).real.sum())
+    program = str(jax.make_jaxpr(gradient)(params))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    assert program.count("dot_general[") == program.count(full) > 0
+
+
 def test_backflow_vmc():
     g = nk.graph.Square(3, pbc=False)
     hi = nk.hilbert.Spin(0.5, N=9)
