@@ -132,3 +132,19 @@ def test_direct_rule_trains_resumes_and_evaluates(changes, tmp_path):
         purity = np.sum(np.abs(ρ) ** 2) / np.trace(ρ).real ** 2
         assert values["Purity"]["Mean"] == pytest.approx(purity)
         assert values["Entropy"]["Mean"] == pytest.approx(-np.log(purity))
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_products_in_full_precision(case):
+    """A GPU rounds float32 products to three digits by default."""
+    model, variables = _model(case, 5, jnp.float32)
+    sampler = DirectSampler(model, diagonal=case == "diagonal")
+    state = sampler.init_state(model, variables, seed=1)
+
+    def run(variables):
+        samples, _ = sampler.sample(model, variables, state=state)
+        return samples, sampler.log_norm(variables)
+
+    program = str(jax.make_jaxpr(run)(variables))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    assert program.count("dot_general[") == program.count(full) > 0

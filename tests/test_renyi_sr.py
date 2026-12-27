@@ -104,3 +104,13 @@ def test_metric_matches_centered_log_derivatives(ising_density_operator):
     x = jac - jac.mean(0)
     expected = (x.T @ x) / len(pairs) + 0.05 * jnp.eye(weights.size)
     np.testing.assert_allclose(qgt.to_dense(), expected, atol=1e-10)
+
+
+@pytest.mark.parametrize("parameters", [12, 40])
+def test_solver_multiplies_in_full_precision(parameters):
+    """A GPU rounds float32 products to three digits by default, far more than a small shift."""
+    qgt, force, solver = _system(parameters)
+    qgt = qgt.replace(O=qgt.O.astype(jnp.float32))
+    program = str(jax.make_jaxpr(solver)(qgt, force.astype(jnp.float32)))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    assert program.count("dot_general[") == program.count(full) > 0
