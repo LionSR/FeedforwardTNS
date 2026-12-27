@@ -101,5 +101,7 @@ def double(tensors):
         ``s`` and the column state ``t``.
     """
     chains, length, d, D = tensors.shape[:4]
-    pairs = jnp.einsum("cpsabk,cptdek->cpstadbe", tensors, tensors.conj())
+    pairs = jnp.einsum(
+        "cpsabk,cptdek->cpstadbe", tensors, tensors.conj(), precision="highest"
+    )
     return pairs.reshape(chains, length, d * d, D * D, D * D)

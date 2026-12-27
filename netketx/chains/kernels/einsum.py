@@ -133,7 +133,7 @@ def replacements(tensors, labels, end, forward, backward, pairs, factors=False):
     def to_right(left, column):
         site, state, partner = column
         opened = forward(left, site, state)
-        amplitudes = jnp.einsum("cnra,cnrsa->cns", left, partner)
+        amplitudes = jnp.einsum("cnra,cnrsa->cns", left, partner, precision="highest")
         value = pick(amplitudes, state, 2)[..., None]
         gradient = left / value[..., None] if factors else None
         new = _rescale(pick(opened, state))[0]
@@ -171,7 +171,7 @@ def _joint(sites, labels, opened, partners, pairs, forward):
         c, p, q = chain[group], first[group], last[group]
         partner = partners[q, c]
         left = carried[place].reshape(len(group), n, *partner.shape[2:])
-        amplitudes = jnp.einsum("knrsb,knrtb->knst", left, partner)
+        amplitudes = jnp.einsum("knrsb,knrtb->knst", left, partner, precision="highest")
         value = pick(pick(amplitudes, labels[p, c], 2), labels[q, c], 2)
         out.append(amplitudes / value[..., None, None])
     return jnp.concatenate(out)
@@ -286,7 +286,9 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
                     tensors[chain, position],
                     local_states(states, chain, position),
                 )
-                moved = jnp.einsum("cnkra,csab->cnkrsb", branches, site)
+                moved = jnp.einsum(
+                    "cnkra,csab->cnkrsb", branches, site, precision="highest"
+                )
                 moved = pick(moved, state, 4)
                 scale = jnp.max(jnp.abs(moved), axis=(2, 3, 4), keepdims=True)
                 return jnp.where(
