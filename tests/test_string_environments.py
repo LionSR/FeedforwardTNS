@@ -462,8 +462,11 @@ def test_real_matrices():
     reason="needs a GPU and the extra `triton`",
 )
 @pytest.mark.parametrize("name", ["lines", "snakes"])
-@pytest.mark.parametrize("D", [3, 16])
-@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128, jnp.complex64])
+@pytest.mark.parametrize(
+    ("dtype", "D"),
+    [(dtype, D) for dtype in (jnp.float32, jnp.float64) for D in (3, 16, 32, 64)]
+    + [(dtype, D) for dtype in (jnp.complex64, jnp.complex128) for D in (3, 16, 32)],
+)
 def test_triton_kernels(name, D, dtype):
     """With the same random numbers the kernels move every sample as ``einsum`` does."""
     hilbert = nk.hilbert.Spin(0.5, N)
@@ -490,6 +493,8 @@ def test_triton_kernels(name, D, dtype):
     expected, found = (
         kernel.overlaps(left, right, labels) for kernel in (einsum, triton)
     )
+    assert found.dtype == expected.dtype
+    tolerance = 1e-6 if dtype in (jnp.float32, jnp.complex64) else 1e-12
     np.testing.assert_allclose(
-        found, expected, atol=1e-6 * float(jnp.max(jnp.abs(expected)))
+        found, expected, atol=tolerance * float(jnp.max(jnp.abs(expected)))
     )
