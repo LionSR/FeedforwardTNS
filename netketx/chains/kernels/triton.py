@@ -5,6 +5,9 @@ each, which takes far longer than the products. ``sweep`` runs all moves of a sa
 kernel of the reconfiguration is a sum of products of two Gram matrices over the sites. XLA writes these
 matrices to memory for every site; ``overlaps`` sums a tile of them on the chip.
 
+Triton has no complex numbers. ``sweep`` takes a complex matrix as a real one of twice the size, which costs
+the same number of multiplications. ``overlaps`` of complex factors is that of ``kernels.einsum``.
+
 The other functions are those of ``kernels.einsum``. Install the extra ``triton`` to get this module.
 """
 
@@ -14,6 +17,7 @@ import numpy as np
 
 from netketx._triton import triton_call
 
+from . import einsum
 from .einsum import log_amplitude, tables
 
 try:
@@ -25,16 +29,18 @@ except ImportError:
 
 __all__ = ["available", "log_amplitude", "overlaps", "sweep", "tables"]
 
+#: The largest size of a real matrix.
 MAX_BOND = 64
 
 
 def available(D, dtype, closed):
-    """The kernels take open chains of real numbers."""
+    """The kernels take open chains."""
+    size = 2 * D if jnp.issubdtype(dtype, jnp.complexfloating) else D
     return (
         jax_triton is not None
         and jax.default_backend() == "gpu"
-        and dtype in (jnp.float32, jnp.float64)
-        and D <= MAX_BOND
+        and dtype in (jnp.float32, jnp.float64, jnp.complex64, jnp.complex128)
+        and size <= MAX_BOND
         and not closed
     )
 
@@ -70,11 +76,30 @@ if jax_triton is not None:
         return tl.sum(matrix * vector[None, :], axis=1)
 
     @triton.jit
+    def _magnitude(left, right, HALF: tl.constexpr, PAD: tl.constexpr):
+        """The absolute value of the product, for ``HALF > 0`` of two vectors of ``_real_matrices``."""
+        value = tl.sum(left * right, axis=0)
+        if HALF > 0:
+            # The imaginary part takes the real part of one vector and the imaginary part of the other.
+            a = tl.arange(0, PAD)
+            row = a[:, None]
+            column = a[None, :]
+            above = (row < HALF) & (column == row + HALF)
+            below = (column < HALF) & (row == column + HALF)
+            turn = tl.where(above, -1.0, 0.0) + tl.where(below, 1.0, 0.0)
+            imaginary = tl.sum(_before(left, turn.to(left.dtype)) * right, axis=0)
+            # In single precision the squares of small numbers would vanish.
+            value = value.to(tl.float64)
+            imaginary = imaginary.to(tl.float64)
+            return tl.sqrt(value * value + imaginary * imaginary)
+        return tl.abs(value)
+
+    @triton.jit
     def _sweep_kernel(
         tensors, paths, moves, slots, before, uniforms, proposals, states, accepted, cuts,
         CHAINS: tl.constexpr, LENGTH: tl.constexpr, STATES: tl.constexpr, SECOND: tl.constexpr,
         D: tl.constexpr, PAD: tl.constexpr, SITES: tl.constexpr, SITES_PAD: tl.constexpr,
-        MOVES: tl.constexpr, SLOTS: tl.constexpr,
+        MOVES: tl.constexpr, SLOTS: tl.constexpr, HALF: tl.constexpr,
     ):  # fmt: skip
         """``einsum.sweep`` for one sample. ``cuts`` is memory for the partial products."""
         CUTS: tl.constexpr = LENGTH + 1
@@ -188,9 +213,9 @@ if jax_triton is not None:
                             new_right = _behind(
                                 _matrix(sites, last, new, STATES, D, PAD), right
                             )
-                        change = tl.sum(new_left * new_right, axis=0)
-                        change = change / tl.sum(old_left * old_right, axis=0)
-                        ratio = ratio * tl.abs(change).to(tl.float32)
+                        change = _magnitude(new_left, new_right, HALF, PAD)
+                        change = change / _magnitude(old_left, old_right, HALF, PAD)
+                        ratio = ratio * change.to(tl.float32)
             if differs & (tl.load(uniforms + m) < ratio):
                 tl.store(states + i, new_i)
                 tl.store(states + j, new_j)
@@ -238,9 +263,22 @@ def _power_of_two(n, least=1):
     return max(least, 1 << (n - 1).bit_length())
 
 
+def _real_matrices(tensors):
+    """Complex matrices ``A`` as ``[[Re A, Im A], [-Im A, Re A]]``.
+
+    A row vector ``l`` then is ``(Re l, Im l)`` and a column vector ``r`` is ``(Re r, -Im r)``, so that their
+    product is ``Re(l r)``.
+    """
+    re, im = tensors.real, tensors.imag
+    return jnp.block([[re, im], [-im, re]])
+
+
 def sweep(chains, plan, states, uniforms, proposals, sizes):
     """``einsum.sweep`` in one program per sample."""
     tensors = chains.tensors
+    is_complex = jnp.iscomplexobj(tensors)
+    if is_complex:
+        tensors = _real_matrices(tensors)
     count, length, d, D = tensors.shape[:4]
     samples, sites = states.shape
     slots = plan.chain, plan.first, plan.last, plan.which, plan.left, plan.right
@@ -262,13 +300,15 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
         _sweep_kernel, arguments, out, (samples,), 1,
         CHAINS=count, LENGTH=length, STATES=d, SECOND=sizes[1], D=D, PAD=_power_of_two(D),
         SITES=sites, SITES_PAD=_power_of_two(sites), MOVES=len(plan.moves),
-        SLOTS=plan.chain.shape[1],
+        SLOTS=plan.chain.shape[1], HALF=D // 2 if is_complex else 0,
     )  # fmt: skip
     return new.astype(states.dtype), accepted
 
 
 def overlaps(left, right, states):
-    """``einsum.overlaps`` for real factors."""
+    """``einsum.overlaps``, in tiles for real factors."""
+    if jnp.iscomplexobj(left):
+        return einsum.overlaps(left, right, states)
     sites, n, D = left.shape
     # In double precision a larger tile does not fit into the shared memory.
     tile = 64 if left.dtype == jnp.float32 else 32
