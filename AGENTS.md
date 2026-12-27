@@ -18,7 +18,7 @@
 A package imports only packages that stand before it in this table, and never inside a function. `tests/test_layers.py` checks this.
 
 - Code that a second ansatz or script would need goes into the library, with a test. Code for one study stays in `examples/`.
-- Job scripts, names and paths of clusters, and the output of runs stay out of the repository.
+- Job scripts, names and paths of clusters, and the folders of runs stay out of the repository. The results that a README or a notebook shows may be stored beside it as a small CSV table.
 - A change also removes what it makes useless: old functions, options, tests and examples.
 
 ## 2. NetKet comes first

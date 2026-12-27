@@ -10,7 +10,6 @@ from pathlib import Path
 import netket as nk
 import numpy as np
 import pandas as pd
-from scipy.optimize import brentq
 
 from netketx import experiment as x
 
@@ -85,28 +84,28 @@ def compare(
 def exact(L: int = 4, beta: float | None = None, levels: int = 100) -> float:
     """The ground-state energy, or the smallest βE − S₂ of all density operators.
 
-    The latter belongs to ρ ∝ w(H) with w(E) = max(μ − E, 0) and β Σ w² = 2 Σ w, so
-    it depends only on the levels below μ. More than ``levels`` of them raise an error.
+    The latter belongs to a state ∝ max(μ − H, 0). Let it contain the lowest n levels,
+    and let m and v be the mean and the variance of these n energies. Then
+    μ = m + (1 + r) / β with r² = 1 − β²v, and the value is βm − 1 + r − ln(n (1 + r) / 2).
+    More than one n can give a minimum, so all are compared.
+
+    If the model has more than ``levels`` states, only the lowest ``levels`` energies
+    are computed. A best state that contains all of them raises an error. A lower minimum
+    with more levels is not seen; for L = 4 and β = 0.4 the full spectrum has none.
     """
     ham, hi, _ = ising(L).build()
     if beta is None:
         return float(nk.exact.lanczos_ed(ham, k=1)[0])
-    if hi.n_states <= levels:
-        energies = nk.exact.full_ed(ham)
-        highest = energies[-1] + 2 / beta  # here w ≥ 2 / β for all levels
-    else:
-        energies = nk.exact.lanczos_ed(ham, k=levels)
-        highest = energies[-1]
-
-    def weights(mu):
-        return np.maximum(mu - energies, 0)
-
-    def excess(mu):
-        w = weights(mu)
-        return beta * (w @ w) - 2 * w.sum()
-
-    if excess(highest) < 0:
+    if beta == 0:
+        return -hi.size * float(np.log(2))  # all states have the same weight
+    complete = hi.n_states <= levels
+    energies = nk.exact.full_ed(ham) if complete else nk.exact.lanczos_ed(ham, k=levels)
+    n = np.arange(1, len(energies) + 1)
+    mean = np.cumsum(energies) / n
+    r_squared = 1 - beta**2 * (np.cumsum(energies**2) / n - mean**2)
+    r = np.sqrt(np.maximum(r_squared, 0))
+    is_state = (r_squared >= 0) & (beta * (energies - mean) <= 1 + r)  # μ ≥ level n
+    values = np.where(is_state, beta * mean - 1 + r - np.log(n * (1 + r) / 2), np.inf)
+    if not complete and values.argmin() == levels - 1:
         raise ValueError(f"β = {beta} needs more than {levels} levels.")
-    w = weights(brentq(excess, energies[0] + 1e-6, highest))
-    p = w / w.sum()
-    return float(beta * (p @ energies) + np.log(p @ p))
+    return float(values.min())
