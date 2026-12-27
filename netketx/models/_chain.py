@@ -162,13 +162,14 @@ def open_chain_mixed(tensors, s, t, *, log=False):
     return finish(jnp.sum(env * last), lognorm, log)
 
 
-def open_chain_mixed_bonds(tensors, s, *, log=False):
-    """sum_t H[s, t] rho(t, s) of an open MPDO for a nearest-neighbour ``H``.
+def open_chain_mixed_bonds(tensors, s, t, *, log=False):
+    """The element (H rho)(s, t) of an open MPDO for a nearest-neighbour ``H``.
 
     ``tensors`` is (chain, bonds): the tensors of ``open_chain_mixed`` and the terms
-    [n - 1, d, d, d, d] of H, with the labels of s before those of t. One pass over the
-    chain adds up all t, at the cost of less than 2 d elements of rho for any number of
-    terms. Returns (value, lognorm), where the sum is value * exp(lognorm).
+    [n - 1, d, d, d, d] of H, with the row labels before the column labels. One pass over
+    the chain adds up sum_r H[s, r] rho(r, t) for all r, at the cost of less than 2 d
+    elements of rho for any number of terms. Returns (value, lognorm), where the
+    sum is value * exp(lognorm).
 
     The environment holds 1 + d matrices. The first has no term to its left. Matrix
     1 + q is to be continued with the row label q on the next site: it contains the
@@ -177,7 +178,7 @@ def open_chain_mixed_bonds(tensors, s, *, log=False):
     (left, middle, right), bonds = tensors
     # Keep the precision of the tensors: NetKet's operators are in double precision.
     dtype = dtype_complex(left.dtype) if jnp.iscomplexobj(bonds) else left.dtype
-    bonds = bonds.astype(dtype)
+    bonds = jnp.asarray(bonds, dtype)
 
     def open_bond(identity, done, h, p, p_next):
         # identity [q, D, D] has the row label q on the site just added.
@@ -185,18 +186,18 @@ def open_chain_mixed_bonds(tensors, s, *, log=False):
         return jnp.concatenate((identity[p][None], started.at[p_next].add(done)))
 
     def step(env, x):
-        a, h, p, p_next = x
-        bra = a[p].conj()
+        a, h, p, p_next, column = x
+        bra = a[column].conj()
         identity = jnp.einsum("il,qijk->qjkl", env[0], a)
         done = jnp.einsum("qil,qijk->jkl", env[1:], a)
         layers = jnp.concatenate((identity, done[None]))
         layers = jnp.einsum("qjkl,lmk->qjm", layers, bra)
         return open_bond(layers[:-1], layers[-1], h, p, p_next)
 
-    identity = (left @ left[s[0]].conj().T).astype(dtype)
+    identity = (left @ left[t[0]].conj().T).astype(dtype)
     env = open_bond(identity, 0, bonds[0], s[0], s[1])
-    env, lognorm = sweep(step, env, (middle, bonds[1:], s[1:-1], s[2:]), log)
-    value = jnp.sum(env[1:] * (right @ right[s[-1]].conj().T))
+    env, lognorm = sweep(step, env, (middle, bonds[1:], s[1:-1], s[2:], t[1:-1]), log)
+    value = jnp.sum(env[1:] * (right @ right[t[-1]].conj().T))
     # The sum can vanish, so do not take its logarithm as ``finish`` does.
     return value, lognorm
 

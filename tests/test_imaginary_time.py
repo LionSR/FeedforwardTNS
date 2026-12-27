@@ -10,6 +10,7 @@ from scipy.linalg import expm
 
 from netketx import experiment as x
 from netketx.driver.imaginary_time import (
+    _bond_generator,
     _generator,
     _ising_mpdo,
     _prior,
@@ -17,6 +18,7 @@ from netketx.driver.imaginary_time import (
     _solve,
 )
 from netketx.experiment import vmc
+from netketx.operator.bonds import bond_matrices
 
 
 def basis_pairs(hi):
@@ -34,10 +36,48 @@ def gibbs(ham, beta):
     return raw / raw.trace()
 
 
-@pytest.mark.parametrize("pbc", [False, True])
+@pytest.mark.parametrize("zeros", [False, True])
 @pytest.mark.parametrize("dtype", ["float64", "complex128"])
-def test_ising_mpdo_action(pbc, dtype):
-    problem = x.Ising(L=3, pbc=pbc)
+@pytest.mark.parametrize("name", ["ising", "heisenberg", "complex"])
+def test_nearest_neighbour_action(name, dtype, zeros):
+    """Also at the exact identity, where all off-diagonal entries of ρ vanish."""
+    n = 4
+    hi = nk.hilbert.Spin(0.5, n)
+    chain, spin = nk.graph.Chain(n, pbc=False), nk.operator.spin
+    ham = {
+        "ising": lambda: nk.operator.IsingJax(hi, chain, h=1.3),
+        "heisenberg": lambda: nk.operator.Heisenberg(hi, chain) + 0.4,
+        "complex": lambda: (
+            spin.sigmay(hi, 0) @ spin.sigmaz(hi, 1)
+            + spin.sigmaz(hi, 1) @ spin.sigmay(hi, 0)
+            + spin.sigmax(hi, 2) @ spin.sigmay(hi, 3)
+            + spin.sigmay(hi, 3)
+        ),
+    }[name]()
+    problem = x.Ising(L=n)
+    ansatz = x.MPDO(bond_dim=2, dtype=dtype)
+    model = ansatz.module(problem, hi, log=False)
+    pairs = basis_pairs(hi)
+    variables = model.init(jax.random.key(42), pairs)
+    if zeros:
+        ansatz = x.MPDO(bond_dim=1, dtype=dtype)
+        model = ansatz.module(problem, hi, log=False)
+        params = model.init(jax.random.key(42), pairs)["params"]
+        variables = {"params": ansatz.identity(params, problem)}
+    rho = matrix(model, variables, pairs)
+    if zeros:
+        assert np.count_nonzero(rho) == len(rho)
+    h = np.asarray(ham.to_dense())
+    action = _bond_generator(model, variables, bond_matrices(ham), pairs)
+    np.testing.assert_allclose(action, ((h @ rho + rho @ h) / 2).ravel(), atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "problem", [x.Ising(L=3), x.Ising(L=3, pbc=True), x.Ising(L=2, dim=2)]
+)
+@pytest.mark.parametrize("dtype", ["float64", "complex128"])
+def test_ising_action(problem, dtype):
+    """On a chain, and on a ring and a square, where some couplings connect distant sites."""
     ham, hi, _ = problem.build()
     model = x.MPDO(bond_dim=2, dtype=dtype).module(problem, hi, log=False)
     pairs = basis_pairs(hi)
@@ -130,14 +170,15 @@ def test_ndm_cools_with_generic_sparse_operator(tmp_path):
 
 
 def test_dense_and_cg_agree_with_complex_tangents():
-    problem = x.Ising(L=3)
+    problem = x.Heisenberg(L=3)
     ham, hi, _ = problem.build()
     model = x.MPDO(bond_dim=2, dtype="complex128").module(problem, hi, log=False)
     pairs, weights = _prior(hi, jax.random.key(12), 66)
     variables = model.init(jax.random.key(42), pairs)
     args = (model, variables, ham, pairs, weights, 0.003, 0.02, 2, 16)
+    # The step does not depend on how the generator is evaluated.
     dense, finite_direct = _project(*args, matrix_free=False)
-    cg, finite_cg = _project(*args, matrix_free=True)
+    cg, finite_cg = _project(*args, matrix_free=True, bonds=bond_matrices(ham))
     assert finite_direct
     assert finite_cg
     a, _ = jax.flatten_util.ravel_pytree(dense)

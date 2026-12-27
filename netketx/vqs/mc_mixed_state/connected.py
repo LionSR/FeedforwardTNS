@@ -51,7 +51,7 @@ def _bonds(variables, samples, bonds, *, model):
     labels, _ = local_indices(model.hilbert, samples)
     tensors = (model.apply(variables, method=model.chain), bonds)
     value, lognorm = contract(
-        open_chain_mixed_bonds, tensors, labels, log=model.log_mode
+        open_chain_mixed_bonds, tensors, labels, labels, log=model.log_mode
     )
     return value.astype(jnp.result_type(value, bonds)), lognorm
 
