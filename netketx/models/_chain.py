@@ -18,6 +18,9 @@ does cost time is the transpose of indexing, see ``pick``.
 With ``log=True`` the environment is rescaled once per block and the result is
 ``log(value)`` as a complex number. Long chains then neither overflow nor
 underflow, also in single precision.
+
+``contract`` asks for full precision in all products. The default of a GPU for
+single precision can be TF32, which keeps three digits.
 """
 
 from functools import partial
@@ -58,7 +61,8 @@ def _pick(a, size, dtype, label):
 def _pick_jvp(size, dtype, primals, tangents):
     a, label = primals
     selected = jax.nn.one_hot(label, size, dtype=dtype)
-    return a[label], jnp.tensordot(selected, tangents[0], axes=1)
+    # The rule can be traced outside of ``contract``.
+    return a[label], jnp.tensordot(selected, tangents[0], axes=1, precision="highest")
 
 
 def pick(a, label):
@@ -239,6 +243,7 @@ def closed_chain_mixed(tensors, s, t, *, log=False):
     return finish(jnp.trace(env), lognorm, log)
 
 
+@jax.default_matmul_precision("highest")
 def contract(kernel, tensors, *labels, log):
     """Apply a single-configuration kernel to labels of shape [batch, length]."""
     in_axes = (None,) + (0,) * len(labels)
