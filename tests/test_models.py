@@ -221,17 +221,17 @@ def test_diagonal_string_bond(mixed):
     check(model, params, x, expected)
 
 
-@pytest.mark.parametrize(
-    ("kernel", "shapes", "arity"),
-    [
-        (_chain.open_chain, [(2, D), (4, 2, D, D), (2, D)], 1),
-        (_chain.closed_chain, [(6, 2, D, D)], 1),
-        (_chain.open_chain_mixed, [(2, D, K), (4, 2, D, D, K), (2, D, K)], 2),
-        (_chain.closed_chain_mixed, [(6, 2, D, D, K)], 2),
-        (_chain.diagonal_chain, [(6, 2, D)], 1),
-        (_chain.diagonal_chain_mixed, [(6, 2, D, K)], 2),
-    ],
-)
+CHAINS = [
+    (_chain.open_chain, [(2, D), (4, 2, D, D), (2, D)], 1),
+    (_chain.closed_chain, [(6, 2, D, D)], 1),
+    (_chain.open_chain_mixed, [(2, D, K), (4, 2, D, D, K), (2, D, K)], 2),
+    (_chain.closed_chain_mixed, [(6, 2, D, D, K)], 2),
+    (_chain.diagonal_chain, [(6, 2, D)], 1),
+    (_chain.diagonal_chain_mixed, [(6, 2, D, K)], 2),
+]
+
+
+@pytest.mark.parametrize(("kernel", "shapes", "arity"), CHAINS)
 def test_strings_batched_or_looped(kernel, shapes, arity):
     """Both ways of combining strings agree, as do stacked and listed tensors."""
     rng = np.random.default_rng(0)
@@ -249,6 +249,27 @@ def test_strings_batched_or_looped(kernel, shapes, arity):
         ]
         for value in values[1:]:
             np.testing.assert_allclose(value, values[0], rtol=1e-10)
+
+
+@pytest.mark.parametrize(("kernel", "shapes", "arity"), CHAINS)
+def test_chains_multiply_in_full_precision(kernel, shapes, arity):
+    """A GPU rounds float32 products to three digits by default, also those of the derivative."""
+    if kernel is _chain.open_chain_mixed:
+        # The form for a GPU.
+        kernel = partial(kernel, shared=True)
+    tensors = tuple(jnp.ones(s, jnp.float32) for s in shapes)
+    tensors = tensors if len(tensors) > 1 else tensors[0]
+    labels = [jnp.zeros((4, 6), int)] * arity
+
+    @jax.jit
+    def total(tensors):
+        return _chain.contract(kernel, tensors, *labels, log=True).real.sum()
+
+    program = str(jax.make_jaxpr(jax.jit(jax.grad(total)))(tensors))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    products = program.count("dot_general[")
+    assert products == program.count(full)
+    assert products > 0
 
 
 def test_log_mode_survives_overflow():
