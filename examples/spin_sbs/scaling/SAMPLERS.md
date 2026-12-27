@@ -2,7 +2,7 @@
 
 **The extra global proposal matters more than switching between local kernels.** On the same two frozen 4×4 complex graph SBS fits, weighted exchange nearly matches Hamiltonian movement at 53–55% of its sampling time. But all three local kernels leave the signed staggered magnetization poorly mixed. A separate [global spin-flip experiment](flip.jsonl) changes its split R-hat from 1.30–1.38 to 1.006–1.027. These short probes do not establish equilibration.
 
-[Sampler comparison](mixing.pdf) · [Code](samplers.py) · [Model-specific weights](../../../netketx/operator/ham_chiral_spin_liquid.py)
+[Sampler comparison](mixing.pdf) · [Code](samplers.py) · [Model-specific weights](../../../netketx/operator/hamiltonians.py)
 
 [Long-chain follow-up](SLOW_MODES.md): 2,048 kept sweeps per chain test whether these improvements extend beyond the sign of a single observable. The [weighted sampler factory](../../../netketx/sampler/spin.py) accepts a graph-independent mapping from pairs to weights; the slot counts belong to the Hamiltonian, not to the sampler.
 

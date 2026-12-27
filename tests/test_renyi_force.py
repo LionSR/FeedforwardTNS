@@ -9,7 +9,7 @@ from flax import linen as nn
 from jax.flatten_util import ravel_pytree
 from jax.nn.initializers import normal
 
-from examples.spin_sbs.ising import make_driver, system
+from netketx import experiment as x
 from netketx.models import MPDOOpen
 from netketx.observable import FreeEnergy, TargetEnergy
 from netketx.sampler import ExactSampler, MetropolisStrings, renyi_samplers
@@ -22,20 +22,8 @@ from netketx.vqs import (
 
 
 @pytest.mark.parametrize("chunk", [None, 4, 8])
-def test_renyi_force(chunk):
-    v = make_driver(
-        L=2,
-        pattern="lines",
-        encoder="graph",
-        bond_dim=2,
-        beta_r=0.4,
-        initial_overlap=0.6,
-        chains=4,
-        samples=16,
-        seed=234,
-        lr=0.002,
-    ).state
-    h = system(2)[-1]
+def test_renyi_force(chunk, ising_density_operator):
+    v, h = ising_density_operator(chains=4, samples=16, seed=234, encoder="graph")
     v.n_samples_diag = 24
     p = v.diagonal.samples
     q = v.samples.reshape(-1, 8)
@@ -75,30 +63,16 @@ def test_renyi_force(chunk):
         )
 
 
-def test_complex_parameter_force():
+def test_complex_parameter_force(ising_density_operator):
     """Complex parameters: the force is ∂F/∂w* of the frozen-sample objective.
 
     The sampled energy has an imaginary part; only its real part is the
     baseline of the trace derivative.
     """
-    from netketx.models import BackflowSBS, GraphFeatures, strings
-    from netketx.sampler import renyi_samplers
-    from netketx.vqs import MCMixedState
-
-    graph, hi, h = system(2)
-    dtype = jnp.complex128
-    encoder = GraphFeatures(tuple(map(tuple, graph.edges())), param_dtype=dtype)
-    model = BackflowSBS(
-        hi,
-        strings((2, 2), "lines"),
-        2,
-        encoder,
-        kraus_dim=2,
-        param_dtype=dtype,
-        initial_overlap=0.6,
+    v, h = ising_density_operator(
+        chains=4, samples=16, seed=1, encoder="graph", dtype="complex128"
     )
-    q, p = renyi_samplers(hi, graph, n_chains=4)
-    v = MCMixedState(q, model, sampler_diag=p, n_samples=16, n_samples_diag=24, seed=1)
+    v.n_samples_diag = 24
     noise = np.random.default_rng(0)
     v.parameters = jax.tree.map(
         lambda a: (
@@ -148,10 +122,6 @@ def test_complex_parameter_force():
 
 def test_phase_force():
     """For a phase on one spin, d⟨−3X⟩/dα = 6 sin(2α) on every draw."""
-    from flax import linen as nn
-
-    from netketx.sampler import renyi_samplers
-    from netketx.vqs import MCMixedState
 
     class PhaseKernel(nn.Module):
         @nn.compact
@@ -159,7 +129,7 @@ def test_phase_force():
             angle = self.param("angle", lambda key: jnp.array(0.37))
             return 1j * angle * (x[..., 0] - x[..., 4])
 
-    graph, hi, h = system(2)
+    h, hi, graph = x.Ising(L=2, dim=2, J=-1, h=3).build()
     q, p = renyi_samplers(hi, graph, n_chains=4)
     state = MCMixedState(q, PhaseKernel(), sampler_diag=p, n_samples=16, seed=5)
     for chunk in (None, 4):
@@ -170,20 +140,9 @@ def test_phase_force():
         )
 
 
-def test_annealed_entropy_matches_enumeration():
+def test_annealed_entropy_matches_enumeration(ising_density_operator):
     """2 x 2 sites near the maximally mixed state, where S₂ is close to its bound."""
-    v = make_driver(
-        L=2,
-        pattern="lines",
-        encoder="graph",
-        bond_dim=2,
-        beta_r=0.4,
-        initial_overlap=0.6,
-        chains=16,
-        samples=64,
-        seed=3,
-        lr=0.002,
-    ).state
+    v, _ = ising_density_operator(chains=16, samples=64, encoder="graph")
     exact = -jnp.log((jnp.abs(v.to_matrix()) ** 2).sum())
     estimate = annealed_entropy(v, bridges=256, chains=512, seed=0)
     assert estimate.error_of_mean < 0.05
@@ -275,23 +234,12 @@ def test_raw_purity_error_covers_both_halves():
     np.testing.assert_allclose(ratio, 1, atol=0.2)
 
 
-def test_thermal_entropy_on_independent_chains():
+def test_thermal_entropy_on_independent_chains(ising_density_operator):
     """The two-layer transfer for noiseless line strings is r² per unequal site."""
-    v = make_driver(
-        L=2,
-        pattern="lines",
-        encoder="bare",
-        bond_dim=2,
-        beta_r=0.4,
-        initial_overlap=0.6,
-        chains=8,
-        samples=128,
-        seed=3,
-        lr=0.002,
-    ).state
+    v, _ = ising_density_operator(chains=8, samples=128)
     v.parameters = jax.tree.map(jnp.zeros_like, v.parameters)
-    x, y = jnp.split(v.diagonal.samples, 2, axis=0)
-    ratios = np.asarray(0.6 ** (4 * jnp.sum(x != y, axis=-1)))
+    s, t = jnp.split(v.diagonal.samples, 2, axis=0)
+    ratios = np.asarray(0.6 ** (4 * jnp.sum(s != t, axis=-1)))
     # LocalEstimatorsBatch uses deviations of the independent chain means,
     # not statistics()'s adaptive blocking of scalar time series.
     means = ratios.mean(axis=1)

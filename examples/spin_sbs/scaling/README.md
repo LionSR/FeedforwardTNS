@@ -2,9 +2,11 @@
 
 See also [four native sampler choices on identical frozen states](SAMPLERS.md) and [long-chain tests of signed and even observables](SLOW_MODES.md).
 
-Run from the repository root in the [spin example environment](../README.md).
-These commands print JSON; no training runs on import. The [six records](results.jsonl)
-use Python 3.14.10, NetKet 3.23.1.dev33+gd9ade7da1 and JAX 0.12.1 on one CPU device.
+Run from the repository root in the [environment of the main README](../../../README.md#installation).
+The [six records](results.jsonl) use Python 3.14.10, NetKet 3.23.1.dev33+gd9ade7da1 and
+JAX 0.12.1 on one CPU device. The first two commands need the
+[earlier version of the Ising example](https://github.com/LionSR/FeedforwardTNS/tree/7b44b735978e2f9ffcb34386324c6a891310aa5b/examples/spin_sbs),
+which printed JSON.
 
 ~~~sh
 (

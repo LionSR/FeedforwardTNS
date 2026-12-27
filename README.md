@@ -15,11 +15,11 @@ $$
 
 The force uses diagonal and doubled samples. Effective stochastic reconfiguration pairs independent diagonal chains. A lower energy alone does not establish a lower thermal objective.
 
-- [Ising study](https://github.com/LionSR/FeedforwardTNS/issues/13): compare bare, MLP and graph backflow at fixed $\beta_R$, reporting $\mathcal F_R$ per site with uncertainty and elapsed time. The [existing pilot](examples/spin_sbs/scaling/README.md) measured energy, not this comparison.
+- [Ising study](https://github.com/LionSR/FeedforwardTNS/issues/13): compare bare, MLP and graph backflow at fixed $\beta_R$, reporting $\mathcal F_R$ per site with uncertainty and elapsed time. A [first comparison](examples/spin_sbs/README.md) on 3 × 3 and 4 × 4 sites with three random starts finds a lower $\mathcal F_R$ with backflow at the same number of updates. Larger lattices, other temperatures and a comparison at the same run time are open.
 - Heisenberg model: repeat the comparison with the `Heisenberg` problem and the `BackflowSBDO` ansatz of the [experiment layer](#usage). No result is reported here yet.
 - [Square chiral spin liquid](https://github.com/LionSR/FeedforwardTNS/issues/20): extend the comparison after validating complex purification gradients and the complex SR metric. This thermal calculation is not yet a demonstrated result.
 
-[Scientific roadmap](https://github.com/LionSR/FeedforwardTNS/issues/8) · [Methods and reproducible commands](examples/spin_sbs/README.md)
+[Scientific roadmap](https://github.com/LionSR/FeedforwardTNS/issues/8) · [Methods and commands](examples/spin_sbs/README.md)
 
 ## Shared notation
 
@@ -143,12 +143,12 @@ The fit uses an identity-centered importance prior with full support at every st
 
 ## Examples
 
-[Every ansatz family](examples/ansatz/README.md) on the 4 × 4 Ising model, through the experiment API; the [spin-SBS study](examples/spin_sbs/README.md) and its [notebook](examples/spin_sbs/SpinSBS.ipynb) benchmark backflow string-bond states with MinSR:
+[Every ansatz family](examples/ansatz/README.md) on the 4 × 4 Ising model, and [string-bond states with and without backflow](examples/spin_sbs/README.md) for ground states and thermal states, with a [notebook](examples/spin_sbs/SpinSBS.ipynb). Both compare with the exact result:
 
 ~~~sh
 python -m examples.ansatz                   # ground states
 python -m examples.ansatz --beta 0.4        # Rényi-2 states
-python -m examples.spin_sbs --beta-r 0.4 --diagnostics
+python -m examples.spin_sbs                 # string-bond states with and without backflow
 python -m examples.peps --L 6 --D 4         # PEPS: full contractions against reused environments
 ~~~
 
