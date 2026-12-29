@@ -33,6 +33,15 @@ def ising(L: int) -> x.Ising:
     return x.Ising(L=L, dim=2, J=-1.0, h=3.0)
 
 
+def _evaluation(run: x.Run, samples: int) -> dict:
+    """The measurements of ``run``; stored ones of this step and ``samples`` are reused."""
+    stored = run.evaluation
+    same = stored.get("step") == run.step and stored.get("samples") == samples
+    if same and stored["diagonal_samples"] in (None, samples):
+        return stored
+    return x.evaluate(run, samples=samples, diagonal_samples=samples)
+
+
 def compare(
     beta: float | None = None,
     ansaetze: Sequence[x.Ansatz] | None = None,
@@ -71,9 +80,7 @@ def compare(
         x.train(x.replace(base, ansatz=ansatz, seed=seed), root=root)
         for ansatz, seed in product(ansaetze, seeds)
     ]
-    evaluations = [
-        x.evaluate(run, samples=validation, diagonal_samples=validation) for run in runs
-    ]
+    evaluations = [_evaluation(run, validation) for run in runs]
     table = x.table(runs)
     table["parameters"] = [nk.jax.tree_size(r.variables()["params"]) for r in runs]
     key = "FreeEnergy" if thermal else "Energy"

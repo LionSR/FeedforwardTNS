@@ -1,5 +1,3 @@
-from math import isqrt
-
 import jax.numpy as jnp
 import numpy as np
 
@@ -17,6 +15,16 @@ def local_indices_mixed(hilbert, x):
     return *jnp.split(labels, 2, axis=-1), batch_shape
 
 
+def lattice_shape(sites, rank):
+    """Side lengths of the hypercubic lattice with ``sites`` sites."""
+    side = round(sites ** (1 / rank))
+    if side**rank != sites:
+        raise ValueError(
+            f"{sites} sites do not form a hypercubic lattice in {rank} dimensions."
+        )
+    return (side,) * rank
+
+
 def snake_orderings(N):
     """Four orderings of the sites of an L x L lattice.
 
@@ -25,8 +33,7 @@ def snake_orderings(N):
     consecutive sites are in general not neighbors. Trained parameters depend on this
     choice; ``strings(shape, "snakes")`` gives a nearest-neighbor path along every axis.
     """
-    L = isqrt(N)
-    snake = np.arange(N).reshape(L, L)
+    snake = np.arange(N).reshape(lattice_shape(N, 2))
     snake[1::2] = snake[1::2, ::-1]
     return tuple(
         path.flatten()

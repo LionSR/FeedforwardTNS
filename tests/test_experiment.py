@@ -13,6 +13,7 @@ import pytest
 from netketx import experiment as x
 from netketx.experiment import replace, vmc
 from netketx.experiment.__main__ import main
+from netketx.experiment.store import OrbaxCheckpointer
 from netketx.operator import NetworkOperator
 
 SMALL = x.Sampling(chains=4, samples=32, diagonal_samples=32)
@@ -106,6 +107,31 @@ def test_steps_continue_and_anything_else_forks(tmp_path):
     assert again.experiment.steps == 4
     assert x.Run.find(first.id, tmp_path) == first
     assert [run.id for run in x.runs(tmp_path)] == [first.id]
+
+
+def test_arrays_without_entries_are_stored(tmp_path):
+    """Models on the smallest lattices have such parameters, and Orbax refuses them."""
+    state = {"a": jnp.ones(2), "b": {"c": jnp.zeros((0, 3), jnp.complex64)}}
+    with OrbaxCheckpointer(tmp_path) as checkpointer:
+        checkpointer.save(1, state)
+        checkpointer.wait()
+        for target in (None, state):
+            stored = checkpointer.read(target=target).state
+            jax.tree.map(np.testing.assert_array_equal, stored, state)
+            assert stored["b"]["c"].dtype == jnp.complex64
+
+
+@pytest.mark.parametrize("family", x.FAMILIES, ids=lambda cls: cls.__name__)
+def test_families_on_a_chain(family):
+    """Every family has a model of a chain or says that it needs a square lattice."""
+    chain = x.Ising(L=5)  # not a square number, so no family can take it for a square
+    hi = chain.hilbert()
+    if family.square:
+        with pytest.raises(ValueError, match="needs a square lattice"):
+            small(family).module(chain, hi)
+        return
+    states = jnp.tile(hi.all_states(), 2 if family.mixed else 1)
+    jax.eval_shape(small(family).module(chain, hi).init, jax.random.key(0), states)
 
 
 def test_record_refuses_another_experiment(tmp_path):

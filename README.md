@@ -40,6 +40,8 @@ The names below are those of the [experiment layer](netketx/experiment/ansatz.py
 | Entangled plaquette states with one layer, and deep feedforward networks of plaquette tensors | `EPS`, `DeepEPS` | `EPDO`, `DeepEPDO` |
 | Neural networks, and products of a network with plaquettes | `RBM`, `Jastrow`, `EPSxRBM` | `NDM`, `EPDOxNDM` |
 
+The string-bond states of snakes, rows and columns, those with backflow, the projected entangled pair states and the deep networks need a square lattice. The other families also describe chains.
+
 Ground states are found by variational Monte Carlo. For thermal states, projected imaginary-time evolution prepares a Gibbs state. Minimizing the Rényi-2 free energy at $\beta_R$ gives the Rényi-2 ensemble, which is in general not a Gibbs state.
 
 ## Installation

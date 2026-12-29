@@ -362,6 +362,11 @@ def test_plaquette_sites_follow_convolution(shape, plaquettes):
     np.testing.assert_array_equal(sites.reshape(expected.shape), expected)
 
 
+def test_plaquettes_larger_than_the_lattice():
+    with pytest.raises(ValueError, match="do not fit"):
+        _plaquette.plaquette_sites(Plaquettes((2, 3)), (4, 2))
+
+
 @pytest.mark.parametrize("shared", [False, True])
 @pytest.mark.parametrize("mixed", [False, True])
 @pytest.mark.parametrize("k", [2, 3])
