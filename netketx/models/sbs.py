@@ -15,9 +15,8 @@ from ._chain import (
     every_string,
     stack,
 )
-from ._plaquette import lattice_shape
 from .mps import MPDOOpen, MPDOPeriodic, MPSOpen, MPSPeriodic, chain_network
-from .utils import snake_orderings
+from .utils import lattice_shape, snake_orderings
 
 
 def _rows(sites):
