@@ -27,40 +27,14 @@ class Ansatz(Choice):
     def _module(self, problem: Problem, hi, common: dict) -> nn.Module:
         raise NotImplementedError
 
-    @property
-    def surgery(self) -> str:
-        """The parameter layout that identity starts and growth understand."""
-        return type(self).__name__
-
     def identity(self, params, problem: Problem):
         """Parameters moved near the maximally mixed state."""
-        return m.identity_start(
-            self.surgery,
-            params,
-            n_sites=problem.n_sites,
-            pbc=problem.pbc,
-            bond_dim=getattr(self, "bond_dim", None),
-            kraus_dim=getattr(self, "kraus_dim", None),
-            dtype=jnp.dtype(self.dtype),
-        )
+        return m.identity_start(self.module(problem, problem.hilbert()), params)
 
     def grow(self, small: Ansatz, small_params, params, problem: Problem):
         """``params`` with the trained ``small_params`` in their leading block."""
-        return m.enlarge(
-            self.surgery,
-            small_params,
-            params,
-            pbc=problem.pbc,
-            dtype=jnp.dtype(self.dtype),
-            bond_dim=getattr(self, "bond_dim", None),
-            bond_dim_old=getattr(small, "bond_dim", None),
-            num_strings=getattr(self, "strings", None),
-            kraus_dim=getattr(self, "kraus_dim", None),
-            initial_overlap=getattr(self, "initial_overlap", 0.0),
-            use_visible_bias=getattr(self, "visible_bias", True),
-            use_hidden_bias=getattr(self, "hidden_bias", True),
-            use_ancilla_bias=getattr(self, "ancilla_bias", True),
-        )
+        old, new = (a.module(problem, problem.hilbert()) for a in (small, self))
+        return m.enlarge(old, small_params, new, params)
 
 
 class Mixed(Ansatz):
@@ -179,10 +153,6 @@ class PEPS(Ansatz):
     c: int = 2
     """Boundary bond dimension of the contraction, in units of bond_dim."""
     exact: bool = False
-
-    @property
-    def surgery(self):
-        return "PEPSExact" if self.exact else "PEPS"
 
     def _module(self, problem, hi, common):
         if self.exact:
@@ -331,19 +301,11 @@ class BackflowSBDO(Mixed):
 
     _module = _backflow
 
-    @property
-    def surgery(self):
-        return "BackflowSBS"
-
 
 class PEPDO(Mixed):
     bond_dim: int = 2
     c: int = 2
     exact: bool = False
-
-    @property
-    def surgery(self):
-        return "PEPDOExact" if self.exact else "PEPDO"
 
     def _module(self, problem, hi, common):
         if self.exact:
