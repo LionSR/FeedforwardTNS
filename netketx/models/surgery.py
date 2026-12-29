@@ -1,234 +1,133 @@
 """Parameter surgery on trained tensor networks and neural density matrices.
 
 ``identity_start`` moves a fresh density operator close to the maximally mixed
-state and ``enlarge`` embeds a trained smaller model (bond dimension or hidden
-density) into a larger one.
+state and ``enlarge`` embeds a trained smaller model (bond dimension, number of
+diagonal strings or hidden density) into a larger one.
 
-Tensor-network parameters are stored relative to a fixed reference point,
-``netketx.models._chain.identity_offset`` (ones for open-chain boundary
-vectors), so both functions work on ``stored + reference`` and subtract the
-reference of the target shape again.
+A tensor network stores its tensors minus a fixed reference point, such as an
+identity between two bonds. Both functions work on the tensors themselves and
+subtract the reference point again.
 """
 
 from collections.abc import Mapping
-from functools import reduce
-from operator import getitem
 from typing import Any
 
 import flax
+import jax
 import jax.numpy as jnp
-import numpy as np
+import netket as nk
+from flax import linen as nn
 
-from netketx.models._chain import identity_offset
-from netketx.models.backflow import site_reference
+from ._chain import identity_offset
+from .backflow import BackflowSBS, site_reference
+from .mps import _Matrices
+from .pepdo import AbstractPEPDOOpen
+from .peps import AbstractPEPSOpen
+from .sbs import DiagSBS, _Strings
 
 type Params = Mapping[str, Any]
-type Path = tuple[str, ...]
 
-_PAD_STD = 1e-3
-"""Standard deviation of the noise in the entries a smaller model lacks."""
+_NETWORKS = _Matrices, _Strings, AbstractPEPSOpen, AbstractPEPDOOpen
 
-_CHAIN = {
-    False: {"left_tensors": 1, "right_tensors": 1, "middle_tensors": 2},
-    True: {"tensors": 2},
-}
-_PEPS = {
+_LEGS = {
+    **dict.fromkeys(("left_tensors", "right_tensors"), 1),
+    **dict.fromkeys(("middle_tensors", "tensors"), 2),
     **{f"{c}_corner": 2 for c in ("left_up", "right_up", "left_dn", "right_dn")},
     **{f"{b}_border": 3 for b in ("up", "dn", "left", "right")},
     "grid": 4,
 }
-"""Number of bond legs of each site tensor, in the legacy noise-drawing order."""
-
-_PURE_RBM = ("PureASymm", "PureSymm")
+"""Number of bond legs of the site tensors of ``_NETWORKS``, by parameter name."""
 
 
-def _get(tree, path: Path):
-    return reduce(getitem, path, tree)
-
-
-def _set(tree, path: Path, value) -> None:
-    _get(tree, path[:-1])[path[-1]] = value
-
-
-def _reference(shape, legs: int, D: int, dtype):
-    match legs:
-        case 0:
-            return 0
-        case 1:
-            return jnp.ones(shape, dtype)
-        case 4:
-            # The bulk PEPS tensor groups (north, west) against (south, east).
-            return identity_offset(shape, D * D, dtype)
-        case _:
-            return identity_offset(shape, D, dtype)
-
-
-def _embed(old, new, old_reference, new_reference):
-    """``new`` with noise everywhere but ``old`` in its leading block, as tensors.
-
-    The references turn stored parameters into tensors and back: the entries
-    the smaller model lacks become noise around zero, whatever they are stored
-    relative to.
-    """
-    out = np.random.normal(scale=_PAD_STD, size=new.shape).astype(new.dtype)
-    out[tuple(map(slice, old.shape))] = old + old_reference
-    return jnp.asarray(out - new_reference)
-
-
-def _tensor_layout(
-    model: str, *, pbc: bool, num_strings: int | None, params: Params
-) -> list[tuple[Path, int]]:
-    """(path, bond legs) of every stored site tensor of a tensor-network model."""
+def _reference(model, name, shape):
+    """The reference point of the parameter ``name`` of ``model``."""
     match model:
-        case "MPS" | "MPDO":
-            groups, layout = [()], _CHAIN[pbc]
-        case "SnakeSBS" | "SnakeSBDO":
-            if num_strings is None:
-                raise ValueError(f"{model} needs num_strings")
-            prefix = "mps_list" if model == "SnakeSBS" else "mpdo_list"
-            groups = [(f"{prefix}_{i}",) for i in range(num_strings)]
-            layout = _CHAIN[pbc]
-        case "LinesSBS" | "LinesSBDO":
-            # One open or periodic chain per row and per column.
-            groups, layout = [(name,) for name in params], _CHAIN[pbc]
-        case "LiftedSBS" | "LiftedSBDO":
-            prefix = model.removeprefix("Lifted").lower()
-            groups = [(f"{prefix}_horizontal",), (f"{prefix}_vertical",)]
-            layout = _CHAIN[pbc]
-        case "PEPS" | "PEPSExact" | "PEPDO" | "PEPDOExact":
-            groups, layout = [()], _PEPS
-        case _:
-            raise ValueError(f"Unsupported model {model!r}")
-    return [((*group, name), legs) for group in groups for name, legs in layout.items()]
+        case BackflowSBS() if name.startswith("tensors_"):
+            return site_reference(
+                model.kraus_dim,
+                model.bond_dim,
+                model.initial_overlap,
+                model.param_dtype,
+            )
+        case BackflowSBS() | nk.models.RBM() | nk.models.NDM():
+            return 0
+    if not isinstance(model, _NETWORKS):
+        raise ValueError(f"No parameter surgery is known for {type(model).__name__}.")
+    legs = _LEGS[name]
+    if legs == 1:
+        return 1
+    # In the bulk of a PEPS the identity joins two pairs of bonds: (north, west) and
+    # (south, east).
+    return identity_offset(shape, model.bond_dim ** (legs // 2), model.param_dtype)
 
 
-def identity_start(
-    model: str,
-    params: Params,
-    *,
-    n_sites: int,
-    pbc: bool,
-    bond_dim: int,
-    kraus_dim: int,
-    dtype,
-) -> dict:
-    """Parameters of ``model`` close to the maximally mixed state.
+def _embed(old, new):
+    """``old`` in the leading block of ``new``, whose other entries are divided by ten."""
+    return (new / 10).at[tuple(map(slice, old.shape))].set(old)
 
-    In a tensor network only the all-zero bond channel is set, to I/sqrt(2)
-    between the physical and the Kraus leg; the other entries keep their
-    random values. An exact identity would make the gradients explode or
-    vanish. The Kraus dimension must equal the local dimension, 2.
+
+def identity_start(model: nn.Module, params: Params) -> dict:
+    """Parameters of the density operator ``model`` close to the maximally mixed state.
+
+    In a tensor network only the entries whose bond indices are all zero are set, to
+    I/sqrt(d) between the physical and the Kraus leg; the other entries keep the
+    random values of ``params``. An exact identity would make the gradients explode
+    or vanish. The Kraus dimension must equal the local dimension d.
     """
     params = flax.core.unfreeze(params)
-    if model == "NDM":
+    if isinstance(model, nk.models.NDM):
         # cosh(i pi/2) = 0 removes every off-diagonal element, while
         # cosh(+-pi/2) leaves the same weight on every diagonal one.
-        diagonal = jnp.pi * jnp.eye(n_sites) / 2
-        for name in ("Symm", "ASymm"):
-            kernel = params["Mixed"][name]["kernel"]
-            params["Mixed"][name]["kernel"] = kernel.at[:n_sites, :n_sites].set(
-                diagonal
-            )
+        for dense in (params["Mixed"][name] for name in ("Symm", "ASymm")):
+            n = len(dense["kernel"])
+            diagonal = jnp.pi * jnp.eye(n) / 2
+            dense["kernel"] = dense["kernel"].at[:n, :n].set(diagonal)
         return params
-    if model not in ("MPDO", "SnakeSBDO", "LiftedSBDO", "PEPDO", "PEPDOExact"):
-        raise ValueError(f"Unsupported model {model!r}")
-    if kraus_dim != 2:
-        raise ValueError(f"identity_start needs kraus_dim == 2, got {kraus_dim}")
 
-    bell_pair = (jnp.eye(2) / jnp.sqrt(2)).astype(dtype)
-    num_strings = sum(name.startswith("mpdo_list_") for name in params)
-    layout = _tensor_layout(model, pbc=pbc, num_strings=num_strings, params=params)
-    for path, legs in layout:
-        tensor = _get(params, path).at[..., :, *(0,) * legs, :].set(bell_pair)
-        _set(params, path, tensor - _reference(tensor.shape, legs, bond_dim, dtype))
-    return params
+    d = getattr(model, "kraus_dim", None)
+    if not isinstance(model, _NETWORKS) or d != model.hilbert.local_size:
+        raise ValueError(
+            f"No identity start is known for {type(model).__name__} with kraus_dim={d}."
+        )
+
+    def start(path, stored):
+        name = path[-1].key
+        bell_pair = (jnp.eye(d) / jnp.sqrt(d)).astype(stored.dtype)
+        tensor = stored.at[..., :, *(0,) * _LEGS[name], :].set(bell_pair)
+        return tensor - _reference(model, name, stored.shape)
+
+    return jax.tree_util.tree_map_with_path(start, params)
 
 
 def enlarge(
-    model: str,
-    old_params: Params,
-    new_params: Params,
-    *,
-    pbc: bool,
-    dtype,
-    bond_dim: int | None = None,
-    bond_dim_old: int | None = None,
-    num_strings: int | None = None,
-    kraus_dim: int | None = None,
-    initial_overlap: float = 0.0,
-    use_visible_bias: bool = True,
-    use_hidden_bias: bool = True,
-    use_ancilla_bias: bool = True,
+    small: nn.Module, small_params: Params, large: nn.Module, large_params: Params
 ) -> dict:
-    """Embed the trained ``old_params`` into the larger ``new_params``.
+    """Parameters of ``large`` that keep the trained state of ``small``.
 
-    The old tensors fill the leading block of every bond (or hidden unit);
-    the new entries get Gaussian noise of standard deviation 1e-3. Hidden
-    densities and the Kraus dimension follow from the parameter shapes; the bond
-    dimensions fix the reference point the tensors are stored relative to.
-    DiagSBS is meant to grow in its number of strings, a new string starting
-    as the factor one: noise on a new diagonal bond only enters as a product
-    over all sites. BackflowSBS keeps its paths and encoder, which are copied.
+    The tensors of ``small`` fill the leading block of every bond (or hidden unit).
+    The new entries are a tenth of their fresh random values in ``large_params``: if
+    they were zero, so would be their gradients. Parameters that only ``large`` has,
+    such as those of a new encoder, stay fresh.
+
+    A ``DiagSBS`` is meant to grow in its number of strings, a new string starting
+    as the factor one: noise on a new diagonal bond only enters as a product over
+    all sites.
     """
-    new_params = flax.core.unfreeze(new_params)
-    match model:
-        case "DiagSBS":
-            # Stored relative to one: zero the new bonds of the old strings, and
-            # let a new string of ones, 1/D on its first site, contribute one.
-            old, new = old_params["tensors"], new_params["tensors"]
-            reference = np.zeros(new.shape)
-            reference[: len(old)] = 1
-            reference[len(old) :, 0] = 1 - 1 / new.shape[-1]
-            new_params["tensors"] = _embed(old, new, 1, reference)
-            return new_params
-        case "BackflowSBS":
-            if bond_dim is None or bond_dim_old is None:
-                raise ValueError(f"{model} needs bond_dim and bond_dim_old")
-            small, large = (
-                site_reference(kraus_dim, D, initial_overlap, dtype)
-                for D in (bond_dim_old, bond_dim)
-            )
-            for name, old in old_params.items():
-                if name.startswith("tensors_"):
-                    new_params[name] = _embed(old, new_params[name], small, large)
-                elif name == "projection":
-                    new_params[name] = _embed(old, new_params[name], 0, 0)
-                else:
-                    new_params[name] = old
-            return new_params
-        case "RBM":
-            padded = [("Dense", "kernel")]
-            padded += [("Dense", "bias")] if use_hidden_bias else []
-            copied = [("visible_bias",)] if use_visible_bias else []
-            entries = [(path, 0) for path in padded]
-        case "NDM":
-            padded = [("Mixed", "ASymm", "kernel"), ("Mixed", "Symm", "kernel")]
-            padded += [(name, "Dense", "kernel") for name in _PURE_RBM]
-            padded += [("Mixed", "bias")] if use_ancilla_bias else []
-            padded += (
-                [(n, "Dense", "bias") for n in _PURE_RBM] if use_hidden_bias else []
-            )
-            copied = (
-                [(n, "visible_bias") for n in _PURE_RBM] if use_visible_bias else []
-            )
-            entries = [(path, 0) for path in padded]
-        case _:
-            entries = _tensor_layout(
-                model, pbc=pbc, num_strings=num_strings, params=new_params
-            )
-            copied = []
-            if bond_dim is None or bond_dim_old is None:
-                raise ValueError(f"{model} needs bond_dim and bond_dim_old")
+    small_params, large_params = map(flax.core.unfreeze, (small_params, large_params))
+    if isinstance(large, DiagSBS):
+        old, new = small_params["tensors"], large_params["tensors"]
+        # Stored relative to one. A string of ones, with 1/D on the first site, is the
+        # factor one: each of the D values of its bond index contributes 1/D.
+        factor = jnp.ones_like(new).at[:, 0].set(1 / large.bond_dim)
+        factor = factor.at[: len(old)].set(0)
+        return {"tensors": _embed(old + 1, new) + factor - 1}
 
-    for path, legs in entries:
-        old, new = _get(old_params, path), _get(new_params, path)
-        embedded = _embed(
-            old,
-            new,
-            _reference(old.shape, legs, bond_dim_old, dtype),
-            _reference(new.shape, legs, bond_dim, dtype),
-        )
-        _set(new_params, path, embedded)
-    for path in copied:
-        _set(new_params, path, _get(old_params, path))
-    return new_params
+    def embed(path, old, new):
+        name = path[-1].key
+        if path[0].key == "encoder" and old.shape != new.shape:
+            raise ValueError("The encoder of a BackflowSBS cannot grow.")
+        tensor = _embed(old + _reference(small, name, old.shape), new)
+        return tensor - _reference(large, name, new.shape)
+
+    shared = {name: large_params[name] for name in small_params}
+    return large_params | jax.tree_util.tree_map_with_path(embed, small_params, shared)

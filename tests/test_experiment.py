@@ -13,7 +13,6 @@ import pytest
 from netketx import experiment as x
 from netketx.experiment import replace, vmc
 from netketx.experiment.__main__ import main
-from netketx.models import surgery
 from netketx.operator import NetworkOperator
 
 SMALL = x.Sampling(chains=4, samples=32, diagonal_samples=32)
@@ -133,44 +132,44 @@ def test_warm_start_copies_the_source(tmp_path):
         np.testing.assert_array_equal(a, b)
 
 
-def test_growth_keeps_the_amplitudes(tmp_path, monkeypatch):
-    monkeypatch.setattr(surgery, "_PAD_STD", 0.0)
-    source = x.train(experiment(x.MPS(bond_dim=2)), root=tmp_path)
-    grown = experiment(x.MPS(bond_dim=3), start=x.FromRun(run=source.id), steps=0)
-    ham, hi, lattice = grown.problem.build()
-    state = vmc.variational_state(grown, hi, lattice, ham)
-    vmc.start(grown, state, tmp_path)
-    model = source.experiment.ansatz.module(CHAIN, hi)
-    s = hi.all_states()
-    np.testing.assert_allclose(
-        state.log_value(s),
-        model.apply({"params": source.variables()["params"]}, s),
-        atol=1e-10,
-    )
-
-
-def test_backflow_grows_through_a_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(surgery, "_PAD_STD", 0.0)
-    family = dict(patterns=("lines", "snakes"), encoder="graph", features=2)
-    small = experiment(x.BackflowSBS(bond_dim=2, **family), problem=SQUARE)
+@pytest.mark.parametrize(
+    ("problem", "family", "options"),
+    [
+        (CHAIN, x.MPS, {}),
+        (
+            SQUARE,
+            x.BackflowSBS,
+            dict(patterns=("lines", "snakes"), encoder="graph", features=2),
+        ),
+    ],
+)
+def test_growth_keeps_the_amplitudes(problem, family, options, tmp_path):
+    small = experiment(family(bond_dim=2, **options), problem=problem)
     source = x.train(small, root=tmp_path)
     grown = replace(
         small,
-        ansatz=x.BackflowSBS(bond_dim=3, **family),
+        ansatz=family(bond_dim=3, **options),
         start=x.FromRun(run=source.id),
         steps=0,
     )
-    ham, hi, lattice = grown.problem.build()
-    state = vmc.variational_state(grown, hi, lattice, ham)
-    vmc.start(grown, state, tmp_path)
+    ham, hi, lattice = problem.build()
+
+    def started(scale=1):
+        """The grown state, from its initial parameters multiplied by ``scale``."""
+        state = vmc.variational_state(grown, hi, lattice, ham)
+        state.parameters = jax.tree.map(lambda p: scale * p, state.parameters)
+        vmc.start(grown, state, tmp_path)
+        return state
+
     s = hi.random_state(jax.random.key(0), 32)
     np.testing.assert_allclose(
-        state.log_value(s),
-        small.ansatz.module(SQUARE, hi).apply(
-            {"params": source.variables()["params"]}, s
-        ),
+        started(scale=0).log_value(s),
+        small.ansatz.module(problem, hi).apply(source.variables(), s),
         atol=1e-10,
     )
+    # The new entries come from the initial parameters, so the seed fixes them.
+    assert_same = np.testing.assert_array_equal
+    jax.tree.map(assert_same, started().parameters, started().parameters)
 
 
 @pytest.mark.parametrize("dtype", ["float64", "complex128"])
