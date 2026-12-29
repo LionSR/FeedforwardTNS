@@ -47,7 +47,12 @@ def test_expect_and_grad(observable, value, ham, state):
         expected = jax.tree.map(lambda g: -g, state.grad(FreeEnergy(ham, 0)))
     else:
         _, expected = nkx.vqs.energy_and_grad(state, observable)
-    jax.tree.map(np.testing.assert_array_equal, grad, expected)
+    # Two evaluations of a gradient on a GPU can differ by rounding errors.
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-12, atol=1e-12),
+        grad,
+        expected,
+    )
 
 
 def test_log_of_the_energy_and_observables(ham, state):
