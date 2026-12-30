@@ -54,7 +54,7 @@ def _system(parameters, *, largest=1.0, shift=0.05, dtype=float):
     return qgt, jnp.array(force, dtype), renyi_sr(shift).solver
 
 
-@pytest.mark.parametrize(("parameters", "largest"), [(12, 1e6), (40, 1e8)])
+@pytest.mark.parametrize(("parameters", "largest"), [(12, 1e6), (40, 1e10)])
 def test_pair_near_a_zero(parameters, largest):
     """Its huge derivatives must not make a good update count as failed.
 
