@@ -12,7 +12,7 @@ from netket.utils import struct
 from netketx._batch import map_samples
 from netketx.peps import z2
 from netketx.peps.boundary import normalize, overlap
-from netketx.peps.fermions import charges
+from netketx.peps.fermions import charges, configurations
 
 from ._sweep import reset_without_amplitudes
 
@@ -214,7 +214,7 @@ class MetropolisFermionicPEPS(MetropolisSampler):
 
         run = map_samples(chain, (False, True, True), self.chunk_size)
         n, accepted, log_abs = run(network, n, jax.random.split(key, len(n)))
-        σ = jnp.stack([n % 2, n // 2], axis=1).reshape(state.σ.shape)
+        σ = configurations(n).reshape(state.σ.shape)
         proposed = 2 * L * (L - 1) * self.sweep_size * self.n_batches
         state = state.replace(
             σ=σ.astype(state.σ.dtype),
