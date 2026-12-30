@@ -31,6 +31,9 @@ def test_contrasts_give_the_covariance(weighted):
 
 
 @pytest.mark.parametrize("size", [1, 1e8, 1e15])
+@jax.default_matmul_precision(
+    "highest"
+)  # as in the solvers: a GPU rounds more by default
 def test_a_huge_row_keeps_the_others(size):
     """In single precision, next to a row of any size, for minSR and the kernel of the samples."""
     x = jax.random.normal(jax.random.key(0), (16, 40), jnp.float32)
