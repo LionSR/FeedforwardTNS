@@ -53,19 +53,31 @@ def _system(parameters, *, largest=1.0, shift=0.05):
     return qgt, jnp.array(force), renyi_sr(shift).solver
 
 
-@pytest.mark.parametrize("parameters", [12, 40])
-def test_pair_near_a_zero(parameters):
+@pytest.mark.parametrize(("parameters", "largest"), [(12, 1e6), (40, 1e8)])
+def test_pair_near_a_zero(parameters, largest):
     """Its huge derivatives must not make a good update count as failed.
 
     With more parameters than pairs, the residual is even larger than the force.
     """
-    qgt, force, solver = _system(parameters, largest=1e6)
+    qgt, force, solver = _system(parameters, largest=largest)
     update, info = qgt.solve(solver, force)
     _, s, v = np.linalg.svd(qgt.O, full_matrices=False)
     weights = s**2 / (s**2 + qgt.diag_shift)
     exact = (force - v.T @ (weights * (v @ force))) / qgt.diag_shift
     np.testing.assert_allclose(update, exact, rtol=0, atol=1e-3)
     assert (info["relative_residual"] > 1) == (parameters > 24)
+    assert not info["solver_failed"]
+
+
+@pytest.mark.parametrize("largest", [1e3, 1e5])
+def test_pair_near_a_zero_in_single_precision(largest):
+    """The other pairs keep their part of the metric next to the huge one."""
+    qgt, force, solver = _system(40, largest=largest)
+    exact, _ = solver(qgt, force)
+    single = qgt.replace(O=qgt.O.astype(jnp.float32))
+    update, info = solver(single, force.astype(jnp.float32))
+    error = jnp.linalg.norm(update - exact) / jnp.linalg.norm(exact)
+    assert error < 1e-3
     assert not info["solver_failed"]
 
 

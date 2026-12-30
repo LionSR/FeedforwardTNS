@@ -12,7 +12,7 @@ from netket.vqs import MCMixedState as NetKetMixedState
 from netket.vqs import MCState
 from netket.vqs.mc.mc_state.state import deserialize_MCState, serialize_MCState
 
-from netketx.sampler import MetropolisStrings
+from netketx.sampler import MetropolisPEPS, MetropolisStrings
 
 from .cycle import Cycle
 from .free_energy_grad import estimate
@@ -27,7 +27,7 @@ class MCMixedState(NetKetMixedState):
     ``n_samples_cycle`` defaults to ``n_samples``. The cycle chains use the
     ``n_discard_per_chain`` of this state. Gradients and their metric use
     ``chunk_size_grad``, or ``chunk_size`` if it is None. With a ``MetropolisStrings``
-    the diagonal is by default sampled by one with the same options.
+    or a ``MetropolisPEPS`` the diagonal is by default sampled by one with the same options.
 
     The methods with an operator return the statistics of its expectation value and
     a derivative with respect to the parameters. Give ``mutable`` to override the
@@ -52,12 +52,13 @@ class MCMixedState(NetKetMixedState):
     ):
         if order < 2 or (order > 2) != (sampler_cycle is not None):
             raise ValueError("Pass sampler_cycle for a Rényi order above two only.")
-        if kwargs.get("sampler_diag") is None and isinstance(
-            sampler, MetropolisStrings
-        ):
-            kwargs["sampler_diag"] = sampler.replace(
-                hilbert=sampler.hilbert.physical, diagonal_of=model
-            )
+        if kwargs.get("sampler_diag") is None:
+            if isinstance(sampler, MetropolisStrings):
+                kwargs["sampler_diag"] = sampler.replace(
+                    hilbert=sampler.hilbert.physical, diagonal_of=model
+                )
+            elif isinstance(sampler, MetropolisPEPS):
+                kwargs["sampler_diag"] = sampler.diagonal(model)
         super().__init__(sampler, model, **kwargs)
         self.order = order
         if order > 2:

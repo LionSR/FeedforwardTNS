@@ -9,9 +9,12 @@ from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
+from netketx.peps.boundary import select
+from netketx.peps.density import density_network, log_density
+
 from ._chain import finish, identity_offset
 from ._peps import contract
-from .peps import _sites
+from .peps import _site_tensors, _sites
 from .utils import local_indices_mixed
 
 
@@ -45,10 +48,15 @@ class AbstractPEPDOOpen(nn.Module, ABC):
     param_dtype: Any = jnp.float64
     log_mode: bool = False
 
+    @property
+    def boundary_dim(self):
+        """Bond dimension of a truncated boundary."""
+        return self.c * self.bond_dim**2
+
     def setup(self):
         d, D, Χ = self.hilbert.local_size, self.bond_dim, self.kraus_dim
         L = self._L = isqrt(self.hilbert.size)
-        self._Dmax = self.c * D * D
+        self._Dmax = self.boundary_dim
 
         def site_tensors(name, shape, n=D):
             # The legacy reference point: copies of the identity in C order,
@@ -93,6 +101,46 @@ class PEPDOOpen(AbstractPEPDOOpen):
     def contract_pepdo(self, qn_r, qn_c):
         qn = (qn_r, qn_c)
         return contract(_double_layer, self.sites(), qn, self._Dmax, self.svd_type)
+
+
+class PEPDOOpenSketched(AbstractPEPDOOpen):
+    """Boundary-MPS contraction with random sketches, differentiated through environments.
+
+    It has the parameters of ``PEPDOOpen`` and truncates the boundary to the same bond dimension, but
+    never forms a double-layer tensor. ``contraction_dtype`` is that of ``PEPSOpenSketched``.
+    """
+
+    contraction_dtype: Any = None
+
+    def contracted_tensors(self):
+        tensors = _site_tensors(self.sites())
+        if self.contraction_dtype is None:
+            return tensors
+        return tensors.astype(self.contraction_dtype)
+
+    def network(self):
+        """The network whose environments give samples and energies, see ``density_network``."""
+        return density_network(self.contracted_tensors(), self._Dmax)
+
+    def log_element(self, qn_r, qn_c):
+        """Complex logarithm of the density matrix element between ``qn_r`` and ``qn_c`` (L, L)."""
+        tensors = self.contracted_tensors()
+        return log_density(
+            select(tensors, qn_r), select(tensors, qn_c).conj(), self._Dmax
+        )
+
+    def __call__(self, x):
+        s, t, batch_shape = local_indices_mixed(self.hilbert, x)
+        shape = (-1, self._L, self._L)
+        logρ = jax.vmap(self.log_element)(s.reshape(shape), t.reshape(shape))
+        if self.log_mode:
+            return logρ.reshape(batch_shape)
+        ρ = jnp.exp(logρ)
+        ρ = ρ if jnp.iscomplexobj(self.contracted_tensors()) else ρ.real
+        return ρ.reshape(batch_shape)
+
+    def contract_pepdo(self, qn_r, qn_c):
+        return jnp.exp(self.log_element(qn_r, qn_c))
 
 
 class PEPDOOpenExact(AbstractPEPDOOpen):

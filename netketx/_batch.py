@@ -1,5 +1,6 @@
 """Evaluation of functions on many configurations, in chunks and on all devices."""
 
+import jax
 from netket.jax import apply_chunked
 from netket.jax.sharding import sharding_decorator
 
@@ -20,3 +21,9 @@ def in_chunks(f, batched, chunk_size=None):
     # The other arguments are the same on all devices, but what a scan makes of them is not.
     shared = tuple(not b for b in batched)
     return sharding_decorator(chunked, tuple(batched), pvary_args_tree=shared)
+
+
+def map_samples(f, batched, chunk_size=None):
+    """``in_chunks`` for a function of one configuration."""
+    axes = tuple(0 if b else None for b in batched)
+    return in_chunks(jax.vmap(f, axes), batched, chunk_size)

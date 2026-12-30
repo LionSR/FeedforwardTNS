@@ -9,7 +9,7 @@ ROOT = Path(__file__).parents[1] / "netketx"
 # A package imports only packages that stand before its own, and never in a function.
 ORDER = (
     *("_batch", "_terms", "_triton", "jax", "nn", "observable"),
-    *("chains", "optimizer", "models", "operator", "sampler", "vqs"),
+    *("chains", "peps", "optimizer", "models", "operator", "sampler", "vqs"),
     *("driver", "callbacks", "experiment"),
 )
 

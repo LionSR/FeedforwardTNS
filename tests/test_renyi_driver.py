@@ -8,6 +8,7 @@ from flax import serialization
 
 import netketx as nkx
 from netketx import experiment as x
+from netketx.driver.renyi_sr import _contrasts, _pairs_within
 from netketx.observable import FreeEnergy, RenyiEntropy, TargetEnergy
 
 
@@ -120,3 +121,33 @@ def test_force_of_numba_and_jax_operators(chunk, ham, state):
     jax.tree.map(
         lambda a, b: np.testing.assert_allclose(a, b, atol=1e-12), grad, expected
     )
+
+
+def test_pairs_of_the_metric_stay_within_a_sector():
+    sectors = np.random.default_rng(0).integers(-2, 3, 64)
+    left, right = _pairs_within(sectors)
+    np.testing.assert_array_equal(sectors[left], sectors[right])
+    assert len(left) == 32
+    # At most five sectors leave a sample out, so two pairs are repeated at most.
+    assert len(np.unique(left)) >= 30
+    assert not set(left) & set(right)
+
+
+def test_a_huge_row_of_the_metric_leaves_the_update_accurate():
+    n, p, shift = 32, 100, 0.1
+    rng = np.random.default_rng(0)
+    rows, force = rng.normal(size=(n, p)), rng.normal(size=p)
+    rows[5] *= 1e9
+    x = (rows - rows.mean(axis=0)) / np.sqrt(n)
+    h = np.asarray(_contrasts(jax.numpy.asarray(x)))
+    y = np.linalg.solve(h @ h.T + shift * np.eye(n - 1), h @ force)
+    update = (force - h.T @ y) / shift
+    # An infinite row only removes its direction from the metric of the other rows.
+    e = rows[5] / np.linalg.norm(rows[5])
+    others = np.delete(rows, 5, axis=0)
+    others = (others - others.mean(axis=0)) / np.sqrt(n)
+    others = others - np.outer(others @ e, e)
+    expected = np.linalg.solve(
+        others.T @ others + shift * np.eye(p), force - (force @ e) * e
+    )
+    np.testing.assert_allclose(update, expected, atol=1e-5)
