@@ -13,8 +13,6 @@ import numpy as np
 from netketx.models import BackflowSBS, GraphFeatures, strings
 from netketx.operator import chiral_spin_liquid, obs_chiral
 
-from ..study import summarize
-
 L = 4
 
 
@@ -30,6 +28,17 @@ def training_samplers(ham, graph):
     return dict(
         exchange=nk.sampler.MetropolisExchange(hi, graph=graph, d_max=1, n_chains=16),
         hamiltonian=nk.sampler.MetropolisHamiltonian(hi, ham, n_chains=16),
+    )
+
+
+def summarize(values):
+    """Mean, and its standard error from the means of independent chains."""
+    chains = np.asarray(values, dtype=float)
+    if chains.ndim != 2 or min(chains.shape) < 2 or not np.isfinite(chains).all():
+        raise ValueError("Need finite measurements on multiple chains and steps.")
+    means = chains.mean(axis=1)
+    return dict(
+        mean=float(means.mean()), se=float(means.std(ddof=1) / np.sqrt(len(means)))
     )
 
 

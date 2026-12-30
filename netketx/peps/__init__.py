@@ -6,6 +6,7 @@
   sampler, the operators and the drivers need nothing else from an ansatz. ``density`` has the same
   for a density matrix.
 - ``energy``: local estimators from the environments of a network.
+- ``connected``: the elements of a density matrix that an operator connects to its diagonal.
 - ``gauge``: the equivalent tensors that suit an optimization.
 
 A model only supplies ``network()``. A new implementation is a module in ``kernels``.

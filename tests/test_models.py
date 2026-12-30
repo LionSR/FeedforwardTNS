@@ -1,7 +1,6 @@
 """Ansatz models against independent NumPy contractions on small lattices."""
 
 from functools import partial
-from itertools import product
 from operator import itemgetter
 
 import jax
@@ -172,7 +171,8 @@ def test_string_bond(name, pbc, mixed):
     L = 3
     hi = nk.hilbert.Spin(0.5, L * L)
     kind, unit = ("SBDO", "mpdo") if mixed else ("SBS", "mps")
-    kw = dict(bond_dim=2, pbc=pbc, param_dtype=jnp.complex128)
+    # np.all(graph.pbc) is a boolean of NumPy.
+    kw = dict(bond_dim=2, pbc=np.bool_(pbc), param_dtype=jnp.complex128)
     if mixed:
         kw["kraus_dim"] = K
     if name == "Snake":
@@ -196,6 +196,16 @@ def test_string_bond(name, pbc, mixed):
     check(model, params, x, expected)
 
 
+def test_shapes_that_do_not_fit():
+    """A cell that does not tile the chain, and rows of a lattice that is no square."""
+    chain = nkx.models.MPSPeriodic(nk.hilbert.Spin(0.5, 6), bond_dim=2, symperiod=4)
+    lattice = nkx.models.Lifted2DSBS(nk.hilbert.Spin(0.5, 8), bond_dim=2)
+    with pytest.raises(ValueError, match="does not divide"):
+        setup(chain, 6)
+    with pytest.raises(ValueError, match="do not form"):
+        setup(lattice, 8)
+
+
 @pytest.mark.parametrize("mixed", [False, True])
 def test_diagonal_string_bond(mixed):
     hi = nk.hilbert.Spin(0.5, 6)
@@ -211,17 +221,17 @@ def test_diagonal_string_bond(mixed):
     check(model, params, x, expected)
 
 
-@pytest.mark.parametrize(
-    ("kernel", "shapes", "arity"),
-    [
-        (_chain.open_chain, [(2, D), (4, 2, D, D), (2, D)], 1),
-        (_chain.closed_chain, [(6, 2, D, D)], 1),
-        (_chain.open_chain_mixed, [(2, D, K), (4, 2, D, D, K), (2, D, K)], 2),
-        (_chain.closed_chain_mixed, [(6, 2, D, D, K)], 2),
-        (_chain.diagonal_chain, [(6, 2, D)], 1),
-        (_chain.diagonal_chain_mixed, [(6, 2, D, K)], 2),
-    ],
-)
+CHAINS = [
+    (_chain.open_chain, [(2, D), (4, 2, D, D), (2, D)], 1),
+    (_chain.closed_chain, [(6, 2, D, D)], 1),
+    (_chain.open_chain_mixed, [(2, D, K), (4, 2, D, D, K), (2, D, K)], 2),
+    (_chain.closed_chain_mixed, [(6, 2, D, D, K)], 2),
+    (_chain.diagonal_chain, [(6, 2, D)], 1),
+    (_chain.diagonal_chain_mixed, [(6, 2, D, K)], 2),
+]
+
+
+@pytest.mark.parametrize(("kernel", "shapes", "arity"), CHAINS)
 def test_strings_batched_or_looped(kernel, shapes, arity):
     """Both ways of combining strings agree, as do stacked and listed tensors."""
     rng = np.random.default_rng(0)
@@ -239,6 +249,27 @@ def test_strings_batched_or_looped(kernel, shapes, arity):
         ]
         for value in values[1:]:
             np.testing.assert_allclose(value, values[0], rtol=1e-10)
+
+
+@pytest.mark.parametrize(("kernel", "shapes", "arity"), CHAINS)
+def test_chains_multiply_in_full_precision(kernel, shapes, arity):
+    """A GPU rounds float32 products to three digits by default, also those of the derivative."""
+    if kernel is _chain.open_chain_mixed:
+        # The form for a GPU.
+        kernel = partial(kernel, shared=True)
+    tensors = tuple(jnp.ones(s, jnp.float32) for s in shapes)
+    tensors = tensors if len(tensors) > 1 else tensors[0]
+    labels = [jnp.zeros((4, 6), int)] * arity
+
+    @jax.jit
+    def total(tensors):
+        return _chain.contract(kernel, tensors, *labels, log=True).real.sum()
+
+    program = str(jax.make_jaxpr(jax.jit(jax.grad(total)))(tensors))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    products = program.count("dot_general[")
+    assert products == program.count(full)
+    assert products > 0
 
 
 def test_log_mode_survives_overflow():
@@ -305,27 +336,35 @@ def test_plaquette_sites_follow_convolution(shape, plaquettes):
     """The static site table is what ``lax.conv_general_dilated_patches`` reads."""
     p = plaquettes
     sites = _plaquette.plaquette_sites(p, shape)
-    image = jnp.arange(1.0, np.prod(shape) + 1).reshape(1, *shape, 1)
+    image = np.arange(1.0, np.prod(shape) + 1).reshape(1, *shape, 1)
     padding = p.padding
     if padding == "CIRCULAR":
         rhs = _plaquette.maybe_broadcast(p.rhs_dilation, p.filter_shape)
         span = [(k - 1) * r + 1 for k, r in zip(p.filter_shape, rhs)]
         pads = [(0, 0), *(((k - 1) // 2, k // 2) for k in span), (0, 0)]
-        image, padding = jnp.pad(image, pads, mode="wrap"), "VALID"
+        image, padding = np.pad(image, pads, mode="wrap"), "VALID"
     elif isinstance(padding, int):
         padding = [(padding, padding)] * len(shape)
     broadcast = partial(_plaquette.maybe_broadcast, filter_shape=p.filter_shape)
-    patches = jax.lax.conv_general_dilated_patches(
-        image,
-        p.filter_shape,
-        broadcast(p.window_strides),
-        padding,
-        broadcast(p.lhs_dilation),
-        broadcast(p.rhs_dilation),
-        ("NHWC", "HWIO", "NHWC") if len(shape) == 2 else ("NWC", "WIO", "NWC"),
-    )
-    expected = np.asarray(patches[0]).astype(int) - 1
+    # On a CUDA GPU a convolution needs cuDNN, which dropped Volta and older cards.
+    # NetKet sets a mesh of all GPUs, and a mesh overrides the default device.
+    with jax.set_mesh(jax.sharding.Mesh(jax.local_devices(backend="cpu"), "i")):
+        patches = jax.lax.conv_general_dilated_patches(
+            image,
+            p.filter_shape,
+            broadcast(p.window_strides),
+            padding,
+            broadcast(p.lhs_dilation),
+            broadcast(p.rhs_dilation),
+            ("NHWC", "HWIO", "NHWC") if len(shape) == 2 else ("NWC", "WIO", "NWC"),
+        )
+    expected = np.asarray(patches)[0].astype(int) - 1
     np.testing.assert_array_equal(sites.reshape(expected.shape), expected)
+
+
+def test_plaquettes_larger_than_the_lattice():
+    with pytest.raises(ValueError, match="do not fit"):
+        _plaquette.plaquette_sites(Plaquettes((2, 3)), (4, 2))
 
 
 @pytest.mark.parametrize("shared", [False, True])
@@ -402,50 +441,56 @@ def test_deep_entangled_plaquettes():
 
 
 def dense_peps(sites, s):
-    """Contract a 4 x 4 network bond by bond with one einsum.
+    """Contract an L x L network bond by bond with one einsum.
 
     Legs after the physical index: the vertical leg towards the nearer
     horizontal boundary (middle rows only), left, right, and the vertical leg
-    towards the middle of the lattice.
+    towards the middle of the lattice. The middle row of an odd L is oriented
+    like the rows above it.
     """
+    L = len(s)
 
     def h(r, c):  # bond between (r, c) and (r, c + 1)
-        return 4 * r + c
+        return L * r + c
 
     def v(r, c):  # bond between (r, c) and (r + 1, c)
-        return 16 + 4 * r + c
+        return L * L + L * r + c
 
     rows = [
         (sites.left_up, sites.up, sites.right_up),
-        (sites.left[0], sites.grid[0], sites.right[0]),
-        (sites.left[1], sites.grid[1], sites.right[1]),
+        *zip(sites.left, sites.grid, sites.right),
         (sites.left_dn, sites.dn, sites.right_dn),
     ]
-    outer, inner = [None, 0, 2, None], [0, 1, 1, 2]
     operands = []
     for r, (left, middle, right) in enumerate(rows):
+        outer, inner = (r - 1, r) if r < (L + 1) // 2 else (r, r - 1)
         for c, tensor in enumerate((left, *middle, right)):
-            legs = [] if outer[r] is None else [v(outer[r], c)]
+            legs = [] if r in (0, L - 1) else [v(outer, c)]
             legs += [h(r, c - 1)] if c > 0 else []
-            legs += [h(r, c)] if c < 3 else []
-            legs += [v(inner[r], c)]
+            legs += [h(r, c)] if c < L - 1 else []
+            legs += [v(inner, c)]
             operands += [np.asarray(tensor)[s[r, c]], legs]
-    return np.einsum(*operands, [], optimize="greedy")
+    # Without a limit of its own, NumPy keeps no intermediate larger than a tensor
+    # and sums over all the remaining bonds at once.
+    return np.einsum(*operands, [], optimize=("greedy", 10**6))
 
 
 @pytest.mark.parametrize("dtype", DTYPES)
-def test_peps(dtype):
-    hi = nk.hilbert.Spin(0.5, 16)
+@pytest.mark.parametrize("L", [3, 4, 5])
+def test_peps(L, dtype):
+    hi = nk.hilbert.Spin(0.5, L * L)
     exact = nkx.models.PEPSOpenExact(hi, bond_dim=2, param_dtype=dtype)
-    params, x, labels = setup(exact, 16, batch=3)
+    params, x, labels = setup(exact, L * L, batch=3)
     sites = exact.bind(params).sites()
-    expected = [dense_peps(sites, s.reshape(4, 4)) for s in labels[:, 0]]
+    expected = [dense_peps(sites, s.reshape(L, L)) for s in labels[:, 0]]
     check(exact, params, x, expected)
-    # One row per boundary: bonds of 4 = c * bond_dim are not truncated, so the
-    # function and its gradient are the exact ones, also through the logarithm.
+    # A boundary holds at most (L + 1) // 2 rows: bonds of c * bond_dim are not
+    # truncated, so the function and its gradient are the exact ones, also
+    # through the logarithm.
+    c = 2 ** ((L + 1) // 2 - 1)
     for svd_type in ("eigh", "builtin"):
         model = nkx.models.PEPSOpen(
-            hi, bond_dim=2, c=2, svd_type=svd_type, param_dtype=dtype
+            hi, bond_dim=2, c=c, svd_type=svd_type, param_dtype=dtype
         )
         np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
         for log_mode in (False, True):
@@ -508,10 +553,63 @@ def test_truncated_peps_gradient(c, svd_type, dtype):
     np.testing.assert_allclose(along, slope, rtol=1e-5)
 
 
-def test_pepdo():
-    hi = nk.hilbert.Spin(0.5, 16)
+@pytest.mark.parametrize("svd_type", ["eigh", "builtin"])
+def test_gradient_with_random_phases(svd_type, monkeypatch):
+    """The phases of singular vectors are free and must not enter the gradient.
+
+    A GPU that repeats a decomposition in the backward pass can return other
+    ones than in the forward pass. Here every decomposition draws new ones.
+    """
+    hi = nk.hilbert.Spin(0.5, 36)
+    model = nkx.models.PEPSOpen(
+        hi, bond_dim=2, c=2, svd_type=svd_type, param_dtype=complex
+    )
+    params, x, _ = setup(model, 36, batch=2)
+    expected = jax.grad(total(model, x))(params)
+
+    eigh, svd = jnp.linalg.eigh, jnp.linalg.svd
+    rng = np.random.default_rng(4)
+
+    def draw(s):
+        return np.exp(2j * np.pi * rng.random(s.shape))
+
+    def phases(s):
+        like = jax.ShapeDtypeStruct(s.shape, complex)
+        return jax.pure_callback(draw, like, s, vmap_method="expand_dims")
+
+    def turned_eigh(a):
+        w, v = eigh(a)
+        return w, v * phases(w)
+
+    def turned_svd(a, **kw):
+        u, s, vh = svd(a, **kw)
+        z = phases(s)
+        return u * z, s, z.conj()[:, None] * vh
+
+    monkeypatch.setattr(jnp.linalg, "eigh", turned_eigh)
+    monkeypatch.setattr(jnp.linalg, "svd", turned_svd)
+    got = jax.jit(jax.grad(total(model, x)))(params)
+    scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(expected))
+    close = partial(np.testing.assert_allclose, atol=1e-8 * scale)
+    jax.tree.map(close, got, expected)
+
+
+def test_truncated_peps_multiplies_in_full_precision():
+    """An A100 or newer GPU rounds float32 products to four digits by default."""
+    hi = nk.hilbert.Spin(0.5, 36)
+    model = nkx.models.PEPSOpen(hi, bond_dim=2, param_dtype=jnp.float32)
+    params, x, _ = setup(model, 36, batch=2)
+    gradient = jax.jit(jax.grad(jax.jit(total(model, x))))
+    program = str(jax.make_jaxpr(gradient)(params))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    assert program.count("dot_general[") == program.count(full) > 0
+
+
+@pytest.mark.parametrize("L", [3, 4])
+def test_pepdo(L):
+    hi = nk.hilbert.Spin(0.5, L * L)
     exact = nkx.models.PEPDOOpenExact(hi, bond_dim=2, kraus_dim=K)
-    params, x, labels = setup(exact, 16, mixed=True, batch=2)
+    params, x, labels = setup(exact, L * L, mixed=True, batch=2)
 
     def double(tensor):
         """All d^2 double-layer tensors of one site: [d, d, D^2, ...]."""
@@ -534,9 +632,9 @@ def test_pepdo():
     sites = exact.bind(params).sites()
     sites = type(sites)(*map(double_all, sites, [4, 4, 4, 4, 5, 5, 5, 5, 6]))
     pairs = labels[:, 0] * 2 + labels[:, 1]
-    expected = [dense_peps(sites, pair.reshape(4, 4)) for pair in pairs]
+    expected = [dense_peps(sites, pair.reshape(L, L)) for pair in pairs]
     check(exact, params, x, expected)
-    # c * bond_dim**2 = 16: the boundary bonds are not truncated.
+    # c * bond_dim**2 = 16: the boundary bonds of at most two rows are not truncated.
     wanted = jax.grad(total(exact, x))(params)
     scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
     for svd_type in ("eigh", "builtin"):
@@ -551,44 +649,37 @@ def test_pepdo():
         )
 
 
-@pytest.mark.parametrize("alpha", [1, 2])
-def test_ndm_is_a_purification(alpha):
-    """For real weights the NDM is a sum over 2^M ancilla configurations h of
-    |φ_h><φ_h|, with M = beta * n ancillas, because cosh(y) = Σ_h exp(h y) / 2.
-    """
-    n = 4
-    hi = nk.hilbert.Spin(0.5, n)
-    model = nkx.models.NDM(alpha=alpha, beta=1)
-    states = np.asarray(hi.all_states())
-    rows, cols = (
-        np.repeat(states, len(states), axis=0),
-        np.tile(states, (len(states), 1)),
-    )
-    x = jnp.asarray(np.concatenate([rows, cols], axis=-1))
-    params = model.init(jax.random.key(0), x)
-    noise = np.random.default_rng(0)
-    params = jax.tree.map(lambda p: p + 0.3 * noise.normal(size=p.shape), params)
-    p = jax.tree.map(np.asarray, params["params"])
+@pytest.mark.parametrize("name", ["RBM", "NDM", "Jastrow"])
+def test_neural_models_are_those_of_netket(name):
+    hi = nk.hilbert.Spin(0.5, 4)
+    x = hi.random_state(jax.random.key(0), (5, 2 if name == "NDM" else 1))
+    x = x.reshape(5, -1)
+    model = getattr(nkx.models, name)()
+    params = model.init(jax.random.key(1), x)
+    log = getattr(nk.models, name)().apply(params, x)
+    np.testing.assert_allclose(model.clone(log_mode=True).apply(params, x), log)
+    np.testing.assert_allclose(model.apply(params, x), np.exp(log))
 
-    def log_rbm(rbm, σ):
-        """Σ_j log cosh(b_j + Σ_i σ_i W_ij) + Σ_i a_i σ_i."""
-        hidden = np.log(np.cosh(σ @ rbm["Dense"]["kernel"] + rbm["Dense"]["bias"]))
-        return hidden.sum(-1) + σ @ rbm["visible_bias"]
 
-    ψ = np.exp(
-        (log_rbm(p["PureSymm"], states) + 1j * log_rbm(p["PureASymm"], states)) / 2
+@pytest.mark.parametrize("log", [False, True])
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+def test_shared_products_of_a_density_matrix(dtype, log):
+    """Both forms of a step of ``open_chain_mixed`` agree, also in their derivatives."""
+    n, d, D, K, samples = 7, 3, 4, 2, 5
+    keys = iter(jax.random.split(jax.random.key(3), 5))
+    tensors = tuple(
+        jax.random.normal(next(keys), shape, dtype)
+        for shape in ((d, D, K), (n - 2, d, D, D, K), (d, D, K))
     )
-    mixed = p["Mixed"]
-    coupling = (mixed["Symm"]["kernel"] + 1j * mixed["ASymm"]["kernel"]) / 2
-    h = np.array(list(product((-1, 1), repeat=len(mixed["bias"]))))
-    ancilla = (states @ coupling)[:, None, :] + mixed["bias"] / 2
-    φ = ψ[:, None] * np.exp((h * ancilla).sum(-1))
-    rho = φ @ φ.conj().T / len(h)
+    s, t = (jax.random.randint(next(keys), (samples, n), 0, d) for _ in range(2))
+    cotangent = jnp.arange(1.0, samples + 1).astype(jnp.complex128 if log else dtype)
 
-    check(model, params, x, rho.reshape(-1))
-    # A single configuration and extra batch axes are evaluated alike.
-    log = model.clone(log_mode=True)
-    np.testing.assert_allclose(np.exp(log.apply(params, x[3])), rho.flat[3], rtol=1e-10)
-    np.testing.assert_allclose(
-        np.exp(log.apply(params, x.reshape(16, 16, -1))), rho, rtol=1e-10
-    )
+    def evaluate(shared):
+        kernel = partial(_chain.open_chain_mixed, shared=shared)
+        values, pullback = jax.vjp(
+            lambda x: _chain.contract(kernel, x, s, t, log=log), tensors
+        )
+        return values, pullback(cotangent)
+
+    check_equal = partial(np.testing.assert_allclose, rtol=1e-10)
+    jax.tree.map(check_equal, evaluate(True), evaluate(False))

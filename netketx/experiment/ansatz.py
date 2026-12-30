@@ -17,9 +17,13 @@ from .problems import Problem
 
 class Ansatz(Choice):
     mixed: ClassVar[bool] = False
+    square: ClassVar[bool] = False
+    """Whether the family exists on a square lattice only, not on a chain."""
     dtype: Literal["float32", "float64", "complex64", "complex128"] = "float64"
 
     def module(self, problem: Problem, hi, *, log: bool = True) -> nn.Module:
+        if self.square and problem.dim != 2:
+            raise ValueError(f"{type(self).__name__} needs a square lattice: dim=2.")
         return self._module(
             problem, hi, dict(param_dtype=jnp.dtype(self.dtype), log_mode=log)
         )
@@ -27,40 +31,14 @@ class Ansatz(Choice):
     def _module(self, problem: Problem, hi, common: dict) -> nn.Module:
         raise NotImplementedError
 
-    @property
-    def surgery(self) -> str:
-        """The parameter layout that identity starts and growth understand."""
-        return type(self).__name__
-
     def identity(self, params, problem: Problem):
         """Parameters moved near the maximally mixed state."""
-        return m.identity_start(
-            self.surgery,
-            params,
-            n_sites=problem.n_sites,
-            pbc=problem.pbc,
-            bond_dim=getattr(self, "bond_dim", None),
-            kraus_dim=getattr(self, "kraus_dim", None),
-            dtype=jnp.dtype(self.dtype),
-        )
+        return m.identity_start(self.module(problem, problem.hilbert()), params)
 
     def grow(self, small: Ansatz, small_params, params, problem: Problem):
         """``params`` with the trained ``small_params`` in their leading block."""
-        return m.enlarge(
-            self.surgery,
-            small_params,
-            params,
-            pbc=problem.pbc,
-            dtype=jnp.dtype(self.dtype),
-            bond_dim=getattr(self, "bond_dim", None),
-            bond_dim_old=getattr(small, "bond_dim", None),
-            num_strings=getattr(self, "strings", None),
-            kraus_dim=getattr(self, "kraus_dim", None),
-            initial_overlap=getattr(self, "initial_overlap", 0.0),
-            use_visible_bias=getattr(self, "visible_bias", True),
-            use_hidden_bias=getattr(self, "hidden_bias", True),
-            use_ancilla_bias=getattr(self, "ancilla_bias", True),
-        )
+        old, new = (a.module(problem, problem.hilbert()) for a in (small, self))
+        return m.enlarge(old, small_params, new, params)
 
 
 class Mixed(Ansatz):
@@ -85,8 +63,6 @@ def _backflow(a: BackflowSBS | BackflowSBDO, problem: Problem, hi, common: dict)
     """String-bond state whose site tensors are corrected by encoder features."""
     if not common["log_mode"]:
         raise ValueError("Backflow string-bond states return log amplitudes only.")
-    if problem.dim != 2:
-        raise ValueError("Backflow string-bond states need a square lattice: dim=2.")
     dtype = common["param_dtype"]
     # Loops are cycles; lines and diagonals are cycles on a torus; snakes never.
     cyclic = {p == "loops" or (problem.pbc and p != "snakes") for p in a.patterns}
@@ -134,6 +110,7 @@ class DiagMPS(Ansatz):
 
 
 class SnakeSBS(Ansatz):
+    square: ClassVar[bool] = True
     bond_dim: int = 4
     strings: int = 2
 
@@ -142,6 +119,7 @@ class SnakeSBS(Ansatz):
 
 
 class LinesSBS(Ansatz):
+    square: ClassVar[bool] = True
     bond_dim: int = 4
 
     def _module(self, problem, hi, common):
@@ -149,6 +127,7 @@ class LinesSBS(Ansatz):
 
 
 class LiftedSBS(Ansatz):
+    square: ClassVar[bool] = True
     bond_dim: int = 4
 
     def _module(self, problem, hi, common):
@@ -166,6 +145,7 @@ class DiagSBS(Ansatz):
 class BackflowSBS(Ansatz):
     """Strings along every listed pattern; the encoder adds features to each tensor."""
 
+    square: ClassVar[bool] = True
     bond_dim: int = 4
     patterns: tuple[Pattern, ...] = ("lines",)
     encoder: Literal["none", "dense", "graph"] = "none"
@@ -175,14 +155,11 @@ class BackflowSBS(Ansatz):
 
 
 class PEPS(Ansatz):
+    square: ClassVar[bool] = True
     bond_dim: int = 4
     c: int = 2
     """Boundary bond dimension of the contraction, in units of bond_dim."""
     exact: bool = False
-
-    @property
-    def surgery(self):
-        return "PEPSExact" if self.exact else "PEPS"
 
     def _module(self, problem, hi, common):
         if self.exact:
@@ -225,10 +202,11 @@ class Jastrow(Ansatz):
 class DeepEPS(Ansatz):
     """Three 2 x 2 plaquette layers; each side must have at least four sites."""
 
+    square: ClassVar[bool] = True
     features: int = 2
 
     def _module(self, problem, hi, common):
-        if problem.dim != 2 or problem.L < 4:
+        if problem.L < 4:
             raise ValueError("DeepEPS needs at least a 4 x 4 square.")
         log_mode, dtype = common["log_mode"], common["param_dtype"]
         return nn.Sequential(
@@ -273,6 +251,7 @@ class DiagMPDO(Mixed):
 
 
 class SnakeSBDO(Mixed):
+    square: ClassVar[bool] = True
     bond_dim: int = 4
     strings: int = 2
 
@@ -288,6 +267,7 @@ class SnakeSBDO(Mixed):
 
 
 class LinesSBDO(Mixed):
+    square: ClassVar[bool] = True
     bond_dim: int = 4
 
     def _module(self, problem, hi, common):
@@ -297,6 +277,7 @@ class LinesSBDO(Mixed):
 
 
 class LiftedSBDO(Mixed):
+    square: ClassVar[bool] = True
     bond_dim: int = 4
 
     def _module(self, problem, hi, common):
@@ -322,6 +303,7 @@ class DiagSBDO(Mixed):
 class BackflowSBDO(Mixed):
     """Purified BackflowSBS: one ancillary index of size kraus_dim per visit."""
 
+    square: ClassVar[bool] = True
     bond_dim: int = 4
     patterns: tuple[Pattern, ...] = ("lines",)
     encoder: Literal["none", "dense", "graph"] = "none"
@@ -331,19 +313,12 @@ class BackflowSBDO(Mixed):
 
     _module = _backflow
 
-    @property
-    def surgery(self):
-        return "BackflowSBS"
-
 
 class PEPDO(Mixed):
+    square: ClassVar[bool] = True
     bond_dim: int = 2
     c: int = 2
     exact: bool = False
-
-    @property
-    def surgery(self):
-        return "PEPDOExact" if self.exact else "PEPDO"
 
     def _module(self, problem, hi, common):
         if self.exact:
@@ -385,6 +360,7 @@ class NDM(Mixed):
 class DeepEPDO(Mixed):
     """A 2 x 2 plaquette layer feeding a diagonal string-bond layer."""
 
+    square: ClassVar[bool] = True
     bond_dim: int = 2
 
     def _module(self, problem, hi, common):

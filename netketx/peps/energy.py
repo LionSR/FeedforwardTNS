@@ -4,20 +4,68 @@ Both amplitudes of a ratio come from the same environments, so norms cancel and 
 There is no list of connected configurations.
 """
 
+from dataclasses import dataclass, replace
+from functools import partial
+
 import jax
 import jax.numpy as jnp
 import numpy as np
 
+from netketx._terms import local_terms
+
 from .boundary import (
+    absorb_rows,
     absorb_variants,
+    closed,
+    cut_row,
+    map_rows,
     mirror,
     normalize,
     overlap,
     row_holes,
     scan_columns,
     select,
-    trivial_boundary,
 )
+from .kernels.einsum import contract
+
+
+@jax.tree_util.register_dataclass
+@dataclass(frozen=True)
+class PatchTerms:
+    """The local terms of an operator, as from ``patch_terms``.
+
+    Args:
+        matrices: a dict from patch shape ``(h, w)`` to an array
+            (L - h + 1, L - |w| + 1, d**n, d**n) of matrix elements ``<current|O|replaced>`` for the n sites of
+            a patch in row-major order. The keys ``(h, w, y, x)`` have the terms that depend on the site at the
+            offset ``(y, x)`` from the upper left cell of the patch, whose state is an axis before the matrices.
+        coupled: (d, r), for every state of a site itself and then the states that a term can replace it with,
+            or None if these are all ``d``. For an operator on the spins of a purification, whose site also
+            has an ancilla, ``r`` is 2 for spins 1/2.
+        constant: added to every local estimator.
+    """
+
+    matrices: dict
+    coupled: jax.Array | None
+    constant: jax.Array
+
+
+def _coupled_states(matrices, d):
+    """``PatchTerms.coupled`` of the ``matrices``, NumPy arrays."""
+    coupled = np.eye(d, dtype=bool)
+    for key, elements in matrices.items():
+        n = 1 if key == (1, 1) else 2
+        nonzero = np.any(elements, axis=tuple(range(elements.ndim - 2)))
+        nonzero = nonzero.reshape((d,) * (2 * n))
+        for site in range(n):
+            others = tuple(a for a in range(2 * n) if a % n != site)
+            coupled |= nonzero.any(axis=others)
+    r = coupled.sum(axis=1).max()
+    if r == d:
+        return None
+    # The state itself comes first. Shorter lists are filled up with states that are not coupled.
+    order = np.argsort(-(coupled + np.eye(d)), axis=1, kind="stable")
+    return jnp.asarray(order[:, :r])
 
 
 def _find_patch(cells):
@@ -61,22 +109,19 @@ def patch_terms(operator, L):
     spin 1/2 the chirality :math:`S_i \cdot (S_j \times S_k)` is such a term.
 
     Args:
-        operator: a NetKet operator with ``operators`` and ``acting_on``, or one
-            that converts with ``to_local_operator``. Its constant is not included.
+        operator: a NetKet operator that is a sum of local terms, see ``local_terms``.
         L: linear size of the lattice.
 
     Returns:
-        A dict from patch shape ``(h, w)`` to an array
-        (L - h + 1, L - |w| + 1, d**n, d**n) of matrix elements
-        ``<current|O|replaced>`` for the n sites of a patch in row-major order. The keys
-        ``(h, w, y, x)`` have the terms that depend on the site at the offset ``(y, x)`` from the upper
-        left cell of the patch, whose state is an axis before the matrices.
+        ``PatchTerms``.
 
     Raises:
-        NotImplementedError: for a term on sites further apart, or one that changes more than two.
+        NotImplementedError: for another operator, a term on sites further apart, or one that changes
+            more than two.
     """
-    if not hasattr(operator, "operators"):
-        operator = operator.to_local_operator()
+    if (known := local_terms(operator)) is None:
+        raise NotImplementedError(f"{type(operator)} has no known local terms.")
+    local, constant = known
     d = operator.hilbert.local_size
     terms = {}
 
@@ -88,15 +133,14 @@ def patch_terms(operator, L):
         shape = (L - patch[0] + 1, L - abs(patch[1]) + 1, *matrix.shape)
         terms.setdefault(key, np.zeros(shape, operator.dtype))[row, column] += matrix
 
-    for matrix, sites in zip(operator.operators, operator.acting_on):
-        matrix = np.asarray(matrix.todense() if hasattr(matrix, "todense") else matrix)
+    for sites, matrix in local:
         order = np.argsort(sites)
         cells = [divmod(int(sites[k]), L) for k in order]
         n = len(sites)
         extent = [max(c) - min(c) for c in zip(*cells)]
         if n > 3 or max(extent) > 1:
             raise NotImplementedError(
-                f"A term on sites {tuple(sites)} is not on a nearest or a diagonal pair, or on "
+                f"A term on sites {sites} is not on a nearest or a diagonal pair, or on "
                 "three sites of a plaquette."
             )
         # Put the sites of the term in row-major order.
@@ -107,13 +151,20 @@ def patch_terms(operator, L):
             continue
         for (i, j, k), part in _split_triple(matrix, d):
             add(part, (cells[i], cells[j]), cells[k])
-    return {key: jnp.asarray(matrices) for key, matrices in terms.items()}
+    return PatchTerms(
+        jax.tree.map(jnp.asarray, terms),
+        _coupled_states(terms, d),
+        jnp.asarray(constant),
+    )
 
 
 def _select_rows(terms, qn):
-    """The elements ``<current|O|replaced>`` of one configuration, (rows, columns, d**n) per patch."""
+    """The elements ``<current|O|replaced>`` of one configuration, (rows, columns, r**n) per patch.
+
+    ``r`` is the number of coupled states, or all ``d``.
+    """
     selected = {}
-    for key, matrices in terms.items():
+    for key, matrices in terms.matrices.items():
         (h, w), third = key[:2], key[2:]
         y, x = np.indices(matrices.shape[:2])
         # The last axis has the d**n states of the patch.
@@ -121,14 +172,22 @@ def _select_rows(terms, qn):
         if w < 0:
             first, last = (0, 1), (1, 0)
         current = qn[y + first[0], x + first[1]]
+        replaced = None if terms.coupled is None else terms.coupled[current]
         if (h, w) != (1, 1):
             d = round(matrices.shape[-1] ** 0.5)
-            current = current * d + qn[y + last[0], x + last[1]]
+            partner = qn[y + last[0], x + last[1]]
+            current = current * d + partner
+            if replaced is not None:
+                pairs = replaced[..., None] * d + terms.coupled[partner][..., None, :]
+                replaced = pairs.reshape(*partner.shape, -1)
         if third:
             # A position without this third site has only zeros.
             inside = (np.clip(a + b, 0, len(qn) - 1) for a, b in zip((y, x), third))
             matrices = matrices[y, x, qn[tuple(inside)]]
-        selected[h, w] = selected.get((h, w), 0) + matrices[y, x, current]
+        elements = matrices[y, x, current]
+        if replaced is not None:
+            elements = jnp.take_along_axis(elements, replaced, axis=-1)
+        selected[h, w] = selected.get((h, w), 0) + elements
     return selected
 
 
@@ -141,11 +200,13 @@ def _matrix_elements(elements, amplitudes, current):
 def _open_row(top, tensors, states, bottom, kernel, to_left=False):
     """Pass over one row between two boundaries.
 
-    Returns:
-        The normalized environments before every column, and (L, d, chi, D, chi) after it with its site
-        in every state.
-    """
+    Args:
+        tensors: a tuple of tensors (d, up, left, right, down), see ``boundary.cut_row``.
 
+    Returns:
+        For every column the normalized environment before it, and (d, top chi, D, bottom chi) after it with
+        its site in every state.
+    """
     move = kernel.move_left if to_left else kernel.move_right
 
     def visit(environment, column):
@@ -155,35 +216,41 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
         scale = jnp.exp(-lognorm).astype(opened.dtype)
         return moved, (environment, opened * scale)
 
-    shape = top.shape[1], top.shape[-1], bottom.shape[1]
-    closed = jnp.zeros_like(top, shape=shape).at[0, 0, 0].set(1)
-    columns = top, tensors, states, bottom
-    return scan_columns(visit, closed, columns, reverse=to_left)[1]
+    columns = list(zip(top, tensors, states, bottom, strict=True))
+    _, out = scan_columns(visit, closed(tensors[0].dtype), columns, reverse=to_left)
+    return zip(*out, strict=True)
 
 
 def _row_energy(top, tensors, states, bottom, terms, kernel):
     """Terms on single sites and horizontal pairs of one row.
 
     Returns:
-        The energy, the normalized environments left and right of every column, and both with the last
-        site in every state.
+        The energy, and for every column the normalized environments left and right of it, and both with the
+        last site in every state.
     """
+    tensors = cut_row(tensors, top[0].shape[-1], bottom[0].shape[-1])
     lefts, opened = _open_row(top, tensors, states, bottom, kernel)
     rights, partners = _open_row(top, tensors, states, bottom, kernel, to_left=True)
-    total = 0.0
+    total = jnp.zeros((), tensors[0].dtype)
     if (1, 1) in terms:
-        amplitudes = overlap(opened, rights, "xs...,x...->xs")
-        total = _matrix_elements(terms[1, 1], amplitudes, states)
+        amplitudes = [
+            overlap(a, b, "s...,...->s") for a, b in zip(opened, rights, strict=True)
+        ]
+        total = _matrix_elements(terms[1, 1], jnp.stack(amplitudes), states)
     if (1, 2) in terms:
-        left, right = opened[:-1], partners[1:]
-        left, right = (a.reshape(*a.shape[:2], -1, a.shape[-1]) for a in (left, right))
-        total = total + _pair_energy(terms[1, 2], left, right, states[:-1], states[1:])
+        amplitudes = jnp.stack(list(map(_pair_amplitudes, opened[:-1], partners[1:])))
+        total = total + _pair_energy(terms[1, 2], amplitudes, states[:-1], states[1:])
     return total, lefts, rights, opened, partners
 
 
-def _pair_energy(elements, lefts, rights, left_states, right_states):
-    """Terms on pairs of neighbouring columns."""
-    amplitudes = overlap(lefts, rights, "...sab,...tab->...st")
+def _pair_amplitudes(lefts, rights):
+    """Closes the left parts (s, ...) of a network with the right parts (t, ...)."""
+    lefts, rights = (a.reshape(*a.shape[:2], -1) for a in (lefts, rights))
+    return overlap(lefts, rights, "sab,tab->st")
+
+
+def _pair_energy(elements, amplitudes, left_states, right_states):
+    """Terms on pairs of neighbouring columns, whose amplitudes have axes for the states of both sites."""
     d = amplitudes.shape[-1]
     amplitudes = amplitudes.reshape(*amplitudes.shape[:-2], d * d)
     return _matrix_elements(elements, amplitudes, left_states * d + right_states)
@@ -200,22 +267,21 @@ def _energy(network, qn, terms, derivative=False):
     the right half with the lower site replaced the upper row. Both follow from the environments of one
     row, and no tensor of two rows appears.
     """
-    site_tensors, kernel = network.tensors, network.kernel
+    site_tensors, chi, kernel = network.tensors, network.chi, network.kernel
     diagonal = terms.get((2, 2))
     single = {patch: m for patch, m in terms.items() if patch[0] == 1}
     sites = select(site_tensors, qn)
+    L = len(qn)
 
     # The mixtures are only useful for the diagonals.
     variants = site_tensors if diagonal is not None else sites[:, :, None]
     current = qn if diagonal is not None else jnp.zeros_like(qn)
 
-    def absorb(boundaries, rows):
-        new, _, maps = jax.vmap(lambda *row: absorb_variants(*row, kernel))(
-            boundaries, *rows
-        )
-        return new, (boundaries, maps)
+    @jax.vmap
+    def absorb(boundary, row):
+        new, _, maps = absorb_variants(boundary, *row, chi, kernel)
+        return new, maps
 
-    start = jnp.stack([trivial_boundary(sites, network.chi)] * 2)
     mirrored = variants[:, ::-1].swapaxes(-3, -2)
     upside_down = variants.swapaxes(-4, -1)[::-1]
     rows = (
@@ -226,39 +292,50 @@ def _energy(network, qn, terms, derivative=False):
     rows = jax.lax.optimization_barrier(rows)
     # Nothing lies behind the last row.
     rows = jax.tree.map(lambda a: a[:-1], rows)
-    last, (boundaries, maps) = jax.lax.scan(absorb, start, rows)
-    boundaries = jnp.concatenate([boundaries, last[None]])
-    end = len(qn) - 1
+    boundaries, first_maps, maps = absorb_rows(absorb, rows)
 
-    def visit(row):
-        y, tensors, states, sites, elements = row
-        # The boundaries below, and their maps, are in the order from the last row up.
-        top, bottom = mirror(boundaries[y, 0]), boundaries[end - y, 1]
+    def maps_of(k, way):
+        """The maps of the ``k``-th row from the top or from the bottom."""
+        if isinstance(k, int) and k == 0:
+            return [m[way] for m in first_maps]
+        return [m[k - 1, way] for m in maps]
+
+    def halves_of(y, opened, partners):
+        """The left halves of rows y and y + 1, and the right halves of rows y - 1 and y."""
+        # The last row has no left halves and the first row no right ones. Zeros stand in for them, because
+        # all rows must return the same shapes.
+        empty = jnp.zeros_like(site_tensors, shape=(L - 1, variants.shape[2], chi, chi))
+        left = right = empty
+        if not (isinstance(y, int) and y == L - 1):
+            # The upper boundary is mirrored.
+            below = maps_of(y, 0)[::-1]
+            left = map(partial(contract, "sapk,jap->sjk"), opened[:-1], below)
+        if not (isinstance(y, int) and y == 0):
+            above = maps_of(L - 1 - y, 1)
+            right = map(partial(contract, "tjqb,kbq->tjk"), partners[1:], above)
+        return jnp.stack(list(left)), jnp.stack(list(right))
+
+    def visit(y, top, bottom):
+        # The boundaries above are in the order from the last column.
+        top = mirror(top)
+        elements = jax.tree.map(lambda m: m[y], single)
         energy, lefts, rights, opened, partners = _row_energy(
-            top, tensors, states, bottom, elements, kernel
+            top, site_tensors[y], qn[y], bottom, elements, kernel
         )
         halves = holes = None
         if diagonal is not None:
-            # The compressed halves are smaller by the bond of a row. The map below the last row and
-            # the one above the first do not exist, and what the clipped index gives is not used.
-            below, above = (
-                maps[jnp.minimum(y, end - 1), 0],
-                maps[jnp.minimum(end - y, end - 1), 1],
-            )
-            left = jnp.einsum("xsapk,xjap->xsjk", opened[:-1], below[::-1][1:])
-            right = jnp.einsum("xtjqb,xkbq->xtjk", partners[1:], above[:-1])
-            halves = left, right
+            halves = halves_of(y, opened, partners)
         if derivative:
-            holes = row_holes(top, sites, bottom, lefts, rights, kernel)
+            holes = row_holes(top, sites[y], bottom, lefts, rights, kernel)
         return energy, halves, holes
 
-    rows = jnp.arange(len(qn)), site_tensors, qn, sites, single
-    energies, halves, holes = jax.lax.map(visit, rows)
+    energies, halves, holes = map_rows(visit, boundaries, site_tensors.dtype)
     total = jnp.sum(energies)
     if diagonal is not None:
         # Rows y and y + 1 meet between the columns x and x + 1.
         left, right = halves[0][:-1], halves[1][1:]
-        total = total + _pair_energy(diagonal, left, right, qn[:-1, :-1], qn[1:, 1:])
+        amplitudes = overlap(left, right, "yxsjk,yxtjk->yxst")
+        total = total + _pair_energy(diagonal, amplitudes, qn[:-1, :-1], qn[1:, 1:])
     return total, holes
 
 
@@ -274,21 +351,33 @@ def _orientations(terms):
     return upright, rotated
 
 
+def _prepare(network, qn, terms):
+    """The network and its states with only the states that the terms couple, and the ``_orientations``."""
+    # The samples can be stored in eight bits, too few for the joint labels of a pair.
+    qn = qn.astype(jnp.int32)
+    orientations = _orientations(_select_rows(terms, qn))
+    if terms.coupled is not None:
+        rows, columns = np.indices(qn.shape)[..., None]
+        tensors = network.tensors[rows, columns, terms.coupled[qn]]
+        network, qn = replace(network, tensors=tensors), jnp.zeros_like(qn)
+    return network, qn, *orientations
+
+
 def local_energy(network, qn, terms):
     r"""Local estimator :math:`\sum_{\sigma'} \langle\sigma|O|\sigma'\rangle \psi(\sigma')/\psi(\sigma)`.
 
     Args:
         network: a ``Ket``.
         qn: (L, L) local-state indices of one configuration.
-        terms: matrices per patch position, as from ``patch_terms``.
+        terms: from ``patch_terms``.
 
     Returns:
         The local estimator of the configuration.
     """
-    upright, rotated = _orientations(_select_rows(terms, qn))
-    total = 0.0
+    network, qn, upright, rotated = _prepare(network, qn, terms)
+    total = terms.constant
     if upright:
-        total = _energy(network, qn, upright)[0]
+        total = total + _energy(network, qn, upright)[0]
     if rotated:
         total = total + _energy(network.rotated(), jnp.rot90(qn), rotated)[0]
     return total
@@ -299,8 +388,8 @@ def local_energy_and_derivative(network, qn, terms):
 
     The derivatives reuse the environments of the horizontal terms.
     """
-    upright, rotated = _orientations(_select_rows(terms, qn))
+    network, qn, upright, rotated = _prepare(network, qn, terms)
     total, derivative = _energy(network, qn, upright, derivative=True)
     if rotated:
         total = total + _energy(network.rotated(), jnp.rot90(qn), rotated)[0]
-    return total, derivative
+    return total + terms.constant, derivative

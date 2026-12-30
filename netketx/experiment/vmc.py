@@ -11,8 +11,21 @@ from msgspec.structs import replace
 import netketx as nkx
 
 from .config import dump
-from .spec import SR, Experiment, FromRun, Identity, Resources
+from .spec import (
+    SR,
+    Experiment,
+    FromRun,
+    Identity,
+    ImaginaryTime,
+    Renyi,
+    Resources,
+    TargetEnergy,
+)
 from .store import ROOT, Run
+
+IN_CHUNKS = Resources(chunk_size=8192, chunk_size_entropy=8192)
+"""For evaluations, which take many samples and measure observables with many connected
+configurations. A single batch of 32,768 samples on 4 x 4 sites needed up to 70 GB."""
 
 
 def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resources()):
@@ -25,10 +38,12 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
         seed=experiment.seed,
     )
     if not experiment.ansatz.mixed:
-        sampler = sampling.pure(hi, lattice, ham, log=log)
+        sampler = sampling.pure(hi, lattice, ham, log=log, model=model)
         state = nk.vqs.MCState if log else nkx.vqs.MCStatePsi
+        if sampling.rule == "sweep":
+            state = nkx.vqs.MCStatePEPS
         return state(sampler, model, **common)
-    sampler, diagonal = sampling.mixed(hi, lattice, ham, log=log)
+    sampler, diagonal = sampling.mixed(hi, lattice, ham, log=log, model=model)
     state = nkx.vqs.MCMixedState if log else nkx.vqs.MCMixedStateRho
     return state(
         sampler,
@@ -41,16 +56,49 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
     )
 
 
+def _reusing(experiment: Experiment, state, ham):
+    """``ham``, evaluated from the partial products of a pure state if possible.
+
+    Density operators do this by themselves.
+    """
+    if experiment.sampling.rule != "strings" or experiment.ansatz.mixed:
+        return ham
+    fast = nkx.operator.NetworkOperator(ham)
+    try:
+        fast.terms(state.model)
+    except NotImplementedError:  # A term on more than two sites.
+        return ham
+    return fast
+
+
 def driver(experiment: Experiment, state, ham):
     optimizer, log = experiment.optimizer, experiment.amplitudes == "log"
     mixed = experiment.ansatz.mixed
+    ham = _reusing(experiment, state, ham)
+    if isinstance(experiment.objective, ImaginaryTime):
+        return nkx.driver.ThermalITE(
+            ham,
+            variational_state=state,
+            raw_model=experiment.ansatz.module(
+                experiment.problem, ham.hilbert, log=False
+            ),
+            delta_beta=optimizer.lr,
+            diag_shift=optimizer.diag_shift,
+            iterations=experiment.objective.iterations,
+            matrix_free=experiment.objective.matrix_free,
+            seed=experiment.seed,
+        )
     if isinstance(optimizer, SR) and log and not mixed:
-        return nk.driver.VMC_SR(
+        reuse = experiment.sampling.rule == "strings" and optimizer.minsr
+        kind = nkx.driver.VMC_SR_Strings if reuse else nk.driver.VMC_SR
+        # The solution in sample space is the only one of VMC_SR_Strings.
+        options = {} if reuse else dict(use_ntk=optimizer.minsr)
+        return kind(
             ham,
             optimizer.transform,
             variational_state=state,
             diag_shift=optimizer.diag_shift,
-            use_ntk=optimizer.minsr,
+            **options,
         )
     if isinstance(optimizer, SR) and optimizer.minsr:
         raise ValueError("MinSR applies to pure states with log amplitudes.")
@@ -60,8 +108,8 @@ def driver(experiment: Experiment, state, ham):
         preconditioner=preconditioner or nk.optimizer.identity_preconditioner,
     )
     if mixed:
-        renyi = experiment.objective.renyi(experiment.problem.n_sites)
-        return nkx.VMC_Renyi(ham, optimizer.transform, **common, **renyi)
+        observable = experiment.objective.observable(ham)
+        return nkx.VMC_Renyi(observable, optimizer.transform, **common)
     return nk.VMC(ham, optimizer.transform, **common)
 
 
@@ -87,7 +135,12 @@ def start(experiment: Experiment, state, root: Path):
 def train(
     experiment: Experiment, *, root: Path = ROOT, resources: Resources = Resources()
 ) -> Run:
-    """Run ``experiment`` until its checkpoint reaches ``experiment.steps``."""
+    """Run ``experiment`` until its checkpoint reaches ``experiment.steps``.
+
+    An update that is not finite raises ``FloatingPointError``, and the last
+    checkpoint remains. A failed solve does the same even if its update is finite,
+    but only the paired SR of density operators reports one.
+    """
     run = Run.of(experiment, root)
     run.record(experiment)
     if (done := run.step) >= experiment.steps:
@@ -96,7 +149,10 @@ def train(
     state = variational_state(experiment, hi, lattice, ham, resources)
     if done == 0:
         start(experiment, state, root)
-    callbacks = [nkx.callbacks.stop_on_low_acceptance]
+    callbacks = [
+        nkx.callbacks.stop_on_low_acceptance,
+        nkx.callbacks.StopOnFailedSolve(),
+    ]
     if resources.auto_chunk:
         # The forward chunk counts amplitudes, the backward one samples.
         backward = resources.chunk_size_gradient or experiment.sampling.samples
@@ -107,7 +163,7 @@ def train(
         )
     with run.checkpointer(resources.checkpoint_every) as checkpointer:
         driver(experiment, state, ham).run(
-            experiment.steps,
+            n_iter=experiment.steps,
             out=str(run.path / "history"),
             obs=experiment.problem.observables(hi, lattice),
             callback=callbacks,
@@ -121,9 +177,12 @@ def evaluate(
     *,
     samples: int = 65536,
     diagonal_samples: int = 65536,
-    resources: Resources = Resources(),
+    resources: Resources = IN_CHUNKS,
 ) -> dict:
-    """Measure the checkpoint with more samples; write and return the values."""
+    """Measure the checkpoint with more samples; write and return the values.
+
+    By default in chunks of 8,192 samples per device.
+    """
     experiment = run.experiment
     sampling = replace(
         experiment.sampling, samples=samples, diagonal_samples=diagonal_samples
@@ -134,12 +193,19 @@ def evaluate(
     state = variational_state(experiment, hi, lattice, ham, resources)
     state.variables = serialization.from_state_dict(state.variables, run.variables())
 
-    values = {"Energy": state.expect(ham)}
+    values = {"Energy": state.expect(_reusing(experiment, state, ham))}
     if experiment.ansatz.mixed:
-        values["Entropy"], values["Purity"] = state.entropy()
-        if hasattr(experiment.objective, "free_energy"):
-            values["FreeEnergy"] = experiment.objective.free_energy(
-                values["Energy"], values["Entropy"], problem.n_sites
+        direct = experiment.sampling.rule == "direct"
+        values["Entropy"], values["Purity"] = (
+            _exact_entropy(state) if direct else state.entropy()
+        )
+        sampled = isinstance(state.sampler, nk.sampler.MetropolisSampler)
+        if experiment.amplitudes == "log" and sampled:
+            # The direct estimator needs e^{S₂} samples; this one scales with S₂.
+            values["Entropy"] = nkx.vqs.annealed_entropy(state, seed=experiment.seed)
+        if isinstance(experiment.objective, Renyi | TargetEnergy):
+            values["FreeEnergy"] = experiment.objective.observable(ham).from_stats(
+                values["Energy"], values["Entropy"]
             )
     for key, op in problem.observables(hi, lattice, complete=True).items():
         values[key] = state.expect(op)
@@ -150,8 +216,23 @@ def evaluate(
         "diagonal_samples": diagonal_samples if experiment.ansatz.mixed else None,
         "values": {key: _record(stats) for key, stats in values.items()},
     }
+    if isinstance(experiment.objective, ImaginaryTime):
+        result["beta"] = result["step"] * experiment.optimizer.lr
     dump(run.path / "evaluation.json", result)
     return result
+
+
+def _exact_entropy(state) -> tuple[nk.stats.Stats, nk.stats.Stats]:
+    """S₂ and tr ρ² of an open MPDO, from exact contractions of both traces."""
+    squared = state.sampler.log_norm(state.variables)
+    trace = nkx.sampler.DirectSampler(state.model, diagonal=True).log_norm(
+        state.variables
+    )
+    log_purity = squared - 2 * trace
+    return tuple(
+        nk.stats.Stats(mean=value, error_of_mean=0.0, variance=0.0)
+        for value in (-log_purity, np.exp(log_purity))
+    )
 
 
 def _record(stats: nk.stats.Stats) -> dict:

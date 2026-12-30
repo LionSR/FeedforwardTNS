@@ -17,7 +17,7 @@ import tyro
 from .config import load
 from .spec import Experiment, Resources
 from .store import ROOT, Run, runs
-from .vmc import evaluate, train
+from .vmc import IN_CHUNKS, evaluate, train
 
 
 def main(argv: list[str] | None = None):
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None):
         samples: int = 65536,
         diagonal_samples: int = 65536,
         root: Path = ROOT,
-        resources: Resources = Resources(),
+        resources: Resources = IN_CHUNKS,
     ):
         """Measure a run's checkpoint, given by directory or hash, with more samples."""
         result = evaluate(

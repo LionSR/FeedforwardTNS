@@ -1,4 +1,4 @@
-"""The call of a Triton kernel from JAX, shared by the kernels of ``peps`` and ``chains``."""
+"""The call of a Triton kernel from JAX."""
 
 import jax
 

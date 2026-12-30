@@ -16,6 +16,8 @@ import jax.numpy as jnp
 
 from netketx._triton import triton_call
 
+from . import einsum
+
 try:
     import jax_triton
     import triton
@@ -389,12 +391,15 @@ def _call(kernel, arguments, shape, grid, warps, dtype=None, **constants):
     return triton_call(kernel, arguments, out, grid, warps, **constants)
 
 
-def _batched(function, periodic=()):
+def _batched(function, otherwise, periodic=()):
     """Let ``vmap`` call ``function`` once with a leading axis for all batch axes together.
 
     The arguments at the positions ``periodic`` are not copied along an axis that they lack. Their
     leading axis can be shorter than that of the others, and entry ``i % len(v)`` belongs to ``i``. All
     samples then read the same site tensors, from the cache of the GPU.
+
+    At the edges of the lattice some bonds have dimension 1. The kernels have fixed sizes, and these
+    contractions are small, so ``otherwise`` does them.
     """
 
     @jax.custom_batching.custom_vmap
@@ -422,7 +427,13 @@ def _batched(function, periodic=()):
         out = flat(*(expand(k, v) for k, v in enumerate(arguments)))
         return out.reshape(size, inner, *out.shape[1:]), True
 
-    return lambda *arguments: flat(*(v[None] for v in arguments))[0]
+    def call(*arguments):
+        # The last three legs of the tensors contain every bond.
+        if any(1 in v.shape[-3:] for v in arguments):
+            return otherwise(*arguments)
+        return flat(*(v[None] for v in arguments))[0]
+
+    return call
 
 
 def _strides(legs, order, sizes):
@@ -439,7 +450,7 @@ def _joint(states):
     return 2 - states % 2
 
 
-def _ladder(environment, top, site, bottom, out):
+def _ladder(environment, top, site, bottom, out, otherwise):
     """A move for given storage orders. Legs: aib, axc, cipd, byd -> xpy."""
 
     def call(env, upper, sites, lower):
@@ -463,22 +474,25 @@ def _ladder(environment, top, site, bottom, out):
             D=D, STATES=states, SITES=len(sites), JOINT=joint, **constants, **dict(zip(names, strides)),
         )  # fmt: skip
 
-    return _batched(call, periodic=(2,))
+    return _batched(call, otherwise, periodic=(2,))
 
 
 #: ``einsum.move_right`` and ``move_left`` with an axis for the states of the site: the site is
 #: (P, D, D, D, D) and the result (P, chi, D, chi).
-move_right = _ladder("aib", "axc", "cipd", "byd", "xpy")
-move_left = _ladder("aib", "xac", "cpid", "ybd", "xpy")
+move_right = _ladder("aib", "axc", "cipd", "byd", "xpy", einsum.move_right)
+move_left = _ladder("aib", "xac", "cpid", "ybd", "xpy", einsum.move_left)
 #: ``kdq,kal,abu,ulrd->qbr`` as carry, m, site[None], Q.
-_project = _ladder("bai", "axc", "cipd", "bdy", "yxp")
+_project = _ladder(
+    "bai", "axc", "cipd", "bdy", "yxp",
+    lambda carry, m, sites, Q: einsum.project(carry, m, sites[0], Q)[None],
+)  # fmt: skip
 
 
 def project(carry, m, site, Q):
     return _project(carry, m, site[None], Q)[0]
 
 
-@_batched
+@partial(_batched, otherwise=einsum.close)
 def close(carry, m, site, behind):
     """``kal,abu,ulrd,brs->kds``."""
     n, chi, D = len(carry), m.shape[1], site.shape[-1]
@@ -495,7 +509,7 @@ def close(carry, m, site, behind):
     )
 
 
-@partial(_batched, periodic=(2, 3))
+@partial(_batched, otherwise=einsum.sketch, periodic=(2, 3))
 def sketch(m, behind, sites, vectors):
     """``abu,brs,Pulrd,ds->Pals``."""
     n, chi, D, states = len(m), m.shape[1], sites.shape[-1], sites.shape[1]
@@ -512,7 +526,7 @@ def sketch(m, behind, sites, vectors):
     )  # fmt: skip
 
 
-@_batched
+@partial(_batched, otherwise=einsum.hole)
 def hole(left, top, right, bottom):
     """``aib,acu,cpe,bed->uipd`` in single precision."""
     n, chi, D = len(left), top.shape[1], top.shape[-1]
@@ -523,7 +537,7 @@ def hole(left, top, right, bottom):
     )  # fmt: skip
 
 
-@_batched
+@partial(_batched, otherwise=einsum.orthonormal)
 def orthonormal(Y):
     """``einsum.orthonormal`` for a tall matrix."""
     n, rows, chi = Y.shape

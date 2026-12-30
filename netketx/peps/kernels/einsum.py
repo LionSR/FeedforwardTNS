@@ -3,8 +3,14 @@
 A site tensor has legs (up, left, right, down), a boundary tensor (left, right, bulk).
 """
 
+from functools import partial
+
 import jax
 import jax.numpy as jnp
+
+#: ``jnp.einsum`` whose single precision is that of the numbers. By default a GPU multiplies float32 with about
+#: ten bits, which is far too little if the result is small against the terms that cancel in it.
+contract = partial(jnp.einsum, optimize="optimal", precision="highest")
 
 
 def wide(a):
@@ -18,42 +24,42 @@ def available(chi, D, dtype):
 
 def move_right(left, top, sites, bottom):
     """``aib,axc,Pcipd,byd->Pxpy``: the environment left of a column, moved across it."""
-    return jnp.einsum("aib,axc,Pcipd,byd->Pxpy", left, top, sites, bottom)
+    return contract("aib,axc,Pcipd,byd->Pxpy", left, top, sites, bottom)
 
 
 def move_left(right, top, sites, bottom):
     """``xpy,axc,Pcipd,byd->Paib``: the environment right of a column, moved across it."""
-    return jnp.einsum("xpy,axc,Pcipd,byd->Paib", right, top, sites, bottom)
+    return contract("xpy,axc,Pcipd,byd->Paib", right, top, sites, bottom)
 
 
-def _block(carry, m, site):
-    # ``close`` and ``project`` share it: XLA evaluates it once.
-    block = jnp.einsum("kal,abu->klbu", carry, m)
-    return jnp.einsum("klbu,ulrd->kdbr", block, site)
+def block(carry, m, site):
+    """``kal,abu,ulrd->kdbr``, which ``close`` and ``project`` share: XLA evaluates it once."""
+    out = contract("kal,abu->klbu", carry, m)
+    return contract("klbu,ulrd->kdbr", out, site)
 
 
 def close(carry, m, site, behind):
     """``kal,abu,ulrd,brs->kds``: the sketch of one site of the compressed boundary."""
-    return jnp.einsum("kdbr,brs->kds", _block(carry, m, site), behind)
+    return contract("kdbr,brs->kds", block(carry, m, site), behind)
 
 
 def project(carry, m, site, Q):
     """``kal,abu,ulrd,kdq->qbr``: what is left of the row after the projection on ``Q``."""
-    return jnp.einsum("kdq,kdbr->qbr", Q.conj(), _block(carry, m, site))
+    return contract("kdq,kdbr->qbr", Q.conj(), block(carry, m, site))
 
 
 def sketch(m, behind, sites, vectors):
     """``abu,brs,Pulrd,ds->Pals``: the part of the row behind a cut times the test vectors."""
-    out = jnp.einsum("abu,brs->aurs", m, behind)
-    out = jnp.einsum("aurs,pulrd->pasld", out, sites)
-    return jnp.einsum("pasld,ds->pals", out, vectors)
+    out = contract("abu,brs->aurs", m, behind)
+    out = contract("aurs,pulrd->pasld", out, sites)
+    return contract("pasld,ds->pals", out, vectors)
 
 
 def hole(left, top, right, bottom):
     """``aib,acu,cpe,bed->uipd``: a row without one of its sites."""
-    left = jnp.einsum("aib,acu->ibcu", left, top)
-    right = jnp.einsum("cpe,bed->cpbd", right, bottom)
-    return jnp.einsum("ibcu,cpbd->uipd", left, right)
+    left = contract("aib,acu->ibcu", left, top)
+    right = contract("cpe,bed->cpbd", right, bottom)
+    return contract("ibcu,cpbd->uipd", left, right)
 
 
 def orthonormal(Y):

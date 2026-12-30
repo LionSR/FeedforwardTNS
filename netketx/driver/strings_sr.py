@@ -21,14 +21,14 @@ from typing import Any
 import jax
 import jax.numpy as jnp
 import numpy as np
+from netket._src.driver.vmc_sr import _MCMC_DIAGNOSTICS_MAX_LAG
 from netket.driver import VMC_SR
-from netket.stats import statistics
+from netket.stats import online_statistics, statistics
 from netket.utils import struct
 
 from netketx._batch import in_chunks
 from netketx.chains import local_energy_and_factors
 from netketx.models.utils import local_indices
-from netketx.operator.pairs import PairOperator
 
 from ._srt import energies_and_jacobian
 
@@ -37,7 +37,7 @@ from ._srt import energies_and_jacobian
 def sampled_factors(
     model, parameters, samples, terms=None, *, chunk_size=None, dtype=None, impl="auto"
 ):
-    """The factors of the derivatives, and with the ``terms`` of a ``PairOperator`` its local estimators.
+    """The factors of the derivatives, and with the ``terms`` of a ``NetworkOperator`` its local estimators.
 
     Returns:
         The local estimators, or None, and the arrays ``left`` and ``right`` (sites, samples, rows, D)
@@ -105,7 +105,7 @@ def sampled_srt(
     double = jnp.result_type(tensors.dtype, jnp.float64)
 
     if network.closed:
-        matrices = jnp.einsum("xnra,xnrb->xnab", left, right)
+        matrices = jnp.einsum("xnra,xnrb->xnab", left, right, precision="highest")
         left = matrices.reshape(*matrices.shape[:2], -1)
         right = jnp.ones_like(left, shape=(*left.shape[:2], 1))
     else:
@@ -171,10 +171,10 @@ class VMC_SR_Strings(VMC_SR):
 
     It takes the arguments of ``VMC_SR``. ``momentum`` and ``proj_reg`` select SPRING. The update is that
     of ``VMC_SR``: solving in the space of samples or of parameters gives the same result, and here the
-    former is always used.
+    former is always used. ``mode`` has no effect. The state must be sampled, not a ``FullSumState``.
 
     Args:
-        jacobian_dtype: precision of the factors, by default that of the model. If a ``PairOperator`` has
+        jacobian_dtype: precision of the factors, by default that of the model. If a ``NetworkOperator`` has
             the same, energies and derivatives share their partial products.
         impl: implementation of the contractions, see ``netketx.chains.kernels``.
     """
@@ -205,9 +205,19 @@ class VMC_SR_Strings(VMC_SR):
             )
 
         samples, local_energies, factors = energies_and_jacobian(
-            state, operator, PairOperator, self._jacobian_dtype, sample
+            state, operator, self._jacobian_dtype, sample
         )
         self._loss_stats = statistics(local_energies)
+        # The moving average over the steps that ``VMC_SR`` logs next to the energy.
+        decay = self._mcmc_convergence_diagnostics_ema_decay
+        if decay is not None:
+            old = self._loss_stats_online
+            self._loss_stats_online = online_statistics(
+                local_energies,
+                old_estimator=None if old is None or old.n_samples == 0 else old,
+                decay=decay,
+                max_lag=_MCMC_DIAGNOSTICS_MAX_LAG,
+            )
 
         def now(value):
             return value(self.step_count) if callable(value) else value

@@ -1,9 +1,14 @@
-"""Check dψ/ψ analytically. Neither the old implementation nor ED is an oracle."""
+"""Check dψ/ψ analytically."""
 
+from functools import partial
+
+import jax
 import jax.numpy as jnp
+import netket as nk
 import numpy as np
 import pytest
 
+import netketx as nkx
 from netketx import jax as raw
 
 
@@ -22,24 +27,29 @@ def test_raw_pullback(param, phase, conjugate):
     expected = (cotangent * phase * x / psi(w, x)).sum()
     if conjugate:
         expected = expected.conj()
-    value, pull, aux = raw.vjp(
-        lambda w: (psi(w, x), w**2), w, has_aux=True, conjugate=conjugate
-    )
+
+    # Compiled functions can return both kinds of pullbacks.
+    @jax.jit
+    def linearize(w):
+        return raw.vjp(
+            lambda w: (psi(w, x), w**2), w, has_aux=True, conjugate=conjugate
+        )
+
+    value, pull, aux = linearize(w)
     np.testing.assert_allclose(value, psi(w, x))
     np.testing.assert_allclose(aux, w**2)
     np.testing.assert_allclose(pull(cotangent)[0], expected, atol=1e-12)
     for forward in [True, False]:
-        back = raw.vjp_chunked(
+        chunked = partial(
+            raw.vjp_chunked,
             psi,
-            w,
-            x,
-            chunk_size=2,
+            chunk_size=4,
             chunk_argnums=1,
             nondiff_argnums=1,
             return_forward=forward,
             conjugate=conjugate,
         )
-        result = back(cotangent)
+        result = jax.jit(chunked)(w, x)(cotangent)
         if forward:
             y, result = result
             np.testing.assert_allclose(y, value)
@@ -71,3 +81,34 @@ def test_raw_jacobian(mode, dense):
             (4,) + (1,) * (expected.ndim - 1)
         )
         np.testing.assert_allclose(actual, target, atol=1e-12)
+
+
+def test_raw_metrics_match_netket():
+    """The metrics of ψ are NetKet's metrics of log ψ on the same samples."""
+    hi = nk.hilbert.Spin(0.5, N=4)
+    options = dict(n_samples=32, seed=1, sampler_seed=2)
+    psi, log = (
+        state(
+            sampler.MetropolisLocal(hi, n_chains=8),
+            nkx.models.MPSOpen(hi, 2, log_mode=log_mode),
+            **options,
+        )
+        for state, sampler, log_mode in (
+            (nkx.vqs.MCStatePsi, nkx.sampler, False),
+            (nk.vqs.MCState, nk.sampler, True),
+        )
+    )
+    for name in ("QGTJacobianDense", "QGTJacobianPyTree", "QGTOnTheFly"):
+        actual, expected = (
+            getattr(optimizer.qgt, name)(diag_shift=0.1)(state).to_dense()
+            for optimizer, state in ((nkx.optimizer, psi), (nk.optimizer, log))
+        )
+        np.testing.assert_allclose(actual, expected, atol=1e-12)
+    gradient = jax.tree.map(jnp.ones_like, psi.parameters)
+    actual, expected = (
+        optimizer.SR(diag_shift=0.1)(state, gradient, 0)
+        for optimizer, state in ((nkx.optimizer, psi), (nk.optimizer, log))
+    )
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-9), actual, expected
+    )

@@ -1,6 +1,3 @@
-"""Open-boundary Ising VMC with bare and neural string-bond states."""
+from .study import study
 
-from .ising import make_driver
-from .study import experiment
-
-__all__ = ["experiment", "make_driver"]
+__all__ = ["study"]

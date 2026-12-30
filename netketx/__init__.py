@@ -14,6 +14,7 @@ def __getattr__(name):
         "jax",
         "models",
         "nn",
+        "observable",
         "operator",
         "optimizer",
     }:

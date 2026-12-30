@@ -47,6 +47,20 @@ def test_kernel_on_random_pairs(encoder, closed):
         )
 
 
+def test_products_in_full_precision():
+    """A GPU rounds float32 products to three digits by default, also those of the derivative."""
+    hi, x = nk.hilbert.Spin(0.5, N=9), jnp.ones((2, 18), jnp.float32)
+    encoder = DenseFeatures(param_dtype=jnp.float32)
+    model = BackflowSBS(
+        hi, strings((3, 3)), 2, encoder, kraus_dim=2, param_dtype=jnp.float32
+    )
+    params = model.init(jax.random.key(0), x)
+    gradient = jax.grad(lambda params: model.apply(params, x).real.sum())
+    program = str(jax.make_jaxpr(gradient)(params))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    assert program.count("dot_general[") == program.count(full) > 0
+
+
 def test_backflow_vmc():
     g = nk.graph.Square(3, pbc=False)
     hi = nk.hilbert.Spin(0.5, N=9)
@@ -78,26 +92,18 @@ def test_backflow_mixed_sampling():
     assert np.isfinite(vs.diagonal.log_value(vs.diagonal.samples.reshape(-1, 9))).all()
 
 
-def test_renyi_training_step():
-    from examples.spin_sbs import make_driver
-
-    driver = make_driver(
-        L=3,
-        pattern="lines",
-        encoder="mlp",
-        bond_dim=2,
-        beta_r=0.4,
-        chains=8,
-        samples=32,
-        seed=3,
-        lr=1e-4,
-    )
-    old = driver.state.parameters["projection"]
-    driver.run(n_iter=2, show_progress=False)
-    assert np.isfinite(driver.energy.mean)
-    updated = driver.state.parameters["projection"]
-    assert np.isfinite(updated).all()
-    assert not np.array_equal(old, updated)
+def test_initial_overlap():
+    """Flipping one spin costs the overlap once per visit of the site."""
+    hi = nk.hilbert.Spin(0.5, N=9)
+    s = hi.random_state(jax.random.key(50), size=8)
+    flipped = s.at[:, 4].multiply(-1)
+    pairs, same = jnp.concatenate([s, flipped], -1), jnp.concatenate([s, s], -1)
+    model = BackflowSBS(hi, strings((3, 3)), 2, kraus_dim=2, initial_overlap=0.6)
+    zero = jax.tree.map(jnp.zeros_like, model.init(jax.random.key(5), pairs))
+    ratio = jnp.exp(model.apply(zero, pairs) - model.apply(zero, same))
+    np.testing.assert_allclose(ratio, 0.6**2, atol=1e-12)
+    with pytest.raises(ValueError, match="initial overlap"):
+        model.clone(initial_overlap=1.1).init(jax.random.key(5), pairs)
 
 
 @pytest.mark.parametrize(

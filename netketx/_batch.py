@@ -9,7 +9,7 @@ def in_chunks(f, batched, chunk_size=None):
     """Apply a function of many configurations to chunks of them.
 
     Every device works through its own samples in chunks of ``chunk_size``. ``apply_chunked`` alone
-    would cut the global array, and then every device computes every chunk.
+    does this only when it has a chunk size.
 
     Args:
         f: a function that treats every configuration alone. It must not close over arrays.

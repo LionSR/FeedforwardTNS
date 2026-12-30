@@ -20,7 +20,7 @@ from netketx.models import (
     PEPSOpenRotated,
     PEPSOpenSketched,
 )
-from netketx.operator import PatchOperator, chiral_spin_liquid
+from netketx.operator import NetworkOperator, chiral_spin_liquid
 from netketx.peps import (
     Ket,
     density,
@@ -28,15 +28,17 @@ from netketx.peps import (
     local_energy_and_derivative,
     patch_terms,
 )
+from netketx.peps.gauge import site_norms
 from netketx.peps.kernels import einsum, triton
 from netketx.sampler import MetropolisPEPS
+from netketx.vqs import MCMixedState
 
 SAMPLES = 3
 
 
-def _random_peps(L, D, dtype=jnp.float64):
+def _random_peps(L, D, dtype=jnp.float64, hilbert=None):
     """A PEPS far from the identity initialisation, and its site tensors."""
-    hilbert = nk.hilbert.Spin(0.5, L * L)
+    hilbert = hilbert or nk.hilbert.Spin(0.5, L * L)
     model = PEPSOpenExact(
         hilbert=hilbert, bond_dim=D, kernel_init=normal(0.5), param_dtype=dtype
     )
@@ -156,7 +158,7 @@ def test_a_weight_counts_a_sample_again():
     psi = model.apply({"params": parameters}, samples)
     np.testing.assert_allclose(jnp.exp(log_psi), psi, rtol=1e-6)
     values = jax.random.normal(jax.random.key(2), (6,))
-    weights = jnp.array([1, 2, 1, 1, 3, 1])
+    weights = jnp.array([1, 2, 1, 1, 2, 1])
 
     def update(rows, weights=None):
         _, environments = peps_sr.sampled_environments(model, parameters, samples[rows])
@@ -175,6 +177,55 @@ def test_a_weight_counts_a_sample_again():
         partial(np.testing.assert_allclose, rtol=1e-6, atol=1e-10),
         update(jnp.arange(6), weights),
         update(jnp.repeat(jnp.arange(6), weights)),
+    )
+
+
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+def test_penalty_on_the_cancellation(dtype):
+    """The penalty adds its exact gradient to the force, also if ``max_change`` scales the update."""
+    shift, weight = 0.01, 0.3
+    hilbert, _, model = _purified_chain(dtype)
+    states = jnp.asarray(hilbert.all_states())
+    parameters = model.init(jax.random.key(0), states[:1])["params"]
+    flat, unravel = jax.flatten_util.ravel_pytree(parameters)
+
+    def log_psi(v):
+        return model.apply({"params": unravel(v)}, states)
+
+    def penalty(v):
+        tensors = model.apply({"params": unravel(v)}, method=model.site_tensors)
+        size = jnp.sum(jnp.abs(jnp.exp(log_psi(v))) ** 2)
+        return 2 * jnp.sum(jnp.log(site_norms(tensors))) - jnp.log(size)
+
+    p = jax.nn.softmax(2 * log_psi(flat).real)
+    holomorphic = dtype == jnp.complex128
+    jacobian = jax.jacfwd(log_psi, holomorphic=holomorphic)(flat)
+    jacobian = jnp.sqrt(p)[:, None] * (jacobian - p @ jacobian)
+    metric = jacobian.conj().T @ jacobian + shift * jnp.eye(len(flat))
+    values = jax.random.normal(jax.random.key(1), (len(states),))
+    _, environments = peps_sr.sampled_environments(model, parameters, states)
+
+    def update(**options):
+        out = peps_sr.sampled_srt(
+            model,
+            values,
+            environments,
+            parameters,
+            states,
+            diag_shift=shift,
+            solver_fn=nk.optimizer.solver.cholesky,
+            weights=p * len(p),
+            **options,
+        )[0]
+        return jax.flatten_util.ravel_pytree(out)[0]
+
+    plain, new = update(), update(cancellation=weight)
+    expected = weight * jax.grad(penalty)(flat).conj()
+    np.testing.assert_allclose(metric @ (new - plain), expected, atol=1e-6)
+    limited = update(cancellation=weight, max_change=0.1)
+    np.testing.assert_allclose(jnp.linalg.norm(jacobian @ limited), 0.1, rtol=1e-6)
+    np.testing.assert_allclose(
+        limited * jnp.vdot(new, new), new * jnp.vdot(new, limited), atol=1e-6
     )
 
 
@@ -219,12 +270,21 @@ def test_truncated_gradient_converges():
     assert errors == sorted(errors, reverse=True)
 
 
-@pytest.mark.parametrize("name", ["heisenberg", "j1-j2", "ising", "chiral"])
+@pytest.mark.parametrize(
+    "name",
+    ["heisenberg", "j1-j2", "ising", "chiral", "diagonal", "purified", "12 states"],
+)
 def test_local_energy_matches_connected_configurations(name):
     """Contracting the local terms with patch amplitudes equals the sum over connected configurations."""
     L, D = 4, 2
     hilbert, model, variables, tensors, samples, qn = _random_peps(
-        L, D, jnp.complex128 if name == "chiral" else jnp.float64
+        L,
+        D,
+        jnp.complex128 if name == "chiral" else jnp.float64,
+        {
+            "purified": nk.hilbert.Fock(n_max=3, N=L * L),
+            "12 states": nk.hilbert.Fock(n_max=11, N=L * L),
+        }.get(name),
     )
     graph = nk.graph.Square(L, pbc=False)
     if name == "heisenberg":
@@ -234,10 +294,33 @@ def test_local_energy_matches_connected_configurations(name):
         operator = nk.operator.Heisenberg(hilbert, graph, J=[1.0, 0.5])
     elif name == "chiral":
         operator = chiral_spin_liquid(L)[0]
+    elif name == "diagonal":
+        diagonals = [(i, i + L + 1) for i in (0, 5, 10)]
+        operator = nk.operator.Heisenberg(hilbert, nk.graph.Graph(diagonals, L * L))
+    elif name == "purified":
+        # Terms on the spins alone, whose ancillas are the last bit of the states.
+        rng = np.random.default_rng(0)
+        graph = nk.graph.Square(L, max_neighbor_order=2, pbc=False)
+        one = np.kron(rng.normal(size=(2, 2)), np.eye(2))
+        pair = np.einsum(
+            "abcd,ij,kl->aibkcjdl", rng.normal(size=(2,) * 4), *[np.eye(2)] * 2
+        )
+        operator = nk.operator.LocalOperator(
+            hilbert,
+            [one] * L**2 + [pair.reshape(16, 16)] * graph.n_edges,
+            [[i] for i in range(L**2)] + [list(edge) for edge in graph.edges()],
+        )
+    elif name == "12 states":
+        # The labels of a pair do not fit into the eight bits of the samples.
+        pair = np.random.default_rng(0).normal(size=(144, 144))
+        operator = nk.operator.LocalOperator(
+            hilbert, [pair] * graph.n_edges, [list(edge) for edge in graph.edges()]
+        )
     else:
         operator = nk.operator.Ising(hilbert, graph, h=3.0)
 
     terms = patch_terms(operator, L)
+    assert (terms.coupled is not None) == (name == "purified")
     network = Ket.build(tensors, D ** (L - 1))
     energies = jax.vmap(lambda q: local_energy(network, q, terms))(qn)
 
@@ -265,15 +348,15 @@ def test_patch_terms_reject_distant_sites():
 
 
 @pytest.mark.parametrize("chunk_size", [None, 8])
-def test_patch_operator_in_a_variational_state(chunk_size):
-    """NetKet gives the same energy and SR step for an operator and its patch form."""
+def test_network_operator_in_a_variational_state(chunk_size):
+    """NetKet gives the same energy and SR step for an operator and its form for a tensor network."""
     L, D = 4, 2
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0)
     graph = nk.graph.Square(L, pbc=False)
     operator = nk.operator.Heisenberg(hilbert, graph) + 0.5
     model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.3), log_mode=True)
     states = []
-    for form in (operator, PatchOperator(operator)):
+    for form in (operator, NetworkOperator(operator)):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
         state = nk.vqs.MCState(
             sampler, model, n_samples=32, seed=0, sampler_seed=1, chunk_size=chunk_size
@@ -304,8 +387,14 @@ def test_sampler_reproduces_the_distribution(exchange, chi):
 
     chains = 2048
     sampler = MetropolisPEPS(
-        hilbert, exchange=exchange, chi=chi, n_chains=chains, machine_pow=power
+        hilbert,
+        exchange=exchange,
+        chi=chi,
+        n_chains=chains,
+        machine_pow=power,
+        chunk_size=128,
     )
+    assert sampler.chunk_size == 128
     state = nk.vqs.MCState(
         sampler, model, variables=variables, n_samples=chains, n_discard_per_chain=30
     )
@@ -328,6 +417,48 @@ def test_sampler_reproduces_the_distribution(exchange, chi):
     np.testing.assert_allclose(state.sampler_state.log_prob, log_prob, atol=1e-6)
 
 
+def test_samplers_of_a_density_matrix():
+    """The pairs follow |rho(s, s')|^2, and the diagonal, drawn from the purification, rho(s, s)."""
+    L, chains = 3, 2048
+    hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0.5)
+    model = PEPDOOpenSketched(hilbert, 2, 3, kernel_init=normal(0.4), log_mode=True)
+    states = np.asarray(hilbert.all_states())
+    n = len(states)
+    pairs = np.concatenate([np.repeat(states, n, 0), np.tile(states, (n, 1))], axis=1)
+    variables = model.init(jax.random.key(0), pairs[:1])
+    log_ρ = np.asarray(
+        jax.lax.map(
+            lambda x: model.apply(variables, x[None])[0], pairs, batch_size=1024
+        )
+    )
+    state = MCMixedState(
+        MetropolisPEPS(nk.hilbert.DoubledHilbert(hilbert), n_chains=chains),
+        model,
+        variables=variables,
+        n_samples=chains,
+        n_samples_diag=chains,
+        n_discard_per_chain=30,
+        n_discard_per_chain_diag=30,
+    )
+
+    def products(x):
+        x = np.asarray(x, np.float32).reshape(-1, x.shape[-1])
+        i, j = np.triu_indices(x.shape[1], 1)
+        return x[:, i] * x[:, j]
+
+    diagonal = log_ρ.reshape(n, n).diagonal().real
+    for samples, support, log_p in (
+        (state.samples, pairs, 2 * log_ρ.real),
+        (state.diagonal.samples, states, diagonal),
+    ):
+        p = np.asarray(jax.nn.softmax(log_p))
+        exact = p @ products(support)
+        error = np.sqrt((p @ products(support) ** 2 - exact**2) / chains)
+        deviation = (products(samples).mean(axis=0) - exact) / error
+        assert np.abs(deviation).max() < 5
+        assert np.sqrt(np.mean(deviation**2)) < 1.5
+
+
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 @pytest.mark.parametrize("options", [{}, {"momentum": 0.8, "proj_reg": 1.0}])
 @pytest.mark.parametrize("family", [PEPSOpenSketched, PEPSOpenRotated])
@@ -342,21 +473,24 @@ def test_sampled_jacobian_gives_the_update_of_netket(family, dtype, options):
     )
     if dtype == jnp.complex128 and options:
         options = {"momentum": 0.8}
-    results = []
+    results, averages = [], []
     for driver in (nk.driver.VMC_SR, VMC_SR_PEPS):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
         state = nk.vqs.MCState(sampler, model, n_samples=32, seed=0, sampler_seed=1)
+        log = nk.logging.RuntimeLog()
         driver(
-            operator if driver is nk.driver.VMC_SR else PatchOperator(operator),
+            operator if driver is nk.driver.VMC_SR else NetworkOperator(operator),
             optax.sgd(0.02),
             diag_shift=0.01,
             variational_state=state,
             **options,
-        ).run(2, out=None, show_progress=False)
+        ).run(2, out=log, show_progress=False)
         results.append(state.parameters)
+        averages.append(log.data["Energy_ema"]["Mean"])
     jax.tree.map(
         lambda a, b: np.testing.assert_allclose(a, b, rtol=1e-6, atol=1e-8), *results
     )
+    np.testing.assert_allclose(*averages, rtol=1e-6)
 
 
 @pytest.mark.parametrize(("dtype", "propagation"), [(float, "imag"), (complex, "real")])
@@ -374,7 +508,12 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
     )
     solver = nk.optimizer.solver.cholesky
     found = []
-    for shared in (True, False):
+    for shared, tol, preconditioner in (
+        (True, None, "diagonal"),
+        (True, 1e-9, "diagonal"),
+        (True, 1e-9, "blocks"),
+        (False, None, None),
+    ):
         state = nk.vqs.MCState(
             nk.sampler.MetropolisLocal(hilbert, n_chains=16),
             model,
@@ -384,15 +523,26 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
         )
         heun = nkx.dynamics.Heun(dt=0.01)
         if shared:
-            generator = PatchOperator(operator)
-            driver = TDVP_PEPS(generator, state, heun, diag_shift=1e-3, **options)
+            generator = NetworkOperator(operator)
+            driver = TDVP_PEPS(
+                generator,
+                state,
+                heun,
+                diag_shift=1e-3,
+                cg_tol=tol,
+                preconditioner=preconditioner,
+                **options,
+            )
         else:
             options.update(qgt=metric, linear_solver=solver)
             driver = nkx.driver.TDVP(operator, state, heun, **options)
         start = jax.flatten_util.ravel_pytree(state.parameters)[0]
         driver.run(T=0.01, out=nk.logging.RuntimeLog(), show_progress=False)
         found.append(jax.flatten_util.ravel_pytree(state.parameters)[0] - start)
-    np.testing.assert_allclose(found[0], found[1], rtol=1e-6, atol=1e-10)
+    direct, *iterative, expected = found
+    np.testing.assert_allclose(direct, expected, rtol=1e-6, atol=1e-10)
+    for update in iterative:
+        np.testing.assert_allclose(update, expected, rtol=1e-5, atol=1e-8)
 
 
 def test_unavailable_implementation():

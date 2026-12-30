@@ -10,7 +10,7 @@ from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
 from netketx.peps.boundary import select
-from netketx.peps.density import log_density
+from netketx.peps.density import density_network, log_density
 
 from ._chain import finish, identity_offset
 from ._peps import contract
@@ -112,34 +112,35 @@ class PEPDOOpenSketched(AbstractPEPDOOpen):
 
     contraction_dtype: Any = None
 
-    def _contracted_tensors(self):
+    def contracted_tensors(self):
         tensors = _site_tensors(self.sites())
         if self.contraction_dtype is None:
             return tensors
         return tensors.astype(self.contraction_dtype)
 
+    def network(self):
+        """The network whose environments give samples and energies, see ``density_network``."""
+        return density_network(self.contracted_tensors(), self._Dmax)
+
+    def log_element(self, qn_r, qn_c):
+        """Complex logarithm of the density matrix element between ``qn_r`` and ``qn_c`` (L, L)."""
+        tensors = self.contracted_tensors()
+        return log_density(
+            select(tensors, qn_r), select(tensors, qn_c).conj(), self._Dmax
+        )
+
     def __call__(self, x):
         s, t, batch_shape = local_indices_mixed(self.hilbert, x)
         shape = (-1, self._L, self._L)
-        tensors = self._contracted_tensors()
-
-        def one(s, t):
-            return log_density(
-                select(tensors, s), select(tensors, t).conj(), self._Dmax
-            )
-
-        logρ = jax.vmap(one)(s.reshape(shape), t.reshape(shape))
+        logρ = jax.vmap(self.log_element)(s.reshape(shape), t.reshape(shape))
         if self.log_mode:
             return logρ.reshape(batch_shape)
         ρ = jnp.exp(logρ)
-        ρ = ρ if jnp.iscomplexobj(tensors) else ρ.real
+        ρ = ρ if jnp.iscomplexobj(self.contracted_tensors()) else ρ.real
         return ρ.reshape(batch_shape)
 
     def contract_pepdo(self, qn_r, qn_c):
-        tensors = self._contracted_tensors()
-        return jnp.exp(
-            log_density(select(tensors, qn_r), select(tensors, qn_c).conj(), self._Dmax)
-        )
+        return jnp.exp(self.log_element(qn_r, qn_c))
 
 
 class PEPDOOpenExact(AbstractPEPDOOpen):

@@ -13,10 +13,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from netketx._terms import local_terms
+
 
 @partial(
     jax.tree_util.register_dataclass,
-    data_fields=["site", "pair", "site_diagonal", "pair_diagonal"],
+    data_fields=["site", "pair", "site_diagonal", "pair_diagonal", "constant"],
     meta_fields=["sites", "pairs", "diagonal_sites", "diagonal_pairs"],
 )
 @dataclass(frozen=True)
@@ -31,6 +33,7 @@ class PairTerms:
     pair: jax.Array
     site_diagonal: jax.Array
     pair_diagonal: jax.Array
+    constant: jax.Array
     sites: tuple
     pairs: tuple
     diagonal_sites: tuple
@@ -38,24 +41,22 @@ class PairTerms:
 
 
 def pair_terms(operator):
-    """Split a sum of local terms into ``PairTerms``. The constant is not included.
+    """Split a sum of local terms into ``PairTerms``.
 
     Args:
-        operator: a NetKet operator with ``operators`` and ``acting_on``, or one that converts with
-            ``to_local_operator``.
+        operator: a NetKet operator that is a sum of local terms, see ``local_terms``.
 
     Raises:
-        NotImplementedError: for a term on three or more sites.
+        NotImplementedError: for another operator, or a term on three or more sites.
     """
-    if not hasattr(operator, "operators"):
-        operator = operator.to_local_operator()
+    if (known := local_terms(operator)) is None:
+        raise NotImplementedError(f"{type(operator)} has no known local terms.")
+    local, constant = known
     d = operator.hilbert.local_size
     total = {1: {}, 2: {}}
-    for matrix, sites in zip(operator.operators, operator.acting_on):
-        sites = tuple(int(i) for i in sites)
+    for sites, matrix in local:
         if len(sites) > 2:
             raise NotImplementedError(f"A term acts on {len(sites)} sites: {sites}.")
-        matrix = np.asarray(matrix.todense() if hasattr(matrix, "todense") else matrix)
         if sites != tuple(sorted(sites)):
             sites = sites[::-1]
             matrix = (
@@ -80,7 +81,8 @@ def pair_terms(operator):
     site, sites, site_diagonal, diagonal_sites = split(total[1], d)
     pair, pairs, pair_diagonal, diagonal_pairs = split(total[2], d * d)
     return PairTerms(
-        site, pair, site_diagonal, pair_diagonal, sites, pairs, diagonal_sites, diagonal_pairs
+        site, pair, site_diagonal, pair_diagonal, jnp.asarray(constant),
+        sites, pairs, diagonal_sites, diagonal_pairs,
     )  # fmt: skip
 
 
@@ -139,10 +141,16 @@ def _product(table, rows):
     return jnp.prod(table[rows], axis=1)
 
 
-def _estimate(chains, states, terms, factors):
-    d = chains.tensors.shape[2]
-    samples = len(states)
-    total = jnp.zeros((), chains.tensors.dtype)
+def diagonal_energy(states, terms, d):
+    """The local estimator of the diagonal parts of ``terms``, which no amplitude enters.
+
+    Args:
+        states: (samples, sites) indices of the ``d`` local states.
+        terms: from ``pair_terms``.
+    """
+    # The samples can be stored in eight bits, too few for the joint labels of a pair.
+    states = states.astype(jnp.int32)
+    total = jnp.asarray(terms.constant, jnp.result_type(float, terms.constant))
     if terms.diagonal_sites:
         (i,) = np.array(terms.diagonal_sites).T
         n = np.arange(len(i))[:, None]
@@ -152,6 +160,16 @@ def _estimate(chains, states, terms, factors):
         n = np.arange(len(i))[:, None]
         label = states[:, i].T * d + states[:, j].T
         total = total + jnp.sum(terms.pair_diagonal[n, label], axis=0)
+    return jnp.broadcast_to(total, (len(states),))
+
+
+def _estimate(chains, states, terms, factors):
+    d = chains.tensors.shape[2]
+    samples = len(states)
+    # The samples can be stored in eight bits, too few for the joint labels of a pair.
+    states = states.astype(jnp.int32)
+    total = diagonal_energy(states, terms, d)
+    total = total.astype(jnp.result_type(total, chains.tensors))
     derivative = None
     if terms.sites or terms.pairs or factors:
         entries, alone, together, flipped = _index(
@@ -180,7 +198,7 @@ def _estimate(chains, states, terms, factors):
         label = states[:, i].T * d + states[:, j].T
         elements = terms.pair[n, label] * ratios.reshape(len(i), samples, d * d)
         total = total + jnp.sum(elements, axis=(0, 2))
-    return jnp.broadcast_to(total, (samples,)), derivative
+    return total, derivative
 
 
 def local_energy(chains, states, terms):
