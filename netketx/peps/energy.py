@@ -26,7 +26,7 @@ from .boundary import (
     scan_columns,
     select,
 )
-from .kernels.einsum import contract
+from .kernels.einsum import contract, wide
 
 
 @jax.tree_util.register_dataclass
@@ -212,9 +212,9 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
     def visit(environment, column):
         top, variants, state, bottom = column
         opened = move(environment, top, variants, bottom)
-        moved, lognorm = normalize(opened[state])
-        scale = jnp.exp(-lognorm).astype(opened.dtype)
-        return moved, (environment, opened * scale)
+        _, lognorm = normalize(opened[state])
+        opened = (wide(opened) * jnp.exp(-lognorm)).astype(opened.dtype)
+        return opened[state], (environment, opened)
 
     columns = list(zip(top, tensors, states, bottom, strict=True))
     _, out = scan_columns(

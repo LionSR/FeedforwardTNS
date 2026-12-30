@@ -184,14 +184,14 @@ def absorb_variants(boundary, tensors, states, chi, kernel):
         jax.random.normal(k, (L, D, chi), dtype=real).astype(dtype) for k in keys
     ]
     vectors = jax.tree.unflatten(jax.tree.structure(tensors), vectors)
-    if d > 1:
-        mixtures = jax.random.normal(jax.random.fold_in(key, 1), (L, d, chi), real)
-    else:
-        mixtures = jnp.ones((L, 1, chi), real)
+    mixtures = jax.random.normal(jax.random.fold_in(key, 1), (L, d, chi), real)
 
     def sketch(behind, site):
         m, variants, state, w, mixture = site
         out = kernel.sketch(m, behind[0], variants, w)
+        if d == 1:  # nothing to mix
+            new = normalize(out[0])[0]
+            return (new, new), behind[1]
         mixed = contract("p...s,ps->...s", out, mixture)
         return (normalize(out[state])[0], normalize(mixed)[0]), behind[1]
 
