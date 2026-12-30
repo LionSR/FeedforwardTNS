@@ -18,6 +18,17 @@ def wide(a):
     return a.astype(jnp.result_type(a.dtype, jnp.float32))
 
 
+def unit_scale(a):
+    """``a`` over its largest absolute value, and that value, which is 1 for a zero tensor.
+
+    Squares of the entries then neither vanish nor overflow, whatever the scale of ``a``. The scale is a
+    constant for derivatives: it cancels between the two results.
+    """
+    largest = jax.lax.stop_gradient(jnp.max(jnp.abs(a)))
+    scale = jnp.where(largest > 0, largest, 1)
+    return a / scale, scale
+
+
 def available(chi, D, dtype):
     return True
 
@@ -68,13 +79,14 @@ def orthonormal(Y):
     The second one removes the rounding error of the first, so single precision suffices. The shift
     keeps a rank-deficient ``Y`` finite. That of the first is larger: with 5 instead of 100, one in 20000
     to 100000 samples of an 8x8 PEPS with ``chi = 48`` was not finite. It loses no accuracy, because the
-    second factorization restores the norms.
+    second factorization restores the norms. A zero ``Y`` gives zero.
     """
-    dtype, Y = Y.dtype, wide(Y)
+    dtype, (Y, _) = Y.dtype, unit_scale(wide(Y))
     for multiple in (100, 5):
         # A rounded Gram matrix is not positive: keep full precision if the default is TF32.
         gram = jnp.matmul(Y.conj().T, Y, precision="highest")
-        shift = multiple * jnp.finfo(Y.dtype).eps * jnp.trace(gram).real
+        trace = jnp.trace(gram).real
+        shift = multiple * jnp.finfo(Y.dtype).eps * jnp.where(trace > 0, trace, 1)
         one = jnp.eye(len(gram), dtype=Y.dtype)
         factor = jnp.linalg.cholesky(gram + shift * one)
         # The inverse is small, and a product is faster than a solve with all rows of Y.

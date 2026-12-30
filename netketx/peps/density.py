@@ -5,10 +5,6 @@ Kraus leg of every site. A double-layer tensor has ``D**8`` entries, and a bound
 ``D**12`` operations at ``chi = D**2``. Here a boundary passes through one layer after the other, which
 takes ``D**10`` operations and keeps ``chi**2 D**2`` entries per site.
 
-Up to ``D = FUSED`` the double layer is the better choice all the same: its tensors are small, and the two
-steps of the layers read and write more memory than its larger product. The density matrix is then a PEPS
-of bond dimension ``D**2``, and ``boundary`` does the rest.
-
 A layer tensor has legs (up, left, right, down, Kraus); a boundary tensor has legs (left, right, and
 towards the bulk the row and the column layer). See ``boundary`` for the truncation and the derivative.
 """
@@ -19,29 +15,16 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 
-from . import kernels
 from .boundary import (
     both_ways,
     complex_log,
-    log_amplitude,
     normalize,
     reflect,
 )
-from .kernels.einsum import contract, orthonormal
-from .network import Ket
-
-#: Largest bond dimension at which the two layers are joined. On an A100 with chi = 2 D**2, joined layers
-#: sample 2.5 times faster at D = 2 and 1.5 times at D = 3; the derivatives take equal time at D = 4.
-FUSED = 3
+from .kernels.einsum import contract, orthonormal, unit_scale
 
 #: Singular values of a sketch below this fraction of its norm are damped in the derivative of the basis.
 CUT = 1e-3
-
-
-def fuse(rows, cols):
-    """The double-layer tensor (..., D**2, D**2, D**2, D**2) of two layers (..., D, D, D, D, K)."""
-    out = contract("...ulrdk,...vpqek->...uvlprqde", rows, cols)
-    return out.reshape(*out.shape[:-8], *(rows.shape[-2] ** 2,) * 4)
 
 
 @jax.custom_jvp
@@ -63,15 +46,18 @@ def _basis(Y):
 def _basis_jvp(primals, tangents):
     (Y,), (dY,) = primals, tangents
     Q = _basis(Y)
-    R = (Q.conj().T @ Y).astype(jnp.promote_types(Y.dtype, jnp.float64))
+    # The scale of the sketch is taken out, so its square cannot vanish, and a zero sketch is damped too.
+    scaled, scale = unit_scale(Y)
+    R = (Q.conj().T @ scaled).astype(jnp.promote_types(Y.dtype, jnp.float64))
     gram = R @ R.conj().T
-    damping = CUT**2 * jnp.trace(gram).real
+    trace = jnp.trace(gram).real
+    damping = CUT**2 * jnp.where(trace > 0, trace, 1)
     gram = gram + damping * jnp.eye(len(gram), dtype=gram.dtype)
     factor = jnp.linalg.cholesky(gram), True
     # The second term removes most of the error of the damping at the larger singular values.
     first = jax.scipy.linalg.cho_solve(factor, R)
     inverse = first + damping * jax.scipy.linalg.cho_solve(factor, first)
-    return Q, (dY - Q @ (Q.conj().T @ dY)) @ inverse.conj().T.astype(Y.dtype)
+    return Q, ((dY - Q @ (Q.conj().T @ dY)) / scale) @ inverse.conj().T.astype(Y.dtype)
 
 
 def _mirror(boundary):
@@ -114,10 +100,12 @@ def _project_row(boundary, rows, cols, behind):
         m, A, B, behind = site
         block = contract("calp,abuv->clpbuv", carry, m)
         block = contract("clpbuv,ulrdk->cpbvrdk", block, A)
-        block, lognorm = normalize(contract("cpbvrdk,vpqek->cdebrq", block, B))
+        block = contract("cpbvrdk,vpqek->cdebrq", block, B)
         sample = contract("cdebrq,brqs->cdes", block, behind)
         Q = _basis(sample.reshape(chi * D * D, chi)).reshape(chi, D, D, chi)
-        return contract("cdej,cdebrq->jbrq", Q.conj(), block), (Q, lognorm)
+        # Only the projected block is normalized: it has chi**2 D**2 entries instead of chi**2 D**4.
+        rest, lognorm = normalize(contract("cdej,cdebrq->jbrq", Q.conj(), block))
+        return rest, (Q, lognorm)
 
     start = jnp.zeros_like(rows, shape=(chi, old, D, D)).at[0, 0, 0, 0].set(1)
     rest, (Q, lognorms) = jax.lax.scan(project, start, (boundary, rows, cols, behind))
@@ -200,21 +188,12 @@ def all_boundaries(rows, cols, chi, wrap=lambda step: step):
     return boundaries[:, 0], boundaries[::-1, 1], lognorms
 
 
+@partial(jax.custom_jvp, nondiff_argnums=(2,))
 def log_density(rows, cols, chi):
     r"""Complex :math:`\ln\rho(s, t)` of two layers (L, L, D, D, D, D, K).
 
     ``cols`` is already conjugated. The derivative is that of ``boundary.log_amplitude``.
     """
-    if rows.shape[-2] <= FUSED:
-        sites = fuse(rows, cols)
-        kernel = kernels.choose("auto", chi, sites.shape[-1], sites.dtype)
-        return log_amplitude(sites, chi, kernel)
-    return _log_density(rows, cols, chi)
-
-
-@partial(jax.custom_jvp, nondiff_argnums=(2,))
-def _log_density(rows, cols, chi):
-    """``log_density`` with separate layers."""
     L = rows.shape[0]
     middle = L // 2
     above = L - 1 - middle
@@ -231,7 +210,7 @@ def _log_density(rows, cols, chi):
     return complex_log(value, lognorm + jnp.sum(lognorms))
 
 
-@_log_density.defjvp
+@log_density.defjvp
 def _log_density_jvp(chi, primals, tangents):
     rows, cols = primals
     top, bottom, lognorms = all_boundaries(rows, cols, chi)
@@ -247,21 +226,12 @@ def _log_density_jvp(chi, primals, tangents):
     return out, change.astype(out.dtype)
 
 
-def density_network(tensors, chi):
-    """The network that a sweep over a PEPDO needs, for tensors (L, L, d, D, D, D, D, K).
-
-    State ``s * d + t`` of a site has row state ``s`` and column state ``t``.
-    """
-    if tensors.shape[-2] > FUSED:
-        return Density(tensors, chi)
-    table = fuse(tensors[:, :, :, None], tensors[:, :, None].conj())
-    return Ket.build(table.reshape(*table.shape[:2], -1, *table.shape[4:]), chi)
-
-
 @partial(jax.tree_util.register_dataclass, data_fields=["tensors"], meta_fields=["chi"])
 @dataclass(frozen=True)
 class Density:
-    """``network.Ket`` for a density matrix with separate layers, see ``density_network``.
+    """The network that a sweep over a PEPDO needs, with the methods of ``network.Ket``.
+
+    State ``s * d + t`` of a site has row state ``s`` and column state ``t``.
 
     Args:
         tensors: (L, L, d, D, D, D, D, K).
@@ -303,17 +273,28 @@ class Density:
         shape = (self.chi, D, D, self.chi)
         return jnp.zeros_like(self.tensors, shape=shape).at[0, 0, 0, 0].set(1)
 
-    def move_right(self, left, top, y, x, states, bottom):
-        def include(state):
-            A, B = self._layers(y, x, state)
-            out = contract("pcbvrdk,vpqek->cbrqde", _enter(left, top, A), B)
-            return contract("cbrqde,cfde->brqf", out, bottom)
+    @staticmethod
+    def over_columns(visit, start, columns, reverse=False):
+        """``boundary.scan_columns`` as a loop, which compiles once for all columns."""
+        columns = jax.tree.map(lambda *a: jnp.stack(a), *columns)
+        last, out = jax.lax.scan(visit, start, columns, reverse=reverse)
+        leaves, tree = jax.tree.flatten(out)
+        return last, [tree.unflatten(column) for column in zip(*leaves, strict=True)]
 
-        return jax.vmap(include)(states)
+    def open_right(self, left, top, y, x, bottom):
+        """``left`` moved across the column ``x``, for all states of its site, which share what they can."""
+        A = self.tensors[y, x]
+        out = contract("alpc,abuv->lpcbuv", left, top)
+        out = contract("lpcbuv,sulrdk->spcbvrdk", out, A)
+        out = contract("spcbvrdk,tvpqek->stcbrqde", out, A.conj())
+        out = contract("stcbrqde,cfde->stbrqf", out, bottom)
+        return out.reshape(-1, *out.shape[2:])
 
-    def move_left(self, right, top, y, x, state, bottom):
-        A, B = self._layers(y, x, state)
+    def open_left(self, right, top, y, x, bottom):
+        """``right`` moved across the column ``x``, for all states of its site."""
+        A = self.tensors[y, x]
         out = contract("brqf,cfde->brqcde", right, bottom)
-        out = contract("brqcde,vpqek->brcdvpk", out, B)
-        out = contract("brcdvpk,ulrdk->bcvpul", out, A)
-        return contract("bcvpul,abuv->alpc", out, top)
+        out = contract("brqcde,tvpqek->tbrcdvpk", out, A.conj())
+        out = contract("tbrcdvpk,sulrdk->stbcvpul", out, A)
+        out = contract("stbcvpul,abuv->stalpc", out, top)
+        return out.reshape(-1, *out.shape[2:])

@@ -31,7 +31,7 @@ import jax
 import jax.numpy as jnp
 
 from .kernels import einsum
-from .kernels.einsum import contract, wide
+from .kernels.einsum import contract, unit_scale, wide
 
 
 def scan_columns(visit, start, columns, reverse=False):
@@ -89,8 +89,11 @@ def closed(dtype):
 
 
 def normalize(a):
-    norm = jnp.linalg.norm(wide(a))
-    return (a / norm).astype(a.dtype), jnp.log(norm)
+    """``a`` over its norm, and the logarithm of the norm. A zero tensor stays zero, with logarithm 0."""
+    scaled, scale = unit_scale(wide(a))
+    square = jnp.sum(scaled.real**2 + scaled.imag**2)
+    norm = jnp.sqrt(jnp.where(square > 0, square, 1))
+    return (scaled / norm).astype(a.dtype), jnp.log(norm) + jnp.log(scale)
 
 
 def _pad(a, size, axis):

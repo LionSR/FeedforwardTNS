@@ -99,9 +99,11 @@ def _update_row(tensors, states, top, bottom, key, power, step=1):
             at = places[k]
             behind = z2.move_left(behind, top[at], tensors[at, moved[k]], bottom[at])
             scale = scale + lognorms[at]
-        ratio = overlap(with_new, behind) / overlap(with_old, rights[x])
-        ratio = ratio * jnp.exp(-scale).astype(ratio.dtype)
-        accept = moves & (jax.random.uniform(key_accept) < jnp.abs(ratio) ** power)
+        before_move = jnp.abs(overlap(with_old, rights[x]))
+        after_move = jnp.abs(overlap(with_new, behind)) * jnp.exp(-scale)
+        # No division: a chain leaves a configuration of amplitude zero at the first possible move.
+        bound = jax.random.uniform(key_accept) ** (1 / power)
+        accept = moves & (bound * before_move < after_move)
         changed = states.at[places].set(moved)
         states = jnp.where(accept, changed, states)
         after, lognorm = normalize(jnp.where(accept, with_new, with_old))

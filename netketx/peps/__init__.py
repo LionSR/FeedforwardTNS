@@ -15,7 +15,7 @@
 A model only supplies ``network()``. A new implementation is a module in ``kernels``.
 """
 
-from .density import density_network
+from .density import Density
 from .energy import local_energy, local_energy_and_derivative, patch_terms
 from .gauge import balance
 from .hubbard import electron_terms
@@ -24,7 +24,6 @@ from .network import Ket
 __all__ = [
     "Ket",
     "balance",
-    "density_network",
     "electron_terms",
     "local_energy",
     "local_energy_and_derivative",

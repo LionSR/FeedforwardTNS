@@ -17,6 +17,7 @@ from .boundary import (
     project_back,
     reflect,
     rotate,
+    scan_columns,
     select,
     trivial_boundary,
 )
@@ -115,16 +116,17 @@ class Ket:
         """The environment beyond the end of a row."""
         return closed(self.tensors.dtype)
 
-    def _site(self, top, y, x, states, bottom):
-        """The site ``x`` of the row ``y`` in some states, with the bonds that it has."""
-        up, down = top.shape[-1], bottom.shape[-1]
-        return cut_row(self.tensors[y], up, down)[x][states]
+    def _site(self, top, y, x, bottom):
+        """All states of the site ``x`` of the row ``y``, with the bonds that it has."""
+        return cut_row(self.tensors[y], top.shape[-1], bottom.shape[-1])[x]
 
-    def move_right(self, left, top, y, x, states, bottom):
-        """``left`` moved across the column ``x``, for every one of the ``states`` (k,) of its site."""
-        sites = self._site(top, y, x, states, bottom)
-        return self.kernel.move_right(left, top, sites, bottom)
+    # The tensors at the edges have other shapes, so there is no loop over the columns.
+    over_columns = staticmethod(scan_columns)
 
-    def move_left(self, right, top, y, x, state, bottom):
-        sites = self._site(top, y, x, state[None], bottom)
-        return self.kernel.move_left(right, top, sites, bottom)[0]
+    def open_right(self, left, top, y, x, bottom):
+        """``left`` moved across the column ``x``, for all states of its site."""
+        return self.kernel.move_right(left, top, self._site(top, y, x, bottom), bottom)
+
+    def open_left(self, right, top, y, x, bottom):
+        """``right`` moved across the column ``x``, for all states of its site."""
+        return self.kernel.move_left(right, top, self._site(top, y, x, bottom), bottom)

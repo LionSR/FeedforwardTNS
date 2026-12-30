@@ -10,7 +10,7 @@ from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
 from netketx.peps.boundary import select
-from netketx.peps.density import density_network, log_density
+from netketx.peps.density import Density, log_density
 
 from ._chain import finish, identity_offset
 from ._peps import contract
@@ -119,8 +119,8 @@ class PEPDOOpenSketched(AbstractPEPDOOpen):
         return tensors.astype(self.contraction_dtype)
 
     def network(self):
-        """The network whose environments give samples and energies, see ``density_network``."""
-        return density_network(self.contracted_tensors(), self._Dmax)
+        """The network whose environments give samples and energies."""
+        return Density(self.contracted_tensors(), self._Dmax)
 
     def log_element(self, qn_r, qn_c):
         """Complex logarithm of the density matrix element between ``qn_r`` and ``qn_c`` (L, L)."""

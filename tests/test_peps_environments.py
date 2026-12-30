@@ -23,7 +23,6 @@ from netketx.models import (
 from netketx.operator import NetworkOperator, chiral_spin_liquid
 from netketx.peps import (
     Ket,
-    density,
     local_energy,
     local_energy_and_derivative,
     patch_terms,
@@ -84,10 +83,8 @@ def test_rotated_amplitude_is_invariant():
 
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
-@pytest.mark.parametrize("fused", [2, 1])
-def test_sketched_density_matrix_and_gradient(dtype, fused, monkeypatch):
-    """Joined and separate layers of a PEPDO give the elements and derivatives of the exact one."""
-    monkeypatch.setattr(density, "FUSED", fused)
+def test_sketched_density_matrix_and_gradient(dtype):
+    """The elements of a PEPDO and their derivatives are those of the exact contraction."""
     L, D, K = 4, 2, 3
     hilbert = nk.hilbert.Spin(0.5, L * L)
     options = dict(kernel_init=normal(0.5), param_dtype=dtype, log_mode=True)

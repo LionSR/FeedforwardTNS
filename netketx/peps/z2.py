@@ -119,11 +119,8 @@ def orthonormal(blocks):
     """Orthonormal bases of the columns of all blocks. An empty block gets an arbitrary basis."""
 
     def one(Y):
-        norm = jnp.max(jnp.abs(Y))
-        empty = norm == 0
-        scaled = Y / jnp.where(empty, 1, norm)
         basis = jnp.eye(*Y.shape, dtype=Y.dtype)
-        return einsum.orthonormal(jnp.where(empty, basis, scaled))
+        return einsum.orthonormal(jnp.where(jnp.any(Y != 0), Y, basis))
 
     return jax.vmap(one)(blocks)
 
