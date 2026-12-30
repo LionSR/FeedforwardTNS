@@ -7,6 +7,7 @@
   for a density matrix.
 - ``energy``: local estimators from the environments of a network.
 - ``connected``: the elements of a density matrix that an operator connects to its diagonal.
+- ``electron_density``: the density matrix of electrons, in two layers of ``electrons``.
 - ``electrons``: the network of spinful electrons in blocks of conserved parities, on ``fermions`` for the
   signs, ``z2`` for the blocks and ``hubbard`` for the terms of an operator. ``simple_update`` prepares its
   tensors, and ``projection`` projects a state on the symmetries of the lattice.

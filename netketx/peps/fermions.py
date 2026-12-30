@@ -20,6 +20,11 @@ def occupations(x):
     return down + 2 * up
 
 
+def configurations(n):
+    """The inverse of ``occupations``: configurations (samples, 2 L**2) of states (samples, L, L)."""
+    return jnp.stack([n % 2, n // 2], axis=1).reshape(len(n), -1)
+
+
 def charges(G, d=4):
     """Charges of the ``d`` states: the parity for ``G = 2``, the parity of each spin for ``G = 4``.
 
@@ -33,11 +38,15 @@ def total_charge(n_down, n_up, G):
     return int(charges(G)[n_down % 2 + 2 * (n_up % 2)])
 
 
+def left_parities(charge):
+    """Parities (down, up) of the charges ``down + 2 up`` to the left in the row."""
+    bits = jnp.stack([charge % 2, charge // 2])
+    return (jnp.cumsum(bits, axis=-1) - bits) % 2
+
+
 def string_labels(states, G, d=4):
     """States ``n + d q`` (L, L) with the charge ``q`` of the electrons to the left in the row."""
-    both = states % 4 ^ states // 4
-    bits = jnp.stack([both % 2, both // 2])
-    down, up = (jnp.cumsum(bits, axis=-1) - bits) % 2
+    down, up = left_parities(states % 4 ^ states // 4)
     return states + d * (down ^ up if G == 2 else down + 2 * up)
 
 
