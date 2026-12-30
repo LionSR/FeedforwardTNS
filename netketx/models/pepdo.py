@@ -9,8 +9,7 @@ from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
 from netket.utils.types import NNInitFunc
 
-from netketx.peps.boundary import select
-from netketx.peps.density import Density, log_density
+from netketx.peps.density import Density
 
 from ._chain import finish, identity_offset
 from ._peps import contract
@@ -113,7 +112,8 @@ class PEPDOOpenSketched(AbstractPEPDOOpen):
     contraction_dtype: Any = None
 
     def contracted_tensors(self):
-        tensors = _site_tensors(self.sites())
+        """All tensors (L, L, d, K, up, left, right, down), with the Kraus leg before the bonds."""
+        tensors = jnp.moveaxis(_site_tensors(self.sites()), -1, 3)
         if self.contraction_dtype is None:
             return tensors
         return tensors.astype(self.contraction_dtype)
@@ -124,10 +124,7 @@ class PEPDOOpenSketched(AbstractPEPDOOpen):
 
     def log_element(self, qn_r, qn_c):
         """Complex logarithm of the density matrix element between ``qn_r`` and ``qn_c`` (L, L)."""
-        tensors = self.contracted_tensors()
-        return log_density(
-            select(tensors, qn_r), select(tensors, qn_c).conj(), self._Dmax
-        )
+        return self.network().log_element(qn_r, qn_c)
 
     def __call__(self, x):
         s, t, batch_shape = local_indices_mixed(self.hilbert, x)

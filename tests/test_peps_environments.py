@@ -470,11 +470,12 @@ def test_sampler_of_many_local_states():
         nk.hilbert.DoubledHilbert(hilbert),
         exchange=False,
         n_chains=chains,
-        sweep_size=2,
+        sweep_size=1,
         dtype=np.int8,
     )
     state = sampler.init_state(model, variables, seed=1)
-    samples, _ = sampler.sample(model, variables, state=state, chain_length=60)
+    # Every pass draws independent sites from their distribution, so there is nothing to wait for.
+    samples, _ = sampler.sample(model, variables, state=state, chain_length=2)
     last = np.asarray(samples[:, -1]).astype(int)
     found = np.bincount(12 * last[:, 0] + last[:, L * L], minlength=144) / chains
     assert np.abs(found - p).sum() < 1.5 * np.sqrt(2 * p / (np.pi * chains)).sum()

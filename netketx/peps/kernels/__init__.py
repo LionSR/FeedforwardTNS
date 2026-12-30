@@ -1,6 +1,7 @@
 """Implementations of the contractions of one row of a PEPS.
 
 An implementation is a module with the functions of ``einsum`` and with ``available(chi, D, dtype)``.
+``two_layers`` has the same functions for a density matrix, which has no other implementation.
 """
 
 import jax

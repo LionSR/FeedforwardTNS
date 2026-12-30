@@ -33,6 +33,11 @@ def available(chi, D, dtype):
     return True
 
 
+def refines(dtype):
+    """Whether a truncation takes a second pass. In half precision rounding hides what it gains."""
+    return jnp.finfo(dtype).bits > 16
+
+
 def move_right(left, top, sites, bottom):
     """``aib,axc,Pcipd,byd->Pxpy``: the environment left of a column, moved across it."""
     return contract("aib,axc,Pcipd,byd->Pxpy", left, top, sites, bottom)
@@ -66,8 +71,8 @@ def sketch(m, behind, sites, vectors):
     return contract("pasld,ds->pals", out, vectors)
 
 
-def hole(left, top, right, bottom):
-    """``aib,acu,cpe,bed->uipd``: a row without one of its sites."""
+def hole(site, left, top, right, bottom):
+    """``aib,acu,cpe,bed->uipd``: a row without its ``site``. With two layers the other one stays."""
     left = contract("aib,acu->ibcu", left, top)
     right = contract("cpe,bed->cpbd", right, bottom)
     return contract("ibcu,cpbd->uipd", left, right)

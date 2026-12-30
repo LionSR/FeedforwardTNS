@@ -12,7 +12,7 @@ from netket.utils import struct
 
 from netketx._batch import map_samples
 from netketx.models.utils import local_indices, local_indices_mixed
-from netketx.peps.boundary import absorb_rows, normalize, overlap
+from netketx.peps.boundary import absorb_rows, normalize, overlap, scan_columns
 from netketx.peps.kernels.einsum import unit_scale
 from netketx.peps.network import Ket
 
@@ -66,7 +66,7 @@ def _update_row(network, y, states, top, bottom, key, conserved, sizes, power):
         return normalize(opened[state])[0], opened
 
     # No bond has the first column on its right.
-    _, opened = network.over_columns(
+    _, opened = scan_columns(
         to_left, network.closed(), list(zip(columns[1:], states[1:])), reverse=True
     )
 
@@ -92,9 +92,7 @@ def _update_row(network, y, states, top, bottom, key, conserved, sizes, power):
     bonds = zip(
         columns[:-1], opened, states[1:], jax.random.split(key, L - 1), strict=True
     )
-    (left, end), out = network.over_columns(
-        visit, (network.closed(), states[0]), list(bonds)
-    )
+    (left, end), out = scan_columns(visit, (network.closed(), states[0]), list(bonds))
     lefts, drawn, moved, lognorms, amplitudes = zip(*out, strict=True)
     log_abs = sum(lognorms[:-1]) + jnp.log(amplitudes[-1])
     return jnp.stack([*drawn, end]), sum(moved), [*lefts, left], log_abs
@@ -189,7 +187,8 @@ class MetropolisPEPS(MetropolisSampler):
     A pass over the lattice visits every horizontal and every vertical pair of neighbours in a fixed order, and
     ``sweep_size`` counts the passes. The environments of a pair give the amplitudes of all its states at
     once, and one of these states is drawn from their exact distribution, so nothing is rejected. This is
-    Gibbs or heat-bath sampling. ``acceptance`` is the fraction of the pairs that changed.
+    Gibbs or heat-bath sampling. ``acceptance`` is the fraction of the pairs that changed. A pair costs the
+    square of the number of local states, which counts both states of a density matrix.
     The environments of a pair follow from those of the pair before it, so a pair costs a few small
     contractions instead of a whole network.
 
@@ -264,8 +263,7 @@ class MetropolisPEPS(MetropolisSampler):
         if self.diagonal_of is not None:
             model = self.diagonal_of
             tensors = model.apply(parameters, method=model.contracted_tensors)
-            D, K = tensors.shape[-2:]
-            tensors = jnp.moveaxis(tensors, -1, 3)
+            K, D = tensors.shape[3:5]
             tensors = tensors.reshape(*tensors.shape[:2], d * K, *tensors.shape[4:])
             return Ket.build(tensors, self.chi or 2 * D), (d, K)
         network = machine.apply(parameters, method=machine.network)

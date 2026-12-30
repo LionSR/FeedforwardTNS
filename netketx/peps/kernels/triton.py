@@ -17,6 +17,7 @@ import jax.numpy as jnp
 from netketx._triton import triton_call
 
 from . import einsum
+from .einsum import block, refines  # noqa: F401 (part of the interface)
 
 try:
     import jax_triton
@@ -526,8 +527,8 @@ def sketch(m, behind, sites, vectors):
     )  # fmt: skip
 
 
-@partial(_batched, otherwise=einsum.hole)
-def hole(left, top, right, bottom):
+@partial(_batched, otherwise=partial(einsum.hole, None))
+def _hole(left, top, right, bottom):
     """``aib,acu,cpe,bed->uipd`` in single precision."""
     n, chi, D = len(left), top.shape[1], top.shape[-1]
     constants, _ = _sizes(chi)
@@ -535,6 +536,10 @@ def hole(left, top, right, bottom):
         _hole_kernel, (left, top, right, bottom), (n, D, D, D, D), (n,), 4,
         dtype=jnp.float32, CHI=chi, D=D, PAD=constants["PAD"], X=8, B=8,
     )  # fmt: skip
+
+
+def hole(site, *environment):
+    return _hole(*environment)
 
 
 @partial(_batched, otherwise=einsum.orthonormal)

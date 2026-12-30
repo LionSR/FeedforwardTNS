@@ -201,11 +201,11 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
     """Pass over one row between two boundaries.
 
     Args:
-        tensors: a tuple of tensors (d, up, left, right, down), see ``boundary.cut_row``.
+        tensors: for every column the site in all states, see ``boundary.cut_row``.
 
     Returns:
-        For every column the normalized environment before it, and (d, top chi, D, bottom chi) after it with
-        its site in every state.
+        For every column the normalized environment before it, and those after it with its site in
+        every state, along the first axis.
     """
     move = kernel.move_left if to_left else kernel.move_right
 
@@ -217,7 +217,9 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
         return moved, (environment, opened * scale)
 
     columns = list(zip(top, tensors, states, bottom, strict=True))
-    _, out = scan_columns(visit, closed(tensors[0].dtype), columns, reverse=to_left)
+    _, out = scan_columns(
+        visit, closed(top[0].dtype, top[0].ndim - 2), columns, reverse=to_left
+    )
     return zip(*out, strict=True)
 
 

@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from netketx.peps.boundary import normalize
-from netketx.peps.density import _basis
+from netketx.peps.kernels.two_layers import orthonormal
 
 
-@pytest.mark.parametrize("step", [lambda a: normalize(a)[0], _basis])
+@pytest.mark.parametrize("step", [lambda a: normalize(a)[0], orthonormal])
 @pytest.mark.parametrize("scale", [0, 1e-30, 1e30])
 def test_any_scale(step, scale):
     a = jax.random.normal(jax.random.key(0), (12, 4), jnp.float32)

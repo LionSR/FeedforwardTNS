@@ -17,10 +17,73 @@ from .boundary import (
     project_back,
     reflect,
     rotate,
-    scan_columns,
     select,
     trivial_boundary,
 )
+
+
+class Network:
+    """What a sweep over the lattice needs from a network of one or more layers.
+
+    A subclass has the ``tensors`` (L, L, d, ...) with the bonds (up, left, right, down) last, the bond
+    dimension ``chi`` of the boundary, the ``kernel``, the number of its ``layers``, and
+
+    - ``_row(y, states)``: the sites of a row in the given states, one array for every layer,
+    - ``_variants(y)``: the sites of a row in all states.
+    """
+
+    def truncated(self, chi):
+        """The same tensors, contracted with another bond dimension of the boundary."""
+        return replace(self, chi=chi)
+
+    def reflected(self):
+        """The network on the lattice reflected about its diagonal."""
+        return replace(self, tensors=reflect(self.tensors))
+
+    def boundary(self):
+        return trivial_boundary(len(self.tensors), self.tensors.dtype, self.layers)
+
+    def absorb(self, boundary, y, states, from_below=False):
+        """The ``boundary``, None for the first row, with the row ``y`` absorbed.
+
+        Boundaries from below supply the test vectors of ``absorb_above``, so their first row is filled up to
+        ``chi``.
+        """
+        row = self._row(y, states)
+        if from_below:
+            row = jax.tree.map(lambda a: a.swapaxes(-4, -1), row)
+        return absorb_row(boundary, row, self.chi, self.kernel, from_below)[0]
+
+    def absorb_above(self, boundary, y, states, lefts):
+        """``absorb`` from above without random vectors: the lower boundary is the sketch.
+
+        ``lefts`` are the environments (chi, D, chi) left of every column of the row. They are the product of
+        the boundary and the row times the ``chi`` states of the lower boundary, which are the directions
+        that enter the amplitude, and a sweep has them already.
+
+        Returns:
+            The new boundary, and the logarithm of the norm that was divided out.
+        """
+        row = self._row(y, states)
+        if boundary is None:
+            return absorb_row(None, row, self.chi, self.kernel)
+        return project_back(boundary, row, lefts, self.chi, self.kernel)
+
+    def closed(self):
+        """The environment beyond the end of a row."""
+        return closed(self.tensors.dtype, self.layers)
+
+    def _site(self, top, y, x, bottom):
+        """All states of the site ``x`` of the row ``y``, with the bonds that it has."""
+        return cut_row(self._variants(y), top.shape[-1], bottom.shape[-1])[x]
+
+    def open_right(self, left, top, y, x, bottom):
+        """``left`` moved across the column ``x``, for all states of its site."""
+        return self.kernel.move_right(left, top, self._site(top, y, x, bottom), bottom)
+
+    def open_left(self, right, top, y, x, bottom):
+        """``right`` moved across the column ``x``, for all states of its site."""
+        return self.kernel.move_left(right, top, self._site(top, y, x, bottom), bottom)
 
 
 @partial(
@@ -29,7 +92,7 @@ from .boundary import (
     meta_fields=["chi", "kernel"],
 )
 @dataclass(frozen=True)
-class Ket:
+class Ket(Network):
     """An open PEPS ready to be contracted. A site is in one of the ``d`` states.
 
     Args:
@@ -42,6 +105,8 @@ class Ket:
     chi: int
     kernel: ModuleType
 
+    layers = 1
+
     @classmethod
     def build(cls, tensors, chi, impl="auto"):
         """``impl`` is ``"auto"`` or a name in ``kernels.IMPLEMENTATIONS``."""
@@ -49,7 +114,6 @@ class Ket:
         return cls(tensors, chi, kernel)
 
     def truncated(self, chi):
-        """The same tensors, contracted with another bond dimension of the boundary."""
         impl = "einsum" if self.kernel is kernels.einsum else "auto"
         return Ket.build(self.tensors, chi, impl)
 
@@ -80,53 +144,8 @@ class Ket:
         """The network on the lattice rotated by 90 degrees."""
         return replace(self, tensors=rotate(self.tensors))
 
-    def reflected(self):
-        """The network on the lattice reflected about its diagonal."""
-        return replace(self, tensors=reflect(self.tensors))
+    def _row(self, y, states):
+        return self.tensors[y, jnp.arange(len(states)), states]
 
-    def boundary(self):
-        return trivial_boundary(len(self.tensors), self.tensors.dtype)
-
-    def absorb(self, boundary, y, states, from_below=False):
-        """The ``boundary``, None for the first row, with the row ``y`` absorbed.
-
-        Boundaries from below supply the test vectors of ``absorb_above``, so their first row is filled up to
-        ``chi``.
-        """
-        row = self.tensors[y, jnp.arange(len(states)), states]
-        row = row.swapaxes(-4, -1) if from_below else row
-        return absorb_row(boundary, row, self.chi, self.kernel, from_below)[0]
-
-    def absorb_above(self, boundary, y, states, lefts):
-        """``absorb`` from above without random vectors: the lower boundary is the sketch.
-
-        ``lefts`` are the environments (chi, D, chi) left of every column of the row. They are the product of
-        the boundary and the row times the ``chi`` states of the lower boundary, which are the directions
-        that enter the amplitude, and a sweep has them already.
-
-        Returns:
-            The new boundary, and the logarithm of the norm that was divided out.
-        """
-        row = self.tensors[y, jnp.arange(len(states)), states]
-        if boundary is None:
-            return absorb_row(None, row, self.chi, self.kernel)
-        return project_back(boundary, row, lefts, self.chi, self.kernel)
-
-    def closed(self):
-        """The environment beyond the end of a row."""
-        return closed(self.tensors.dtype)
-
-    def _site(self, top, y, x, bottom):
-        """All states of the site ``x`` of the row ``y``, with the bonds that it has."""
-        return cut_row(self.tensors[y], top.shape[-1], bottom.shape[-1])[x]
-
-    # The tensors at the edges have other shapes, so there is no loop over the columns.
-    over_columns = staticmethod(scan_columns)
-
-    def open_right(self, left, top, y, x, bottom):
-        """``left`` moved across the column ``x``, for all states of its site."""
-        return self.kernel.move_right(left, top, self._site(top, y, x, bottom), bottom)
-
-    def open_left(self, right, top, y, x, bottom):
-        """``right`` moved across the column ``x``, for all states of its site."""
-        return self.kernel.move_left(right, top, self._site(top, y, x, bottom), bottom)
+    def _variants(self, y):
+        return self.tensors[y]
