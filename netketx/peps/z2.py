@@ -196,7 +196,7 @@ def _project(boundary, row, behind, complete=False):
             filled = jnp.where(empty, noise / Q.shape[1] ** 0.5, wide(Q))
             Q = orthonormal(filled.astype(Q.dtype))
         Q = _to_tensor(Q, "kdq", "kd", "q", sizes, G)
-        carry, lognorm = normalize(contract("kdq,kbrd->qbr", Q, block))
+        carry, lognorm = normalize(contract("kdq,kbrd->qbr", Q.conj(), block))
         return carry, (Q, lognorm)
 
     closed = _end_of(boundary)
@@ -235,7 +235,7 @@ def absorb_row(boundary, row):
     def overlap(front, site):
         m, A, Q = site
         block = contract("klbu,ulrd->kbrd", contract("kal,abu->klbu", front, m), A)
-        new = contract("kdq,kbrd->qbr", permute(Q, "kqd->kdq"), block)
+        new = contract("kdq,kbrd->qbr", permute(Q.conj(), "kqd->kdq"), block)
         return normalize(new)[0], front
 
     # ``fronts`` holds everything right of a site in the original order.

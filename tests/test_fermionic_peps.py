@@ -19,11 +19,11 @@ from netketx.peps.simple_update import product_state, simple_update
 from netketx.sampler.fermionic_peps import MetropolisFermionicPEPS, sweep_electrons
 
 
-def _state(L, electrons, D, c, group):
+def _state(L, electrons, D, c, group, dtype=float):
     hilbert = nk.hilbert.SpinOrbitalFermions(
         L * L, s=1 / 2, n_fermions_per_spin=electrons
     )
-    model = FermionicPEPS(hilbert, D, c=c, group=group)
+    model = FermionicPEPS(hilbert, D, c=c, group=group, param_dtype=dtype)
     x = hilbert.random_state(jax.random.key(1), 6)
     return hilbert, model, model.init(jax.random.key(0), x), x
 
@@ -52,17 +52,17 @@ def _extended(hilbert, L):
 
 
 @pytest.mark.parametrize(
-    ("L", "electrons", "D", "c", "group"),
+    ("L", "electrons", "D", "c", "group", "dtype"),
     [
-        (2, (1, 2), 4, 1, 2),
-        (3, (4, 3), 2, 4, 2),
-        (3, (4, 3), 4, 4, 4),
-        (3, (3, 3), 4, 4, 4),
+        (2, (1, 2), 4, 1, 2, float),
+        (3, (4, 3), 2, 4, 2, float),
+        (3, (4, 3), 4, 4, 4, float),
+        (3, (3, 3), 4, 4, 4, complex),
     ],
 )
-def test_local_energy(L, electrons, D, c, group):
+def test_local_energy(L, electrons, D, c, group, dtype):
     """Without truncation the estimator is the sum over the connected configurations of NetKet."""
-    hilbert, model, variables, x = _state(L, electrons, D, c, group)
+    hilbert, model, variables, x = _state(L, electrons, D, c, group, dtype)
     log_values = model.apply(variables, x)[:, None]
     network = model.apply(variables, method=model.network)
     for operator in (_hubbard(hilbert, L), _extended(hilbert, L)):
@@ -70,6 +70,15 @@ def test_local_energy(L, electrons, D, c, group):
         ratios = jnp.exp(model.apply(variables, connected) - log_values)
         energies = network.local_energies(x, electron_terms(operator))
         np.testing.assert_allclose(energies, jnp.sum(elements * ratios, 1), rtol=1e-9)
+
+
+@pytest.mark.parametrize("dtype", [float, complex])
+def test_boundary_dimension(dtype):
+    """A larger boundary than an exact one leaves the amplitudes as they are."""
+    _, model, variables, x = _state(3, (4, 3), 4, 4, 4, dtype)
+    larger = model.clone(c=8).apply(variables, x)
+    ratios = jnp.exp(model.apply(variables, x) - larger)
+    np.testing.assert_allclose(ratios, 1, rtol=1e-9)
 
 
 def test_terms():

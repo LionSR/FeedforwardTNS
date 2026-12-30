@@ -459,6 +459,30 @@ def test_samplers_of_a_density_matrix():
         assert np.sqrt(np.mean(deviation**2)) < 1.5
 
 
+def test_sampler_of_many_local_states():
+    """The label of a pair of 12 local states does not fit into the ``int8`` of the samples."""
+    L, chains = 3, 4096
+    hilbert = nk.hilbert.Fock(11, L * L)
+    model = PEPDOOpenSketched(hilbert, 1, 2, kernel_init=normal(0.5), log_mode=True)
+    # Without bonds the sites are independent: vary the first pair alone.
+    pairs = np.zeros((144, 2 * L * L), np.int8)
+    pairs[:, 0], pairs[:, L * L] = np.divmod(np.arange(144), 12)
+    variables = model.init(jax.random.key(0), pairs[:1])
+    p = np.asarray(jax.nn.softmax(2 * model.apply(variables, pairs).real))
+    sampler = MetropolisPEPS(
+        nk.hilbert.DoubledHilbert(hilbert),
+        exchange=False,
+        n_chains=chains,
+        sweep_size=2,
+        dtype=np.int8,
+    )
+    state = sampler.init_state(model, variables, seed=1)
+    samples, _ = sampler.sample(model, variables, state=state, chain_length=60)
+    last = np.asarray(samples[:, -1]).astype(int)
+    found = np.bincount(12 * last[:, 0] + last[:, L * L], minlength=144) / chains
+    assert np.abs(found - p).sum() < 1.5 * np.sqrt(2 * p / (np.pi * chains)).sum()
+
+
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 @pytest.mark.parametrize("options", [{}, {"momentum": 0.8, "proj_reg": 1.0}])
 @pytest.mark.parametrize("family", [PEPSOpenSketched, PEPSOpenRotated])

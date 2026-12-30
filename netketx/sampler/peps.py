@@ -306,9 +306,9 @@ class MetropolisPEPS(MetropolisSampler):
         if doubled:
             physical = self.hilbert.physical
             row, column, _ = local_indices_mixed(physical, state.σ)
-            qn = row * second + column
+            qn = row.astype(jnp.int32) * second + column
         else:
-            qn, _ = local_indices(self.hilbert, state.σ)
+            qn = local_indices(self.hilbert, state.σ)[0].astype(jnp.int32)
         if self.diagonal_of is not None:
             qn = qn * second + (qn + state.rule_state) % second
 
