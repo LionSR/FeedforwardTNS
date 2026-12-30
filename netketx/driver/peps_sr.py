@@ -34,6 +34,7 @@ from netketx.peps.boundary import rotate
 from netketx.peps.gauge import balance, site_norms
 from netketx.peps.kernels.einsum import wide
 
+from ._contrasts import Contrasts
 from ._overlaps import lower_product, site_overlaps, split_sites
 from ._srt import energies_and_jacobian
 
@@ -140,7 +141,6 @@ def sampled_srt(
     *,
     diag_shift,
     solver_fn,
-    proj_reg=None,
     momentum=None,
     old_updates=None,
     clip=None,
@@ -165,25 +165,22 @@ def sampled_srt(
 
     n = len(samples)
     p = jnp.full(n, 1 / n) if weights is None else weights / jnp.sum(weights)
-    root = jnp.sqrt(p)
-    push, pull, _, states, used, double = _derivative_maps(
-        model, parameters, environments, samples, p
+    along, pull, _, states, used, double = _derivative_maps(
+        model, parameters, environments, samples
     )
     prepare = _one_orbit if isinstance(model, PEPSOpenRotated) else _one_site
     kernel = site_overlaps(prepare, environments, states, used, double)
-    kernel = kernel - p @ kernel - (kernel @ p)[:, None] + p @ kernel @ p
-    kernel = metric = root[:, None] * kernel * root
-    kernel = kernel + diag_shift * jnp.eye(n)
-    if proj_reg is not None:
-        kernel = kernel + proj_reg * jnp.outer(root, root)
+    contrasts = Contrasts(jnp.diagonal(kernel).real, p)
+    metric = contrasts.congruence(kernel)
+    kernel = metric + diag_shift * jnp.eye(n - 1)
 
     local_energies = local_energies.reshape(-1)
     if clip is not None:
         local_energies = _clip(local_energies, clip, p)
-    rhs = 2 * root * (local_energies - p @ local_energies)
+    rhs = 2 * contrasts(local_energies)
 
     if momentum is not None:
-        rhs = rhs - momentum * push(old_updates)
+        rhs = rhs - momentum * contrasts(along(old_updates))
     penalty_change, scale = 0, 1
     if cancellation:
         # (S + shift) x = F + g has the solution x = g / shift + y, (S + shift) y = F - S g / shift.
@@ -196,7 +193,7 @@ def sampled_srt(
             grown,
             pull(p),
         )
-        penalty_change = push(penalty)
+        penalty_change = contrasts(along(penalty))
         rhs = rhs - penalty_change
     rhs = rhs if jnp.iscomplexobj(kernel) else rhs.real
 
@@ -207,10 +204,8 @@ def sampled_srt(
         change = metric @ solution + penalty_change
         scale = jnp.minimum(1, max_change / jnp.linalg.norm(change))
         solution = solution * scale
-    solution = root * solution
-    solution = solution - p * jnp.sum(solution)
 
-    update = pull(solution)
+    update = pull(contrasts.transpose(solution))
     if cancellation:
         update = jax.tree.map(
             lambda a, b: a + (scale * b).astype(a.dtype), update, penalty
@@ -222,14 +217,14 @@ def sampled_srt(
     return update, None if momentum is None else update, info or {}
 
 
-def _derivative_maps(model, parameters, environments, samples, p):
+def _derivative_maps(model, parameters, environments, samples, p=None):
     r"""The derivatives :math:`O_{\sigma k}` of the samples as linear maps, without a matrix.
 
     Args:
-        p: the weights of the samples, with sum one.
+        p: the weights of the samples, with sum one, for ``block_solver``.
 
     Returns:
-        push: the change :math:`\sqrt{p_\sigma} \sum_k (O - \langle O \rangle)_{\sigma k} v_k` along ``v``.
+        along: the change :math:`\sum_k O_{\sigma k} v_k` of every sample along ``v``.
         pull: the parameters :math:`\sum_\sigma O^*_{\sigma k} c_\sigma` for the coefficients ``c``, or the
             same with the squares :math:`|O_{\sigma k}|^2`.
         block_solver: a function of the shift ``a``. It returns the linear map :math:`(B + a)^{-1}`, where
@@ -255,9 +250,8 @@ def _derivative_maps(model, parameters, environments, samples, p):
     used = [a.real.astype(environments[0].real.dtype) for a in used]
     double = jnp.result_type(tensors[0].dtype, jnp.float64)
     states = jax.vmap(split_states)(qn)
-    root = jnp.sqrt(p)
 
-    def push(update):
+    def along(update):
         _, new = jax.jvp(build, (parameters,), (update,))
 
         def overlaps(E, states, new):
@@ -267,8 +261,7 @@ def _derivative_maps(model, parameters, environments, samples, p):
 
             return jax.lax.scan(add, jnp.zeros(n, double), jnp.arange(len(new)))[0]
 
-        change = sum(map(overlaps, environments, states, new, strict=True))
-        return root * (change - p @ change)
+        return sum(map(overlaps, environments, states, new, strict=True))
 
     def pull(coefficients, squares=False):
         def collect(E, states, tensor):
@@ -360,7 +353,7 @@ def _derivative_maps(model, parameters, environments, samples, p):
 
         return solve
 
-    return push, pull, block_solver, states, used, double
+    return along, pull, block_solver, states, used, double
 
 
 @partial(jax.jit, static_argnames=("model", "max_steps", "preconditioner"))
@@ -401,9 +394,13 @@ def sampled_cg(
     n = len(samples)
     p = jnp.full(n, 1 / n) if weights is None else weights / jnp.sum(weights)
     root = jnp.sqrt(p)
-    push, pull, block_solver, *_ = _derivative_maps(
+    along, pull, block_solver, *_ = _derivative_maps(
         model, parameters, environments, samples, p
     )
+
+    def push(v):
+        change = along(v)
+        return root * (change - p @ change)
 
     def centered(coefficients):
         return pull(root * coefficients - p * (root @ coefficients))
@@ -503,7 +500,8 @@ def _clip(values, width, p):
 class VMC_SR_PEPS(VMC_SR):
     r"""``netket.driver.VMC_SR`` for open PEPS, with the Jacobian stored for the sampled states only.
 
-    It takes the arguments of ``VMC_SR``. ``momentum`` and ``proj_reg`` select SPRING. The update is that
+    It takes the arguments of ``VMC_SR``. ``momentum`` selects SPRING. ``proj_reg`` has no effect: the mean of
+    the samples is not among the unknowns, so the system has no zero mode. The update is that
     of ``VMC_SR``: solving in the space of samples or of parameters gives the same result, and here the
     former is always used.
 
@@ -607,7 +605,6 @@ class VMC_SR_PEPS(VMC_SR):
             samples,
             diag_shift=now(self.diag_shift),
             solver_fn=self._linear_solver,
-            proj_reg=now(self.proj_reg),
             momentum=now(self.momentum),
             old_updates=self._old_updates,
             clip=self._clip,
