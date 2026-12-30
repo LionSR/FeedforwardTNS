@@ -204,8 +204,9 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
         tensors: for every column the site in all states, see ``boundary.cut_row``.
 
     Returns:
-        For every column the normalized environment before it, and those after it with its site in
-        every state, along the first axis.
+        For every column the environment before it, of unit norm, and those after it with its site in
+        every state, along the first axis. The one with the current state has unit norm, and the
+        others share its factor.
     """
     move = kernel.move_left if to_left else kernel.move_right
 
