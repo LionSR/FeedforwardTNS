@@ -63,8 +63,8 @@ def test_elements(L, D, chi, dtype):
     rng = np.random.default_rng(1)
     element = jax.jit(model.apply)
     for _ in range(3 if L == 2 else 1):
-        s, t = rng.integers(0, 4, (2, L * L))
-        t[0] ^= np.bitwise_xor.reduce(s ^ t)
+        s = rng.integers(0, 4, L * L)
+        t = rng.permutation(s)
         charge = np.bitwise_xor.reduce(ancillas, axis=1) ^ np.bitwise_xor.reduce(s)
         k = ancillas[charge == 0]
         change = PARITY[s ^ t]
@@ -200,6 +200,48 @@ def test_probabilities_of_samples(doubled):
     np.testing.assert_allclose(
         sampled.sampler_state.log_prob, (2 if doubled else 1) * values, rtol=1e-9
     )
+
+
+def test_vanishing_elements():
+    """Elements between different numbers of electrons, or of the identity, are zero and not NaN."""
+    _, model, variables = _model(2)
+    states = [[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 0, 0], [0, 1, 0, 0], [1, 1, 1, 0]]
+    x = _orbitals(states)
+    pairs = jnp.concatenate([jnp.repeat(x, 5, axis=0), jnp.tile(x, (5, 1))], axis=1)
+    zero = np.ones((5, 5), bool)
+    zero[np.diag_indices(5)] = zero[0, 3] = zero[3, 0] = False
+    element = jax.jit(model.apply)
+    logs = element(variables, pairs).reshape(5, 5)
+    np.testing.assert_array_equal(jnp.exp(logs) == 0, zero)
+    assert np.all(np.isfinite(logs[~zero]))
+
+    def total(variables):
+        return jnp.sum(jnp.exp(model.apply(variables, pairs)).real)
+
+    assert np.all(np.isfinite(jax.jit(jax.grad(total))(variables)["params"]["tensors"]))
+    identity = np.zeros((2, 2, 16, 4, 4, 4, 1, 1, 1, 1))
+    identity[:, :, [0, 5, 10, 15], 0, 0, 0] = 1
+    identity = {"params": {"tensors": jnp.asarray(identity)}}
+    elements = jnp.exp(element(identity, pairs)).reshape(5, 5)
+    np.testing.assert_allclose(elements, np.eye(5))
+
+
+def test_entropy():
+    """The entropy from independent samples of the diagonal is that of the density matrix of the pairs."""
+    _, state = _mixed_state(128, n_samples_diag=128 * 48, n_discard_per_chain=8)
+    first, second, pairs = _pairs_of_equal_numbers()
+    log_element = jax.jit(
+        lambda x: jax.lax.map(
+            lambda pair: state.model.apply(state.variables, pair).real,
+            x,
+            batch_size=256,
+        )
+    )
+    logs = log_element(pairs)
+    log_trace = jax.scipy.special.logsumexp(logs[np.flatnonzero(first == second)])
+    exact = 2 * log_trace - jax.scipy.special.logsumexp(2 * logs)
+    entropy, _ = state.entropy()
+    assert abs(entropy.mean - exact) < 5 * entropy.error_of_mean < 1
 
 
 def test_driver():

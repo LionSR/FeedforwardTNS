@@ -20,6 +20,11 @@ from .fermionic_peps import _propose
 from .thermal import ReplicaRule
 
 
+def _zero_log(tensors):
+    """Zero in the precision of the logarithms of norms."""
+    return jnp.zeros_like(tensors, jnp.result_type(tensors.real, jnp.float32), shape=())
+
+
 def _rights(top, A, B, bottom):
     """Normalized environments right of every column, and the logarithms of their norms."""
     end = density.closed(density.G * top.shape[4], A.shape[-2], A)
@@ -55,7 +60,7 @@ def _redraw_row(tensors, s, t, strings, top, A, B, bottom, key, power):
         left, lognorm = normalize(opened[new])
         return (left, total + lognorm), (new.astype(old.dtype), new != old)
 
-    zero = jnp.zeros_like(tensors.real, shape=())
+    zero = _zero_log(tensors)
     columns = tensors, s, top, bottom, rights, jax.random.split(key, len(s))
     (left, total), (new, moved) = jax.lax.scan(visit, (end, zero), columns)
     log_abs = total + jnp.log(jnp.abs(overlap(left, end)))
@@ -135,7 +140,7 @@ def _sweep_rows(update, tensors, chi, s, t, key, power):
 
     rows = tensors, s, t, strings, A, B, bottoms, jax.random.split(key, L)
     before = jax.tree.map(lambda a: a[:-1], rows)
-    zeros = jnp.zeros_like(s, int, shape=()), jnp.zeros_like(tensors.real, shape=())
+    zeros = jnp.zeros_like(s, int, shape=()), _zero_log(tensors)
     (top, accepted, total), states = jax.lax.scan(visit, (start, *zeros), before)
     # No boundary follows the last row.
     *last, A, B, bottom, key = jax.tree.map(lambda a: a[-1], rows)
@@ -149,9 +154,7 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
 
     On a ``DoubledHilbert`` space a sweep proposes to change ``s``, ``s'`` or both on every pair of
     neighbours. The moves conserve the difference between the numbers of electrons in ``s`` and in ``s'``,
-    for each spin, and the chains start from equal states. The samples thus belong to
-    :math:`\sum_N P_N \rho P_N`, with the projectors on the numbers of electrons. It is a density matrix
-    with the same mean of every operator that conserves these numbers.
+    for each spin, and the chains start from equal states: all other elements of the model vanish.
 
     With ``diagonal_of`` a sweep draws every site from its distribution given all others.
 
@@ -224,7 +227,7 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
 
             zeros = (
                 jnp.zeros_like(s, int, shape=()),
-                jnp.zeros_like(networks[0].real, shape=()),
+                _zero_log(networks[0]),
             )
             keys = jax.random.split(key, self.sweep_size)
             return jax.lax.scan(once, (s, t, *zeros), keys)[0]

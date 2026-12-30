@@ -66,6 +66,11 @@ def hopping():
     return hop.reshape((4,) * 4)
 
 
+def electrons_per_spin(states):
+    """The numbers of down and of up electrons of a configuration of the lattice."""
+    return jnp.stack([jnp.sum(states % 2), jnp.sum(states // 2)])
+
+
 def spin_order_sign(states):
     """Sign from row-major order of the sites to all down electrons before all up electrons."""
     n = states.reshape(-1)

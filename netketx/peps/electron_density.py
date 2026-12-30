@@ -122,6 +122,13 @@ def move_left(right, top, A, B, bottom):
     return contract("bcvpul,abuv->alpc", out, top)
 
 
+def _normalize(a):
+    """``boundary.normalize`` that leaves a zero as it is, because elements of a density matrix can vanish."""
+    zero = jnp.all(a == 0)
+    new, lognorm = normalize(jnp.where(zero, jnp.ones_like(a), a))
+    return jnp.where(zero, a, new), jnp.where(zero, 0, lognorm)
+
+
 def _bases(blocks):
     """``z2.orthonormal`` with the derivative of ``density._basis``."""
 
@@ -141,7 +148,7 @@ def _project_row(boundary, A, B, behind):
 
     def visit(carry, site):
         m, A, B, behind = site
-        block, lognorm = normalize(_pass_layers(carry, m, A, B))
+        block, lognorm = _normalize(_pass_layers(carry, m, A, B))
         sample = z2._to_matrix(
             contract("cbrqde,brqs->cdes", block, behind), "cdes", "cde", "s"
         )
@@ -165,7 +172,7 @@ def absorb_row(boundary, A, B):
     below = jax.random.normal(key, boundary.shape, jnp.float32).astype(boundary.dtype)
 
     def step(right, site):
-        return normalize(move_left(right, *site))[0], right
+        return _normalize(move_left(right, *site))[0], right
 
     start = closed(G * boundary.shape[4], A.shape[-2], A)
     _, behind = jax.lax.scan(step, start, (boundary, A, B, below), reverse=True)
@@ -211,12 +218,12 @@ def _environments(top, A, B, bottom):
 
     @jax.checkpoint
     def to_right(left, column):
-        new, lognorm = normalize(move_right(left, *column))
+        new, lognorm = _normalize(move_right(left, *column))
         return new, (left, lognorm)
 
     @jax.checkpoint
     def to_left(right, column):
-        new, lognorm = normalize(move_left(right, *column))
+        new, lognorm = _normalize(move_left(right, *column))
         return new, (right, lognorm)
 
     columns = top, A, B, bottom

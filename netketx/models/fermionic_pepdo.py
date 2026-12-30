@@ -12,14 +12,16 @@ from netket.utils.types import NNInitFunc
 
 from netketx.peps.electron_density import log_density
 from netketx.peps.electrons import used
-from netketx.peps.fermions import occupations, spin_order_sign
+from netketx.peps.fermions import electrons_per_spin, occupations, spin_order_sign
 
 
 class FermionicPEPDO(nn.Module):
     r"""Logarithm of :math:`\rho(s, s')`, in the mode order of NetKet: down before up.
 
-    The density matrix is the partial trace over one ancilla site per site of an even PEPS, and conserves
-    the parity of each spin, see ``netketx.peps.electron_density``. The tensors are in the format of
+    The density matrix is :math:`\sum_N P_N \tilde\rho P_N`, with the projectors :math:`P_N` on the numbers
+    of electrons of each spin. :math:`\tilde\rho` is the partial trace over one ancilla site per site of an
+    even PEPS, see ``netketx.peps.electron_density``, and conserves only the parities of these numbers. The
+    projection changes no mean of an operator that conserves the numbers. The tensors are in the format of
     ``netketx.peps.electrons.pack_sites`` with 16 states per site, for example of a thermal state from
     ``netketx.peps.simple_update``.
 
@@ -53,7 +55,11 @@ class FermionicPEPDO(nn.Module):
         s, t = map(occupations, jnp.split(x, 2, axis=-1))
 
         def one(s, t):
+            same = jnp.all(electrons_per_spin(s) == electrons_per_spin(t))
+            # An element that vanishes for every state must not reach the derivative.
+            t = jnp.where(same, t, s)
             sign = spin_order_sign(s) * spin_order_sign(t)
-            return log_density(tensors, s, t, self.chi) + jnp.log(sign + 0j)
+            value = log_density(tensors, s, t, self.chi) + jnp.log(sign + 0j)
+            return jnp.where(same, value, -jnp.inf)
 
         return jax.vmap(one)(s, t).reshape(x.shape[:-1])
