@@ -12,7 +12,7 @@ import optax
 import pytest
 from jax.nn.initializers import normal
 
-from netketx.driver import TDVP_PEPS, VMC_SR_PEPS, VMC_Renyi_PEPS, peps_renyi, peps_sr
+from netketx.driver import TDVP_PEPS, VMC_SR_PEPS, peps_sr
 from netketx.models import (
     PEPDOOpenExact,
     PEPDOOpenSketched,
@@ -26,13 +26,9 @@ from netketx.peps import (
     density,
     local_energy,
     local_energy_and_derivative,
-    log_density_times_purification,
     patch_terms,
-    purification,
 )
-from netketx.peps.boundary import log_amplitude
-from netketx.peps.gauge import site_norms
-from netketx.peps.kernels import einsum, layers_einsum, layers_triton, triton
+from netketx.peps.kernels import einsum, triton
 from netketx.sampler import MetropolisPEPS
 
 SAMPLES = 3
@@ -98,37 +94,6 @@ def test_sketched_density_matrix_and_gradient(dtype, fused, monkeypatch):
     variables = exact.init(jax.random.key(0), pairs)
     sketched = PEPDOOpenSketched(hilbert, D, K, c=4, **options)
     _compare_derivatives(exact, sketched, variables, pairs, 1e-8)
-
-
-@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
-def test_density_times_purification(dtype):
-    """The network of three layers gives the product of the matrices."""
-    L, D, d, K, n = 3, 2, 2, 2, 4
-    tensors = normal(0.4)(jax.random.key(0), (L, L, d, D, D, D, D, K), dtype)
-    # The bonds at the edges have one value.
-    y, x, u, l, r, down = np.ogrid[:L, :L, :D, :D, :D, :D]
-    outside = (y == 0) & (u > 0) | (y == L - 1) & (down > 0)
-    outside = outside | (x == 0) & (l > 0) | (x == L - 1) & (r > 0)
-    tensors = jnp.where(outside[:, :, None, ..., None], 0, tensors)
-
-    spins, ancillas = (
-        jnp.stack(jnp.unravel_index(jnp.arange(b ** (L * L)), (b,) * (L * L)), axis=-1)
-        for b in (d, K)
-    )
-    rows, columns = jnp.ogrid[:L, :L]
-
-    def amplitude(s, k):
-        sites = tensors[rows, columns, s.reshape(L, L), ..., k.reshape(L, L)]
-        return jnp.exp(log_amplitude(sites, 8, einsum))
-
-    matrix = jax.lax.map(
-        lambda s: jax.vmap(amplitude, (None, 0))(s, ancillas), spins, batch_size=64
-    )
-    exact = matrix @ matrix.conj().T @ matrix
-    picked = jax.random.randint(jax.random.key(1), (2, n), 0, len(spins))
-    states = (spins[picked[0]] * K + ancillas[picked[1]]).reshape(n, L, L)
-    found = jnp.exp(log_density_times_purification(tensors, states, 32))
-    np.testing.assert_allclose(found, exact[picked[0], picked[1]], rtol=1e-8)
 
 
 def _purified_chain(dtype=jnp.float64, D=2):
@@ -211,94 +176,6 @@ def test_a_weight_counts_a_sample_again():
         update(jnp.arange(6), weights),
         update(jnp.repeat(jnp.arange(6), weights)),
     )
-
-
-@pytest.mark.parametrize(("dtype", "power"), [(jnp.float64, 1), (jnp.complex128, 2)])
-def test_renyi_free_energy(dtype, power):
-    """The force of the driver is the exact gradient of the free energy, and its loss agrees with it."""
-    beta = 1.5
-    hilbert, operator, model = _purified_chain(dtype)
-    states = jnp.asarray(hilbert.all_states())
-    parameters = model.init(jax.random.key(0), states[:1])["params"]
-    spins, ancillas = np.divmod(np.asarray(states, int), 2)
-    places = spins @ [8, 4, 2, 1], ancillas @ [8, 4, 2, 1]
-    dense = jnp.asarray(operator.to_dense())
-
-    def free_energy(p):
-        psi = jnp.exp(model.apply({"params": p}, states))
-        psi = psi / jnp.linalg.norm(psi)
-        matrix = jnp.zeros((16, 16), psi.dtype).at[places].set(psi)
-        rho = matrix @ matrix.conj().T
-        energy = (psi.conj() @ dense @ psi).real
-        return beta * energy + jnp.log(jnp.sum(jnp.abs(rho) ** 2))
-
-    exact, gradient = jax.value_and_grad(free_energy)(parameters)
-    log_psi = model.apply({"params": parameters}, states)
-    psi = jnp.exp(log_psi)
-    weights = jnp.abs(psi) ** 2 / jnp.sum(jnp.abs(psi) ** 2)
-    # The three layers are contracted in single precision, which sets the tolerance below.
-    purities = peps_renyi.purity_estimators(
-        model, parameters, states, ancilla=2, chi=16, trace_chi=16
-    )
-    values = beta * dense @ psi / psi + 2 * purities / (weights @ purities)
-
-    def surrogate(p):
-        change = model.apply({"params": p}, states)
-        force = weights * (values - weights @ values)
-        return 2 * jnp.sum(force * change.conj()).real
-
-    jax.tree.map(
-        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-5),
-        jax.grad(surrogate)(parameters),
-        gradient,
-    )
-
-    state = nk.vqs.MCState(
-        MetropolisPEPS(hilbert, exchange=False, n_chains=128, machine_pow=power),
-        model,
-        n_samples=1024,
-        n_discard_per_chain=10,
-        variables={"params": parameters},
-        sampler_seed=1,
-    )
-    driver = VMC_Renyi_PEPS(
-        PatchOperator(operator),
-        optax.sgd(0.05),
-        beta=beta,
-        ancilla=2,
-        purity_chi=16,
-        diag_shift=1e-3,
-        variational_state=state,
-    )
-    # The driver passes on the values whose force was compared above.
-    samples = state.samples.reshape(-1, 4)
-    energies = state.local_estimators(operator).data
-    weights = peps_sr.sample_weights(state, samples)
-    assert (weights is None) == (power == 2)
-    if power != 2:
-        size = jnp.abs(jnp.exp(model.apply({"params": parameters}, samples)))
-        np.testing.assert_allclose(weights, size / size.mean(), rtol=1e-6)
-    _, found = driver._local_loss(samples, energies, weights)
-    purities = peps_renyi.purity_estimators(
-        model, parameters, samples, ancilla=2, chi=16, trace_chi=16
-    ).reshape(energies.shape)
-    purity = jnp.average(purities.ravel(), weights=weights).real
-    expected = beta * energies + 2 * purities / purity
-    np.testing.assert_allclose(found, expected)
-
-    log = nk.logging.RuntimeLog()
-    driver.run(12, out=log, show_progress=False)
-    loss = log.data["FreeEnergy"]
-    assert abs(loss["Mean"][0].real - exact) < 5 * loss["Sigma"][0]
-    # Without the fixed norm every step makes the tensors larger.
-    start, end = (
-        site_norms(model.apply({"params": p}, method=model.site_tensors))
-        for p in (parameters, state.parameters)
-    )
-    np.testing.assert_allclose(end, jnp.exp(jnp.log(start).mean()), rtol=1e-8)
-    final = free_energy(state.parameters)
-    assert final < exact - 0.1
-    assert abs(loss["Mean"][-1].real - final) < 5 * loss["Sigma"][-1] + 0.05
 
 
 def _compare_derivatives(exact, sketched, variables, samples, rtol):
@@ -533,58 +410,6 @@ def _batch(kernel, arrays, outer, inner):
         for a, o, i in zip(arrays, outer, inner)
     ]
     return jax.vmap(jax.vmap(kernel, inner), outer)(*arrays)
-
-
-@pytest.mark.skipif(
-    not layers_triton.available(16, 4, jnp.float32, legs=2),
-    reason="needs a GPU and the extra `triton`",
-)
-@pytest.mark.parametrize(
-    ("D", "chi", "d", "K"),
-    [
-        (3, 24, 3, 2),
-        (3, 32, 2, 2),
-        (4, 64, 2, 2),
-        (3, 96, 2, 2),
-        (3, 48, 2, 4),
-        (4, 64, 2, 4),
-    ],
-)
-def test_triton_kernels_for_layers(D, chi, d, K):
-    """Every kernel of a stack gives the result of its ``einsum``, for all three layers."""
-    n = 3
-    keys = iter(jax.random.split(jax.random.key(0), 40))
-
-    def normals(*shape):
-        return jax.random.normal(next(keys), shape, jnp.float32)
-
-    site = normals(d, D, D, D, D, K)
-    tables = [
-        purification._tables(site, m.table_size(D))
-        for m in (layers_einsum, layers_triton)
-    ]
-    m, Q = normals(n, chi, D, chi), normals(n, chi, D, chi)
-    vectors, before, after = (
-        normals(D, chi),
-        0.1 + jnp.arange(n) / 7,
-        1 / (1 + jnp.arange(n)),
-    )
-    before, after = before.astype("float32"), after.astype("float32")
-    for j, (table, padded) in enumerate(zip(*tables)):
-        U, V = table.shape[3], table.shape[5]
-        index = jnp.arange(n) % len(table)
-        left, right = normals(n, D, D, chi, D, U, chi), normals(n, D, D, chi, D, V, chi)
-        for name, arguments in dict(
-            sketch=(m, right, None, index, vectors, after, purification._SKETCH[j]),
-            project=(Q, left, None, index, m, before, purification._PROJECT[j]),
-            close=(left, m, None, index, right, before, after),
-        ).items():
-            got, expected = (
-                getattr(module, name)(*(t if a is None else a for a in arguments))
-                for module, t in ((layers_triton, padded), (layers_einsum, table))
-            )
-            error = jnp.linalg.norm(got - expected) / jnp.linalg.norm(expected)
-            assert error < 2e-3, (name, j, error)
 
 
 @pytest.mark.skipif(

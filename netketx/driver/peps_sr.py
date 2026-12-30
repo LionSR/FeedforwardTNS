@@ -322,10 +322,6 @@ class VMC_SR_PEPS(VMC_SR):
         if self.momentum is not None:
             self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
 
-    def _local_loss(self, samples, local_energies, weights):
-        """The statistics to report, and the local values whose covariance with the derivatives is the force."""
-        return weighted_statistics(local_energies, weights), local_energies
-
     def update_parameters(self, dp):
         before = self.state.parameters
         super().update_parameters(dp)
@@ -343,9 +339,7 @@ class VMC_SR_PEPS(VMC_SR):
             dtype=self._jacobian_dtype,
         )
         weights = sample_weights(state, samples, chunk_size=self.chunk_size_bwd)
-        self._loss_stats, local_energies = self._local_loss(
-            samples, local_energies, weights
-        )
+        self._loss_stats = weighted_statistics(local_energies, weights)
 
         def now(value):
             return value(self.step_count) if callable(value) else value
