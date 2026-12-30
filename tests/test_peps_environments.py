@@ -472,6 +472,7 @@ def test_sampler_of_many_local_states():
         n_chains=chains,
         sweep_size=1,
         dtype=np.int8,
+        chunk_size=256,  # 144**2 amplitudes for every pair of every chain
     )
     state = sampler.init_state(model, variables, seed=1)
     # Every pass draws independent sites from their distribution, so there is nothing to wait for.
@@ -603,7 +604,7 @@ def test_triton_kernels(chi):
         close=((chi, chi, D), m, site, environment),
         project=((chi, chi, D), m, site, environment),
         sketch=(m, environment, (2, *site), (D, chi)),
-        hole=(environment, m, environment, m),
+        hole=(site, environment, m, environment, m),
         orthonormal=((D * chi, chi),),
     )
     keys = iter(jax.random.split(jax.random.key(0), 40))

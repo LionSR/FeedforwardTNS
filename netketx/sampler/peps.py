@@ -188,7 +188,8 @@ class MetropolisPEPS(MetropolisSampler):
     ``sweep_size`` counts the passes. The environments of a pair give the amplitudes of all its states at
     once, and one of these states is drawn from their exact distribution, so nothing is rejected. This is
     Gibbs or heat-bath sampling. ``acceptance`` is the fraction of the pairs that changed. A pair costs the
-    square of the number of local states, which counts both states of a density matrix.
+    square of the number of local states, which counts both states of a density matrix, in time and in
+    memory.
     The environments of a pair follow from those of the pair before it, so a pair costs a few small
     contractions instead of a whole network.
 
