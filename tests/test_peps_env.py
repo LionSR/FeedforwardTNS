@@ -101,7 +101,8 @@ def test_truncated_environments_converge():
 
     errors = [worst_error(chi) for chi in (4, 8, 16, 32)]
     assert errors[-1] < 1e-8
-    assert errors == sorted(errors, reverse=True)
+    # The order of rounding errors is accidental.
+    assert np.all(np.diff(np.maximum(errors, 1e-12)) <= 0)
 
 
 def _operator(name, hilbert, L):

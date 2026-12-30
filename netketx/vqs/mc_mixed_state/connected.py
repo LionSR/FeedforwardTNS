@@ -6,7 +6,9 @@ samples of :math:`\rho(s, s)`. Many models can add up all ``t`` at the cost of a
 """
 
 from functools import partial
+from math import isqrt
 
+import jax
 import jax.numpy as jnp
 from netket.operator import AbstractOperator
 from netket.utils import HashablePartial
@@ -18,11 +20,14 @@ from netketx.models import (
     Lines2DSBDO,
     MPDOOpen,
     MPDOPeriodic,
+    PEPDOOpenSketched,
     SnakeSBDO,
 )
 from netketx.models._chain import contract, open_chain_mixed_bonds
 from netketx.models.utils import local_indices
 from netketx.operator.bonds import bond_matrices
+from netketx.peps import patch_terms
+from netketx.peps.connected import covers, ratios
 
 
 @partial(dispatch, precedence=-1)
@@ -62,6 +67,29 @@ def _chains(variables, samples, terms, *, model):
     energies = network.local_energies(labels, terms)
     # The diagonal is positive.
     return energies, network.log_amplitude(labels).real
+
+
+def _pepdo(variables, samples, terms, *, model):
+    labels, _ = local_indices(model.hilbert, samples)
+    L = isqrt(labels.shape[-1])
+    tensors = model.apply(variables, method=model.contracted_tensors)
+
+    def one(qn):
+        found = ratios(tensors, model.boundary_dim, qn, terms)
+        value = terms.constant + sum(jnp.sum(r) for r in found.values())
+        # The diagonal is positive.
+        return value, model.apply(variables, qn, qn, method=model.log_element).real
+
+    return jax.vmap(one)(labels.reshape(-1, L, L))
+
+
+@connected_sum.dispatch
+def _(model: PEPDOOpenSketched, operator: AbstractOperator):
+    try:
+        terms = patch_terms(operator, isqrt(operator.hilbert.size))
+    except NotImplementedError:
+        return None
+    return (HashablePartial(_pepdo, model=model), terms) if covers(terms) else None
 
 
 @connected_sum.dispatch_multi(

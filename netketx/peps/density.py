@@ -34,11 +34,44 @@ from .network import Ket
 #: sample 2.5 times faster at D = 2 and 1.5 times at D = 3; the derivatives take equal time at D = 4.
 FUSED = 3
 
+#: Singular values of a sketch below this fraction of its norm are damped in the derivative of the basis.
+CUT = 1e-3
+
 
 def fuse(rows, cols):
     """The double-layer tensor (..., D**2, D**2, D**2, D**2) of two layers (..., D, D, D, D, K)."""
     out = contract("...ulrdk,...vpqek->...uvlprqde", rows, cols)
     return out.reshape(*out.shape[:-8], *(rows.shape[-2] ** 2,) * 4)
+
+
+@jax.custom_jvp
+def _basis(Y):
+    """``orthonormal`` with a derivative for a sketch of nearly lower rank.
+
+    With ``Y = Q R`` the space of the basis changes by ``(1 - Q Q^+) dY R^-1``. A rotation within the
+    basis cancels in the network, so it is left out. The small singular values of ``R`` are damped below
+    ``CUT``: their inverse amplifies rounding errors, and in single precision the derivative of one local
+    energy in about ten thousand was wrong by its own size.
+
+    The derivative solves small systems in double precision. Without ``jax_enable_x64`` they stay in single
+    precision, and the outliers of the derivative are larger.
+    """
+    return orthonormal(Y)
+
+
+@_basis.defjvp
+def _basis_jvp(primals, tangents):
+    (Y,), (dY,) = primals, tangents
+    Q = _basis(Y)
+    R = (Q.conj().T @ Y).astype(jnp.promote_types(Y.dtype, jnp.float64))
+    gram = R @ R.conj().T
+    damping = CUT**2 * jnp.trace(gram).real
+    gram = gram + damping * jnp.eye(len(gram), dtype=gram.dtype)
+    factor = jnp.linalg.cholesky(gram), True
+    # The second term removes most of the error of the damping at the larger singular values.
+    first = jax.scipy.linalg.cho_solve(factor, R)
+    inverse = first + damping * jax.scipy.linalg.cho_solve(factor, first)
+    return Q, (dY - Q @ (Q.conj().T @ dY)) @ inverse.conj().T.astype(Y.dtype)
 
 
 def _mirror(boundary):
@@ -83,7 +116,7 @@ def _project_row(boundary, rows, cols, behind):
         block = contract("clpbuv,ulrdk->cpbvrdk", block, A)
         block, lognorm = normalize(contract("cpbvrdk,vpqek->cdebrq", block, B))
         sample = contract("cdebrq,brqs->cdes", block, behind)
-        Q = orthonormal(sample.reshape(chi * D * D, chi)).reshape(chi, D, D, chi)
+        Q = _basis(sample.reshape(chi * D * D, chi)).reshape(chi, D, D, chi)
         return contract("cdej,cdebrq->jbrq", Q.conj(), block), (Q, lognorm)
 
     start = jnp.zeros_like(rows, shape=(chi, old, D, D)).at[0, 0, 0, 0].set(1)
@@ -150,6 +183,23 @@ def _absorb_pair(boundaries, rows, cols, chi):
     return jax.vmap(_absorb_row, (0, 0, 0, None))(boundaries, rows, cols, chi)
 
 
+def all_boundaries(rows, cols, chi, wrap=lambda step: step):
+    """The boundaries above every row and those below it, and the logarithms of the norms of every step.
+
+    ``wrap`` transforms the step of the scan, for example ``jax.checkpoint``.
+    """
+
+    def absorb(boundaries, new):
+        after, lognorm = _absorb_pair(boundaries, *new, chi)
+        return after, (boundaries, lognorm)
+
+    start = jnp.stack([_trivial_boundary(rows, chi)] * 2)
+    layers = both_ways(rows, 1)[:-1], both_ways(cols, 1)[:-1]
+    last, (before, lognorms) = jax.lax.scan(wrap(absorb), start, layers)
+    boundaries = jnp.concatenate([before, last[None]])
+    return boundaries[:, 0], boundaries[::-1, 1], lognorms
+
+
 def log_density(rows, cols, chi):
     r"""Complex :math:`\ln\rho(s, t)` of two layers (L, L, D, D, D, D, K).
 
@@ -184,19 +234,11 @@ def _log_density(rows, cols, chi):
 @_log_density.defjvp
 def _log_density_jvp(chi, primals, tangents):
     rows, cols = primals
-
-    def absorb(boundaries, new):
-        after, lognorm = _absorb_pair(boundaries, *new, chi)
-        return after, (boundaries, lognorm)
-
-    start = jnp.stack([_trivial_boundary(rows, chi)] * 2)
-    both = both_ways(rows, 1)[:-1], both_ways(cols, 1)[:-1]
-    last, (before, lognorms) = jax.lax.scan(absorb, start, both)
-    boundaries = jnp.concatenate([before, last[None]])
+    top, bottom, lognorms = all_boundaries(rows, cols, chi)
     logs = jnp.concatenate([jnp.zeros_like(lognorms[:1]), jnp.cumsum(lognorms, axis=0)])
     value, lognorm, holes = jax.lax.map(
         lambda row: _row_derivatives(*row),
-        (boundaries[:, 0], rows, cols, boundaries[::-1, 1]),
+        (top, rows, cols, bottom),
     )
     middle = rows.shape[0] // 2
     total = lognorm[middle] + logs[middle, 0] + logs[::-1][middle, 1]
@@ -232,6 +274,9 @@ class Density:
     def _layers(self, y, x, state):
         s, t = jnp.divmod(state, self.tensors.shape[2])
         return self.tensors[y, x, s], self.tensors[y, x, t].conj()
+
+    def truncated(self, chi):
+        return replace(self, chi=chi)
 
     def reflected(self):
         return replace(self, tensors=reflect(self.tensors))

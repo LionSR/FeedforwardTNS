@@ -6,8 +6,8 @@
   sampler, the operators and the drivers need nothing else from an ansatz. ``density`` has the same
   for a density matrix.
 - ``energy``: local estimators from the environments of a network.
+- ``connected``: the elements of a density matrix that an operator connects to its diagonal.
 - ``gauge``: the equivalent tensors that suit an optimization.
-- ``purification``: the density matrix of a purified PEPS applied to the purification, for the purity.
 
 A model only supplies ``network()``. A new implementation is a module in ``kernels``.
 """
@@ -16,7 +16,6 @@ from .density import density_network
 from .energy import local_energy, local_energy_and_derivative, patch_terms
 from .gauge import balance
 from .network import Ket
-from .purification import log_density_times_purification, log_trace
 
 __all__ = [
     "Ket",
@@ -24,7 +23,5 @@ __all__ = [
     "density_network",
     "local_energy",
     "local_energy_and_derivative",
-    "log_density_times_purification",
-    "log_trace",
     "patch_terms",
 ]

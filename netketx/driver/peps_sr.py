@@ -514,8 +514,7 @@ class VMC_SR_PEPS(VMC_SR):
         clip: bound the local energies in the gradient to this many mean absolute deviations from their
             median. A truncated amplitude is now and then far too small, and one such sample can spoil a
             step. The reported energies are not clipped.
-        max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate. It
-            applies to every part of the force on its own.
+        max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate.
         jacobian_dtype: precision of the stored environments, by default that of the model. If a
             ``NetworkOperator`` has the same, energies and derivatives share their boundaries.
         balance: number of sweeps of ``netketx.peps.balance`` after every step, which changes the tensors
@@ -557,14 +556,6 @@ class VMC_SR_PEPS(VMC_SR):
         if self.momentum is not None:
             self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
 
-    def _local_loss(self, samples, local_energies, weights):
-        """The local values of the loss, and those whose covariance with the derivatives is the force.
-
-        The last result lists the parts of the force that only some samples give, each as the indices of these
-        samples, their local values and their weights.
-        """
-        return local_energies, local_energies, []
-
     def _update_statistics(self, values, weights):
         """The statistics of this step, and the moving average that ``VMC_SR`` logs next to them.
 
@@ -600,40 +591,25 @@ class VMC_SR_PEPS(VMC_SR):
             dtype=self._jacobian_dtype,
         )
         weights = sample_weights(state, samples, chunk_size=self.chunk_size_bwd)
-        values, local_energies, parts = self._local_loss(
-            samples, local_energies, weights
-        )
-        self._update_statistics(values, weights)
+        self._update_statistics(local_energies, weights)
 
         def now(value):
             return value(self.step_count) if callable(value) else value
 
-        solve = partial(
-            sampled_srt,
+        self._dp, self._old_updates, self.info = sampled_srt(
             state.model,
-            parameters=state.parameters,
+            local_energies,
+            environments,
+            state.parameters,
+            samples,
             diag_shift=now(self.diag_shift),
             solver_fn=self._linear_solver,
             proj_reg=now(self.proj_reg),
-            clip=self._clip,
-            max_change=self._max_change,
-        )
-        self._dp, old_updates, self.info = solve(
-            local_energies,
-            environments,
-            samples=samples,
             momentum=now(self.momentum),
             old_updates=self._old_updates,
+            clip=self._clip,
+            max_change=self._max_change,
             weights=weights,
             cancellation=self._cancellation,
         )
-        # The metric of the same samples bounds what their noise can do. In the metric of all samples their
-        # large weights would spoil the update.
-        for chosen, values, share in parts:
-            environments_of_part = tuple(a[chosen] for a in environments)
-            update, *_ = solve(
-                values, environments_of_part, samples=samples[chosen], weights=share
-            )
-            self._dp = jax.tree.map(jnp.add, self._dp, update)
-        self._old_updates = None if old_updates is None else self._dp
         return self._loss_stats, self._dp
