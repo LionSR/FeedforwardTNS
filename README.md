@@ -55,6 +55,15 @@ uv pip install -e '.[test,notebook]'
 uv pip check
 ~~~
 
+On a GPU the first training step can take a minute or more, almost all of it compilation. The [compilation cache](https://docs.jax.dev/en/latest/persistent_compilation_cache.html) of JAX keeps the compiled programs for later runs with the same model, sizes, JAX version and kind of device:
+
+~~~sh
+export JAX_COMPILATION_CACHE_DIR=~/.cache/jax  # a directory that only you can write to
+export JAX_PERSISTENT_CACHE_MIN_COMPILE_TIME_SECS=0  # also keep the many small programs
+~~~
+
+For 8 × 8 sites, `bond_dim=4`, 4096 samples and `rule="strings"` on one GPU, this shortened the first step of a repeated run from 61 to 9 seconds for `LinesSBDO` and from 101 to 17 seconds for `SnakeSBDO`.
+
 ## Usage
 
 An experiment is a tree of frozen [msgspec](https://jcristharif.com/msgspec/) structs, validated on construction and on loading: a problem, an ansatz, an objective, sampling, an optimizer and a start. Its run lives in `runs/<ansatz>-<problem>-<objective>-<hash>/`, where the hash covers every field except `steps`:
