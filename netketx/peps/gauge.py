@@ -70,4 +70,5 @@ def balance(tensors, sweeps=1, norm=None):
 
 def site_norms(tensors):
     """The norm of every site tensor, with axes of length one for the other indices."""
-    return jnp.sqrt(jnp.sum(jnp.abs(tensors) ** 2, axis=range(2, 7), keepdims=True))
+    axes = tuple(range(2, tensors.ndim))
+    return jnp.sqrt(jnp.sum(jnp.abs(tensors) ** 2, axis=axes, keepdims=True))

@@ -7,6 +7,9 @@
   for a density matrix.
 - ``energy``: local estimators from the environments of a network.
 - ``connected``: the elements of a density matrix that an operator connects to its diagonal.
+- ``electrons``: the network of spinful electrons in blocks of conserved parities, on ``fermions`` for the
+  signs, ``z2`` for the blocks and ``hubbard`` for the terms of an operator. ``simple_update`` prepares its
+  tensors, and ``projection`` projects a state on the symmetries of the lattice.
 - ``gauge``: the equivalent tensors that suit an optimization.
 
 A model only supplies ``network()``. A new implementation is a module in ``kernels``.
@@ -15,12 +18,14 @@ A model only supplies ``network()``. A new implementation is a module in ``kerne
 from .density import density_network
 from .energy import local_energy, local_energy_and_derivative, patch_terms
 from .gauge import balance
+from .hubbard import electron_terms
 from .network import Ket
 
 __all__ = [
     "Ket",
     "balance",
     "density_network",
+    "electron_terms",
     "local_energy",
     "local_energy_and_derivative",
     "patch_terms",
