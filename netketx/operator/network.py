@@ -13,6 +13,7 @@ from netket.vqs.mc import check_hilbert, get_local_kernel, get_local_kernel_argu
 from netketx._batch import in_chunks
 from netketx.chains import pair_terms
 from netketx.models import (
+    FermionicPEPS,
     Lifted2DSBS,
     Lines2DSBS,
     MPSOpen,
@@ -21,7 +22,7 @@ from netketx.models import (
 )
 from netketx.models.peps import AbstractPEPSOpen
 from netketx.models.utils import local_indices
-from netketx.peps import patch_terms
+from netketx.peps import electron_terms, patch_terms
 
 
 @partial(dispatch, precedence=-1)
@@ -64,6 +65,11 @@ def _(model: AbstractPEPSOpen, operator: AbstractOperator):
     return patch_terms(operator, isqrt(operator.hilbert.size))
 
 
+@network_terms.dispatch
+def _(model: FermionicPEPS, operator: AbstractOperator):
+    return electron_terms(operator)
+
+
 class NetworkOperator(AbstractOperator):
     r"""An operator whose local estimators the tensor network of a pure state evaluates in one go.
 
@@ -71,6 +77,7 @@ class NetworkOperator(AbstractOperator):
     network, in place of one full contraction per connected configuration. The model of the state selects
     how, see ``network_terms``. Chains take terms on one and two sites. An open PEPS takes terms on single
     sites, on nearest or diagonal pairs, and on three sites of a plaquette of which they change at most two.
+    A ``FermionicPEPS`` takes hopping between neighbours and products of densities.
     Pass it to ``MCState.expect`` or to a NetKet driver like any operator::
 
         driver = nk.driver.VMC_SR(NetworkOperator(hamiltonian), optimizer, ...)

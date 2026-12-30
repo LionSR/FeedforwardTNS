@@ -5,6 +5,7 @@ from netket.sampler import MetropolisRule
 from . import rules
 from .direct import DirectSampler
 from .exact import ExactSampler
+from .fermionic_peps import MetropolisFermionicPEPS
 from .metropolis import (
     MetropolisExchange,
     MetropolisHamiltonian,

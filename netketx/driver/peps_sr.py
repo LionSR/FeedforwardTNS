@@ -28,6 +28,7 @@ from netket.stats import online_statistics, statistics
 from netket.utils import struct
 
 from netketx._batch import map_samples
+from netketx.models.fermionic_peps import FermionicPEPS
 from netketx.models.peps import PEPSOpenRotated
 from netketx.peps.boundary import rotate
 from netketx.peps.gauge import balance, site_norms
@@ -551,6 +552,8 @@ class VMC_SR_PEPS(VMC_SR):
         self._cancellation = float(cancellation)
         if balance and isinstance(self.state.model, PEPSOpenRotated):
             raise ValueError("The sites share tensors, so they cannot be balanced.")
+        if balance and isinstance(self.state.model, FermionicPEPS):
+            raise ValueError("Tensors in blocks of parities cannot be balanced yet.")
         if balance and self.momentum is not None:
             raise ValueError("The momentum belongs to the tensors before balancing.")
         if self.momentum is not None:

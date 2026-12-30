@@ -8,7 +8,7 @@
 |---|---|
 | `_batch`, `_terms`, `_triton` | evaluation in chunks and on all devices, the local terms of NetKet's operators, calls of Triton kernels |
 | `jax`, `nn`, `observable` | derivatives of raw amplitudes, singular value decompositions with safe derivatives, entropies and free energies as observables |
-| `chains`, `optimizer` | products of matrix product chains with their kernels, metrics of stochastic reconfiguration for raw amplitudes |
+| `chains`, `peps`, `optimizer` | products of matrix product chains and contractions of open PEPS through boundary environments, both with their kernels, metrics of stochastic reconfiguration for raw amplitudes |
 | `models` | every ansatz as a Flax module |
 | `operator`, `sampler` | Hamiltonians, operators that reuse partial contractions (`NetworkOperator`), samplers and their rules |
 | `vqs` | variational states of raw amplitudes and of density operators, with their estimators |
