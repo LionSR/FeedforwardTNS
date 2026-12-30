@@ -13,7 +13,8 @@ import pytest
 from netketx import experiment as x
 from netketx.experiment import replace, vmc
 from netketx.experiment.__main__ import main
-from netketx.models import surgery
+from netketx.experiment.store import OrbaxCheckpointer
+from netketx.operator import NetworkOperator
 
 SMALL = x.Sampling(chains=4, samples=32, diagonal_samples=32)
 CHAIN = x.Ising(L=4)
@@ -108,6 +109,31 @@ def test_steps_continue_and_anything_else_forks(tmp_path):
     assert [run.id for run in x.runs(tmp_path)] == [first.id]
 
 
+def test_arrays_without_entries_are_stored(tmp_path):
+    """Models on the smallest lattices have such parameters, and Orbax refuses them."""
+    state = {"a": jnp.ones(2), "b": {"c": jnp.zeros((0, 3), jnp.complex64)}}
+    with OrbaxCheckpointer(tmp_path) as checkpointer:
+        checkpointer.save(1, state)
+        checkpointer.wait()
+        for target in (None, state):
+            stored = checkpointer.read(target=target).state
+            jax.tree.map(np.testing.assert_array_equal, stored, state)
+            assert stored["b"]["c"].dtype == jnp.complex64
+
+
+@pytest.mark.parametrize("family", x.FAMILIES, ids=lambda cls: cls.__name__)
+def test_families_on_a_chain(family):
+    """Every family has a model of a chain or says that it needs a square lattice."""
+    chain = x.Ising(L=5)  # not a square number, so no family can take it for a square
+    hi = chain.hilbert()
+    if family.square:
+        with pytest.raises(ValueError, match="needs a square lattice"):
+            small(family).module(chain, hi)
+        return
+    states = jnp.tile(hi.all_states(), 2 if family.mixed else 1)
+    jax.eval_shape(small(family).module(chain, hi).init, jax.random.key(0), states)
+
+
 def test_record_refuses_another_experiment(tmp_path):
     run = x.Run.of(experiment(), tmp_path)
     with pytest.raises(ValueError, match="is not the experiment"):
@@ -132,44 +158,44 @@ def test_warm_start_copies_the_source(tmp_path):
         np.testing.assert_array_equal(a, b)
 
 
-def test_growth_keeps_the_amplitudes(tmp_path, monkeypatch):
-    monkeypatch.setattr(surgery, "_PAD_STD", 0.0)
-    source = x.train(experiment(x.MPS(bond_dim=2)), root=tmp_path)
-    grown = experiment(x.MPS(bond_dim=3), start=x.FromRun(run=source.id), steps=0)
-    ham, hi, lattice = grown.problem.build()
-    state = vmc.variational_state(grown, hi, lattice, ham)
-    vmc.start(grown, state, tmp_path)
-    model = source.experiment.ansatz.module(CHAIN, hi)
-    s = hi.all_states()
-    np.testing.assert_allclose(
-        state.log_value(s),
-        model.apply({"params": source.variables()["params"]}, s),
-        atol=1e-10,
-    )
-
-
-def test_backflow_grows_through_a_run(tmp_path, monkeypatch):
-    monkeypatch.setattr(surgery, "_PAD_STD", 0.0)
-    family = dict(patterns=("lines", "snakes"), encoder="graph", features=2)
-    small = experiment(x.BackflowSBS(bond_dim=2, **family), problem=SQUARE)
+@pytest.mark.parametrize(
+    ("problem", "family", "options"),
+    [
+        (CHAIN, x.MPS, {}),
+        (
+            SQUARE,
+            x.BackflowSBS,
+            dict(patterns=("lines", "snakes"), encoder="graph", features=2),
+        ),
+    ],
+)
+def test_growth_keeps_the_amplitudes(problem, family, options, tmp_path):
+    small = experiment(family(bond_dim=2, **options), problem=problem)
     source = x.train(small, root=tmp_path)
     grown = replace(
         small,
-        ansatz=x.BackflowSBS(bond_dim=3, **family),
+        ansatz=family(bond_dim=3, **options),
         start=x.FromRun(run=source.id),
         steps=0,
     )
-    ham, hi, lattice = grown.problem.build()
-    state = vmc.variational_state(grown, hi, lattice, ham)
-    vmc.start(grown, state, tmp_path)
+    ham, hi, lattice = problem.build()
+
+    def started(scale=1):
+        """The grown state, from its initial parameters multiplied by ``scale``."""
+        state = vmc.variational_state(grown, hi, lattice, ham)
+        state.parameters = jax.tree.map(lambda p: scale * p, state.parameters)
+        vmc.start(grown, state, tmp_path)
+        return state
+
     s = hi.random_state(jax.random.key(0), 32)
     np.testing.assert_allclose(
-        state.log_value(s),
-        small.ansatz.module(SQUARE, hi).apply(
-            {"params": source.variables()["params"]}, s
-        ),
+        started(scale=0).log_value(s),
+        small.ansatz.module(problem, hi).apply(source.variables(), s),
         atol=1e-10,
     )
+    # The new entries come from the initial parameters, so the seed fixes them.
+    assert_same = np.testing.assert_array_equal
+    jax.tree.map(assert_same, started().parameters, started().parameters)
 
 
 @pytest.mark.parametrize("dtype", ["float64", "complex128"])
@@ -310,6 +336,27 @@ def test_divergence_keeps_finite_parameters(optimizer, mixed, tmp_path):
         assert np.isfinite(leaf).all()
 
 
+@pytest.mark.parametrize(
+    "e",
+    [
+        experiment(),
+        experiment(x.MPDO(bond_dim=2)),
+        experiment(
+            x.MPDO(bond_dim=2),
+            objective=x.ImaginaryTime(),
+            optimizer=x.SR(),
+            start=x.Identity(),
+        ),
+    ],
+    ids=lambda e: type(e.objective).__name__,
+)
+def test_low_acceptance_stops_a_run(e, tmp_path, monkeypatch):
+    monkeypatch.setattr("netketx.callbacks.acceptance.THRESHOLD", 1.1)
+    run = x.train(replace(e, steps=20), root=tmp_path)
+    assert run.step == 7
+    assert ("acceptance_diag" in run.history) == e.ansatz.mixed
+
+
 @pytest.mark.parametrize("rule", get_args(x.Sampling.__annotations__["rule"]))
 def test_sampling_rules(rule):
     ham, hi, lattice = CHAIN.build()
@@ -323,6 +370,49 @@ def test_sampling_rules(rule):
         assert sampling.pure(hi, lattice, ham, log=True, model=pure).hilbert == hi
     q, p = sampling.mixed(hi, lattice, ham, log=True, model=mixed)
     assert (q.hilbert.size, p.hilbert.size) == (2 * hi.size, hi.size)
+
+
+@pytest.mark.parametrize(
+    ("ansatz", "problem", "optimizer"),
+    [
+        (x.LinesSBS(bond_dim=2), SQUARE, x.SR(minsr=True)),
+        (x.SnakeSBS(bond_dim=2), SQUARE, x.Adam()),
+        (x.MPS(bond_dim=2), x.Heisenberg(L=4, total_sz=0.0), x.SR()),
+        (
+            x.LiftedSBS(bond_dim=2),
+            x.ChiralSpinLiquid(L=3, total_sz=0.5),
+            x.SR(minsr=True),
+        ),
+        (x.LinesSBDO(bond_dim=2), x.Ising(L=3, dim=2), x.SR()),
+        (x.MPDO(bond_dim=2), x.Heisenberg(L=4, total_sz=0.0), x.Adam()),
+    ],
+    ids=lambda v: type(v).__name__,
+)
+def test_strings_rule(ansatz, problem, optimizer, tmp_path):
+    """Training, a continued run and the evaluation, against the plain estimators."""
+    sampling = replace(SMALL, rule="strings")
+    e = experiment(ansatz, problem=problem, optimizer=optimizer, sampling=sampling)
+    x.train(e, root=tmp_path)
+    run = x.train(replace(e, steps=2), root=tmp_path)
+    assert run.step == 2
+    values = x.evaluate(run, samples=32, diagonal_samples=32)["values"]
+    assert all(np.isfinite(v["Mean"]) for v in values.values())
+
+    ham, hi, lattice = problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham)
+    fast = vmc._reusing(e, state, ham)
+    # The chirality acts on three sites, and density operators need no wrapper.
+    plain = ansatz.mixed or isinstance(problem, x.ChiralSpinLiquid)
+    assert isinstance(fast, NetworkOperator) != plain
+    np.testing.assert_allclose(
+        state.expect(fast).mean, state.expect(ham).mean, rtol=1e-9, atol=1e-12
+    )
+
+
+def test_strings_rule_needs_strings():
+    for changes in (dict(ansatz=x.DiagMPS()), dict(amplitudes="raw")):
+        with pytest.raises(ValueError, match="strings rule"):
+            experiment(sampling=x.Sampling(rule="strings"), **changes)
 
 
 def test_command_line(tmp_path, capsys):

@@ -18,6 +18,9 @@ does cost time is the transpose of indexing, see ``pick``.
 With ``log=True`` the environment is rescaled once per block and the result is
 ``log(value)`` as a complex number. Long chains then neither overflow nor
 underflow, also in single precision.
+
+``contract`` asks for full precision in all products. The default of a GPU for
+single precision can be TF32, which keeps three digits.
 """
 
 from functools import partial
@@ -58,7 +61,8 @@ def _pick(a, size, dtype, label):
 def _pick_jvp(size, dtype, primals, tangents):
     a, label = primals
     selected = jax.nn.one_hot(label, size, dtype=dtype)
-    return a[label], jnp.tensordot(selected, tangents[0], axes=1)
+    # The rule can be traced outside of ``contract``.
+    return a[label], jnp.tensordot(selected, tangents[0], axes=1, precision="highest")
 
 
 def pick(a, label):
@@ -142,17 +146,28 @@ def closed_chain(tensors, s, *, log=False):
     return finish(jnp.trace(env), lognorm, log)
 
 
-def open_chain_mixed(tensors, s, t, *, log=False):
+def open_chain_mixed(tensors, s, t, *, log=False, shared=None):
     """Open MPDO element between the row configuration ``s`` and column ``t``.
 
     ``tensors`` is (left [d, D, K], middle [m, d, D, D, K], right [d, D, K]).
     The two layers are contracted one after the other, which costs D^3 K per
     site rather than the D^4 of a transfer matrix.
+
+    With ``shared`` a step multiplies with the site tensor in every state, which all
+    samples share, and picks the state afterwards. This is d times the arithmetic of
+    one matrix per sample, but on a GPU up to three times faster, because writing
+    these matrices takes longer than the products. On a CPU it is slower for large D.
+    The default follows the backend; both forms give the same values.
     """
     left, middle, right = tensors
+    if shared is None:
+        shared = jax.default_backend() != "cpu"
 
     def step(env, x):
         a, q, p = x
+        if shared:
+            tmp = pick(jnp.einsum("il,qijk->qjkl", env, a), q)
+            return pick(jnp.einsum("jkl,plmk->pjm", tmp, a.conj()), p)
         tmp = jnp.einsum("il,ijk->jkl", env, pick(a, q))
         return jnp.einsum("jkl,lmk->jm", tmp, pick(a, p).conj())
 
@@ -162,13 +177,14 @@ def open_chain_mixed(tensors, s, t, *, log=False):
     return finish(jnp.sum(env * last), lognorm, log)
 
 
-def open_chain_mixed_bonds(tensors, s, *, log=False):
-    """sum_t H[s, t] rho(t, s) of an open MPDO for a nearest-neighbour ``H``.
+def open_chain_mixed_bonds(tensors, s, t, *, log=False):
+    """The element (H rho)(s, t) of an open MPDO for a nearest-neighbour ``H``.
 
     ``tensors`` is (chain, bonds): the tensors of ``open_chain_mixed`` and the terms
-    [n - 1, d, d, d, d] of H, with the labels of s before those of t. One pass over the
-    chain adds up all t, at the cost of less than 2 d elements of rho for any number of
-    terms. Returns (value, lognorm), where the sum is value * exp(lognorm).
+    [n - 1, d, d, d, d] of H, with the row labels before the column labels. One pass over
+    the chain adds up sum_r H[s, r] rho(r, t) for all r, at the cost of less than 2 d
+    elements of rho for any number of terms. Returns (value, element, lognorm), where
+    the sum is value * exp(lognorm) and rho(s, t) is element * exp(lognorm).
 
     The environment holds 1 + d matrices. The first has no term to its left. Matrix
     1 + q is to be continued with the row label q on the next site: it contains the
@@ -177,41 +193,47 @@ def open_chain_mixed_bonds(tensors, s, *, log=False):
     (left, middle, right), bonds = tensors
     # Keep the precision of the tensors: NetKet's operators are in double precision.
     dtype = dtype_complex(left.dtype) if jnp.iscomplexobj(bonds) else left.dtype
-    bonds = bonds.astype(dtype)
+    bonds = jnp.asarray(bonds, dtype)
 
     def open_bond(identity, done, h, p, p_next):
         # identity [q, D, D] has the row label q on the site just added.
         started = jnp.tensordot(h[p, p_next], identity, axes=(0, 0))
-        return jnp.concatenate((identity[p][None], started.at[p_next].add(done)))
+        same = jax.nn.one_hot(p_next, len(started), dtype=started.dtype)
+        started = started + same[:, None, None] * done
+        return jnp.concatenate((pick(identity, p)[None], started))
 
     def step(env, x):
-        a, h, p, p_next = x
-        bra = a[p].conj()
+        a, h, p, p_next, column = x
+        bra = pick(a, column).conj()
         identity = jnp.einsum("il,qijk->qjkl", env[0], a)
         done = jnp.einsum("qil,qijk->jkl", env[1:], a)
         layers = jnp.concatenate((identity, done[None]))
         layers = jnp.einsum("qjkl,lmk->qjm", layers, bra)
         return open_bond(layers[:-1], layers[-1], h, p, p_next)
 
-    identity = (left @ left[s[0]].conj().T).astype(dtype)
+    identity = (left @ pick(left, t[0]).conj().T).astype(dtype)
     env = open_bond(identity, 0, bonds[0], s[0], s[1])
-    env, lognorm = sweep(step, env, (middle, bonds[1:], s[1:-1], s[2:]), log)
-    value = jnp.sum(env[1:] * (right @ right[s[-1]].conj().T))
+    env, lognorm = sweep(step, env, (middle, bonds[1:], s[1:-1], s[2:], t[1:-1]), log)
+    last = right @ pick(right, t[-1]).conj().T
     # The sum can vanish, so do not take its logarithm as ``finish`` does.
-    return value, lognorm
+    return jnp.sum(env[1:] * last), jnp.sum(env[0] * pick(last, s[-1])), lognorm
 
 
 def closed_chain_mixed(tensors, s, t, *, log=False):
     """Periodic MPDO element with ``tensors`` [L, d, D, D, K].
 
-    The trace needs the full D^2 x D^2 transfer matrix of every site, so each
-    step is one matrix product of that size.
+    A step is one product with a D^2 x D^2 transfer matrix. The d^2 matrices of a
+    site do not depend on the configuration, so under ``vmap`` they are built once
+    and the samples only select from them. One layer after the other is less
+    arithmetic for D > 2 K, but was slower up to D = 6.
     """
-    D = tensors.shape[2]
+    d, D = tensors.shape[1:3]
 
     def transfer(a, q, p):
-        pair = jnp.einsum("ijk,lmk->iljm", pick(a, q), pick(a, p).conj())
-        return pair.reshape(D * D, D * D)
+        pairs = jnp.einsum("qijk,plmk->qpiljm", a, a.conj())
+        # Labels can be stored in eight bits, too few for the joint label.
+        label = q.astype(jnp.int32) * d + p
+        return pick(pairs.reshape(d * d, D * D, D * D), label)
 
     def step(env, x):
         return env @ transfer(*x)
@@ -221,6 +243,7 @@ def closed_chain_mixed(tensors, s, t, *, log=False):
     return finish(jnp.trace(env), lognorm, log)
 
 
+@jax.default_matmul_precision("highest")
 def contract(kernel, tensors, *labels, log):
     """Apply a single-configuration kernel to labels of shape [batch, length]."""
     in_axes = (None,) + (0,) * len(labels)

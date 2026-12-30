@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Array conversion for legacy models that return raw, signed amplitudes."""
+"""Vectors and matrices of models that return amplitudes, not their logarithms."""
 
 from collections.abc import Callable
 
@@ -28,7 +28,7 @@ from netket.utils.types import Array, PyTree
 def to_array(
     hilbert, apply_fun, variables, *, normalize=True, allgather=True, chunk_size=None
 ):
-    """Use global arrays; unlike nk.nn.to_array the model is not exponentiated."""
+    """The amplitudes of all basis states, by default as a vector of norm one."""
     states = hilbert.all_states()
     if config.netket_sharding:
         states, mask = distribute_to_devices_along_axis(
@@ -55,6 +55,7 @@ def to_matrix(
     normalize: bool = True,
     chunk_size: int | None = None,
 ) -> Array:
+    """The matrix ρ(s, s') of a model on pairs (s, s'), by default with trace one."""
     if not hilbert.is_indexable:
         raise RuntimeError("The hilbert space is not indexable")
 

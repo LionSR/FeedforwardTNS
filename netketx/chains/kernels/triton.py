@@ -5,6 +5,10 @@ each, which takes far longer than the products. ``sweep`` runs all moves of a sa
 kernel of the reconfiguration is a sum of products of two Gram matrices over the sites. XLA writes these
 matrices to memory for every site; ``overlaps`` sums a tile of them on the chip.
 
+Triton has no complex numbers. ``sweep`` takes a complex matrix as a real one of twice the size, which costs
+the same number of multiplications. ``overlaps`` computes the real and the imaginary part of its result from
+products of the real and the imaginary parts of the factors.
+
 The other functions are those of ``kernels.einsum``. Install the extra ``triton`` to get this module.
 """
 
@@ -25,16 +29,18 @@ except ImportError:
 
 __all__ = ["available", "log_amplitude", "overlaps", "sweep", "tables"]
 
+#: The largest size of a real matrix.
 MAX_BOND = 64
 
 
 def available(D, dtype, closed):
-    """The kernels take open chains of real numbers."""
+    """The kernels take open chains."""
+    size = 2 * D if jnp.issubdtype(dtype, jnp.complexfloating) else D
     return (
         jax_triton is not None
         and jax.default_backend() == "gpu"
-        and dtype in (jnp.float32, jnp.float64)
-        and D <= MAX_BOND
+        and dtype in (jnp.float32, jnp.float64, jnp.complex64, jnp.complex128)
+        and size <= MAX_BOND
         and not closed
     )
 
@@ -70,11 +76,30 @@ if jax_triton is not None:
         return tl.sum(matrix * vector[None, :], axis=1)
 
     @triton.jit
+    def _magnitude(left, right, HALF: tl.constexpr, PAD: tl.constexpr):
+        """The absolute value of the product, for ``HALF > 0`` of two vectors of ``_real_matrices``."""
+        value = tl.sum(left * right, axis=0)
+        if HALF > 0:
+            # The imaginary part takes the real part of one vector and the imaginary part of the other.
+            a = tl.arange(0, PAD)
+            row = a[:, None]
+            column = a[None, :]
+            above = (row < HALF) & (column == row + HALF)
+            below = (column < HALF) & (row == column + HALF)
+            turn = tl.where(above, -1.0, 0.0) + tl.where(below, 1.0, 0.0)
+            imaginary = tl.sum(_before(left, turn.to(left.dtype)) * right, axis=0)
+            # In single precision the squares of small numbers would vanish.
+            value = value.to(tl.float64)
+            imaginary = imaginary.to(tl.float64)
+            return tl.sqrt(value * value + imaginary * imaginary)
+        return tl.abs(value)
+
+    @triton.jit
     def _sweep_kernel(
         tensors, paths, moves, slots, before, uniforms, proposals, states, accepted, cuts,
         CHAINS: tl.constexpr, LENGTH: tl.constexpr, STATES: tl.constexpr, SECOND: tl.constexpr,
         D: tl.constexpr, PAD: tl.constexpr, SITES: tl.constexpr, SITES_PAD: tl.constexpr,
-        MOVES: tl.constexpr, SLOTS: tl.constexpr,
+        MOVES: tl.constexpr, SLOTS: tl.constexpr, HALF: tl.constexpr,
     ):  # fmt: skip
         """``einsum.sweep`` for one sample. ``cuts`` is memory for the partial products."""
         CUTS: tl.constexpr = LENGTH + 1
@@ -188,9 +213,9 @@ if jax_triton is not None:
                             new_right = _behind(
                                 _matrix(sites, last, new, STATES, D, PAD), right
                             )
-                        change = tl.sum(new_left * new_right, axis=0)
-                        change = change / tl.sum(old_left * old_right, axis=0)
-                        ratio = ratio * tl.abs(change).to(tl.float32)
+                        change = _magnitude(new_left, new_right, HALF, PAD)
+                        change = change / _magnitude(old_left, old_right, HALF, PAD)
+                        ratio = ratio * change.to(tl.float32)
             if differs & (tl.load(uniforms + m) < ratio):
                 tl.store(states + i, new_i)
                 tl.store(states + j, new_j)
@@ -199,12 +224,38 @@ if jax_triton is not None:
         tl.store(accepted + sample, count)
 
     @triton.jit
+    def _gram(
+        vectors, at_i, at_j, mask_i, mask_j,
+        IMAGINARY: tl.constexpr, PRECISION: tl.constexpr,
+    ):  # fmt: skip
+        """Real and imaginary part of a tile of ``einsum._gram``, see ``_overlaps_kernel``.
+
+        For real factors the second value has no meaning.
+        """
+        a = tl.load(vectors + at_i, mask=mask_i, other=0.0)
+        b = tl.trans(tl.load(vectors + at_j, mask=mask_j, other=0.0))
+        real = tl.dot(a, b, input_precision=PRECISION)
+        if IMAGINARY > 0:
+            vectors = vectors + IMAGINARY
+            c = tl.load(vectors + at_i, mask=mask_i, other=0.0)
+            d = tl.trans(tl.load(vectors + at_j, mask=mask_j, other=0.0))
+            real += tl.dot(c, d, input_precision=PRECISION)
+            imaginary = tl.dot(c, b, input_precision=PRECISION)
+            imaginary -= tl.dot(a, d, input_precision=PRECISION)
+            return real, imaginary
+        return real, real
+
+    @triton.jit
     def _overlaps_kernel(
         left, right, states, out,
         X: tl.constexpr, N: tl.constexpr, D: tl.constexpr, PAD: tl.constexpr, TILE: tl.constexpr,
-        TILES: tl.constexpr, PRECISION: tl.constexpr,
+        TILES: tl.constexpr, IMAGINARY: tl.constexpr, PRECISION: tl.constexpr,
     ):  # fmt: skip
-        """A tile of ``einsum.overlaps`` and its mirror image."""
+        """A tile of ``einsum.overlaps`` and its mirror image.
+
+        ``IMAGINARY`` is the distance from the real to the imaginary parts of ``left`` and ``right``, or 0
+        for real factors. The imaginary part of the result follows its real part.
+        """
         # Every pair of tiles once: the second one follows the first by at most half of all tiles.
         row = tl.program_id(0)
         column = (row + tl.program_id(1)) % TILES
@@ -217,30 +268,55 @@ if jax_triton is not None:
         mask_i = (i[:, None] < N) & (d[None, :] < D)
         mask_j = (j[:, None] < N) & (d[None, :] < D)
         total = tl.zeros((TILE, TILE), dtype=tl.float64)
+        total_imaginary = tl.zeros((TILE, TILE), dtype=tl.float64)
         for x in range(X):
-            l = tl.load(left + x * N * D + at_i, mask=mask_i, other=0.0)
-            m = tl.load(left + x * N * D + at_j, mask=mask_j, other=0.0)
-            product = tl.dot(l, tl.trans(m), input_precision=PRECISION)
-            l = tl.load(right + x * N * D + at_i, mask=mask_i, other=0.0)
-            m = tl.load(right + x * N * D + at_j, mask=mask_j, other=0.0)
-            product = product * tl.dot(l, tl.trans(m), input_precision=PRECISION)
+            site = x * N * D
+            l, l_imaginary = _gram(
+                left + site, at_i, at_j, mask_i, mask_j, IMAGINARY, PRECISION
+            )
+            r, r_imaginary = _gram(
+                right + site, at_i, at_j, mask_i, mask_j, IMAGINARY, PRECISION
+            )
             same = (
                 tl.load(states + x * N + i, mask=i < N, other=0)[:, None]
                 == tl.load(states + x * N + j, mask=j < N, other=0)[None, :]
             )
+            product = l * r
+            if IMAGINARY > 0:
+                product -= l_imaginary * r_imaginary
+                cross = l * r_imaginary + l_imaginary * r
+                total_imaginary += tl.where(same, cross, 0.0).to(tl.float64)
             total += tl.where(same, product, 0.0).to(tl.float64)
         mask = (i[:, None] < N) & (j[None, :] < N)
-        tl.store(out + i[:, None] * N + j[None, :], total, mask=mask)
-        tl.store(out + j[None, :] * N + i[:, None], total, mask=mask)
+        here = i[:, None] * N + j[None, :]
+        mirrored = j[None, :] * N + i[:, None]
+        tl.store(out + here, total, mask=mask)
+        tl.store(out + mirrored, total, mask=mask)
+        if IMAGINARY > 0:
+            tl.store(out + N * N + here, total_imaginary, mask=mask)
+            tl.store(out + N * N + mirrored, -total_imaginary, mask=mask)
 
 
 def _power_of_two(n, least=1):
     return max(least, 1 << (n - 1).bit_length())
 
 
+def _real_matrices(tensors):
+    """Complex matrices ``A`` as ``[[Re A, Im A], [-Im A, Re A]]``.
+
+    A row vector ``l`` then is ``(Re l, Im l)`` and a column vector ``r`` is ``(Re r, -Im r)``, so that their
+    product is ``Re(l r)``.
+    """
+    re, im = tensors.real, tensors.imag
+    return jnp.block([[re, im], [-im, re]])
+
+
 def sweep(chains, plan, states, uniforms, proposals, sizes):
     """``einsum.sweep`` in one program per sample."""
     tensors = chains.tensors
+    is_complex = jnp.iscomplexobj(tensors)
+    if is_complex:
+        tensors = _real_matrices(tensors)
     count, length, d, D = tensors.shape[:4]
     samples, sites = states.shape
     slots = plan.chain, plan.first, plan.last, plan.which, plan.left, plan.right
@@ -262,20 +338,28 @@ def sweep(chains, plan, states, uniforms, proposals, sizes):
         _sweep_kernel, arguments, out, (samples,), 1,
         CHAINS=count, LENGTH=length, STATES=d, SECOND=sizes[1], D=D, PAD=_power_of_two(D),
         SITES=sites, SITES_PAD=_power_of_two(sites), MOVES=len(plan.moves),
-        SLOTS=plan.chain.shape[1],
+        SLOTS=plan.chain.shape[1], HALF=D // 2 if is_complex else 0,
     )  # fmt: skip
     return new.astype(states.dtype), accepted
 
 
 def overlaps(left, right, states):
-    """``einsum.overlaps`` for real factors."""
+    """``einsum.overlaps`` in tiles."""
     sites, n, D = left.shape
-    # In double precision a larger tile does not fit into the shared memory.
+    is_complex = jnp.iscomplexobj(left)
+    if is_complex:
+        left, right = (jnp.stack([a.real, a.imag]) for a in (left, right))
+    # Larger tiles do not fit into the shared memory, which holds all vectors of a tile.
     tile = 64 if left.dtype == jnp.float32 else 32
+    if (2 * D if is_complex else D) > MAX_BOND // 2:
+        tile //= 2
     tiles = -(-n // tile)
     precision = "tf32x3" if "NVIDIA" in jax.devices()[0].device_kind else "ieee"
-    return triton_call(
+    out = triton_call(
         _overlaps_kernel, (left, right, states.astype(jnp.int32)),
-        jax.ShapeDtypeStruct((n, n), jnp.float64), (tiles, tiles // 2 + 1), 4,
-        X=sites, N=n, D=D, PAD=_power_of_two(D, 16), TILE=tile, TILES=tiles, PRECISION=precision,
+        jax.ShapeDtypeStruct((2, n, n) if is_complex else (n, n), jnp.float64),
+        (tiles, tiles // 2 + 1), 4,
+        X=sites, N=n, D=D, PAD=_power_of_two(D, 16), TILE=tile, TILES=tiles,
+        IMAGINARY=sites * n * D if is_complex else 0, PRECISION=precision,
     )  # fmt: skip
+    return jax.lax.complex(out[0], out[1]) if is_complex else out

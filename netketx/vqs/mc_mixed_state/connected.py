@@ -1,4 +1,4 @@
-r"""The numerator of the local estimator of a density matrix.
+r"""The local estimator of a density matrix.
 
 The mean of an operator is that of :math:`\sum_t \langle s|O|t\rangle \rho(t, s) / \rho(s, s)` over the
 samples of :math:`\rho(s, s)`. Many models can add up all ``t`` at the cost of a few elements of
@@ -14,7 +14,8 @@ from netket.operator import AbstractOperator
 from netket.utils import HashablePartial
 from netket.utils.dispatch import dispatch
 
-from netketx.chains import pair_terms
+from netketx._terms import local_terms
+from netketx.chains import diagonal_energy, pair_terms
 from netketx.models import (
     Lifted2DSBDO,
     Lines2DSBDO,
@@ -32,7 +33,7 @@ from netketx.peps.connected import covers, ratios
 
 @partial(dispatch, precedence=-1)
 def connected_sum(model: object, operator: AbstractOperator):
-    r"""How ``model`` evaluates :math:`\sum_t \langle s|O|t\rangle \rho(t, s)` in one contraction.
+    r"""How ``model`` evaluates :math:`\sum_t \langle s|O|t\rangle \rho(t, s) / \rho(s, s)` in one contraction.
 
     Register a method for a model of your own to make its energies and gradients faster::
 
@@ -40,11 +41,14 @@ def connected_sum(model: object, operator: AbstractOperator):
         def _(model: MyDensityMatrix, operator: AbstractOperator):
             return kernel, args
 
+    Diagonal operators with terms on at most two sites do not get here, because :math:`\rho` drops
+    out of their estimators.
+
     Returns:
         A hashable function ``kernel`` and a pytree of arrays ``args``.
-        ``kernel(variables, samples, args)`` returns ``value`` and ``lognorm`` (samples,), where the
-        sum over ``t`` is ``value * exp(lognorm)``. It has a derivative with respect to the variables.
-        ``samples`` are configurations (samples, sites) of the physical space.
+        ``kernel(variables, samples, args)`` returns the sums (samples,). It has a derivative with
+        respect to the variables, which includes that of :math:`\rho(s, s)`. ``samples`` are
+        configurations (samples, sites) of the physical space.
 
         None if the model has no such contraction for the operator: then the estimators evaluate
         every connected configuration.
@@ -55,18 +59,17 @@ def connected_sum(model: object, operator: AbstractOperator):
 def _bonds(variables, samples, bonds, *, model):
     labels, _ = local_indices(model.hilbert, samples)
     tensors = (model.apply(variables, method=model.chain), bonds)
-    value, lognorm = contract(
-        open_chain_mixed_bonds, tensors, labels, log=model.log_mode
+    value, element, _ = contract(
+        open_chain_mixed_bonds, tensors, labels, labels, log=model.log_mode
     )
-    return value.astype(jnp.result_type(value, bonds)), lognorm
+    # Average in the precision of the operator.
+    return (value / element).astype(jnp.result_type(value, bonds))
 
 
 def _chains(variables, samples, terms, *, model):
     labels, _ = local_indices(model.hilbert, samples)
     network = model.apply(variables, None, "diagonal", method=model.network)
-    energies = network.local_energies(labels, terms)
-    # The diagonal is positive.
-    return energies, network.log_amplitude(labels).real
+    return network.local_energies(labels, terms)
 
 
 def _pepdo(variables, samples, terms, *, model):
@@ -76,9 +79,7 @@ def _pepdo(variables, samples, terms, *, model):
 
     def one(qn):
         found = ratios(tensors, model.boundary_dim, qn, terms)
-        value = terms.constant + sum(jnp.sum(r) for r in found.values())
-        # The diagonal is positive.
-        return value, model.apply(variables, qn, qn, method=model.log_element).real
+        return terms.constant + sum(jnp.sum(r) for r in found.values())
 
     return jax.vmap(one)(labels.reshape(-1, L, L))
 
@@ -113,8 +114,25 @@ def _(model, operator):
         return None
 
 
-def local_value(value, lognorm, diagonal, is_raw):
-    """The local estimator, where ``diagonal`` is the output of the model at (s, s)."""
-    if is_raw:
-        return value * jnp.exp(lognorm) / diagonal
-    return value * jnp.exp(lognorm - diagonal)
+def _diagonal(variables, samples, terms, *, hilbert):
+    labels, _ = local_indices(hilbert, samples)
+    return diagonal_energy(labels, terms, hilbert.local_size)
+
+
+def _is_diagonal(matrix):
+    row, column = matrix.nonzero()
+    return (row == column).all()
+
+
+def local_rule(model, operator):
+    """The kernel and the arguments of ``connected_sum``, or those of a diagonal operator."""
+    # ``pair_terms`` needs one local size for all sites.
+    known = local_terms(operator) if hasattr(operator.hilbert, "local_size") else None
+    if known is not None and all(_is_diagonal(matrix) for _, matrix in known[0]):
+        try:
+            terms = pair_terms(operator)
+        except NotImplementedError:  # A term on more than two sites.
+            pass
+        else:
+            return HashablePartial(_diagonal, hilbert=operator.hilbert), terms
+    return connected_sum(model, operator)

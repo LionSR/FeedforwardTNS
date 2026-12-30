@@ -159,10 +159,10 @@ checks on frozen fits, not ground-state estimates or a ranking of optimizers.
   This measures run-to-run uncertainty, **not** initialization bias.
 
 A separate balance check needs no preferred sign. Conditional on the unordered
-pair $\{s,-s\}$, the target mean of $m$ is
+pair $\lbrace s,-s\rbrace$, the target mean of $m$ is
 
 $$
- m(s)\frac{P(s)-P(-s)}{P(s)+P(-s)} = m(s)\tanh\!\left(\Re[\log\psi(s)-\log\psi(-s)]\right).
+ m(s)\frac{P(s)-P(-s)}{P(s)+P(-s)} = m(s)\tanh\left(\Re[\log\psi(s)-\log\psi(-s)]\right).
 $$
 
 `residual` is observed $m$ minus that conditional mean, computed per draw

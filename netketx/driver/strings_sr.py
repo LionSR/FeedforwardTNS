@@ -105,7 +105,7 @@ def sampled_srt(
     double = jnp.result_type(tensors.dtype, jnp.float64)
 
     if network.closed:
-        matrices = jnp.einsum("xnra,xnrb->xnab", left, right)
+        matrices = jnp.einsum("xnra,xnrb->xnab", left, right, precision="highest")
         left = matrices.reshape(*matrices.shape[:2], -1)
         right = jnp.ones_like(left, shape=(*left.shape[:2], 1))
     else:

@@ -16,6 +16,7 @@ import numpy as np
 from jax import lax
 
 from ._base import TensorLayer, option
+from .utils import lattice_shape
 
 
 class PlaquetteLayer(TensorLayer):
@@ -43,14 +44,6 @@ def maybe_broadcast(x: int | Sequence[int] | None, filter_shape) -> tuple[int, .
             return (x,) * len(filter_shape)
         case _:
             return tuple(x)
-
-
-def lattice_shape(sites, rank):
-    """Side lengths of the hypercubic lattice with ``sites`` sites."""
-    side = round(sites ** (1 / rank))
-    if side**rank != sites:
-        raise ValueError(f"{sites} sites do not form a {rank}-dimensional cube.")
-    return (side,) * rank
 
 
 def plaquette_sites(module, shape):
@@ -93,6 +86,10 @@ def plaquette_sites(module, shape):
     else:
         padding = [(p, p) if isinstance(p, int) else tuple(p) for p in padding]
     padded = np.pad(dilated, padding, constant_values=-1)
+    if any(n < extent for n, extent in zip(padded.shape, span)):
+        raise ValueError(
+            f"Plaquettes of shape {filter_shape} do not fit on a lattice of shape {shape}."
+        )
 
     index = []
     for axis, (n, k, r, s) in enumerate(

@@ -18,13 +18,6 @@ from netketx.vqs import MCMixedState, MCMixedStateRho
 from netketx.vqs.mc_mixed_state import connected, expect, free_energy_grad
 
 
-@pytest.fixture(autouse=True)
-def _free_compiled_programs():
-    """Every case compiles its own programs, and Linux limits their memory maps per process."""
-    yield
-    jax.clear_caches()
-
-
 def _operator(name, hi):
     n = hi.size
     chain = nk.graph.Chain(n, pbc=False)
@@ -44,8 +37,8 @@ def _operator(name, hi):
     return op.to_jax_operator()
 
 
-def _state(model, log, chunk):
-    hi = model.hilbert
+def _state(model, log, chunk, hi=None):
+    hi = hi or model.hilbert
     return (MCMixedState if log else MCMixedStateRho)(
         nk.sampler.MetropolisLocal(nk.hilbert.DoubledHilbert(hi), n_chains=4),
         model,
@@ -60,7 +53,7 @@ def _state(model, log, chunk):
 
 def _check(monkeypatch, state, op, kernel, tol):
     """Values and gradients agree with those of all connected configurations."""
-    rule, _ = connected.connected_sum(state.model, op)
+    rule, _ = connected.local_rule(state.model, op)
     assert rule.func is kernel
 
     def evaluate():
@@ -72,7 +65,7 @@ def _check(monkeypatch, state, op, kernel, tol):
     _, force = state.expect_and_forces_operator(op)
     same_part = free_energy_grad.to_grad(force, state.parameters)
     for module in (expect, free_energy_grad):
-        monkeypatch.setattr(module, "connected_sum", lambda model, op: None)
+        monkeypatch.setattr(module, "local_rule", lambda model, op: None)
     expected = evaluate()
 
     def close(x, y):
@@ -190,6 +183,34 @@ def test_products_of_chains(monkeypatch, family, options, dtype, log, chunk, isi
         op = _anisotropic(hi)
     tol = 1e-4 if dtype == jnp.float32 else 1e-9
     _check(monkeypatch, _state(model, log, chunk), op, connected._chains, tol)
+
+
+@pytest.mark.parametrize("name", ["mpdo", "ndm"])
+def test_diagonal_operator(monkeypatch, name):
+    """The density matrix drops out of the estimator, for every model."""
+    hi = nk.hilbert.Spin(0.5, 5)
+    z = [nk.operator.spin.sigmaz(hi, i) for i in range(5)]
+    op = 0.4 * z[1] - z[0] @ z[3] + 0.5 * z[4] @ z[2] + 0.3
+    if name == "ndm":
+        model = nk.models.NDM(alpha=1, beta=1)
+        assert connected.connected_sum(model, op) is None
+    else:
+        model = MPDOOpen(
+            hi,
+            bond_dim=3,
+            param_dtype=complex,
+            kernel_init=jax.nn.initializers.normal(0.3),
+            log_mode=True,
+        )
+    state = _state(model, True, 8, hi)
+    _check(monkeypatch, state, op.to_jax_operator(), connected._diagonal, 1e-9)
+
+
+def test_diagonal_operator_on_a_product_space():
+    """Its sites have different sizes, so it is evaluated through its connections."""
+    hi = nk.hilbert.Spin(0.5) * nk.hilbert.Fock(2)
+    op = nk.operator.LocalOperator(hi, np.diag([1.0, -1.0]), [0])
+    assert connected.local_rule(nk.models.NDM(), op) is None
 
 
 def test_other_operators_use_their_connections():

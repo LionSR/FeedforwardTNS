@@ -19,6 +19,8 @@ from netket.hilbert.constraint import SumConstraint
 from netket.utils import struct
 
 from netketx.models import MPDOOpen, MPDOPeriodic
+from netketx.models._chain import contract, open_chain_mixed_bonds
+from netketx.operator.bonds import bond_matrices
 
 from .renyi_sr import positive_shift
 
@@ -63,8 +65,25 @@ def _generator(ham, rho, pairs):
     return (elements * rho(connected).reshape(elements.shape)).sum(axis=1) / 2
 
 
+def _bond_generator(model, variables, bonds, pairs):
+    """``_generator`` of an open MPDO and a nearest-neighbour H in two passes over the chain.
+
+    Both matrices are Hermitian, so (ρH)(s,t) is the conjugate of (Hρ)(t,s). Nothing is
+    divided by ρ(s,t), which can vanish. ``bonds`` are the ``bond_matrices`` of H.
+    """
+    tensors = model.apply(variables, method=model.chain), bonds
+    (s, t), _ = model.labels(pairs)
+    left, right = (
+        contract(open_chain_mixed_bonds, tensors, *labels, log=False)[0]
+        for labels in ((s, t), (t, s))
+    )
+    return (left + right.conj()) / 2
+
+
 def _ising_mpdo(model, variables, ham, pairs, evaluate):
     """Sum all single-spin flips with one directional derivative, O(N) sites.
+
+    The couplings are diagonal and may connect any sites, as on a square lattice.
 
     Replacing every physical tensor A[s] by A[s]+ε A[1-s] gives the sum
     over insertions on both layers at first order in real ε. Differentiate
@@ -182,6 +201,7 @@ def _project(
     iterations,
     chunk_size,
     matrix_free=False,
+    bonds=None,
 ):
     """Fit a fixed first-order target by Gauss-Newton on unit Hilbert-Schmidt vectors.
 
@@ -189,6 +209,7 @@ def _project(
     conjugate of each sample). Maximizing the normalized overlap is equivalent
     to minimizing infidelity near unit overlap. Differentiate raw entries, not
     log ρ: even an exactly zero entry can have a nonzero tangent at β=0.
+    ``bonds`` are the ``bond_matrices`` of ``ham`` if the model is an open MPDO.
     """
     apply = model.apply
     evaluate = nk.jax.apply_chunked(apply, in_axes=(None, 0), chunk_size=chunk_size)
@@ -196,6 +217,13 @@ def _project(
         model, (MPDOOpen, MPDOPeriodic)
     ):
         initial, action = _ising_mpdo(model, variables, ham, pairs, evaluate)
+    elif bonds is not None:
+        action_on = nk.jax.apply_chunked(
+            partial(_bond_generator, model, variables, bonds),
+            in_axes=0,
+            chunk_size=chunk_size,
+        )
+        initial, action = evaluate(variables, pairs), action_on(pairs)
     else:
         rho = partial(evaluate, variables)
         # Chunk over source pairs as well as over contractions: do not build
@@ -284,6 +312,7 @@ class ThermalITE(nk.driver.AbstractDynamicsDriver):
         pytree_node=False, serialize=False
     )
     _raw_model: object = struct.field(pytree_node=False, serialize=False)
+    _bonds: object = struct.field(pytree_node=False, serialize=False)
     _delta_beta: float
     _shift: float
     _iterations: int
@@ -327,6 +356,8 @@ class ThermalITE(nk.driver.AbstractDynamicsDriver):
             hamiltonian = hamiltonian.to_jax_operator()
         self._ham = hamiltonian
         self._raw_model = raw_model
+        one_chain = isinstance(raw_model, MPDOOpen) and raw_model.length == hi.size
+        self._bonds = bond_matrices(hamiltonian) if one_chain else None
         self._delta_beta = delta_beta
         self._shift = positive_shift(diag_shift)
         self._iterations = iterations
@@ -361,6 +392,7 @@ class ThermalITE(nk.driver.AbstractDynamicsDriver):
             self._iterations,
             self.chunk_size_bwd or state.chunk_size,
             self._matrix_free,
+            self._bonds,
         )
         if not finite:
             raise FloatingPointError(
@@ -371,6 +403,9 @@ class ThermalITE(nk.driver.AbstractDynamicsDriver):
     def _log_additional_data(self, log_dict):
         super()._log_additional_data(log_dict)
         log_dict["Beta"] = self.t
+        acceptance = getattr(self.state.diagonal.sampler_state, "acceptance", None)
+        if acceptance is not None:
+            log_dict["acceptance_diag"] = acceptance
 
 
 @get_forward_operator.dispatch

@@ -221,17 +221,17 @@ def test_diagonal_string_bond(mixed):
     check(model, params, x, expected)
 
 
-@pytest.mark.parametrize(
-    ("kernel", "shapes", "arity"),
-    [
-        (_chain.open_chain, [(2, D), (4, 2, D, D), (2, D)], 1),
-        (_chain.closed_chain, [(6, 2, D, D)], 1),
-        (_chain.open_chain_mixed, [(2, D, K), (4, 2, D, D, K), (2, D, K)], 2),
-        (_chain.closed_chain_mixed, [(6, 2, D, D, K)], 2),
-        (_chain.diagonal_chain, [(6, 2, D)], 1),
-        (_chain.diagonal_chain_mixed, [(6, 2, D, K)], 2),
-    ],
-)
+CHAINS = [
+    (_chain.open_chain, [(2, D), (4, 2, D, D), (2, D)], 1),
+    (_chain.closed_chain, [(6, 2, D, D)], 1),
+    (_chain.open_chain_mixed, [(2, D, K), (4, 2, D, D, K), (2, D, K)], 2),
+    (_chain.closed_chain_mixed, [(6, 2, D, D, K)], 2),
+    (_chain.diagonal_chain, [(6, 2, D)], 1),
+    (_chain.diagonal_chain_mixed, [(6, 2, D, K)], 2),
+]
+
+
+@pytest.mark.parametrize(("kernel", "shapes", "arity"), CHAINS)
 def test_strings_batched_or_looped(kernel, shapes, arity):
     """Both ways of combining strings agree, as do stacked and listed tensors."""
     rng = np.random.default_rng(0)
@@ -249,6 +249,27 @@ def test_strings_batched_or_looped(kernel, shapes, arity):
         ]
         for value in values[1:]:
             np.testing.assert_allclose(value, values[0], rtol=1e-10)
+
+
+@pytest.mark.parametrize(("kernel", "shapes", "arity"), CHAINS)
+def test_chains_multiply_in_full_precision(kernel, shapes, arity):
+    """A GPU rounds float32 products to three digits by default, also those of the derivative."""
+    if kernel is _chain.open_chain_mixed:
+        # The form for a GPU.
+        kernel = partial(kernel, shared=True)
+    tensors = tuple(jnp.ones(s, jnp.float32) for s in shapes)
+    tensors = tensors if len(tensors) > 1 else tensors[0]
+    labels = [jnp.zeros((4, 6), int)] * arity
+
+    @jax.jit
+    def total(tensors):
+        return _chain.contract(kernel, tensors, *labels, log=True).real.sum()
+
+    program = str(jax.make_jaxpr(jax.jit(jax.grad(total)))(tensors))
+    full = "precision=(Precision.HIGHEST, Precision.HIGHEST)"
+    products = program.count("dot_general[")
+    assert products == program.count(full)
+    assert products > 0
 
 
 def test_log_mode_survives_overflow():
@@ -339,6 +360,11 @@ def test_plaquette_sites_follow_convolution(shape, plaquettes):
         )
     expected = np.asarray(patches)[0].astype(int) - 1
     np.testing.assert_array_equal(sites.reshape(expected.shape), expected)
+
+
+def test_plaquettes_larger_than_the_lattice():
+    with pytest.raises(ValueError, match="do not fit"):
+        _plaquette.plaquette_sites(Plaquettes((2, 3)), (4, 2))
 
 
 @pytest.mark.parametrize("shared", [False, True])
@@ -444,7 +470,9 @@ def dense_peps(sites, s):
             legs += [h(r, c)] if c < L - 1 else []
             legs += [v(inner, c)]
             operands += [np.asarray(tensor)[s[r, c]], legs]
-    return np.einsum(*operands, [], optimize="greedy")
+    # Without a limit of its own, NumPy keeps no intermediate larger than a tensor
+    # and sums over all the remaining bonds at once.
+    return np.einsum(*operands, [], optimize=("greedy", 10**6))
 
 
 @pytest.mark.parametrize("dtype", DTYPES)
@@ -631,3 +659,27 @@ def test_neural_models_are_those_of_netket(name):
     log = getattr(nk.models, name)().apply(params, x)
     np.testing.assert_allclose(model.clone(log_mode=True).apply(params, x), log)
     np.testing.assert_allclose(model.apply(params, x), np.exp(log))
+
+
+@pytest.mark.parametrize("log", [False, True])
+@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
+def test_shared_products_of_a_density_matrix(dtype, log):
+    """Both forms of a step of ``open_chain_mixed`` agree, also in their derivatives."""
+    n, d, D, K, samples = 7, 3, 4, 2, 5
+    keys = iter(jax.random.split(jax.random.key(3), 5))
+    tensors = tuple(
+        jax.random.normal(next(keys), shape, dtype)
+        for shape in ((d, D, K), (n - 2, d, D, D, K), (d, D, K))
+    )
+    s, t = (jax.random.randint(next(keys), (samples, n), 0, d) for _ in range(2))
+    cotangent = jnp.arange(1.0, samples + 1).astype(jnp.complex128 if log else dtype)
+
+    def evaluate(shared):
+        kernel = partial(_chain.open_chain_mixed, shared=shared)
+        values, pullback = jax.vjp(
+            lambda x: _chain.contract(kernel, x, s, t, log=log), tensors
+        )
+        return values, pullback(cotangent)
+
+    check_equal = partial(np.testing.assert_allclose, rtol=1e-10)
+    jax.tree.map(check_equal, evaluate(True), evaluate(False))

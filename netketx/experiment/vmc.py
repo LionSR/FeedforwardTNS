@@ -23,6 +23,10 @@ from .spec import (
 )
 from .store import ROOT, Run
 
+IN_CHUNKS = Resources(chunk_size=8192, chunk_size_entropy=8192)
+"""For evaluations, which take many samples and measure observables with many connected
+configurations. A single batch of 32,768 samples on 4 x 4 sites needed up to 70 GB."""
+
 
 def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resources()):
     log = experiment.amplitudes == "log"
@@ -52,9 +56,25 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
     )
 
 
+def _reusing(experiment: Experiment, state, ham):
+    """``ham``, evaluated from the partial products of a pure state if possible.
+
+    Density operators do this by themselves.
+    """
+    if experiment.sampling.rule != "strings" or experiment.ansatz.mixed:
+        return ham
+    fast = nkx.operator.NetworkOperator(ham)
+    try:
+        fast.terms(state.model)
+    except NotImplementedError:  # A term on more than two sites.
+        return ham
+    return fast
+
+
 def driver(experiment: Experiment, state, ham):
     optimizer, log = experiment.optimizer, experiment.amplitudes == "log"
     mixed = experiment.ansatz.mixed
+    ham = _reusing(experiment, state, ham)
     if isinstance(experiment.objective, ImaginaryTime):
         return nkx.driver.ThermalITE(
             ham,
@@ -69,12 +89,16 @@ def driver(experiment: Experiment, state, ham):
             seed=experiment.seed,
         )
     if isinstance(optimizer, SR) and log and not mixed:
-        return nk.driver.VMC_SR(
+        reuse = experiment.sampling.rule == "strings" and optimizer.minsr
+        kind = nkx.driver.VMC_SR_Strings if reuse else nk.driver.VMC_SR
+        # The solution in sample space is the only one of VMC_SR_Strings.
+        options = {} if reuse else dict(use_ntk=optimizer.minsr)
+        return kind(
             ham,
             optimizer.transform,
             variational_state=state,
             diag_shift=optimizer.diag_shift,
-            use_ntk=optimizer.minsr,
+            **options,
         )
     if isinstance(optimizer, SR) and optimizer.minsr:
         raise ValueError("MinSR applies to pure states with log amplitudes.")
@@ -153,9 +177,12 @@ def evaluate(
     *,
     samples: int = 65536,
     diagonal_samples: int = 65536,
-    resources: Resources = Resources(),
+    resources: Resources = IN_CHUNKS,
 ) -> dict:
-    """Measure the checkpoint with more samples; write and return the values."""
+    """Measure the checkpoint with more samples; write and return the values.
+
+    By default in chunks of 8,192 samples per device.
+    """
     experiment = run.experiment
     sampling = replace(
         experiment.sampling, samples=samples, diagonal_samples=diagonal_samples
@@ -166,7 +193,7 @@ def evaluate(
     state = variational_state(experiment, hi, lattice, ham, resources)
     state.variables = serialization.from_state_dict(state.variables, run.variables())
 
-    values = {"Energy": state.expect(ham)}
+    values = {"Energy": state.expect(_reusing(experiment, state, ham))}
     if experiment.ansatz.mixed:
         direct = experiment.sampling.rule == "direct"
         values["Entropy"], values["Purity"] = (

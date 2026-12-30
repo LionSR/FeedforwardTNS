@@ -43,14 +43,12 @@ def test_energy_and_derivative(dtype, monkeypatch):
     def log_rho(w, rows, cols):
         return model.apply(unravel(w), jnp.concatenate([rows, cols], -1))
 
-    diagonal = log_rho(flat, s, s)
-
     def explicit(w):
-        ratio = jnp.exp(log_rho(w, t, columns) - diagonal[:, None])
+        ratio = jnp.exp(log_rho(w, t, columns) - log_rho(w, s, s)[:, None])
         return jnp.sum(elements * ratio, axis=1)
 
     def found(w):
-        return connected.local_value(*kernel(unravel(w), s, args), diagonal, False)
+        return kernel(unravel(w), s, args)
 
     def gradient(f):
         return jax.grad(lambda w: jnp.sum(f(w).real))(flat)
@@ -68,7 +66,7 @@ def test_mixed_state_uses_the_environments(monkeypatch):
     stats, gradient = energy_and_grad(state, FreeEnergy(operator, 0.5))
     np.testing.assert_allclose(stats.mean, energy.mean, rtol=1e-10)
     for module in (expect, free_energy_grad):
-        monkeypatch.setattr(module, "connected_sum", lambda model, operator: None)
+        monkeypatch.setattr(module, "local_rule", lambda model, operator: None)
     np.testing.assert_allclose(state.expect(operator).mean, energy.mean, rtol=1e-10)
     _, explicit = energy_and_grad(state, FreeEnergy(operator, 0.5))
     jax.tree.map(

@@ -9,8 +9,7 @@ import numpy as np
 from netketx.operator import chiral_exchange_weights
 from netketx.sampler import weighted_spin_exchange
 
-from ..study import summarize
-from .csl import L, measure, problem, training_samplers
+from .csl import L, measure, problem, summarize, training_samplers
 from .probes import CHECKERBOARD, FITS, SEEDS, cross_validate, print_jsonl
 
 CHUNK = 1024

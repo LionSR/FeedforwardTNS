@@ -1,154 +1,38 @@
+# Runs of netketx.experiment, and data in older layouts
+runs/
 Run*/
-Run/
-
 Test_pure/
 Test_mixed/
-
 Data/*.mpack
 Data/*.log
 Data/*.h5
+*.log
 
-# Byte-compiled / optimized / DLL files
+# Personal job scripts
+/*.sh
+
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
-
-# C extensions
 *.so
-
-# Distribution / packaging
-.Python
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
-
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-
-# Translations
-*.mo
-*.pot
-
-# Django stuff:
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-
-# Flask stuff:
-instance/
-.webassets-cache
-
-# Scrapy stuff:
-.scrapy
-
-# Sphinx documentation
-docs/_build/
-
-# PyBuilder
-target/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# IPython
-profile_default/
-ipython_config.py
-
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-#Pipfile.lock
-
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow
-__pypackages__/
-
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
-
-# SageMath parsed files
-*.sage.py
-
-# Environments
 .env
 .venv
 env/
 venv/
-ENV/
-env.bak/
-venv.bak/
 
-# Spyder project settings
-.spyderproject
-.spyproject
-
-# Rope project settings
-.ropeproject
-
-# mkdocs documentation
-/site
-
-# mypy
+# Caches and reports of tools
+.pytest_cache/
+.ruff_cache/
 .mypy_cache/
-.dmypy.json
-dmypy.json
+.hypothesis/
+.cache
+.coverage
+.coverage.*
+htmlcov/
 
-# ruff
-.ruff_cache
-
-# Pyre type checker
-.pyre/
-sync_every_hour.sh
+# Notebooks and editors
+.ipynb_checkpoints
 .vscode/settings.json
-sync_remote_data.sh
-sync_bash_scripts.sh
-sync_scripts_to_remote.sh
-sync_data_from_remote.sh
-upload_scripts_to_remote.sh
-runBETA_cobra.sh
-runBETA_raven.sh
-runBETA_raven1.sh
-runBETA_raven2.sh
-runBETA_raven4.sh
-runBETA_tqog.sh
-runBETA_tqo.sh
-runGS_tqo.sh

@@ -9,12 +9,18 @@
 A model only supplies ``network()``.
 """
 
-from .energy import local_energy, local_energy_and_factors, pair_terms
+from .energy import (
+    diagonal_energy,
+    local_energy,
+    local_energy_and_factors,
+    pair_terms,
+)
 from .network import Chains, as_paths, double, pack
 
 __all__ = [
     "Chains",
     "as_paths",
+    "diagonal_energy",
     "double",
     "local_energy",
     "local_energy_and_factors",
