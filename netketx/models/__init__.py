@@ -20,6 +20,7 @@ _families = {
         *("EPDO", "EPDO_shared", "EPDOFirstLayer"),
     ),
     "peps": ("PEPSOpen", "PEPSOpenExact", "PEPSOpenRotated", "PEPSOpenSketched"),
+    "fermionic_pepdo": ("FermionicPEPDO",),
     "fermionic_peps": ("FermionicPEPS",),
     "pepdo": ("PEPDOOpen", "PEPDOOpenExact", "PEPDOOpenSketched"),
     "backflow": ("BackflowSBS", "DenseFeatures", "GraphFeatures"),

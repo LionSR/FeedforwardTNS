@@ -17,6 +17,7 @@ from netket.utils.dispatch import dispatch
 from netketx._terms import local_terms
 from netketx.chains import diagonal_energy, pair_terms
 from netketx.models import (
+    FermionicPEPDO,
     Lifted2DSBDO,
     Lines2DSBDO,
     MPDOOpen,
@@ -27,8 +28,10 @@ from netketx.models import (
 from netketx.models._chain import contract, open_chain_mixed_bonds
 from netketx.models.utils import local_indices
 from netketx.operator.bonds import bond_matrices
-from netketx.peps import patch_terms
+from netketx.peps import electron_terms, patch_terms
 from netketx.peps.connected import covers, ratios
+from netketx.peps.electron_density import local_energy
+from netketx.peps.fermions import occupations
 
 
 @partial(dispatch, precedence=-1)
@@ -91,6 +94,21 @@ def _(model: PEPDOOpenSketched, operator: AbstractOperator):
     except NotImplementedError:
         return None
     return (HashablePartial(_pepdo, model=model), terms) if covers(terms) else None
+
+
+def _electrons(variables, samples, terms, *, model):
+    tensors = model.apply(variables, method=model.contracted_tensors)
+    return jax.vmap(lambda n: local_energy(tensors, n, terms, model.chi))(
+        occupations(samples)
+    )
+
+
+@connected_sum.dispatch
+def _(model: FermionicPEPDO, operator: AbstractOperator):
+    try:
+        return HashablePartial(_electrons, model=model), electron_terms(operator)
+    except NotImplementedError:
+        return None
 
 
 @connected_sum.dispatch_multi(
