@@ -331,6 +331,28 @@ def test_local_energy_matches_connected_configurations(name):
     np.testing.assert_allclose(both(qn)[0], expected, rtol=1e-8)
 
 
+@pytest.mark.parametrize("L", [3, 5])
+def test_local_energy_of_an_exact_peps_on_odd_lattices(L):
+    """The boundary of an exact PEPS on 5 x 5 sites is narrower than some of the blocks it truncates."""
+    hilbert, model, variables, _, samples, qn = _random_peps(L, 2)
+    network = model.apply(variables, method=model.network)
+    states = qn.reshape(SAMPLES, -1)
+    graph = nk.graph.Square(L, pbc=False)
+    operator = nk.operator.Heisenberg(hilbert, graph) + 2.5
+    connected, elements = operator.get_conn_padded(samples)
+    amplitudes = model.apply(variables, samples)[:, None]
+    ratios = model.apply(variables, connected) / amplitudes
+    np.testing.assert_allclose(
+        network.local_energies(states, patch_terms(operator, L)),
+        jnp.sum(elements * ratios, axis=-1),
+        rtol=1e-8,
+    )
+    constant = nk.operator.LocalOperator(hilbert, constant=1.5)
+    np.testing.assert_allclose(
+        network.local_energies(states, patch_terms(constant, L)), 1.5
+    )
+
+
 def test_patch_terms_reject_distant_sites():
     hilbert = nk.hilbert.Spin(0.5, 16)
     distant = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 10)

@@ -104,11 +104,12 @@ class Sampling(Config):
     """Proposal. For density operators with log amplitudes prefer ``replica``, the
     paired ket/bra moves of :func:`netketx.sampler.renyi_samplers`; it and
     custom-local and local-exchange apply to density operators only. ``sweep``
-    applies to a PEPS with log amplitudes: heat-bath passes over the lattice and
-    local estimators that both reuse the boundary environments, exact up to the
-    truncation at ``c * bond_dim``. ``direct`` draws independent samples of an open
-    MPS or MPDO with log amplitudes, by :class:`netketx.sampler.DirectSampler`;
-    ``chains`` then only groups them. ``strings`` applies to log amplitudes of an MPS,
+    applies to a PEPS with log amplitudes: heat-bath passes over the pairs of
+    neighbours by :class:`netketx.sampler.MetropolisPEPS`, and local estimators that
+    reuse the boundary environments, truncated at ``c * bond_dim``. ``direct`` draws
+    independent samples of an open MPS or MPDO with log amplitudes, by
+    :class:`netketx.sampler.DirectSampler`; ``chains`` then only groups them.
+    ``strings`` applies to log amplitudes of an MPS,
     MPDO or string-bond state with matrices of its own on every string: passes of
     single-site moves, or of exchanges if the problem fixes ``total_sz``, by
     :class:`netketx.sampler.MetropolisStrings`. The moves, MinSR and the energies
@@ -140,7 +141,7 @@ class Sampling(Config):
             case "local":
                 return s.MetropolisLocal(hi, **common)
             case "sweep":
-                return nkx.sampler.SweepSampler(hi, **common)
+                return nkx.sampler.MetropolisPEPS(hi, exchange=hi.constrained, **common)
             case "direct":
                 return nkx.sampler.DirectSampler(model, **common)
             case "strings":
