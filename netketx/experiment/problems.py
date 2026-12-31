@@ -1,10 +1,12 @@
 """Spin-1/2 Hamiltonians on an L-site chain or an L x L square lattice."""
 
 from functools import partial
+from itertools import combinations
 from typing import ClassVar, Literal
 
 import jax.numpy as jnp
 import netket as nk
+import numpy as np
 from netket.operator.spin import sigmax, sigmay, sigmaz
 
 import netketx as nkx
@@ -42,13 +44,28 @@ class Problem(Choice):
         return _jax(self.hamiltonian(hi, lattice)), hi, lattice
 
     def observables(self, hi, lattice, *, complete=False) -> dict:
-        """Magnetizations and bond correlations; ``complete`` adds squares (slow)."""
+        """Magnetizations and bond correlations; ``complete`` adds squares (slow).
+
+        A fixed ``total_sz`` leaves out the transverse magnetizations, which vanish, and
+        takes the part of σˣσˣ that conserves Sᶻ. The rest leaves the sector, where a
+        model still returns an amplitude, and would add a wrong contribution. The y
+        observables are left out too: their conserving parts equal those of x.
+        """
         # Checkerboard sign on the square lattice, not alternating flattened labels.
         signs = [(-1) ** (i // self.L + i % self.L) for i in range(self.n_sites)]
-        axes = [("x", sigmax), ("z", sigmaz)]
-        if complete and isinstance(self, XY):
-            axes.append(("y", partial(sigmay, dtype=jnp.complex128)))
+        axes = [("z", sigmaz)]
         obs = {}
+        if self.total_sz is None:
+            axes.insert(0, ("x", sigmax))
+            if complete and isinstance(self, XY):
+                axes.append(("y", partial(sigmay, dtype=jnp.complex128)))
+        else:
+            obs["cxx"] = _flips(hi, lattice.edges())
+            if complete:
+                pairs = list(combinations(range(self.n_sites), 2))
+                weights = [2 * signs[i] * signs[j] for i, j in pairs]
+                obs["mx_squared"] = _flips(hi, pairs, 2) + self.n_sites
+                obs["mx_staggered_squared"] = _flips(hi, pairs, weights) + self.n_sites
         for axis, op in axes:
             ops = [op(hi, i) for i in range(self.n_sites)]
             total = sum(ops)
@@ -60,6 +77,14 @@ class Problem(Choice):
                 obs[f"m{axis}_squared"] = total @ total
                 obs[f"m{axis}_staggered_squared"] = staggered @ staggered
         return {key: _jax(op) for key, op in obs.items()}
+
+
+def _flips(hi, pairs, weights=1):
+    """Σ w σˣσˣ over ``pairs`` without the elements that change Sᶻ: exchanges of opposite spins."""
+    exchange = np.zeros((4, 4))
+    exchange[1, 2] = exchange[2, 1] = 1
+    matrices = [w * exchange for w in np.broadcast_to(weights, len(pairs))]
+    return nk.operator.LocalOperator(hi, matrices, pairs)
 
 
 def _jax(op):
