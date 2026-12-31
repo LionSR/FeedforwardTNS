@@ -222,7 +222,13 @@ def _doubled(ham, hi):
     return ket - bra.H
 
 
-class Adam(Choice):
+class _Descent(Choice):
+    """The step size of every optimizer.
+
+    The optimizers do not inherit from each other. If ``SR`` were an ``Adam``, the command line
+    would take the default ``SR()`` for the choice ``optimizer:adam``.
+    """
+
     lr: float = 0.03
     decay: int | None = None
     """Warm up for decay/10 steps, then cosine-decay to lr/10 over ``decay`` steps."""
@@ -241,33 +247,26 @@ class Adam(Choice):
 
     @property
     def transform(self) -> optax.GradientTransformation:
-        return optax.adam(self.rate)
+        return optax.sgd(self.rate)
 
     def preconditioner(self, *, log: bool, mixed: bool):
         return None
 
 
-class SGD(Adam):
+class Adam(_Descent):
     @property
     def transform(self):
-        return optax.sgd(self.rate)
+        return optax.adam(self.rate)
 
 
-class SR(SGD):
-    """Stochastic reconfiguration: SGD preconditioned by the quantum geometric tensor.
+class SGD(_Descent):
+    """Plain gradient descent."""
 
-    Log amplitudes use NetKet's ``VMC_SR`` for pure states and the paired
-    two-distribution SR for density operators; raw amplitudes solve with CG.
-    """
 
+class _Reconfiguration(_Descent):
     diag_shift: float = 0.01
     minsr: bool = False
     """Solve in sample space (MinSR, the neural tangent kernel); pure log states."""
-
-    def preconditioner(self, *, log, mixed):
-        if log and mixed:
-            return renyi_sr(self.diag_shift)
-        return self._doubled()
 
     def _doubled(self):
         return nk.optimizer.SR(
@@ -278,7 +277,20 @@ class SR(SGD):
         )
 
 
-class DoubledSR(SR):
+class SR(_Reconfiguration):
+    """Stochastic reconfiguration: SGD preconditioned by the quantum geometric tensor.
+
+    Log amplitudes use NetKet's ``VMC_SR`` for pure states and the paired
+    two-distribution SR for density operators; raw amplitudes solve with CG.
+    """
+
+    def preconditioner(self, *, log, mixed):
+        if log and mixed:
+            return renyi_sr(self.diag_shift)
+        return self._doubled()
+
+
+class DoubledSR(_Reconfiguration):
     """SR of a density operator with the metric of its doubled chain |ρ̃(s, s')|².
 
     The metric is the covariance of ∂ log ρ̃(s, s'). It also takes complex
@@ -347,7 +359,11 @@ class Experiment(Config):
             if isinstance(self.start, Fresh):
                 raise ValueError("ImaginaryTime needs an Identity or FromRun start.")
             opt = self.optimizer
-            if not isinstance(opt, SR) or opt.decay is not None or opt.minsr:
+            if (
+                not isinstance(opt, SR | DoubledSR)
+                or opt.decay is not None
+                or opt.minsr
+            ):
                 raise ValueError("ImaginaryTime requires fixed-step SR without MinSR.")
             if not (0 < opt.lr < float("inf") and 0 < opt.diag_shift < float("inf")):
                 raise ValueError(

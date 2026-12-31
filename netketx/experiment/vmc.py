@@ -13,6 +13,7 @@ import netketx as nkx
 from .config import dump
 from .spec import (
     SR,
+    DoubledSR,
     Experiment,
     FromRun,
     Identity,
@@ -100,7 +101,7 @@ def driver(experiment: Experiment, state, ham):
             diag_shift=optimizer.diag_shift,
             **options,
         )
-    if isinstance(optimizer, SR) and optimizer.minsr:
+    if isinstance(optimizer, SR | DoubledSR) and optimizer.minsr:
         raise ValueError("MinSR applies to pure states with log amplitudes.")
     preconditioner = optimizer.preconditioner(log=log, mixed=mixed)
     common = dict(
