@@ -25,6 +25,7 @@ from .boundary import (
     row_holes,
     scan_columns,
     select,
+    trivial_boundary,
 )
 from .kernels.einsum import contract, wide
 
@@ -332,7 +333,9 @@ def _energy(network, qn, terms, derivative=False):
             holes = row_holes(top, sites[y], bottom, lefts, rights, kernel)
         return energy, halves, holes
 
-    energies, halves, holes = map_rows(visit, boundaries, site_tensors.dtype)
+    energies, halves, holes = map_rows(
+        visit, boundaries, trivial_boundary(L, site_tensors.dtype)
+    )
     total = jnp.sum(energies)
     if diagonal is not None:
         # Rows y and y + 1 meet between the columns x and x + 1.

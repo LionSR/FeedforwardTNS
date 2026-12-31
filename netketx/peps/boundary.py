@@ -306,7 +306,7 @@ def absorb_rows(absorb, rows):
     return boundaries, out, others
 
 
-def map_rows(visit, boundaries, dtype):
+def map_rows(visit, boundaries, trivial):
     """Visit every row between the boundaries above and below it.
 
     Args:
@@ -314,9 +314,9 @@ def map_rows(visit, boundaries, dtype):
             for all rows.
         boundaries: from ``absorb_rows`` for the rows from the top and, in the second entry of the axis
             behind the first one, from the bottom. The last row of either is not needed.
+        trivial: the boundary beyond the first and the last row.
     """
     L = len(boundaries)
-    trivial = trivial_boundary(L, dtype, boundaries[0].ndim - 4)
 
     def take(k, way):
         return jax.tree.map(lambda a: a[k, way], boundaries)
@@ -440,7 +440,7 @@ def log_amplitude(sites, chi, kernel):
 
 def log_derivative(sites, chi, kernel):
     r"""Complex :math:`\ln\psi`, and its derivatives (L, L, D, D, D, D) with respect to all site tensors."""
-    L, *_, dtype = _shape(sites)
+    L, _, layers, dtype = _shape(sites)
     rows = jax.tree.map(lambda a: a[:-1], both_ways(sites))
     boundaries, first, others = absorb_rows(absorb_pair(chi, kernel), rows)
     lognorms = jnp.concatenate([first[None], others])
@@ -450,7 +450,9 @@ def log_derivative(sites, chi, kernel):
         lefts, rights, value, lognorm = row_environments(top, row, bottom, kernel)
         return value, lognorm, row_holes(top, row, bottom, lefts, rights, kernel)
 
-    value, lognorm, derivative = map_rows(visit, boundaries, dtype)
+    value, lognorm, derivative = map_rows(
+        visit, boundaries, trivial_boundary(L, dtype, layers)
+    )
     middle = L // 2
     total = jnp.sum(lognorms[:middle, 0]) + jnp.sum(lognorms[: L - 1 - middle, 1])
     return complex_log(value[middle], lognorm[middle] + total), derivative

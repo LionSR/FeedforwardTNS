@@ -24,7 +24,15 @@ import jax.numpy as jnp
 import numpy as np
 
 from . import z2
-from .boundary import complex_log, normalize, overlap
+from .boundary import (
+    absorb_rows,
+    complex_log,
+    cut_row,
+    map_rows,
+    normalize,
+    overlap,
+    scan_columns,
+)
 from .electrons import HOP, _turn
 from .fermions import PARITY, left_parities
 from .kernels.two_layers import orthonormal
@@ -80,86 +88,111 @@ def crossed(tensor, legs, a, b):
     """A packed tensor with the sign of two crossing legs. It can have batch axes in front."""
     n = len(legs) - 1
     charges = np.indices((G,) * n)
-    charge = dict(zip(legs, (*charges, np.bitwise_xor.reduce(charges)), strict=True))
-    sign = 1 - 2 * (PARITY[charge[a]] * PARITY[charge[b]])
+    charges = dict(zip(legs, (*charges, np.bitwise_xor.reduce(charges)), strict=True))
+    sign = z2.crossing(charges, [(a, b)])
     shape = sign.shape + (1,) * len(legs)
     return tensor * jnp.asarray(sign.reshape(shape), tensor.dtype)
 
 
-def closed(chi, h, like):
+def cut(A, B, top, bottom):
+    """The layers (L, ...) of a row between two boundaries as a list of sites, without the missing bonds.
+
+    An open edge leaves the first index of a bond, with the charge that the bond carries.
+    """
+    # ``cut_row`` takes the four bonds last, so the ancilla axis of length 1 is set aside.
+    row = cut_row((A[..., 0], B[..., 0]), top[0].shape[-1], bottom[0].shape[-1])
+    return [(a[..., None], b[..., None]) for a, b in row]
+
+
+def closed(like):
     """The environment beyond an end of a row, with legs (top, first layer, second layer, bottom)."""
-    out = jnp.zeros_like(like, shape=(G, G, G, chi // G, h, h, chi // G))
-    return out.at[..., 0, 0, 0, 0].set(1)
+    return jnp.ones_like(like, shape=(G, G, G, 1, 1, 1, 1))
 
 
-def trivial_boundary(L, chi, h, like):
-    """The boundary beyond the first row, with legs (left, right, first layer, second layer)."""
-    out = jnp.zeros_like(like, shape=(L, G, G, G, chi // G, chi // G, h, h))
+def trivial_boundary(L, like):
+    """The boundary beyond the first row, a tensor with legs (left, right, first layer, second layer) per site."""
     # No charge, and nothing on the bonds of the lattice.
-    return out.at[:, 0, 0, 0, 0, 0, 0, 0].set(1)
+    return (jnp.zeros_like(like, shape=(G, G, G, 1, 1, 1, 1)).at[0, 0, 0].set(1),) * L
 
 
-def _enter(left, top, A):
-    """A row environment after the upper boundary and the first layer."""
-    out = crossed(contract("alpc,abuv->lpcbuv", left, top), "lpcbuv", "v", "l")
-    return contract("lpcbuv,ulrdk->pcbvrdk", out, A)
-
-
-def _pass_layers(left, top, A, B):
-    """A row environment after the upper boundary and both layers, with the lower bonds open."""
-    out = contract("pcbvrdk,vpqek->cbrqde", _enter(left, top, A), B)
-    return crossed(out, "cbrqde", "d", "q")
+#: The second layer lies over the first one where these bonds cross.
+CROSSINGS = "vl", "dq"
 
 
 def move_right(left, top, A, B, bottom):
-    return contract("cbrqde,cfde->brqf", _pass_layers(left, top, A, B), bottom)
+    expression = "alpc,abuv,ulrdk,vpqek,cfde->brqf"
+    return contract(expression, left, top, A, B, bottom, crossings=CROSSINGS)
 
 
 def move_left(right, top, A, B, bottom):
-    out = contract("brqf,cfde->brqcde", right, bottom)
-    out = contract("brqcde,vpqek->brcdvpk", crossed(out, "brqcde", "d", "q"), B)
-    out = crossed(contract("brcdvpk,ulrdk->bcvpul", out, A), "bcvpul", "v", "l")
-    return contract("bcvpul,abuv->alpc", out, top)
+    expression = "brqf,cfde,vpqek,ulrdk,abuv->alpc"
+    return contract(expression, right, bottom, B, A, top, crossings=CROSSINGS)
 
 
-def _project_row(boundary, A, B, behind):
-    """Contract a row into a boundary, and project every site on the range of ``block @ behind``."""
-    chi, h = boundary.shape[4], A.shape[-2]
-    sizes = dict(c=chi, d=h, e=h, s=chi)
-
-    def visit(carry, site):
-        m, A, B, behind = site
-        block, lognorm = normalize(_pass_layers(carry, m, A, B))
-        sample = z2._to_matrix(
-            contract("cbrqde,brqs->cdes", block, behind), "cdes", "cde", "s"
-        )
-        # This kernel has the derivative that a sketch of nearly lower rank needs.
-        bases = z2.orthonormal(sample, orthonormal)
-        Q = z2._to_tensor(bases, "cdes", "cde", "s", sizes, G)
-        return contract("cdes,cbrqde->brqs", Q.conj(), block), (Q, lognorm)
-
-    # Environments of the row so far have the legs (top, first layer, second layer, bottom).
-    start = closed(G * chi, h, A)
-    rest, (Q, lognorms) = jax.lax.scan(visit, start, (boundary, A, B, behind))
-    last = contract("cdes,brqs->cdebrq", Q[-1], rest)
-    last = contract("cdebrq,brqf->cdef", last, start)
-    return permute(Q.at[-1].set(last), "cdes->csde"), jnp.sum(lognorms)
+def _bonds(L, chi, h):
+    """Indices per charge of the bonds of a boundary: ``chi / G``, or fewer where these are exact."""
+    from_left = [1] + [G * h**2 * (G * h) ** (2 * x) for x in range(L)]
+    from_right = [(G * h) ** (2 * x) for x in range(L + 1)][::-1]
+    return [min(chi // G, *both) for both in zip(from_left, from_right, strict=True)]
 
 
-def absorb_row(boundary, A, B):
+def absorb_row(boundary, A, B, chi):
     """Contract a row of two layers into a boundary from above and truncate it.
 
-    The sketch is the product with a random matrix product state below the row.
+    Every site is projected on the range of a sketch, the product with a random matrix product state below
+    the row.
+
+    Args:
+        boundary: None for the first row.
+
+    Returns:
+        The new boundary and the logarithm of the norm that was divided out.
     """
-    key = jax.random.key(0)
-    below = jax.random.normal(key, boundary.shape, jnp.float32).astype(boundary.dtype)
+    L, h = len(A), A.shape[-2]
+    if boundary is None:
+        boundary = trivial_boundary(L, A)
+    bonds = _bonds(L, chi, h)
+    keys = jax.random.split(jax.random.key(0), L)
+    below = [
+        jax.random.normal(
+            keys[x], (G, G, G, *bonds[x : x + 2], h, h), jnp.float32
+        ).astype(A.dtype)
+        for x in range(L)
+    ]
+    sites = cut(A, B, boundary, below)
 
-    def step(right, site):
-        return normalize(move_left(right, *site))[0], right
+    # The backward pass repeats every step instead of storing its large intermediate tensors.
+    @jax.checkpoint
+    def project(left, column):
+        top, (A, B), behind = column
+        sizes = dict(zip("brqs", behind.shape[3:], strict=True))
+        sizes |= dict(c=left.shape[-1], d=h, e=h)
+        # The rows of these matrices are the legs that the new bond ``s`` replaces.
+        expression = "alpc,abuv,ulrdk,vpqek->cde|rqb"
+        block = z2.product_of(expression, left, top, A, B, crossings=CROSSINGS)
+        block, lognorm = normalize(block)
+        sample = z2.matmul(block, z2._to_matrix(behind, "brqs", "rqb", "s"))
+        # This kernel has the derivative that a sketch of nearly lower rank needs.
+        Q = z2.orthonormal(sample, orthonormal)
+        rest = z2.matmul(Q.conj().mT, block)
+        rest = z2._to_tensor(rest, "brqs", "s", "rqb", sizes, G)
+        # The environment has the legs (top, first layer, second layer, bottom).
+        return rest, (z2._to_tensor(Q, "csde", "cde", "s", sizes, G), lognorm)
 
-    start = closed(G * boundary.shape[4], A.shape[-2], A)
-    _, behind = jax.lax.scan(step, start, (boundary, A, B, below), reverse=True)
-    return _project_row(boundary, A, B, behind)
+    end = closed(A)
+    columns = list(zip(boundary, sites, below, strict=True))
+    first, out = scan_columns(jax.checkpoint(to_left), end, columns[1:], reverse=True)
+    behind = first, *(right for right, _ in out[:-1])
+    columns = list(zip(boundary[:-1], sites[:-1], behind, strict=True))
+    rest, out = scan_columns(project, end, columns)
+    # Nothing lies behind the last site, which needs no projection.
+    expression = "alpc,abuv,ulrdk,vpqek,brqf->cfde"
+    last = contract(
+        expression, rest, boundary[-1], *sites[-1], end, crossings=CROSSINGS
+    )
+    last, lognorm = normalize(last)
+    new, lognorms = zip(*out, strict=True)
+    return (*new, last), sum(lognorms) + lognorm
 
 
 def upside_down(A, B):
@@ -174,57 +207,35 @@ def upside_down(A, B):
     )
 
 
-def from_below(boundaries):
-    return permute(crossed(boundaries, "cfed", "e", "d"), "cfed->cfde")
+def from_below(boundary):
+    """A boundary of rows upside down as the one below the rows."""
+    return tuple(permute(crossed(m, "cfed", "e", "d"), "cfed->cfde") for m in boundary)
 
 
-def _boundaries(A, B, chi):
-    """Boundaries above and below every row, and the logarithms of their norms."""
-    flipped = upside_down(A[::-1], B[::-1])
-    pairs = [jnp.stack(both, 1)[:-1] for both in zip((A, B), flipped, strict=True)]
-
-    @jax.checkpoint
-    def absorb(boundaries, rows):
-        new, lognorm = jax.vmap(absorb_row)(boundaries, *rows)
-        return new, (boundaries, lognorm)
-
-    start = jnp.stack([trivial_boundary(len(A), chi, A.shape[-2], A)] * 2)
-    last, (before, lognorms) = jax.lax.scan(absorb, start, pairs)
-    both = jnp.concatenate([before, last[None]])
-    logs = jnp.concatenate([jnp.zeros_like(lognorms[:1]), jnp.cumsum(lognorms, 0)])
-    return both[:, 0], from_below(both[::-1, 1]), logs[:, 0] + logs[::-1, 1]
+def to_left(right, column):
+    """A step of ``scan_columns`` from right to left. Returns also the environment that it started from."""
+    top, site, bottom = column
+    new, lognorm = normalize(move_left(right, top, *site, bottom))
+    return new, (right, lognorm)
 
 
-def _environments(top, A, B, bottom):
-    """Normalized environments left and right of every column, and the logarithms of their norms."""
-    end = closed(G * top.shape[4], A.shape[-2], A)
-
-    @jax.checkpoint
-    def to_right(left, column):
-        new, lognorm = normalize(move_right(left, *column))
-        return new, (left, lognorm)
-
-    @jax.checkpoint
-    def to_left(right, column):
-        new, lognorm = normalize(move_left(right, *column))
-        return new, (right, lognorm)
-
-    columns = top, A, B, bottom
-    last, (lefts, forward) = jax.lax.scan(to_right, end, columns)
-    _, (rights, backward) = jax.lax.scan(to_left, end, columns, reverse=True)
-    return lefts, rights, overlap(last, end), forward, backward
+def to_right(left, column):
+    top, site, bottom = column
+    new, lognorm = normalize(move_right(left, top, *site, bottom))
+    return new, (left, lognorm)
 
 
 def _boundary(A, B, chi):
     """The boundary behind the rows of two layers (rows, L, ...), and the logarithm of its norm."""
+    if not len(A):
+        return trivial_boundary(A.shape[1], A), 0.0
 
-    @jax.checkpoint
     def absorb(boundary, rows):
-        return absorb_row(boundary, *rows)
+        return absorb_row(boundary, *rows, chi)
 
-    start = trivial_boundary(A.shape[1], chi, A.shape[-2], A)
-    boundary, lognorms = jax.lax.scan(absorb, start, (A, B))
-    return boundary, jnp.sum(lognorms)
+    boundary, first = absorb(None, (A[0], B[0]))
+    boundary, lognorms = jax.lax.scan(absorb, boundary, (A[1:], B[1:]))
+    return boundary, first + jnp.sum(lognorms)
 
 
 def log_density(tensors, s, t, chi):
@@ -233,8 +244,12 @@ def log_density(tensors, s, t, chi):
     y = len(s) // 2
     top, above = _boundary(A[:y], B[:y], chi)
     bottom, below = _boundary(*upside_down(A[:y:-1], B[:y:-1]), chi)
-    *_, value, forward, _ = _environments(top, A[y], B[y], from_below(bottom))
-    return complex_log(value, jnp.sum(forward) + above + below)
+    bottom = from_below(bottom)
+    end = closed(A)
+    columns = list(zip(top, cut(A[y], B[y], top, bottom), bottom, strict=True))
+    last, out = scan_columns(jax.checkpoint(to_right), end, columns)
+    lognorms = sum(lognorm for _, lognorm in out)
+    return complex_log(overlap(last, end), lognorms + above + below)
 
 
 def _row_hopping(tensors, n, top, A, B, bottom, reverse):
@@ -242,11 +257,19 @@ def _row_hopping(tensors, n, top, A, B, bottom, reverse):
 
     An electron of one spin can hop in one direction at most, so a pair has two connected states.
     """
-    lefts, rights, _, forward, backward = _environments(top, A, B, bottom)
+    columns = list(zip(top, cut(A, B, top, bottom), bottom, strict=True))
+    end = closed(A)
+    last, out = scan_columns(jax.checkpoint(to_right), end, columns[:-1])
+    lefts, forward = zip(*out, strict=True)
+    lefts = *lefts, last
+    first, out = scan_columns(jax.checkpoint(to_left), end, columns[1:], reverse=True)
+    rights, backward = zip(*out, strict=True)
+    rights = first, *rights
+    sites = cut_row(tensors, top[0].shape[-1], bottom[0].shape[-1])
     hop = jnp.asarray(HOP)
 
     @jax.checkpoint
-    def pair(left, right, value, scale, sites, n, top, bottom):
+    def pair(left, right, sites, n, top, bottom):
         def one(flip):
             new = n ^ flip
             order = slice(None, None, -1 if reverse else 1)
@@ -259,16 +282,18 @@ def _row_hopping(tensors, n, top, A, B, bottom, reverse):
                 moved, move_left(right, top[1], *second, bottom[1])
             )
 
-        return jax.vmap(one)(jnp.array([1, 2])) * scale / value
+        return jax.vmap(one)(jnp.array([1, 2]))
 
-    def both(a):
-        return jnp.stack([a[:-1], a[1:]], 1)
+    def ratios(x):
+        both = slice(x, x + 2)
+        found = pair(
+            lefts[x], rights[x + 1], sites[both], n[both], top[both], bottom[both]
+        )
+        # ``lefts[x + 1]`` and ``rights[x]`` were divided by their norms.
+        value = overlap(lefts[x + 1], rights[x])
+        return found * jnp.exp(-forward[x] - backward[x]).astype(value.dtype) / value
 
-    values = jax.vmap(overlap)(lefts[1:], rights[:-1])
-    # ``lefts[x + 1]`` and ``rights[x]`` were divided by their norms.
-    scale = jnp.exp(-forward[:-1] - backward[1:]).astype(values.dtype)
-    pairs = map(both, (tensors, n, top, bottom))
-    return jax.vmap(pair)(lefts[:-1], rights[1:], values, scale, *pairs).T
+    return jnp.stack([ratios(x) for x in range(len(n) - 1)], axis=1)
 
 
 def local_energy(tensors, n, terms, chi):
@@ -276,9 +301,16 @@ def local_energy(tensors, n, terms, chi):
 
     def hops(tensors, n, amplitudes, reverse):
         A, B = layers(tensors, n, n)
-        tops, bottoms, _ = _boundaries(A, B, chi)
-        rows = tensors, n, tops, A, B, bottoms
-        found = jax.lax.map(lambda row: _row_hopping(*row, reverse), rows)
+        both_ways = (A, B), upside_down(A[::-1], B[::-1])
+        rows = jax.tree.map(lambda *a: jnp.stack(a, 1)[:-1], *both_ways)
+        absorb = jax.vmap(lambda boundary, rows: absorb_row(boundary, *rows, chi))
+        boundaries, *_ = absorb_rows(absorb, rows)
+
+        def visit(y, top, bottom):
+            bottom = from_below(bottom)
+            return _row_hopping(tensors[y], n[y], top, A[y], B[y], bottom, reverse)
+
+        found = map_rows(visit, boundaries, trivial_boundary(len(n), A))
         return jnp.sum(amplitudes * found)
 
     horizontal = hops(tensors, n, terms.rows, False)

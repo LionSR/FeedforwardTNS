@@ -26,6 +26,7 @@ from .boundary import (
     overlap,
     reflect,
     select,
+    trivial_boundary,
 )
 from .energy import _open_row, _pair_amplitudes, _select_rows
 from .kernels import two_layers
@@ -103,7 +104,7 @@ def ratios(tensors, chi, qn, terms):
             tensors = opened[y], rows[y][:, None].conj()
             return _row(top, tensors, current[y], bottom)
 
-        return map_rows(visit, boundaries, rows.dtype)
+        return map_rows(visit, boundaries, trivial_boundary(len(rows), rows.dtype, 2))
 
     single, pairs = jax.vmap(amplitudes)(*network)
     found = {(1, 1): single[0], (1, 2): pairs[0], (2, 1): pairs[-1].swapaxes(0, 1)}
