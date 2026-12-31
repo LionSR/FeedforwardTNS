@@ -210,6 +210,23 @@ def test_factorized_jacobian_gives_the_update_of_netket(name, dtype, options):
     )
 
 
+def test_precision_of_the_metric_is_refused():
+    """The driver would ignore it without a word."""
+    hilbert = nk.hilbert.Spin(0.5, N, total_sz=0)
+    with pytest.raises(ValueError, match="sr_dtype"):
+        VMC_SR_Strings(
+            _j1_j2(hilbert, pbc=False),
+            optax.sgd(0.02),
+            diag_shift=0.01,
+            variational_state=nk.vqs.MCState(
+                nk.sampler.MetropolisLocal(hilbert, n_chains=16),
+                _model("lines", hilbert),
+                n_samples=16,
+            ),
+            sr_dtype=jnp.float64,
+        )
+
+
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 @pytest.mark.parametrize("family", [MPSOpen, MPSPeriodic, DiagMPS, MPDOOpen])
 def test_chain_derivatives(family, dtype):
