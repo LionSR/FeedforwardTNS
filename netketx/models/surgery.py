@@ -20,6 +20,7 @@ from flax import linen as nn
 
 from ._chain import identity_offset
 from .backflow import BackflowSBS, site_reference
+from .fermionic_pepdo import FermionicPEPDO
 from .mps import _Matrices
 from .pepdo import AbstractPEPDOOpen
 from .peps import AbstractPEPSOpen
@@ -49,7 +50,7 @@ def _reference(model, name, shape):
                 model.initial_overlap,
                 model.param_dtype,
             )
-        case BackflowSBS() | nk.models.RBM() | nk.models.NDM():
+        case BackflowSBS() | FermionicPEPDO() | nk.models.RBM() | nk.models.NDM():
             return 0
     if not isinstance(model, _NETWORKS):
         raise ValueError(f"No parameter surgery is known for {type(model).__name__}.")
