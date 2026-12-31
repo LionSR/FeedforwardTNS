@@ -22,7 +22,7 @@ from netketx.models import (
     Lines2DSBDO,
     MPDOOpen,
     MPDOPeriodic,
-    PEPDOOpenSketched,
+    PEPDOOpen,
     SnakeSBDO,
 )
 from netketx.models._chain import contract, open_chain_mixed_bonds
@@ -88,7 +88,7 @@ def _pepdo(variables, samples, terms, *, model):
 
 
 @connected_sum.dispatch
-def _(model: PEPDOOpenSketched, operator: AbstractOperator):
+def _(model: PEPDOOpen, operator: AbstractOperator):
     try:
         terms = patch_terms(operator, isqrt(operator.hilbert.size))
     except NotImplementedError:

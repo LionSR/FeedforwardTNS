@@ -164,7 +164,7 @@ class PEPS(Ansatz):
     def _module(self, problem, hi, common):
         if self.exact:
             return m.PEPSOpenExact(hi, self.bond_dim, **common)
-        return m.PEPSOpenSketched(hi, self.bond_dim, c=self.c, **common)
+        return m.PEPSOpen(hi, self.bond_dim, c=self.c, **common)
 
 
 class EPS(Ansatz):
@@ -323,9 +323,7 @@ class PEPDO(Mixed):
     def _module(self, problem, hi, common):
         if self.exact:
             return m.PEPDOOpenExact(hi, self.bond_dim, self.kraus_dim, **common)
-        return m.PEPDOOpenSketched(
-            hi, self.bond_dim, self.kraus_dim, c=self.c, **common
-        )
+        return m.PEPDOOpen(hi, self.bond_dim, self.kraus_dim, c=self.c, **common)
 
 
 class EPDO(Mixed):

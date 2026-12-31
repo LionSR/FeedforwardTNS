@@ -14,11 +14,11 @@ from jax.nn.initializers import normal
 
 from netketx.driver import TDVP_PEPS, VMC_SR_PEPS, peps_sr
 from netketx.models import (
+    PEPDOOpen,
     PEPDOOpenExact,
-    PEPDOOpenSketched,
+    PEPSOpen,
     PEPSOpenExact,
     PEPSOpenRotated,
-    PEPSOpenSketched,
 )
 from netketx.operator import NetworkOperator, chiral_spin_liquid
 from netketx.peps import (
@@ -61,7 +61,7 @@ def test_sketched_amplitude_and_gradient(dtype, contraction_dtype, rtol):
     L, D = 4, 2
     hilbert, exact, variables, _, samples, _ = _random_peps(L, D, dtype)
     exact = exact.copy(log_mode=True)
-    sketched = PEPSOpenSketched(
+    sketched = PEPSOpen(
         hilbert,
         D,
         c=D ** (L - 2),
@@ -91,7 +91,7 @@ def test_sketched_density_matrix_and_gradient(dtype):
     exact = PEPDOOpenExact(hilbert, D, K, **options)
     pairs = nk.hilbert.DoubledHilbert(hilbert).random_state(jax.random.key(1), SAMPLES)
     variables = exact.init(jax.random.key(0), pairs)
-    sketched = PEPDOOpenSketched(hilbert, D, K, c=4, **options)
+    sketched = PEPDOOpen(hilbert, D, K, c=4, **options)
     _compare_derivatives(exact, sketched, variables, pairs, 1e-8)
 
 
@@ -106,7 +106,7 @@ def _purified_chain(dtype=jnp.float64, D=2):
     operator = nk.operator.LocalOperator(
         hilbert, [bond] * graph.n_edges, [list(edge) for edge in graph.edges()]
     )
-    model = PEPSOpenSketched(
+    model = PEPSOpen(
         hilbert, D, c=4, log_mode=True, param_dtype=dtype, kernel_init=normal(0.3)
     )
     return hilbert, operator, model
@@ -116,7 +116,7 @@ def _purified_chain(dtype=jnp.float64, D=2):
 def test_balanced_tensors_give_the_same_state(dtype):
     """Balancing keeps the state, equalizes the norms and changes almost nothing the second time."""
     hilbert = nk.hilbert.Spin(0.5, 9)
-    model = PEPSOpenSketched(
+    model = PEPSOpen(
         hilbert, 3, c=6, log_mode=True, param_dtype=dtype, kernel_init=normal(0.4)
     )
     samples = hilbert.random_state(jax.random.key(1), 5)
@@ -148,7 +148,7 @@ def test_a_weight_counts_a_sample_again():
     """A sample of weight 2 gives the update of the same sample drawn twice."""
     hilbert = nk.hilbert.Spin(0.5, 9)
     # The model returns the amplitude and not its logarithm.
-    model = PEPSOpenSketched(hilbert, 2, c=4, kernel_init=normal(0.3))
+    model = PEPSOpen(hilbert, 2, c=4, kernel_init=normal(0.3))
     samples = hilbert.random_state(jax.random.key(1), 6)
     parameters = model.init(jax.random.key(0), samples)["params"]
     log_psi = peps_sr.sampled_log_amplitudes(model, parameters, samples)
@@ -260,7 +260,7 @@ def test_truncated_gradient_converges():
 
     reference = gradient(exact)
     errors = [
-        float(jnp.linalg.norm(gradient(PEPSOpenSketched(hilbert, D, c=c)) - reference))
+        float(jnp.linalg.norm(gradient(PEPSOpen(hilbert, D, c=c)) - reference))
         for c in (1, 2, 4)
     ]
     assert errors[2] < 1e-7 * float(jnp.linalg.norm(reference))
@@ -373,7 +373,7 @@ def test_network_operator_in_a_variational_state(chunk_size):
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0)
     graph = nk.graph.Square(L, pbc=False)
     operator = nk.operator.Heisenberg(hilbert, graph) + 0.5
-    model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.3), log_mode=True)
+    model = PEPSOpen(hilbert, D, c=4, kernel_init=normal(0.3), log_mode=True)
     states = []
     for form in (operator, NetworkOperator(operator)):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
@@ -395,7 +395,7 @@ def test_sampler_reproduces_the_distribution(exchange, chi):
     """Correlations of independent chains agree with the sum over all states."""
     L, D = 4, 2
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0 if exchange else None)
-    model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.5), log_mode=True)
+    model = PEPSOpen(hilbert, D, c=4, kernel_init=normal(0.5), log_mode=True)
     states = hilbert.all_states()
     variables = model.init(jax.random.key(3), states[:1])
     log_ψ = jax.lax.map(
@@ -440,7 +440,7 @@ def test_samplers_of_a_density_matrix():
     """The pairs follow |rho(s, s')|^2, and the diagonal, drawn from the purification, rho(s, s)."""
     L, chains = 3, 2048
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0.5)
-    model = PEPDOOpenSketched(hilbert, 2, 3, kernel_init=normal(0.4), log_mode=True)
+    model = PEPDOOpen(hilbert, 2, 3, kernel_init=normal(0.4), log_mode=True)
     states = np.asarray(hilbert.all_states())
     n = len(states)
     pairs = np.concatenate([np.repeat(states, n, 0), np.tile(states, (n, 1))], axis=1)
@@ -482,7 +482,7 @@ def test_sampler_of_many_local_states():
     """The label of a pair of 12 local states does not fit into the ``int8`` of the samples."""
     L, chains = 3, 4096
     hilbert = nk.hilbert.Fock(11, L * L)
-    model = PEPDOOpenSketched(hilbert, 1, 2, kernel_init=normal(0.5), log_mode=True)
+    model = PEPDOOpen(hilbert, 1, 2, kernel_init=normal(0.5), log_mode=True)
     # Without bonds the sites are independent: vary the first pair alone.
     pairs = np.zeros((144, 2 * L * L), np.int8)
     pairs[:, 0], pairs[:, L * L] = np.divmod(np.arange(144), 12)
@@ -506,7 +506,7 @@ def test_sampler_of_many_local_states():
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 @pytest.mark.parametrize("options", [{}, {"momentum": 0.8, "proj_reg": 1.0}])
-@pytest.mark.parametrize("family", [PEPSOpenSketched, PEPSOpenRotated])
+@pytest.mark.parametrize("family", [PEPSOpen, PEPSOpenRotated])
 def test_sampled_jacobian_gives_the_update_of_netket(family, dtype, options):
     """Two steps, so that the momentum enters."""
     L, D = 4, 2
@@ -544,7 +544,7 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
     hilbert = nk.hilbert.Spin(0.5, 9)
     graph = nk.graph.Grid([3, 3], pbc=False)
     operator = nk.operator.Ising(hilbert, graph, h=1.0).to_local_operator()
-    model = PEPSOpenSketched(
+    model = PEPSOpen(
         hilbert, 2, c=2, log_mode=True, param_dtype=dtype, kernel_init=normal(0.2)
     )
     options = dict(propagation_type=propagation)

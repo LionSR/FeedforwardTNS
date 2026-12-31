@@ -488,7 +488,7 @@ def test_peps(L, dtype):
     # truncated, so the function and its gradient are the exact ones, also
     # through the logarithm.
     c = 2 ** ((L + 1) // 2 - 1)
-    model = nkx.models.PEPSOpenSketched(hi, bond_dim=2, c=c, param_dtype=dtype)
+    model = nkx.models.PEPSOpen(hi, bond_dim=2, c=c, param_dtype=dtype)
     np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
     for log_mode in (False, True):
         got, wanted = (
@@ -513,7 +513,7 @@ def total(model, x):
 def test_truncated_peps_multiplies_in_full_precision():
     """An A100 or newer GPU rounds float32 products to four digits by default."""
     hi = nk.hilbert.Spin(0.5, 36)
-    model = nkx.models.PEPSOpenSketched(hi, bond_dim=2, param_dtype=jnp.float32)
+    model = nkx.models.PEPSOpen(hi, bond_dim=2, param_dtype=jnp.float32)
     params, x, _ = setup(model, 36, batch=2)
     gradient = jax.jit(jax.grad(jax.jit(total(model, x))))
     program = str(jax.make_jaxpr(gradient)(params))
@@ -553,7 +553,7 @@ def test_pepdo(L):
     # c * bond_dim**2 = 16: the boundary bonds of at most two rows are not truncated.
     wanted = jax.grad(total(exact, x))(params)
     scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
-    model = nkx.models.PEPDOOpenSketched(hi, bond_dim=2, kraus_dim=K, c=4)
+    model = nkx.models.PEPDOOpen(hi, bond_dim=2, kraus_dim=K, c=4)
     np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
     jax.tree.map(
         lambda a, b: np.testing.assert_allclose(a, b, atol=1e-7 * scale),

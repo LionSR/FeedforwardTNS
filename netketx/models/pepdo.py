@@ -91,11 +91,11 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         """Density matrix element between ``qn_r`` and ``qn_c`` [L, L]."""
 
 
-class PEPDOOpenSketched(AbstractPEPDOOpen):
+class PEPDOOpen(AbstractPEPDOOpen):
     """Boundary-MPS contraction with random sketches, differentiated through environments.
 
     The boundary is truncated to ``c * bond_dim**2`` and no double-layer tensor is formed.
-    ``contraction_dtype`` is that of ``PEPSOpenSketched``.
+    ``contraction_dtype`` is that of ``PEPSOpen``.
     """
 
     contraction_dtype: Any = None

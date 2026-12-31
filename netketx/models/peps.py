@@ -90,7 +90,7 @@ class AbstractPEPSOpen(nn.Module, ABC):
         """Amplitude of the configuration ``qn`` [L, L]."""
 
 
-class PEPSOpenSketched(AbstractPEPSOpen):
+class PEPSOpen(AbstractPEPSOpen):
     """Boundary-MPS contraction with random sketches, differentiated through environments.
 
     The boundary is truncated to ``c * bond_dim``.
@@ -121,11 +121,11 @@ class PEPSOpenSketched(AbstractPEPSOpen):
         return jnp.exp(self.network().log_amplitude(qn))
 
 
-class PEPSOpenRotated(PEPSOpenSketched):
-    r"""``PEPSOpenSketched`` with one tensor for the four sites that a rotation by 90 degrees relates.
+class PEPSOpenRotated(PEPSOpen):
+    r"""``PEPSOpen`` with one tensor for the four sites that a rotation by 90 degrees relates.
 
     The amplitude satisfies :math:`\psi(R\sigma) = \psi(\sigma)`. The parameters are the tensors of the
-    upper left quadrant, a quarter of those of ``PEPSOpenSketched``, and the cost of an amplitude is the
+    upper left quadrant, a quarter of those of ``PEPSOpen``, and the cost of an amplitude is the
     same. The Hamiltonian has to be invariant, and its ground state too: with a Marshall sign rule this
     holds for zero magnetization on a lattice of even length, the only lengths supported.
     """

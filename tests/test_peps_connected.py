@@ -8,7 +8,7 @@ import pytest
 from jax.flatten_util import ravel_pytree
 from jax.nn.initializers import normal
 
-from netketx.models import PEPDOOpenSketched
+from netketx.models import PEPDOOpen
 from netketx.observable import FreeEnergy
 from netketx.peps.kernels import two_layers
 from netketx.sampler import renyi_samplers
@@ -25,7 +25,7 @@ def _system(dtype, field=0.7):
     operator = nk.operator.Heisenberg(hilbert, graph, sign_rule=True)
     operator += field * sum(nk.operator.spin.sigmax(hilbert, i) for i in range(L * L))
     options = dict(kernel_init=normal(0.4), param_dtype=dtype, log_mode=True)
-    return hilbert, graph, operator, PEPDOOpenSketched(hilbert, 2, 2, c=4, **options)
+    return hilbert, graph, operator, PEPDOOpen(hilbert, 2, 2, c=4, **options)
 
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
