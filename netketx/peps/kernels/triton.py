@@ -331,8 +331,8 @@ if jax_triton is not None:
                     y = tl.dot(y, first, input_precision=PRECISION)
                 gram += tl.dot(tl.trans(y), y, input_precision=PRECISION)
             trace = tl.sum(tl.sum(gram * eye, axis=1), axis=0)
-            multiple = tl.where(turn == 0, 100.0, 5.0)
-            gram += eye * (multiple * 1.1920929e-07 * trace)
+            shift = tl.where(turn == 0, 100.0 * trace, 5.0 * CHI)
+            gram += eye * (1.1920929e-07 * shift)
             # Columns beyond CHI are empty: put ones on the diagonal there.
             gram = tl.where((n[:, None] == n[None, :]) & (n[:, None] >= CHI), 1.0, gram)
             # Elimination of [gram | 1] gives the inverse of the Cholesky factor up to the scale of its rows.

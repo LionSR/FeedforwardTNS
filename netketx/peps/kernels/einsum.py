@@ -84,16 +84,21 @@ def orthonormal(Y):
     The second one removes the rounding error of the first, so single precision suffices. The shift
     keeps a rank-deficient ``Y`` finite. That of the first is larger: with 5 instead of 100, one in 20000
     to 100000 samples of an 8x8 PEPS with ``chi = 48`` was not finite. It loses no accuracy, because the
-    second factorization restores the norms. A zero ``Y`` gives zero.
+    second factorization restores the norms. The shift of the second follows the number of columns, whose
+    norms are at most 1 after the first. For a ``Y`` of nearly rank one the trace is then so small that a
+    shift in proportion to it is lost in the rounding errors. A zero ``Y`` gives zero.
     """
     dtype, (Y, _) = Y.dtype, unit_scale(wide(Y))
-    for multiple in (100, 5):
+    eps, one = jnp.finfo(Y.dtype).eps, jnp.eye(Y.shape[1], dtype=Y.dtype)
+    for step in range(2):
         # A rounded Gram matrix is not positive: keep full precision if the default is TF32.
         gram = jnp.matmul(Y.conj().T, Y, precision="highest")
-        trace = jnp.trace(gram).real
-        shift = multiple * jnp.finfo(Y.dtype).eps * jnp.where(trace > 0, trace, 1)
-        one = jnp.eye(len(gram), dtype=Y.dtype)
-        factor = jnp.linalg.cholesky(gram + shift * one)
+        if step == 0:
+            trace = jnp.trace(gram).real
+            shift = 100 * jnp.where(trace > 0, trace, 1)
+        else:
+            shift = 5 * len(gram)
+        factor = jnp.linalg.cholesky(gram + shift * eps * one)
         # The inverse is small, and a product is faster than a solve with all rows of Y.
         inverse = jax.lax.linalg.triangular_solve(
             factor, one, left_side=False, lower=True, transpose_a=True, conjugate_a=True
