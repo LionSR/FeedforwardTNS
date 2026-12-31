@@ -411,6 +411,40 @@ def test_strings_rule(ansatz, problem, optimizer, tmp_path):
     )
 
 
+@pytest.mark.parametrize("total_sz", [None, 0.0])
+def test_sweep_rule(total_sz, tmp_path):
+    """Trained and resumed with the environments, which give the exact values of a wide boundary."""
+    e = experiment(
+        x.PEPS(bond_dim=2, c=4),
+        problem=x.Heisenberg(L=4, dim=2, total_sz=total_sz),
+        sampling=x.Sampling(rule="sweep", chains=64, samples=256),
+        steps=1,
+    )
+    assert x.train(e, root=tmp_path).step == 1
+    run = x.train(replace(e, steps=2), root=tmp_path)
+    assert run.step == 2
+    ham, hi, lattice = e.problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham)
+    state.parameters = run.variables()["params"]
+    exact = nk.vqs.FullSumState(hi, state.model, variables=state.variables)
+    values = x.evaluate(run, samples=8192)["values"]
+    # A single sigma^x leaves the sector of a fixed magnetization, where there is no exact value.
+    for key, op in dict(
+        Energy=ham, czz=e.problem.observables(hi, lattice)["czz"]
+    ).items():
+        error = values[key]["Sigma"]
+        assert abs(values[key]["Mean"] - exact.expect(op).mean.real) < 5 * error
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [dict(ansatz=x.MPS(bond_dim=2)), dict(ansatz=x.PEPS(), amplitudes="raw")],
+)
+def test_sweep_rule_needs_a_peps_with_log_amplitudes(changes):
+    with pytest.raises(ValueError, match="sweep"):
+        x.Experiment(sampling=x.Sampling(rule="sweep"), **changes)
+
+
 def test_strings_rule_needs_strings():
     for changes in (dict(ansatz=x.DiagMPS()), dict(amplitudes="raw")):
         with pytest.raises(ValueError, match="strings rule"):

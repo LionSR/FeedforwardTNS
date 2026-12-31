@@ -8,7 +8,6 @@ from .mc_mixed_state import (
     energy_and_grad,
 )
 from .mc_mixed_state_rho import MCMixedStateRho
-from .mc_state_peps import MCStatePEPS
 from .mc_state_psi import MCStatePsi
 
 _hide_submodules(__name__)
