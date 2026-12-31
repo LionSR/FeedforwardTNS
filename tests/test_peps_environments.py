@@ -23,7 +23,6 @@ from netketx.models import (
 from netketx.operator import NetworkOperator, chiral_spin_liquid
 from netketx.peps import (
     Ket,
-    density,
     local_energy,
     local_energy_and_derivative,
     patch_terms,
@@ -84,10 +83,8 @@ def test_rotated_amplitude_is_invariant():
 
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
-@pytest.mark.parametrize("fused", [2, 1])
-def test_sketched_density_matrix_and_gradient(dtype, fused, monkeypatch):
-    """Joined and separate layers of a PEPDO give the elements and derivatives of the exact one."""
-    monkeypatch.setattr(density, "FUSED", fused)
+def test_sketched_density_matrix_and_gradient(dtype):
+    """The elements of a PEPDO and their derivatives are those of the exact contraction."""
     L, D, K = 4, 2, 3
     hilbert = nk.hilbert.Spin(0.5, L * L)
     options = dict(kernel_init=normal(0.5), param_dtype=dtype, log_mode=True)
@@ -473,11 +470,13 @@ def test_sampler_of_many_local_states():
         nk.hilbert.DoubledHilbert(hilbert),
         exchange=False,
         n_chains=chains,
-        sweep_size=2,
+        sweep_size=1,
         dtype=np.int8,
+        chunk_size=256,  # 144**2 amplitudes for every pair of every chain
     )
     state = sampler.init_state(model, variables, seed=1)
-    samples, _ = sampler.sample(model, variables, state=state, chain_length=60)
+    # Every pass draws independent sites from their distribution, so there is nothing to wait for.
+    samples, _ = sampler.sample(model, variables, state=state, chain_length=2)
     last = np.asarray(samples[:, -1]).astype(int)
     found = np.bincount(12 * last[:, 0] + last[:, L * L], minlength=144) / chains
     assert np.abs(found - p).sum() < 1.5 * np.sqrt(2 * p / (np.pi * chains)).sum()
@@ -605,7 +604,7 @@ def test_triton_kernels(chi):
         close=((chi, chi, D), m, site, environment),
         project=((chi, chi, D), m, site, environment),
         sketch=(m, environment, (2, *site), (D, chi)),
-        hole=(environment, m, environment, m),
+        hole=(site, environment, m, environment, m),
         orthonormal=((D * chi, chi),),
     )
     keys = iter(jax.random.split(jax.random.key(0), 40))

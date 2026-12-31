@@ -8,6 +8,7 @@ import pytest
 from jax.flatten_util import ravel_pytree
 from netket.optimizer.qgt.qgt_jacobian_dense import QGTJacobianDenseT
 
+from netketx.driver._contrasts import Contrasts
 from netketx.driver.renyi_sr import renyi_sr
 
 
@@ -23,8 +24,7 @@ def test_solve_matches_netket(draws, ising_density_operator):
     )
     actual = sr(state, force)
     qgt = sr.lhs_constructor(state)
-    assert qgt.O.shape == (draws // 2, params.size)
-    np.testing.assert_allclose(qgt.O.mean(0), 0, atol=1e-12)
+    assert qgt.O.shape == (draws // 2 - 1, params.size)
     # Native parameter-space solve for the very same arbitrary gradient.
     expected, _ = qgt.solve(nk.optimizer.solver.cholesky, force)
     np.testing.assert_allclose(
@@ -43,17 +43,18 @@ def test_solve_matches_netket(draws, ising_density_operator):
     assert not sr.info["solver_failed"]
 
 
-def _system(parameters, *, largest=1.0, shift=0.05):
+def _system(parameters, *, largest=1.0, shift=0.05, dtype=float):
     """A metric of 24 pairs, with derivatives ``largest`` times larger in one of them."""
     rng = np.random.default_rng(7)
     rows, force = rng.normal(size=(24, parameters)), rng.normal(size=parameters)
     rows[0] *= largest
-    rows -= rows.mean(0)
-    qgt = QGTJacobianDenseT(O=jnp.array(rows), mode="real", diag_shift=shift)
-    return qgt, jnp.array(force), renyi_sr(shift).solver
+    rows = jnp.array(rows, dtype)
+    O = Contrasts(jnp.linalg.norm(rows, axis=1))(rows)
+    qgt = QGTJacobianDenseT(O=O, mode="real", diag_shift=shift)
+    return qgt, jnp.array(force, dtype), renyi_sr(shift).solver
 
 
-@pytest.mark.parametrize(("parameters", "largest"), [(12, 1e6), (40, 1e8)])
+@pytest.mark.parametrize(("parameters", "largest"), [(12, 1e6), (40, 1e10)])
 def test_pair_near_a_zero(parameters, largest):
     """Its huge derivatives must not make a good update count as failed.
 
@@ -69,15 +70,16 @@ def test_pair_near_a_zero(parameters, largest):
     assert not info["solver_failed"]
 
 
-@pytest.mark.parametrize("largest", [1e3, 1e5])
-def test_pair_near_a_zero_in_single_precision(largest):
-    """The other pairs keep their part of the metric next to the huge one."""
-    qgt, force, solver = _system(40, largest=largest)
+@pytest.mark.parametrize("parameters", [12, 40])
+@pytest.mark.parametrize("largest", [1e3, 1e12])
+def test_pair_near_a_zero_in_single_precision(parameters, largest):
+    """The other pairs keep their part of the metric next to the huge one, whatever its size."""
+    qgt, force, solver = _system(parameters, largest=largest)
     exact, _ = solver(qgt, force)
-    single = qgt.replace(O=qgt.O.astype(jnp.float32))
-    update, info = solver(single, force.astype(jnp.float32))
+    single, force, _ = _system(parameters, largest=largest, dtype=jnp.float32)
+    update, info = solver(single, force)
     error = jnp.linalg.norm(update - exact) / jnp.linalg.norm(exact)
-    assert error < 1e-3
+    assert error < 1e-4
     assert not info["solver_failed"]
 
 
@@ -90,7 +92,7 @@ def test_update_worse_than_zero(factor, failed, monkeypatch):
     qgt, force, solver = _system(12)
     solution, _ = solver(qgt, force)
     monkeypatch.setattr(
-        nk.optimizer.solver, "cholesky", lambda matrix, rhs: (factor * solution, None)
+        jax.scipy.linalg, "solve_triangular", lambda *_, **__: factor * solution
     )
     assert solver(qgt, force)[1]["solver_failed"] == failed
 

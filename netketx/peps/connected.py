@@ -17,10 +17,18 @@ length in the metric of the reconfiguration.
 import jax
 import jax.numpy as jnp
 
-from .boundary import normalize, overlap, reflect, select
-from .density import all_boundaries
-from .energy import _select_rows
-from .kernels.einsum import contract
+from .boundary import (
+    absorb_pair,
+    absorb_rows,
+    both_ways,
+    cut_row,
+    map_rows,
+    overlap,
+    reflect,
+    select,
+)
+from .energy import _open_row, _pair_amplitudes, _select_rows
+from .kernels import two_layers
 
 #: The patches whose elements ``ratios`` finds: single sites and nearest neighbours.
 PATCHES = {(1, 1), (1, 2), (2, 1)}
@@ -31,54 +39,35 @@ def covers(terms):
     return set(terms.matrices) <= PATCHES
 
 
-def _row(top, variants, cols, bottom, current):
+def _row(top, tensors, states, bottom):
     """Amplitudes of a row with one site of the row layer changed, and with two neighbours.
 
     Args:
-        top, bottom: boundaries (L, chi, chi, D, D).
-        variants: tensors (L, r, D, D, D, D, K) of the row layer, of which ``current`` (L,) are those of
-            the configuration.
-        cols: tensors (L, D, D, D, D, K) of the column layer. It does not change, so it is contracted once.
+        top, bottom: boundaries above and below the row.
+        tensors: the layers (L, r, K, D, D, D, D) and (L, 1, K, D, D, D, D) of the row. The column layer does
+            not change.
+        states: (L,) positions of the current states among the ``r`` of the row layer.
 
     Returns:
         Arrays (L, r) and (L - 1, r, r), divided by the amplitudes of the configuration.
     """
-    chi, D = top.shape[-3], top.shape[-1]
-    closed = jnp.zeros_like(top, shape=(chi, D, D, chi)).at[0, 0, 0, 0].set(1)
-
-    @jax.checkpoint
-    def to_right(left, column):
-        t, A, B, b, state = column
-        out = contract("alpc,abuv->lpcbuv", left, t)
-        out = contract("lpcbuv,vpqek->lcbuqek", out, B)
-        out = contract("lcbuqek,sulrdk->scbrqde", out, A)
-        opened = contract("scbrqde,cfde->sbrqf", out, b)
-        return normalize(opened[state])[0], opened
-
-    @jax.checkpoint
-    def to_left(right, column):
-        t, A, B, b, state = column
-        out = contract("brqf,cfde->brqcde", right, b)
-        out = contract("brqcde,vpqek->brcdvpk", out, B)
-        out = contract("brcdvpk,sulrdk->sbcvpul", out, A)
-        opened = contract("sbcvpul,abuv->salpc", out, t)
-        return normalize(opened[state])[0], (right, opened)
-
-    columns = top, variants, cols, bottom, current
-    _, lefts = jax.lax.scan(to_right, closed, columns)
-    _, (behind, rights) = jax.lax.scan(to_left, closed, columns, reverse=True)
-    single = overlap(lefts, behind, "xsbrqf,xbrqf->xs")
-    pairs = overlap(lefts[:-1], rights[1:], "xsbrqf,xtbrqf->xst")
-    x = jnp.arange(len(cols))
-    old = pairs[x[:-1], current[:-1], current[1:]]
-    return single / single[x, current][:, None], pairs / old[:, None, None]
+    sites = cut_row(tensors, top[0].shape[-1], bottom[0].shape[-1])
+    _, lefts = _open_row(top, sites, states, bottom, two_layers)
+    behind, rights = _open_row(top, sites, states, bottom, two_layers, to_left=True)
+    single = jnp.stack(
+        [overlap(a, b, "s...,...->s") for a, b in zip(lefts, behind, strict=True)]
+    )
+    pairs = jnp.stack(list(map(_pair_amplitudes, lefts[:-1], rights[1:])))
+    x = jnp.arange(len(states))
+    old = pairs[x[:-1], states[:-1], states[1:]]
+    return single / single[x, states][:, None], pairs / old[:, None, None]
 
 
 def ratios(tensors, chi, qn, terms):
     """All ``r_t`` of the configuration ``qn`` (L, L), for the patches of ``terms``.
 
     Args:
-        tensors: (L, L, d, D, D, D, D, K).
+        tensors: (L, L, d, K, D, D, D, D).
         chi: bond dimension of the boundary.
         terms: from ``patch_terms``, for the operator on the physical sites.
 
@@ -100,14 +89,21 @@ def ratios(tensors, chi, qn, terms):
         network = jax.tree.map(lambda a: a[None], network)
     else:
         rows, opened, current = network
-        turned = reflect(rows[:, :, None])[:, :, 0], reflect(opened), current.T
+        turned = reflect(rows), reflect(opened), current.T
         network = jax.tree.map(lambda *a: jnp.stack(a), network, turned)
 
     def amplitudes(rows, opened, current):
-        cols = rows.conj()
-        # The backward pass repeats every step instead of storing its intermediate tensors.
-        top, bottom, _ = all_boundaries(rows, cols, chi, jax.checkpoint)
-        return jax.vmap(_row)(top, opened, cols, bottom, current)
+        layers = jax.tree.map(lambda a: a[:-1], both_ways((rows, rows.conj())))
+        # The backward pass repeats every row instead of storing its intermediate tensors.
+        absorb = jax.checkpoint(absorb_pair(chi, two_layers))
+        boundaries, *_ = absorb_rows(absorb, layers)
+
+        @jax.checkpoint
+        def visit(y, top, bottom):
+            tensors = opened[y], rows[y][:, None].conj()
+            return _row(top, tensors, current[y], bottom)
+
+        return map_rows(visit, boundaries, rows.dtype)
 
     single, pairs = jax.vmap(amplitudes)(*network)
     found = {(1, 1): single[0], (1, 2): pairs[0], (2, 1): pairs[-1].swapaxes(0, 1)}

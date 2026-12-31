@@ -30,6 +30,7 @@ from netketx._batch import in_chunks
 from netketx.chains import local_energy_and_factors
 from netketx.models.utils import local_indices
 
+from ._contrasts import Contrasts
 from ._srt import energies_and_jacobian
 
 
@@ -70,7 +71,6 @@ def sampled_srt(
     *,
     diag_shift,
     solver_fn,
-    proj_reg=None,
     momentum=None,
     old_updates=None,
     impl="auto",
@@ -111,13 +111,11 @@ def sampled_srt(
     else:
         left, right = left[:, :, 0], right[:, :, 0]
     kernel = network.kernel.overlaps(left, right, states)
-    kernel = kernel - kernel.mean(0) - kernel.mean(1)[:, None] + kernel.mean()
-    kernel = kernel / n + diag_shift * jnp.eye(n)
-    if proj_reg is not None:
-        kernel = kernel + proj_reg / n
+    contrasts = Contrasts(jnp.diagonal(kernel).real)
+    kernel = contrasts.congruence(kernel) + diag_shift * jnp.eye(n - 1)
 
     local_energies = local_energies.reshape(-1)
-    rhs = 2 * (local_energies - jnp.mean(local_energies)) / jnp.sqrt(n)
+    rhs = 2 * contrasts(local_energies)
     if momentum is not None:
         _, old, _ = jax.jvp(build, (parameters,), (old_updates,), has_aux=True)
         old = old.reshape(len(states), d, left.shape[-1], right.shape[-1])
@@ -128,12 +126,12 @@ def sampled_srt(
             return jnp.take_along_axis(moved, state[:, None], axis=1)[:, 0]
 
         change = jnp.sum(jax.lax.map(move, (left, right, states, old)), axis=0)
-        rhs = rhs - momentum * (change - change.mean()) / jnp.sqrt(n)
+        rhs = rhs - momentum * contrasts(change)
     rhs = rhs if jnp.iscomplexobj(kernel) else rhs.real
 
     solution = solver_fn(kernel, rhs)
     solution, info = solution if isinstance(solution, tuple) else (solution, None)
-    solution = (solution - solution.mean()) / jnp.sqrt(n)
+    solution = contrasts.transpose(solution)
 
     def pull(site):
         l, r, state = (a.conj() for a in site)
@@ -169,7 +167,8 @@ def _check_separate_tensors(model, parameters):
 class VMC_SR_Strings(VMC_SR):
     r"""``netket.driver.VMC_SR`` for products of chains, with the Jacobian in factorized form.
 
-    It takes the arguments of ``VMC_SR``. ``momentum`` and ``proj_reg`` select SPRING. The update is that
+    It takes the arguments of ``VMC_SR``. ``momentum`` selects SPRING. ``proj_reg`` has no effect: the mean of
+    the samples is not among the unknowns, so the system has no zero mode. The update is that
     of ``VMC_SR``: solving in the space of samples or of parameters gives the same result, and here the
     former is always used. ``mode`` has no effect. The state must be sampled, not a ``FullSumState``.
 
@@ -230,7 +229,6 @@ class VMC_SR_Strings(VMC_SR):
             samples,
             diag_shift=now(self.diag_shift),
             solver_fn=self._linear_solver,
-            proj_reg=now(self.proj_reg),
             momentum=now(self.momentum),
             old_updates=self._old_updates,
             impl=self._impl,

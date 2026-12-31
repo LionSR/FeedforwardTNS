@@ -10,7 +10,7 @@ from jax.nn.initializers import normal
 
 from netketx.models import PEPDOOpenSketched
 from netketx.observable import FreeEnergy
-from netketx.peps import density
+from netketx.peps.kernels import two_layers
 from netketx.sampler import renyi_samplers
 from netketx.vqs import MCMixedState, energy_and_grad
 from netketx.vqs.mc_mixed_state import connected, expect, free_energy_grad
@@ -30,8 +30,9 @@ def _system(dtype, field=0.7):
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 def test_energy_and_derivative(dtype, monkeypatch):
-    # Without truncation the derivative is exact up to the damping of small singular values.
-    monkeypatch.setattr(density, "CUT", 1e-4)
+    # Without truncation the derivative is exact up to the damping of small singular values. With 1e-4 some
+    # random vectors of the sketch give an error above the tolerance.
+    monkeypatch.setattr(two_layers, "CUT", 1e-5)
     hilbert, _, operator, model = _system(dtype)
     s = hilbert.random_state(jax.random.key(2), 3)
     variables = model.init(jax.random.key(1), jnp.concatenate([s, s], -1))
@@ -58,7 +59,7 @@ def test_energy_and_derivative(dtype, monkeypatch):
 
 
 def test_mixed_state_uses_the_environments(monkeypatch):
-    monkeypatch.setattr(density, "CUT", 1e-4)
+    monkeypatch.setattr(two_layers, "CUT", 1e-5)
     hilbert, graph, operator, model = _system(float)
     q, p = renyi_samplers(hilbert, graph, n_chains=4)
     state = MCMixedState(q, model, sampler_diag=p, n_samples=16, seed=1, chunk_size=8)
@@ -92,7 +93,7 @@ def test_basis_of_nearly_lower_rank():
         sketch = ((left * sizes) @ right.T).astype(dtype)
 
         def project(Y):
-            Q = density._basis(Y)
+            Q = two_layers.orthonormal(Y)
             return Q @ Q.T
 
         return jax.jvp(project, (sketch,), (change.astype(dtype),))[1]
@@ -103,4 +104,4 @@ def test_basis_of_nearly_lower_rank():
     np.testing.assert_allclose(projection(sizes, float), half + half.T, atol=1e-4)
     # One of them is lost in single precision.
     small = projection(sizes.at[-1].set(1e-8), jnp.float32)
-    assert jnp.linalg.norm(small) < 10 / density.CUT
+    assert jnp.linalg.norm(small) < 10 / two_layers.CUT

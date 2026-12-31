@@ -26,7 +26,7 @@ from .boundary import (
     scan_columns,
     select,
 )
-from .kernels.einsum import contract
+from .kernels.einsum import contract, wide
 
 
 @jax.tree_util.register_dataclass
@@ -201,23 +201,26 @@ def _open_row(top, tensors, states, bottom, kernel, to_left=False):
     """Pass over one row between two boundaries.
 
     Args:
-        tensors: a tuple of tensors (d, up, left, right, down), see ``boundary.cut_row``.
+        tensors: for every column the site in all states, see ``boundary.cut_row``.
 
     Returns:
-        For every column the normalized environment before it, and (d, top chi, D, bottom chi) after it with
-        its site in every state.
+        For every column the environment before it, of unit norm, and those after it with its site in
+        every state, along the first axis. The one with the current state has unit norm, and the
+        others share its factor.
     """
     move = kernel.move_left if to_left else kernel.move_right
 
     def visit(environment, column):
         top, variants, state, bottom = column
         opened = move(environment, top, variants, bottom)
-        moved, lognorm = normalize(opened[state])
-        scale = jnp.exp(-lognorm).astype(opened.dtype)
-        return moved, (environment, opened * scale)
+        _, lognorm = normalize(opened[state])
+        opened = (wide(opened) * jnp.exp(-lognorm)).astype(opened.dtype)
+        return opened[state], (environment, opened)
 
     columns = list(zip(top, tensors, states, bottom, strict=True))
-    _, out = scan_columns(visit, closed(tensors[0].dtype), columns, reverse=to_left)
+    _, out = scan_columns(
+        visit, closed(top[0].dtype, top[0].ndim - 2), columns, reverse=to_left
+    )
     return zip(*out, strict=True)
 
 

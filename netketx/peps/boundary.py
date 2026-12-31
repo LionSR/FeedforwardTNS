@@ -20,6 +20,10 @@ removes the padding. A boundary is a tuple with one tensor per column, with legs
 bulk) and unit norm up to a logarithm that is kept apart. Its outer bonds have dimension 1 and all others
 ``chi``. Only the sites away from the edges then need contractions of full size.
 
+A network can have several layers: a row is then a tuple with an array for every layer, whose sites have more
+legs in front of the four bonds, and every leg of an environment or a boundary towards a row is one leg for each
+layer. The shapes below are those of one layer.
+
 Results through different rows differ by the truncation error, which their spread measures.
 
 ``chi`` is the bond dimension of a boundary, and ``kernel`` a module of ``kernels``.
@@ -30,8 +34,7 @@ from functools import partial
 import jax
 import jax.numpy as jnp
 
-from .kernels import einsum
-from .kernels.einsum import contract, wide
+from .kernels.einsum import contract, unit_scale, wide
 
 
 def scan_columns(visit, start, columns, reverse=False):
@@ -65,32 +68,37 @@ def cut_row(row, up, down):
 
     ``up`` and ``down`` are the dimensions of these bonds, 1 at the edge of the lattice.
     """
-    end = len(row) - 1
-    return tuple(
-        row[x][
-            ...,
-            :up,
-            slice(1 if x == 0 else None),
-            slice(1 if x == end else None),
-            :down,
-        ]
-        for x in range(end + 1)
-    )
+    end = len(jax.tree.leaves(row)[0]) - 1
+
+    def cut(x):
+        left, right = (slice(1 if x == edge else None) for edge in (0, end))
+        return jax.tree.map(lambda a: a[x][..., :up, left, right, :down], row)
+
+    return tuple(map(cut, range(end + 1)))
 
 
-def trivial_boundary(L, dtype):
+def _shape(row):
+    """Length, bond dimension, number of layers and type of a row."""
+    layers = jax.tree.leaves(row)
+    return len(layers[0]), layers[0].shape[-1], len(layers), layers[0].dtype
+
+
+def trivial_boundary(L, dtype, layers=1):
     """The boundary MPS before any row is absorbed: the scalar 1 on every site."""
-    return (jnp.ones((1, 1, 1), dtype),) * L
+    return (closed(dtype, layers),) * L
 
 
-def closed(dtype):
+def closed(dtype, layers=1):
     """The environment beyond the end of a row."""
-    return jnp.ones((1, 1, 1), dtype)
+    return jnp.ones((1, 1) + (1,) * layers, dtype)
 
 
 def normalize(a):
-    norm = jnp.linalg.norm(wide(a))
-    return (a / norm).astype(a.dtype), jnp.log(norm)
+    """``a`` over its norm, and the logarithm of the norm. A zero tensor stays zero, with logarithm 0."""
+    scaled, scale = unit_scale(wide(a))
+    square = jnp.sum(scaled.real**2 + scaled.imag**2)
+    norm = jnp.sqrt(jnp.where(square > 0, square, 1))
+    return (scaled / norm).astype(a.dtype), jnp.log(norm) + jnp.log(scale)
 
 
 def _pad(a, size, axis):
@@ -104,8 +112,8 @@ def absorb_row(boundary, row, chi, kernel, complete=False):
 
     ``absorb_variants`` from the other side leaves the product behind every site times an orthonormal
     basis close to the best one. A sweep back projects on the range of that: one step of subspace
-    iteration, without the square of the singular values. Half precision skips it: rounding hides the
-    gain. The first row skips it because its bonds are not truncated.
+    iteration, without the square of the singular values. ``kernel.refines`` tells whether to do so: in half
+    precision rounding hides the gain. The first row skips it because its bonds are not truncated.
 
     Args:
         boundary: None for the first row, which no boundary precedes.
@@ -116,26 +124,32 @@ def absorb_row(boundary, row, chi, kernel, complete=False):
         The new boundary, and the logarithm of the norm that was divided out. The part of the boundary
         left of every bond is orthonormal, as ``project_back`` needs for its test vectors.
     """
-    states = jnp.zeros(len(row), int)
-    if boundary is None and row.shape[-1] <= chi:
+    L, D, layers, dtype = _shape(row)
+    states = jnp.zeros(L, int)
+    if boundary is None and D**layers <= chi:
         return _first_row(row, chi, kernel, complete)[:2]
     if boundary is None:
-        boundary = trivial_boundary(len(row), row.dtype)
-    if jnp.finfo(row.dtype).bits == 16:
-        return absorb_variants(boundary, row[:, None], states, chi, kernel)[:2]
-    mirrored = row[::-1].swapaxes(-3, -2)
-    *_, maps = absorb_variants(mirror(boundary), mirrored[:, None], states, chi, kernel)
+        boundary = trivial_boundary(L, dtype, layers)
+
+    def single(row):
+        return jax.tree.map(lambda a: a[:, None], row)
+
+    if not kernel.refines(dtype):
+        return absorb_variants(boundary, single(row), states, chi, kernel)[:2]
+    mirrored = single(mirror_row(row))
+    *_, maps = absorb_variants(mirror(boundary), mirrored, states, chi, kernel)
     # Nothing lies behind the last column.
-    behind = [*(m.transpose(1, 2, 0) for m in maps[::-1]), None]
+    behind = [*(jnp.moveaxis(m, 0, -1) for m in maps[::-1]), None]
     return project_row(boundary, row, behind, chi, kernel)[:2]
 
 
 def _first_row(row, chi, kernel, complete=False):
     """``absorb_variants`` for the first row, whose bonds are at most ``chi``."""
     # The unit vectors are test vectors for the whole space. As many random ones are nearly dependent.
-    L, D = len(row), row.shape[-1]
-    behind = [jnp.eye(D, dtype=row.dtype)[None]] * L
-    trivial = trivial_boundary(L, row.dtype)
+    L, D, layers, dtype = _shape(row)
+    vectors = jnp.eye(D**layers, dtype=dtype)
+    behind = [vectors.reshape(1, *(D,) * layers, -1)] * L
+    trivial = trivial_boundary(L, dtype, layers)
     return project_row(trivial, row, behind, chi, kernel, complete)
 
 
@@ -155,31 +169,38 @@ def absorb_variants(boundary, tensors, states, chi, kernel):
         (new bond, old bond, row bond). A map takes the exact left part of the product up to its column
         to the basis of the boundary.
     """
-    L, d, D = *tensors.shape[:2], tensors.shape[-1]
-    row = tensors[jnp.arange(L), states]
-    if boundary is None and chi >= D:
+    L, D, layers, dtype = _shape(tensors)
+    d = jax.tree.leaves(tensors)[0].shape[1]
+    row = jax.tree.map(lambda a: a[jnp.arange(L), states], tensors)
+    if boundary is None and chi >= D**layers:
         return _first_row(row, chi, kernel)
     if boundary is None:
-        boundary = trivial_boundary(L, row.dtype)
-    real = jnp.finfo(tensors.dtype).dtype
+        boundary = trivial_boundary(L, dtype, layers)
+    real = jnp.finfo(dtype).dtype
     key = jax.random.key(0)
-    vectors = jax.random.normal(key, (L, D, chi), real)
-    if d > 1:
-        mixtures = jax.random.normal(jax.random.fold_in(key, 1), (L, d, chi), real)
-    else:
-        mixtures = jnp.ones((L, 1, chi), real)
+    # The random vectors are products over the layers.
+    keys = [key, *(jax.random.fold_in(key, 1 + k) for k in range(1, layers))]
+    vectors = [
+        jax.random.normal(k, (L, D, chi), dtype=real).astype(dtype) for k in keys
+    ]
+    vectors = jax.tree.unflatten(jax.tree.structure(tensors), vectors)
+    mixtures = jax.random.normal(jax.random.fold_in(key, 1), (L, d, chi), real)
 
     def sketch(behind, site):
         m, variants, state, w, mixture = site
-        out = kernel.sketch(m, behind[0], variants, w.astype(m.dtype))
-        mixed = contract("pals,ps->als", out, mixture)
+        out = kernel.sketch(m, behind[0], variants, w)
+        if d == 1:  # nothing to mix
+            new = normalize(out[0])[0]
+            return (new, new), behind[1]
+        mixed = contract("p...s,ps->...s", out, mixture)
         return (normalize(out[state])[0], normalize(mixed)[0]), behind[1]
 
-    end = jnp.ones((1, 1, chi), row.dtype)
+    end = jnp.ones((1,) * (1 + layers) + (chi,), dtype)
     variants = cut_row(tensors, boundary[0].shape[-1], D)
+    vectors = [jax.tree.map(lambda a: a[x], vectors) for x in range(L)]  # noqa: B023
     columns = list(zip(boundary, variants, states, vectors, mixtures, strict=True))
     # The first column needs no test vectors if its basis is complete.
-    first = int(chi >= D)
+    first = int(chi >= D**layers)
     last, behind = scan_columns(sketch, (end, end), columns[first + 1 :], reverse=True)
     behind = [None] * first + [last[1], *behind]
     return project_row(boundary, row, behind, chi, kernel)
@@ -213,32 +234,35 @@ def project_row(boundary, row, behind, chi, kernel, complete=False):
     Returns:
         See ``absorb_variants``.
     """
-    D, end = row.shape[-1], len(row) - 1
+    L, D, layers, dtype = _shape(row)
+    down, bond, end = (D,) * layers, D**layers, L - 1
     row = cut_row(row, boundary[0].shape[-1], D)
 
     def project(carry, x):
         m, A = boundary[x], row[x]
         k = len(carry)
         if x == end:
-            new, lognorm = normalize(einsum.block(carry, m, A)[:, :, 0])
-            return None, (new.swapaxes(1, 2), lognorm, None)
-        if k * D <= chi:
+            new, lognorm = normalize(kernel.block(carry, m, A))
+            new = new.reshape(k, *down, -1)
+            return None, (jnp.moveaxis(new, -1, 1), lognorm, None)
+        if k * bond <= chi:
             # The basis is complete, so nothing is projected.
-            Q = jnp.eye(k * D, dtype=A.dtype).reshape(k, D, k * D)
+            Q = jnp.eye(k * bond, dtype=dtype).reshape(k, *down, k * bond)
             # On several devices the types of a scan tell apart what depends on the samples. This does now.
-            Q = jnp.where(A.ravel()[0] == 0, Q, Q)
-            new = einsum.block(carry, m, A)
-            new = new.reshape(k * D, *new.shape[2:])
+            Q = jnp.where(m.ravel()[0] + jax.tree.leaves(A)[0].ravel()[0] == 0, Q, Q)
+            new = kernel.block(carry, m, A)
+            new = new.reshape(k * bond, *new.shape[1 + layers :])
         else:
-            sample = kernel.close(carry, m, A, behind[x]).reshape(k * D, -1)
+            sample = kernel.close(carry, m, A, behind[x]).reshape(k * bond, -1)
             sample = _pad(sample, chi, 1) if complete else sample
             Q = kernel.orthonormal(sample)
-            Q = (fill_empty(Q, kernel) if complete else Q).reshape(k, D, -1)
+            Q = (fill_empty(Q, kernel) if complete else Q).reshape(k, *down, -1)
             new = kernel.project(carry, m, A, Q)
         carry, lognorm = normalize(_pad(new, chi, 0))
-        return carry, (_pad(Q, chi, 2).swapaxes(1, 2), lognorm, carry)
+        Q = _pad(Q, chi, Q.ndim - 1)
+        return carry, (jnp.moveaxis(Q, -1, 1), lognorm, carry)
 
-    _, out = scan_columns(project, closed(row[0].dtype), list(range(end + 1)))
+    _, out = scan_columns(project, closed(dtype, layers), list(range(L)))
     new, lognorms, maps = zip(*out, strict=True)
     return new, sum(lognorms), maps[:-1]
 
@@ -249,9 +273,8 @@ def project_back(boundary, row, front, chi, kernel):
     The sampler sketches with the rows below, which it changes later: a row near the end gives fewer
     than ``chi`` directions, and the new states need others.
     """
-    mirrored = row[::-1].swapaxes(-3, -2)
     new, lognorm, _ = project_row(
-        mirror(boundary), mirrored, front[::-1], chi, kernel, complete=True
+        mirror(boundary), mirror_row(row), front[::-1], chi, kernel, complete=True
     )
     return mirror(new), lognorm
 
@@ -293,7 +316,7 @@ def map_rows(visit, boundaries, dtype):
             behind the first one, from the bottom. The last row of either is not needed.
     """
     L = len(boundaries)
-    trivial = trivial_boundary(L, dtype)
+    trivial = trivial_boundary(L, dtype, boundaries[0].ndim - 4)
 
     def take(k, way):
         return jax.tree.map(lambda a: a[k, way], boundaries)
@@ -310,13 +333,11 @@ def map_rows(visit, boundaries, dtype):
     return jax.tree.map(lambda *a: jnp.concatenate(a), *parts)
 
 
-def both_ways(sites, extra=0):
-    """Rows from the top and rows from the bottom, the latter upside down: (L, 2, L, D, D, D, D).
-
-    ``extra`` counts axes behind the four bonds.
-    """
-    upside_down = jnp.swapaxes(sites, -4 - extra, -1 - extra)[::-1]
-    return jnp.stack([sites, upside_down], axis=1)
+def both_ways(sites):
+    """Rows from the top and rows from the bottom, the latter upside down: (L, 2, L, ..., D, D, D, D)."""
+    return jax.tree.map(
+        lambda a: jnp.stack([a, jnp.swapaxes(a, -4, -1)[::-1]], axis=1), sites
+    )
 
 
 def row_environments(top, row, bottom, kernel):
@@ -330,7 +351,8 @@ def row_environments(top, row, bottom, kernel):
         value, lognorm: the row is ``value * exp(lognorm)``.
     """
     row = cut_row(row, top[0].shape[-1], bottom[0].shape[-1])
-    columns = [(t, site[None], b) for t, site, b in zip(top, row, bottom, strict=True)]
+    row = [jax.tree.map(lambda a: a[None], site) for site in row]
+    columns = list(zip(top, row, bottom, strict=True))
 
     def to_right(left, column):
         new, lognorm = normalize(kernel.move_right(left, *column)[0])
@@ -339,24 +361,29 @@ def row_environments(top, row, bottom, kernel):
     def to_left(right, column):
         return normalize(kernel.move_left(right, *column)[0])[0], right
 
-    start = closed(row[0].dtype)
+    start = closed(top[0].dtype, top[0].ndim - 2)
     last, out = scan_columns(to_right, start, columns)
     _, rights = scan_columns(to_left, start, columns, reverse=True)
     lefts, lognorms = zip(*out, strict=True)
-    return lefts, rights, last[0, 0, 0], sum(lognorms)
+    return lefts, rights, last.reshape(()), sum(lognorms)
 
 
 def row_holes(top, row, bottom, lefts, rights, kernel):
     """The row (L, D, D, D, D) without each of its sites, divided by the row."""
-    D = row.shape[-1]
+    D = _shape(row)[1]
     row = cut_row(row, top[0].shape[-1], bottom[0].shape[-1])
 
-    def visit(site, left, *others):
-        hole = wide(kernel.hole(left, *others))
+    def finish(hole, site):
+        hole = wide(hole)
         hole = hole / overlap(hole, site)
-        return jnp.pad(hole, [(0, D - n) for n in hole.shape])
+        bonds = [(0, D - n) for n in hole.shape[-4:]]
+        return jnp.pad(hole, [(0, 0)] * (hole.ndim - 4) + bonds)
 
-    return jnp.stack(list(map(visit, row, lefts, top, rights, bottom, strict=True)))
+    def visit(site, *environment):
+        return jax.tree.map(finish, kernel.hole(site, *environment), site)
+
+    holes = map(visit, row, lefts, top, rights, bottom, strict=True)
+    return jax.tree.map(lambda *a: jnp.stack(a), *holes)
 
 
 def overlap(a, b, expression=None):
@@ -371,54 +398,59 @@ def complex_log(value, lognorm):
     return jnp.log(value + 0j) + lognorm
 
 
-def _absorb_pair(chi, kernel):
+def absorb_pair(chi, kernel):
     """``absorb_row`` for the top and the bottom boundary in one batch."""
     return jax.vmap(lambda boundary, row: absorb_row(boundary, row, chi, kernel))
 
 
 @partial(jax.custom_jvp, nondiff_argnums=(1, 2))
 def log_amplitude(sites, chi, kernel):
-    r"""Complex :math:`\ln\psi` of the network ``sites`` (L, L, D, D, D, D).
+    r"""Complex :math:`\ln\psi` of the network ``sites`` (L, L, ..., D, D, D, D), an array for every layer.
 
     The derivative with respect to a site tensor is its environment divided by :math:`\psi`. It
     converges to the exact one with ``chi``, faster than the derivative of the truncated value, and
     holds no factorization in memory. ``grad``, ``jvp`` and ``vmap`` all apply.
     """
-    L = len(sites)
+    L, _, layers, dtype = _shape(sites)
     middle = L // 2
+
+    def row(y):
+        return jax.tree.map(lambda a: a[y], sites)
+
     top = bottom = None
     total = 0.0
     if L - 1 - middle:
-        rows = both_ways(sites)[: L - 1 - middle]
-        absorb = _absorb_pair(chi, kernel)
-        pair, first = absorb(None, rows[0])
-        pair, others = jax.lax.scan(absorb, pair, rows[1:])
+        rows = both_ways(sites)
+        absorb = absorb_pair(chi, kernel)
+        pair, first = absorb(None, jax.tree.map(lambda a: a[0], rows))
+        rest = jax.tree.map(lambda a: a[1 : L - 1 - middle], rows)
+        pair, others = jax.lax.scan(absorb, pair, rest)
         top, bottom = (tuple(m[way] for m in pair) for way in (0, 1))
         total = jnp.sum(first) + jnp.sum(others)
     # An even lattice has one more row above the middle than below it.
-    for row in sites[L - 1 - middle : middle]:
-        top, lognorm = absorb_row(top, row, chi, kernel)
+    for y in range(L - 1 - middle, middle):
+        top, lognorm = absorb_row(top, row(y), chi, kernel)
         total = total + lognorm
     top, bottom = (
-        trivial_boundary(L, sites.dtype) if b is None else b for b in (top, bottom)
+        trivial_boundary(L, dtype, layers) if b is None else b for b in (top, bottom)
     )
-    *_, value, lognorm = row_environments(top, sites[middle], bottom, kernel)
+    *_, value, lognorm = row_environments(top, row(middle), bottom, kernel)
     return complex_log(value, lognorm + total)
 
 
 def log_derivative(sites, chi, kernel):
     r"""Complex :math:`\ln\psi`, and its derivatives (L, L, D, D, D, D) with respect to all site tensors."""
-    L = len(sites)
-    boundaries, first, others = absorb_rows(
-        _absorb_pair(chi, kernel), both_ways(sites)[:-1]
-    )
+    L, *_, dtype = _shape(sites)
+    rows = jax.tree.map(lambda a: a[:-1], both_ways(sites))
+    boundaries, first, others = absorb_rows(absorb_pair(chi, kernel), rows)
     lognorms = jnp.concatenate([first[None], others])
 
     def visit(y, top, bottom):
-        lefts, rights, value, lognorm = row_environments(top, sites[y], bottom, kernel)
-        return value, lognorm, row_holes(top, sites[y], bottom, lefts, rights, kernel)
+        row = jax.tree.map(lambda a: a[y], sites)
+        lefts, rights, value, lognorm = row_environments(top, row, bottom, kernel)
+        return value, lognorm, row_holes(top, row, bottom, lefts, rights, kernel)
 
-    value, lognorm, derivative = map_rows(visit, boundaries, sites.dtype)
+    value, lognorm, derivative = map_rows(visit, boundaries, dtype)
     middle = L // 2
     total = jnp.sum(lognorms[:middle, 0]) + jnp.sum(lognorms[: L - 1 - middle, 1])
     return complex_log(value[middle], lognorm[middle] + total), derivative
@@ -428,20 +460,27 @@ def log_derivative(sites, chi, kernel):
 def _log_amplitude_jvp(chi, kernel, primals, tangents):
     (sites,), (dsites,) = primals, tangents
     out, derivative = log_derivative(sites, chi, kernel)
-    return out, jnp.sum(derivative * dsites).astype(out.dtype)
+    change = jax.tree.map(lambda a, b: jnp.sum(a * b), derivative, dsites)
+    return out, sum(jax.tree.leaves(change)).astype(out.dtype)
 
 
 def mirror(boundary):
     return tuple(m.swapaxes(0, 1) for m in boundary[::-1])
 
 
+def mirror_row(row):
+    """The sites of a row from right to left."""
+    return jax.tree.map(lambda a: a[::-1].swapaxes(-3, -2), row)
+
+
 def reflect(site_tensors):
-    """Site tensors (L, L, d, up, left, right, down, ...) of the lattice reflected about its diagonal."""
-    behind = range(7, site_tensors.ndim)
-    return site_tensors.transpose(1, 0, 2, 4, 3, 6, 5, *behind)
+    """Site tensors (L, L, ..., up, left, right, down) of the lattice reflected about its diagonal."""
+    n = site_tensors.ndim
+    return site_tensors.transpose(1, 0, *range(2, n - 4), n - 3, n - 4, n - 1, n - 2)
 
 
 def rotate(site_tensors):
-    """Site tensors (L, L, d, up, left, right, down, ...) of the lattice rotated by 90 degrees."""
-    behind = range(7, site_tensors.ndim)
-    return jnp.rot90(site_tensors).transpose(0, 1, 2, 5, 3, 6, 4, *behind)
+    """Site tensors (L, L, ..., up, left, right, down) of the lattice rotated by 90 degrees."""
+    n = site_tensors.ndim
+    order = *range(n - 4), n - 2, n - 4, n - 1, n - 3
+    return jnp.rot90(site_tensors).transpose(order)

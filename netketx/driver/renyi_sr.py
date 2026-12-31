@@ -7,7 +7,9 @@ import jax
 import jax.numpy as jnp
 import netket as nk
 import numpy as np
-from netket.optimizer.qgt.qgt_jacobian import QGTJacobian_DefaultConstructor
+from netket.optimizer.qgt.qgt_jacobian import QGTJacobianDenseT
+
+from ._contrasts import Contrasts
 
 
 def positive_shift(shift: float) -> float:
@@ -36,7 +38,7 @@ def _pairs_within(sectors):
     return np.resize(pairs, (len(sectors) // 2, 2)).T
 
 
-def _paired_qgt(state, *, sector=None, **kwargs):
+def _paired_qgt(state, *, sector=None, diag_shift=0.0, diag_scale=None):
     """Use independent P × P chains, not the Q samples of the doubled state."""
     if state.raw:
         raise TypeError("Paired SR requires a log kernel, not raw amplitudes.")
@@ -56,43 +58,45 @@ def _paired_qgt(state, *, sector=None, **kwargs):
         raise ValueError("A centered metric needs at least two pairs.")
     if nk.jax.tree_leaf_iscomplex(state.parameters):
         raise ValueError("This metric is for real spin parameters only.")
-    # NetKet's extension constructor centers and rescales the Jacobian and
-    # handles the parameter PyTree on both sides of the linear solve.
-    return QGTJacobian_DefaultConstructor(
+    if diag_scale is not None:
+        raise ValueError("This metric takes no diag_scale.")
+    rows = nk.jax.jacobian(
         state.model.apply,
         state.parameters,
+        pairs.reshape(-1, pairs.shape[-1]),
         state.model_state,
-        pairs,
-        dense=True,
         mode="real",
+        dense=True,
+        center=False,
         chunk_size=state.chunk_size_grad or state.chunk_size,
-        **kwargs,
     )
-
-
-def _contrasts(x):
-    """Rows ``h`` with ``h.T @ h == x.T @ x`` for centered rows ``x``, small ones first.
-
-    One pair with a tiny ``rho(s, s')`` can have a derivative of 1e8. Centering puts a part of it into
-    every row, and in the products of the rows the shift is then lost to rounding. The differences of a
-    Helmert matrix remove the common part, so only the last row keeps the large derivative.
-    """
-    x = x[jnp.argsort(jnp.sum(x**2, axis=1))]
-    k = jnp.arange(1, len(x), dtype=x.dtype)[:, None]
-    return (jnp.cumsum(x, axis=0)[:-1] - k * x[1:]) / jnp.sqrt(k * (k + 1))
+    # NetKet's class handles the parameter PyTree on both sides of the linear solve.
+    return QGTJacobianDenseT(
+        O=Contrasts(jnp.linalg.norm(rows, axis=1))(rows),
+        scale=None,
+        mode="real",
+        _params_structure=jax.tree.map(
+            lambda x: jax.ShapeDtypeStruct(x.shape, x.dtype), state.parameters
+        ),
+        diag_shift=diag_shift,
+    )
 
 
 @jax.default_matmul_precision("highest")
 def _solve(qgt, force, *, x0=None):
     """Use the smaller system. A general Rényi force need not lie in range(Xᵀ)."""
     x, shift = qgt.O, qgt.diag_shift
-    solve = nk.optimizer.solver.cholesky
     if x.shape[1] <= x.shape[0]:
-        update, _ = solve(qgt, force)
+        # The normal equations would square the largest row. A QR factorization that begins with it does not.
+        rows = jnp.concatenate(
+            (x[::-1], jnp.sqrt(shift) * jnp.eye(x.shape[1], dtype=x.dtype))
+        )
+        factor = jnp.linalg.qr(rows, mode="r")
+        triangular = partial(jax.scipy.linalg.solve_triangular, factor)
+        update = triangular(triangular(force, trans=1))
     else:
-        x = _contrasts(x)
         kernel = (x @ x.T).at[jnp.diag_indices(x.shape[0])].add(shift)
-        y, _ = solve(kernel, x @ force)
+        y, _ = nk.optimizer.solver.cholesky(kernel, x @ force)
         update = (force - x.T @ y) / shift
 
     # Check the reconstructed update, not just the dual solve. NetKet applies
@@ -104,10 +108,14 @@ def _solve(qgt, force, *, x0=None):
     relative = residual / jnp.where(norm == 0, 1, norm)
     # Failure to beat a zero update is a breakdown, not an accuracy tolerance. SR
     # minimizes u·Su/2 − u·f, which is 0 at u = 0, so an update that beats zero has
-    # u·(Su − f) < u·f. The residual ‖Su − f‖ cannot decide this: a single pair near
-    # a zero of ρ(s,t) can make S so large that the rounding errors of a good update
-    # alone leave a residual above ‖f‖.
-    failed = ~((residual == 0) | (update @ error < update @ force))
+    # u·Su < 2 u·f. The residual ‖Su − f‖ cannot decide this: a single pair near a
+    # zero of ρ(s,t) can make S so large that the rounding errors of a good update
+    # alone leave a residual above ‖f‖. For the same reason u·Su leaves out what the
+    # rounding of u contributes to each row.
+    rounding = 8 * jnp.finfo(x.dtype).eps * jnp.linalg.norm(x, axis=1)
+    along = jnp.abs(x @ update) - rounding * jnp.linalg.norm(update)
+    size = jnp.sum(jnp.maximum(along, 0) ** 2) + shift * (update @ update)
+    failed = ~((residual == 0) | (size < 2 * (update @ force)))
     return update, {
         "residual": residual,
         "relative_residual": relative,
