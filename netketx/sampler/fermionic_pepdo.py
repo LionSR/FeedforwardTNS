@@ -16,7 +16,6 @@ from netketx.peps.electrons import _turn
 from netketx.peps.fermions import configurations, occupations
 
 from ._sweep import reset_without_amplitudes
-from .fermionic_peps import _propose
 from .thermal import ReplicaRule
 
 
@@ -25,54 +24,76 @@ def _zero_log(tensors):
     return jnp.zeros_like(tensors, jnp.result_type(tensors.real, jnp.float32), shape=())
 
 
+def _row_layers(tensors, s, t, strings):
+    """Both layers of a row after moves, which leave its charge and that of the rows before as they are."""
+    _, row, above = strings
+    Q = density.left_charge(s ^ t)
+    return jax.vmap(density.site_layers)(tensors, s, t, Q, row, above)
+
+
 def _rights(top, A, B, bottom):
-    """Normalized environments right of every column, and the logarithms of their norms."""
+    """The environment beyond the last column, and the normalized ones right of every column."""
     end = density.closed(density.G * top.shape[4], A.shape[-2], A)
 
     def to_left(right, column):
-        new, lognorm = normalize(density.move_left(right, *column))
-        return new, (right, lognorm)
+        return normalize(density.move_left(right, *column))[0], right
 
-    _, found = jax.lax.scan(to_left, end, (top, A, B, bottom), reverse=True)
-    return end, *found
+    _, rights = jax.lax.scan(to_left, end, (top, A, B, bottom), reverse=True)
+    return end, rights
 
 
 def _redraw_row(tensors, s, t, strings, top, A, B, bottom, key, power):
-    """Draw every site of the diagonal from its distribution given all others, from left to right.
+    """Draw every site from its distribution given all others, from left to right.
 
-    It has the arguments of ``_exchange_row``. Equal states need neither ``t`` nor ``strings``.
+    A draw changes ``s`` and ``t`` together: it fills or empties the orbitals that are equal in both. The
+    difference of ``s`` and ``t``, and with it every charge, stays as it is. Equal states stay equal.
     """
-    end, rights, _ = _rights(top, A, B, bottom)
+    _, row, above = strings
+    end, rights = _rights(top, A, B, bottom)
     states = jnp.arange(density.D_STATES)
 
     def visit(carry, column):
         left, total = carry
-        site, old, top, bottom, right, key = column
+        site, s, t, charges, top, bottom, right, key = column
 
-        def include(n):
+        def include(s, t):
             return density.move_right(
-                left, top, *density.site_layers(site, n, n, 0, 0, 0), bottom
+                left, top, *density.site_layers(site, s, t, *charges), bottom
             )
 
-        opened = jax.vmap(include)(states)
+        # Unequal orbitals make some candidates the same, all equally often, which changes no probability.
+        flips = states & ~(s ^ t)
+        opened = jax.vmap(include)(s ^ flips, t ^ flips)
         weights = jnp.abs(jax.vmap(overlap, (0, None))(opened, right))
         new = jax.random.categorical(key, power * jnp.log(weights))
         left, lognorm = normalize(opened[new])
-        return (left, total + lognorm), (new.astype(old.dtype), new != old)
+        flip = flips[new].astype(s.dtype)
+        return (left, total + lognorm), (s ^ flip, t ^ flip, flip != 0)
 
     zero = _zero_log(tensors)
-    columns = tensors, s, top, bottom, rights, jax.random.split(key, len(s))
-    (left, total), (new, moved) = jax.lax.scan(visit, (end, zero), columns)
+    charges = density.left_charge(s ^ t), row, above
+    keys = jax.random.split(key, len(s))
+    columns = tensors, s, t, charges, top, bottom, rights, keys
+    (left, total), (s, t, moved) = jax.lax.scan(visit, (end, zero), columns)
     log_abs = total + jnp.log(jnp.abs(overlap(left, end)))
-    return new, new, jnp.sum(moved), log_abs
+    return s, t, jnp.sum(moved), log_abs
 
 
 def _exchange_row(tensors, s, t, strings, top, A, B, bottom, key, power):
-    """Metropolis moves of the pairs ``(x, x + 1)``, which conserve the difference of ``s`` and ``t``."""
-    end, rights, lognorms = _rights(top, A, B, bottom)
+    """Draw the electrons of one spin on the pairs ``(x, x + 1)``, from left to right.
+
+    The spin of every pair is random. Its four orbitals, two in ``s`` and two in ``t``, are drawn from their
+    distribution given all others and the difference between the numbers of electrons in ``s`` and ``t``.
+    """
+    end, rights = _rights(top, A, B, bottom)
     _, row, above = strings
-    # ``_propose`` takes ``t`` for the ancilla and conserves the difference of ``s`` and ``t``.
+    bits = jnp.arange(4, dtype=s.dtype)
+    in_s, in_t = bits % 2, bits // 2
+    # The state of a site in both layers, and the charge of ``s + t`` on it.
     n = s + 4 * t
+
+    def charge(n):
+        return n % 4 ^ n // 4
 
     def site(x, n, Q):
         return density.site_layers(tensors[x], n % 4, n // 4, Q, row[x], above[x])
@@ -81,35 +102,57 @@ def _exchange_row(tensors, s, t, strings, top, A, B, bottom, key, power):
         return density.move_right(left, top[x], *site(x, n, Q), bottom[x])
 
     def visit(carry, inputs):
-        left, n, q, accepted, total = carry
+        left, n, q, moved = carry
         x, key = inputs
-        key_move, key_accept = jax.random.split(key)
-        old = n[x], n[x + 1]
-        new = _propose(key_move, *old, 16)
-        moves = (new[0] != old[0]) | (new[1] != old[1])
-        with_old, with_new = jax.vmap(lambda n: include(left, x, n, q))(
-            jnp.stack([old[0], new[0]])
-        )
-        after = q ^ new[0] % 4 ^ new[0] // 4
-        behind = density.move_left(
-            rights[x + 1], top[x + 1], *site(x + 1, new[1], after), bottom[x + 1]
-        )
-        ratio = overlap(with_new, behind) / overlap(with_old, rights[x])
-        ratio = ratio * jnp.exp(-lognorms[x + 1]).astype(ratio.dtype)
-        accept = moves & (jax.random.uniform(key_accept) < jnp.abs(ratio) ** power)
-        n = jnp.where(accept, n.at[x].set(new[0]).at[x + 1].set(new[1]), n)
-        left, lognorm = normalize(jnp.where(accept, with_new, with_old))
-        # The charge of ``s + t`` to the left of the next site.
-        q = q ^ n[x] % 4 ^ n[x] // 4
-        return (left, n, q, accepted + accept, total + lognorm), None
+        key_spin, key_new = jax.random.split(key)
+        spin = jax.random.randint(key_spin, (), 0, 2, n.dtype)
+        old = jnp.stack([n[x], n[x + 1]])
+        # Bits ``spin`` and ``spin + 2`` are the orbitals of this spin in ``s`` and in ``t``.
+        others = old & ~(5 << spin)
+        first, second = others[:, None] | (in_s + 4 * in_t) << spin
+        behind_pair = q ^ charge(old[0]) ^ charge(old[1])
+
+        def close(n):
+            return density.move_left(
+                rights[x + 1],
+                top[x + 1],
+                *site(x + 1, n, behind_pair ^ charge(n)),
+                bottom[x + 1],
+            )
+
+        opened = jax.vmap(lambda n: include(left, x, n, q))(first)
+        behind = jax.vmap(close)(second)
+        elements = jax.vmap(jax.vmap(overlap, (None, 0)), (0, None))(opened, behind)
+        difference = in_s - in_t
+        old_difference = jnp.sum((old >> spin & 1) - (old >> (spin + 2) & 1))
+        allowed = difference[:, None] + difference == old_difference
+        logits = jnp.where(allowed, power * jnp.log(jnp.abs(elements)), -jnp.inf)
+        i, j = jnp.divmod(jax.random.categorical(key_new, logits.ravel()), 4)
+        new = jnp.stack([first[i], second[j]])
+        left, _ = normalize(opened[i])
+        q = q ^ charge(new[0])
+        n = n.at[x].set(new[0]).at[x + 1].set(new[1])
+        return (left, n, q, moved + jnp.any(new != old)), None
 
     L = len(s)
-    q, accepted = jnp.zeros_like(n, shape=()), jnp.zeros_like(n, int, shape=())
-    start = end, n, q, accepted, jnp.zeros_like(lognorms[0])
+    q, moved = jnp.zeros_like(n, shape=()), jnp.zeros_like(n, int, shape=())
+    start = end, n, q, moved
     steps = jnp.arange(L - 1), jax.random.split(key, L - 1)
-    (left, n, q, accepted, total), _ = jax.lax.scan(visit, start, steps)
-    last = include(left, L - 1, n[-1], q)
-    return n % 4, n // 4, accepted, total + jnp.log(jnp.abs(overlap(last, end)))
+    (_, n, _, moved), _ = jax.lax.scan(visit, start, steps)
+    return n % 4, n // 4, moved
+
+
+def _update_pairs(tensors, s, t, strings, top, A, B, bottom, key, power):
+    """Exchange electrons between neighbours, then draw every site. Only the exchanges count as moves."""
+    key_exchange, key_draw = jax.random.split(key)
+    s, t, accepted = _exchange_row(
+        tensors, s, t, strings, top, A, B, bottom, key_exchange, power
+    )
+    A, B = _row_layers(tensors, s, t, strings)
+    s, t, _, log_abs = _redraw_row(
+        tensors, s, t, strings, top, A, B, bottom, key_draw, power
+    )
+    return s, t, accepted, log_abs
 
 
 def _sweep_rows(update, tensors, chi, s, t, key, power):
@@ -130,11 +173,7 @@ def _sweep_rows(update, tensors, chi, s, t, key, power):
         top, accepted, total = carry
         tensors, s, t, strings, A, B, bottom, key = inputs
         s, t, more, _ = update(tensors, s, t, strings, top, A, B, bottom, key, power)
-        # The moves leave the charges of the row and of the rows before as they are.
-        _, row, above = strings
-        A, B = jax.vmap(density.site_layers)(
-            tensors, s, t, density.left_charge(s ^ t), row, above
-        )
+        A, B = _row_layers(tensors, s, t, strings)
         top, lognorm = density.absorb_row(top, A, B)
         return (top, accepted + more, total + lognorm), (s, t)
 
@@ -152,9 +191,10 @@ def _sweep_rows(update, tensors, chi, s, t, key, power):
 class MetropolisFermionicPEPDO(MetropolisSampler):
     r"""Samples of a ``FermionicPEPDO``: pairs from :math:`|\rho(s, s')|^p`, or ``s`` from :math:`\rho(s, s)`.
 
-    On a ``DoubledHilbert`` space a sweep proposes to change ``s``, ``s'`` or both on every pair of
-    neighbours. The moves conserve the difference between the numbers of electrons in ``s`` and in ``s'``,
-    for each spin, and the chains start from equal states: all other elements of the model vanish.
+    On a ``DoubledHilbert`` space a sweep draws the electrons of a random spin on every pair of neighbours,
+    and then every site of ``s`` and ``s'`` together, each from its distribution given all others. The moves
+    conserve the difference between the numbers of electrons in ``s`` and in ``s'``, for each spin, and the
+    chains start from equal states: all other elements of the model vanish.
 
     With ``diagonal_of`` a sweep draws every site from its distribution given all others.
 
@@ -217,7 +257,7 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
                     # The second network is that of the lattice reflected about its diagonal.
                     s, t = (s.T, t.T) if k else (s, t)
                     s, t, more, log_abs = _sweep_rows(
-                        _exchange_row if doubled else _redraw_row,
+                        _update_pairs if doubled else _redraw_row,
                         *(tensors, chi, s, t),
                         *(jax.random.fold_in(key, k), self.machine_pow),
                     )

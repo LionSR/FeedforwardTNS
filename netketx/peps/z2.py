@@ -115,12 +115,12 @@ def permute(tensor, expression):
     return moved.transpose(*range(batch + n), *axes)
 
 
-def orthonormal(blocks):
+def orthonormal(blocks, kernel=einsum.orthonormal):
     """Orthonormal bases of the columns of all blocks. An empty block gets an arbitrary basis."""
 
     def one(Y):
         basis = jnp.eye(*Y.shape, dtype=Y.dtype)
-        return einsum.orthonormal(jnp.where(jnp.any(Y != 0), Y, basis))
+        return kernel(jnp.where(jnp.any(Y != 0), Y, basis))
 
     return jax.vmap(one)(blocks)
 
