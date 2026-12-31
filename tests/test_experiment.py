@@ -411,6 +411,27 @@ def test_strings_rule(ansatz, problem, optimizer, tmp_path):
     )
 
 
+@pytest.mark.parametrize("problem", [x.Heisenberg, x.XY])
+def test_observables_in_a_sector(problem):
+    """Those of a fixed magnetization are the blocks of those of the whole space."""
+    fixed, free = problem(L=2, dim=2, total_sz=0.0), problem(L=2, dim=2)
+    _, sector, lattice = fixed.build()
+    _, space, _ = free.build()
+    states = space.states_to_numbers(sector.all_states())
+    blocks = fixed.observables(sector, lattice, complete=True)
+    whole = free.observables(space, lattice, complete=True)
+    assert {"cxx", "czz", "mx_squared", "mz_staggered_squared"} <= set(blocks)
+    for key, op in whole.items():
+        block = op.to_dense()[np.ix_(states, states)]
+        if key in blocks:
+            # No connected configuration may leave the sector.
+            connected, elements = blocks[key].get_conn_padded(sector.all_states())
+            assert np.all(connected.sum(axis=-1)[elements != 0] == 0)
+            np.testing.assert_allclose(blocks[key].to_dense(), block, atol=1e-12)
+        elif key in ("mx", "mx_staggered"):
+            np.testing.assert_allclose(block, 0, atol=1e-12)
+
+
 @pytest.mark.parametrize("total_sz", [None, 0.0])
 def test_sweep_rule(total_sz, tmp_path):
     """Trained and resumed with the environments, which give the exact values of a wide boundary."""
@@ -428,9 +449,9 @@ def test_sweep_rule(total_sz, tmp_path):
     state.parameters = run.variables()["params"]
     exact = nk.vqs.FullSumState(hi, state.model, variables=state.variables)
     values = x.evaluate(run, samples=8192)["values"]
-    # A single sigma^x leaves the sector of a fixed magnetization, where there is no exact value.
+    observables = e.problem.observables(hi, lattice)
     for key, op in dict(
-        Energy=ham, czz=e.problem.observables(hi, lattice)["czz"]
+        Energy=ham, czz=observables["czz"], cxx=observables["cxx"]
     ).items():
         error = values[key]["Sigma"]
         assert abs(values[key]["Mean"] - exact.expect(op).mean.real) < 5 * error
