@@ -55,7 +55,6 @@ class AbstractPEPDOOpen(nn.Module, ABC):
     def setup(self):
         d, D, Χ = self.hilbert.local_size, self.bond_dim, self.kraus_dim
         L = self._L = isqrt(self.hilbert.size)
-        self._Dmax = self.boundary_dim
 
         def site_tensors(name, shape, n=D):
             # The legacy reference point: copies of the identity in C order,
@@ -92,21 +91,11 @@ class AbstractPEPDOOpen(nn.Module, ABC):
         """Density matrix element between ``qn_r`` and ``qn_c`` [L, L]."""
 
 
-class PEPDOOpen(AbstractPEPDOOpen):
-    """Boundary-MPS contraction with bonds truncated to ``c * bond_dim**2``."""
-
-    svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
-
-    def contract_pepdo(self, qn_r, qn_c):
-        qn = (qn_r, qn_c)
-        return contract(_double_layer, self.sites(), qn, self._Dmax, self.svd_type)
-
-
 class PEPDOOpenSketched(AbstractPEPDOOpen):
     """Boundary-MPS contraction with random sketches, differentiated through environments.
 
-    It has the parameters of ``PEPDOOpen`` and truncates the boundary to the same bond dimension, but
-    never forms a double-layer tensor. ``contraction_dtype`` is that of ``PEPSOpenSketched``.
+    The boundary is truncated to ``c * bond_dim**2`` and no double-layer tensor is formed.
+    ``contraction_dtype`` is that of ``PEPSOpenSketched``.
     """
 
     contraction_dtype: Any = None
@@ -120,7 +109,7 @@ class PEPDOOpenSketched(AbstractPEPDOOpen):
 
     def network(self):
         """The network whose environments give samples and energies."""
-        return Density(self.contracted_tensors(), self._Dmax)
+        return Density(self.contracted_tensors(), self.boundary_dim)
 
     def log_element(self, qn_r, qn_c):
         """Complex logarithm of the density matrix element between ``qn_r`` and ``qn_c`` (L, L)."""

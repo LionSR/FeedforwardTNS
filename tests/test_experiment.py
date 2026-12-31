@@ -11,8 +11,10 @@ import numpy as np
 import pytest
 
 from netketx import experiment as x
+from netketx.experiment import __main__ as cli
 from netketx.experiment import replace, vmc
 from netketx.experiment.__main__ import main
+from netketx.experiment.config import dump
 from netketx.experiment.store import OrbaxCheckpointer
 from netketx.operator import NetworkOperator
 
@@ -413,6 +415,30 @@ def test_strings_rule_needs_strings():
     for changes in (dict(ansatz=x.DiagMPS()), dict(amplitudes="raw")):
         with pytest.raises(ValueError, match="strings rule"):
             experiment(sampling=x.Sampling(rule="strings"), **changes)
+
+
+@pytest.mark.parametrize("kind", [x.Adam, x.SGD, x.SR, x.DoubledSR])
+@pytest.mark.parametrize("default", [x.Adam, x.SGD, x.SR, x.DoubledSR])
+def test_command_line_takes_the_optimizer(default, kind, tmp_path, monkeypatch):
+    chosen = []
+
+    class Stop(Exception):
+        pass
+
+    def train(experiment, **_):
+        chosen.append(experiment.optimizer)
+        raise Stop
+
+    monkeypatch.setattr(cli, "train", train)
+    file = tmp_path / "default.json"
+    dump(
+        file,
+        x.Experiment(ansatz=x.MPDO(), objective=x.Renyi(beta=1), optimizer=default()),
+    )
+    flag = {x.Adam: "adam", x.SGD: "sgd", x.SR: "sr", x.DoubledSR: "doubled-sr"}[kind]
+    with pytest.raises(Stop):
+        main(["train", str(file), f"optimizer:{flag}", "--optimizer.lr", "0.5"])
+    assert chosen == [kind(lr=0.5)]
 
 
 def test_command_line(tmp_path, capsys):
