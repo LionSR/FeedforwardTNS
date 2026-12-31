@@ -11,7 +11,13 @@ from netket.utils import struct
 
 from netketx._batch import map_samples
 from netketx.peps import electron_density as density
-from netketx.peps.boundary import normalize, overlap
+from netketx.peps.boundary import (
+    absorb_rows,
+    cut_row,
+    normalize,
+    overlap,
+    scan_columns,
+)
 from netketx.peps.electrons import _turn
 from netketx.peps.fermions import configurations, occupations
 
@@ -33,13 +39,10 @@ def _row_layers(tensors, s, t, strings):
 
 def _rights(top, A, B, bottom):
     """The environment beyond the last column, and the normalized ones right of every column."""
-    end = density.closed(density.G * top.shape[4], A.shape[-2], A)
-
-    def to_left(right, column):
-        return normalize(density.move_left(right, *column))[0], right
-
-    _, rights = jax.lax.scan(to_left, end, (top, A, B, bottom), reverse=True)
-    return end, rights
+    end = density.closed(top[0])
+    columns = list(zip(top, density.cut(A, B, top, bottom), bottom, strict=True))
+    first, out = scan_columns(density.to_left, end, columns[1:], reverse=True)
+    return end, [first, *(right for right, _ in out)]
 
 
 def _redraw_row(tensors, s, t, strings, top, A, B, bottom, key, power):
@@ -71,11 +74,13 @@ def _redraw_row(tensors, s, t, strings, top, A, B, bottom, key, power):
         return (left, total + lognorm), (s ^ flip, t ^ flip, flip != 0)
 
     zero = _zero_log(tensors)
-    charges = density.left_charge(s ^ t), row, above
+    tensors = cut_row(tensors, top[0].shape[-1], bottom[0].shape[-1])
+    charges = list(zip(density.left_charge(s ^ t), row, above, strict=True))
     keys = jax.random.split(key, len(s))
-    columns = tensors, s, t, charges, top, bottom, rights, keys
-    (left, total), (s, t, moved) = jax.lax.scan(visit, (end, zero), columns)
+    columns = list(zip(tensors, s, t, charges, top, bottom, rights, keys, strict=True))
+    (left, total), out = scan_columns(visit, (end, zero), columns)
     log_abs = total + jnp.log(jnp.abs(overlap(left, end)))
+    s, t, moved = map(jnp.stack, zip(*out, strict=True))
     return s, t, jnp.sum(moved), log_abs
 
 
@@ -86,6 +91,7 @@ def _exchange_row(tensors, s, t, strings, top, A, B, bottom, key, power):
     distribution given all others and the difference between the numbers of electrons in ``s`` and ``t``.
     """
     end, rights = _rights(top, A, B, bottom)
+    tensors = cut_row(tensors, top[0].shape[-1], bottom[0].shape[-1])
     _, row, above = strings
     bits = jnp.arange(4, dtype=s.dtype)
     in_s, in_t = bits % 2, bits // 2
@@ -137,8 +143,8 @@ def _exchange_row(tensors, s, t, strings, top, A, B, bottom, key, power):
     L = len(s)
     q, moved = jnp.zeros_like(n, shape=()), jnp.zeros_like(n, int, shape=())
     start = end, n, q, moved
-    steps = jnp.arange(L - 1), jax.random.split(key, L - 1)
-    (_, n, _, moved), _ = jax.lax.scan(visit, start, steps)
+    steps = list(enumerate(jax.random.split(key, L - 1)))
+    (_, n, _, moved), _ = scan_columns(visit, start, steps)
     return n % 4, n // 4, moved
 
 
@@ -160,31 +166,41 @@ def _sweep_rows(update, tensors, chi, s, t, key, power):
     L = len(s)
     strings = density.string_charges(s, t)
     A, B = density.layers(tensors, s, t)
-    start = density.trivial_boundary(L, chi, A.shape[-2], A)
 
-    def from_below(boundary, rows):
-        return density.absorb_row(boundary, *rows)[0], boundary
+    def absorb(boundary, rows):
+        return density.absorb_row(boundary, *rows, chi)
 
-    flipped = density.upside_down(A[1:], B[1:])
-    first, rest = jax.lax.scan(from_below, start, flipped, reverse=True)
-    bottoms = density.from_below(jnp.concatenate([first[None], rest]))
+    bottoms, *_ = absorb_rows(absorb, density.upside_down(A[:0:-1], B[:0:-1]))
+    rows = tensors, s, t, strings, A, B, jax.random.split(key, L)
+
+    def take(tree, y):
+        return jax.tree.map(lambda a: a[y], tree)
+
+    def draw(top, row, bottom):
+        tensors, s, t, strings, A, B, key = row
+        bottom = density.from_below(bottom)
+        return update(tensors, s, t, strings, top, A, B, bottom, key, power)
 
     def visit(carry, inputs):
         top, accepted, total = carry
-        tensors, s, t, strings, A, B, bottom, key = inputs
-        s, t, more, _ = update(tensors, s, t, strings, top, A, B, bottom, key, power)
-        A, B = _row_layers(tensors, s, t, strings)
-        top, lognorm = density.absorb_row(top, A, B)
+        row, bottom = inputs
+        tensors, _, _, strings, *_ = row
+        s, t, more, _ = draw(top, row, bottom)
+        top, lognorm = absorb(top, _row_layers(tensors, s, t, strings))
         return (top, accepted + more, total + lognorm), (s, t)
 
-    rows = tensors, s, t, strings, A, B, bottoms, jax.random.split(key, L)
-    before = jax.tree.map(lambda a: a[:-1], rows)
-    zeros = jnp.zeros_like(s, int, shape=()), _zero_log(tensors)
-    (top, accepted, total), states = jax.lax.scan(visit, (start, *zeros), before)
+    # The trivial boundary has other shapes than the next ones, so the first row is outside the scan.
+    trivial = density.trivial_boundary(L, A)
+    start = trivial, jnp.zeros_like(s, int, shape=()), _zero_log(tensors)
+    carry, first = visit(start, (take(rows, 0), take(bottoms, -1)))
+    middle = take(rows, slice(1, -1)), take(bottoms, slice(-2, None, -1))
+    (top, accepted, total), states = jax.lax.scan(visit, carry, middle)
     # No boundary follows the last row.
-    *last, A, B, bottom, key = jax.tree.map(lambda a: a[-1], rows)
-    *new, more, log_abs = update(*last, top, A, B, bottom, key, power)
-    s, t = (jnp.concatenate([a, b[None]]) for a, b in zip(states, new, strict=True))
+    *last, more, log_abs = draw(top, take(rows, -1), trivial)
+    s, t = (
+        jnp.concatenate([a[None], b, c[None]])
+        for a, b, c in zip(first, states, last, strict=True)
+    )
     return s, t, accepted + more, total + log_abs
 
 
