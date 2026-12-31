@@ -11,7 +11,7 @@ import pytest
 from netket.operator.fermion import create, destroy, number
 
 from netketx.driver import VMC_Renyi
-from netketx.models import FermionicPEPDO
+from netketx.models import FermionicPEPDO, enlarge
 from netketx.observable import FreeEnergy
 from netketx.peps.electrons import Electrons
 from netketx.peps.fermions import PARITY, occupations
@@ -200,6 +200,26 @@ def test_probabilities_of_samples(doubled):
     np.testing.assert_allclose(
         sampled.sampler_state.log_prob, (2 if doubled else 1) * values, rtol=1e-9
     )
+
+
+def test_enlarge():
+    """The state of the smaller bond dimension stays when the new entries vanish, and they do not all start at zero."""
+    _, small, variables = _model(2, 4, 16)
+    _, large, fresh = _model(2, 8, 64)
+    *_, pairs = _pairs_of_equal_numbers()
+    pairs = pairs[::50]
+    zeros = jax.tree.map(jnp.zeros_like, fresh["params"])
+    padded = enlarge(small, variables["params"], large, zeros)
+    np.testing.assert_allclose(
+        jnp.exp(jax.jit(large.apply)({"params": padded}, pairs)),
+        jnp.exp(jax.jit(small.apply)(variables, pairs)),
+        rtol=1e-10,
+        atol=1e-12,
+    )
+    grown = enlarge(small, variables["params"], large, fresh["params"])["tensors"]
+    old = grown[..., :1, :1, :1, :1]
+    np.testing.assert_array_equal(old, variables["params"]["tensors"])
+    assert jnp.count_nonzero(grown) > jnp.count_nonzero(old)
 
 
 def test_vanishing_elements():
