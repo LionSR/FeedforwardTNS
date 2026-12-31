@@ -228,7 +228,9 @@ def test_vanishing_elements():
 
 def test_entropy():
     """The entropy from independent samples of the diagonal is that of the density matrix of the pairs."""
-    _, state = _mixed_state(128, n_samples_diag=128 * 48, n_discard_per_chain=8)
+    _, state = _mixed_state(
+        128, n_samples_diag=128 * 48, n_discard_per_chain=8, chunk_size_entropy=256
+    )
     first, second, pairs = _pairs_of_equal_numbers()
     log_element = jax.jit(
         lambda x: jax.lax.map(
@@ -246,7 +248,7 @@ def test_entropy():
 
 def test_driver():
     """``VMC_Renyi`` lowers the free energy, here from sums over all elements."""
-    hilbert, state = _mixed_state(128)
+    hilbert, state = _mixed_state(128, chunk_size_grad=32)
     assert state.diagonal.sampler.diagonal_of == state.model
     operator, beta = _operator(hilbert, 2), 1.0
     kernel, terms = connected_sum(state.model, operator)
