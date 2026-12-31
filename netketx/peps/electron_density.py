@@ -122,18 +122,6 @@ def move_left(right, top, A, B, bottom):
     return contract("bcvpul,abuv->alpc", out, top)
 
 
-def _bases(blocks):
-    """``z2.orthonormal`` with the derivative of ``two_layers.orthonormal``."""
-
-    def one(Y):
-        norm = jax.lax.stop_gradient(jnp.max(jnp.abs(Y)))
-        empty = norm == 0
-        identity = jnp.eye(*Y.shape, dtype=Y.dtype)
-        return orthonormal(jnp.where(empty, identity, Y / jnp.where(empty, 1, norm)))
-
-    return jax.vmap(one)(blocks)
-
-
 def _project_row(boundary, A, B, behind):
     """Contract a row into a boundary, and project every site on the range of ``block @ behind``."""
     chi, h = boundary.shape[4], A.shape[-2]
@@ -145,7 +133,9 @@ def _project_row(boundary, A, B, behind):
         sample = z2._to_matrix(
             contract("cbrqde,brqs->cdes", block, behind), "cdes", "cde", "s"
         )
-        Q = z2._to_tensor(_bases(sample), "cdes", "cde", "s", sizes, G)
+        # This kernel has the derivative that a sketch of nearly lower rank needs.
+        bases = z2.orthonormal(sample, orthonormal)
+        Q = z2._to_tensor(bases, "cdes", "cde", "s", sizes, G)
         return contract("cdes,cbrqde->brqs", Q.conj(), block), (Q, lognorm)
 
     # Environments of the row so far have the legs (top, first layer, second layer, bottom).
