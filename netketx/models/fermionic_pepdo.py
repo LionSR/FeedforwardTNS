@@ -25,7 +25,10 @@ class FermionicPEPDO(nn.Module):
     ``netketx.peps.electrons.pack_sites`` with 16 states per site, for example of a thermal state from
     ``netketx.peps.simple_update``.
 
-    The number of electrons is not fixed: give the Hamiltonian a chemical potential.
+    On a Hilbert space with fixed numbers of electrons of each spin this is the block of these numbers. Use
+    it with ``FermiHubbardJax`` of NetKet and ``netketx.sampler.renyi_samplers``. On the space with all
+    numbers the Hamiltonian needs a chemical potential, and ``netketx.sampler.MetropolisFermionicPEPDO`` draws
+    the samples.
     """
 
     hilbert: SpinOrbitalFermions
@@ -38,8 +41,6 @@ class FermionicPEPDO(nn.Module):
     contraction_dtype: Any = None
 
     def setup(self):
-        if self.hilbert.n_fermions is not None:
-            raise ValueError("FermionicPEPDO does not fix the number of electrons.")
         if self.bond_dim % 4 or self.chi % 4:
             raise ValueError("The bond dimensions must be multiples of 4.")
         L, h = isqrt(self.hilbert.n_orbitals), self.bond_dim // 4

@@ -11,11 +11,12 @@ import pytest
 from netket.operator.fermion import create, destroy, number
 
 from netketx.driver import VMC_Renyi
+from netketx.driver.renyi_sr import renyi_sr
 from netketx.models import FermionicPEPDO, enlarge
 from netketx.observable import FreeEnergy
 from netketx.peps.electrons import Electrons
 from netketx.peps.fermions import PARITY, occupations
-from netketx.sampler import MetropolisFermionicPEPDO
+from netketx.sampler import MetropolisFermionicPEPDO, renyi_samplers
 from netketx.vqs import MCMixedState
 from netketx.vqs.mc_mixed_state.connected import connected_sum
 
@@ -292,3 +293,40 @@ def test_driver():
     )
     driver.run(3, out=(), show_progress=False)
     assert free_energy(state.variables) < before - 0.03
+
+
+def test_fixed_numbers():
+    """With fixed numbers of electrons ``FermiHubbardJax`` and ``renyi_samplers`` give the means of this block."""
+    hilbert = nk.hilbert.SpinOrbitalFermions(4, s=1 / 2, n_fermions_per_spin=(2, 1))
+    graph = nk.graph.Grid([2, 2], pbc=False)
+    hamiltonian = nk.operator.FermiHubbardJax(hilbert, graph=graph, t=1.0, U=8.0)
+    with pytest.raises(ValueError, match="numbers of electrons"):
+        MetropolisFermionicPEPDO(nk.hilbert.DoubledHilbert(hilbert))
+    pairs, diagonal = renyi_samplers(hilbert, graph, n_chains=256)
+    state = MCMixedState(
+        pairs,
+        FermionicPEPDO(hilbert, 4, 16),
+        sampler_diag=diagonal,
+        n_samples=4096,
+        n_samples_diag=4096,
+        seed=0,
+        sampler_seed=1,
+    )
+    x = hilbert.all_states()
+    n = len(x)
+    every_pair = jnp.concatenate([jnp.repeat(x, n, 0), jnp.tile(x, (n, 1))], axis=1)
+    log_element = jax.jit(state.model.apply)(state.variables, every_pair)
+    rho = np.exp(np.asarray(log_element)).reshape(n, n)
+    rho /= np.trace(rho)
+    exact = np.trace(rho @ hamiltonian.to_dense()).real
+    energy = state.expect(hamiltonian)
+    assert abs(energy.mean.real - exact) < 5 * energy.error_of_mean
+
+    driver = VMC_Renyi(
+        FreeEnergy(hamiltonian, beta=1.0),
+        optax.sgd(0.05),
+        variational_state=state,
+        preconditioner=renyi_sr(0.1),
+    )
+    driver.run(1, show_progress=False)
+    assert not driver.preconditioner.info["solver_failed"]
