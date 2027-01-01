@@ -48,6 +48,11 @@ class SampledSR(VMC_SR):
     _jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
 
     def __init__(self, *args, jacobian_dtype=None, **kwargs):
+        if kwargs.get("sr_dtype") is not None:
+            raise ValueError(
+                "The system is always summed and solved in double precision, so sr_dtype has no "
+                "effect. jacobian_dtype sets the precision of the stored derivatives."
+            )
         super().__init__(*args, use_ntk=True, on_the_fly=True, **kwargs)
         self._jacobian_dtype = jacobian_dtype
         if self.momentum is not None:
