@@ -22,14 +22,13 @@ from netketx.models import (
     Lines2DSBDO,
     MPDOOpen,
     MPDOPeriodic,
-    PEPDOOpenSketched,
+    PEPDOOpen,
     SnakeSBDO,
 )
 from netketx.models._chain import contract, open_chain_mixed_bonds
 from netketx.models.utils import local_indices
 from netketx.operator.bonds import bond_matrices
 from netketx.peps import electron_terms, patch_terms
-from netketx.peps.connected import covers, ratios
 from netketx.peps.electron_density import local_energy
 from netketx.peps.fermions import occupations
 
@@ -77,23 +76,16 @@ def _chains(variables, samples, terms, *, model):
 
 def _pepdo(variables, samples, terms, *, model):
     labels, _ = local_indices(model.hilbert, samples)
-    L = isqrt(labels.shape[-1])
-    tensors = model.apply(variables, method=model.contracted_tensors)
-
-    def one(qn):
-        found = ratios(tensors, model.boundary_dim, qn, terms)
-        return terms.constant + sum(jnp.sum(r) for r in found.values())
-
-    return jax.vmap(one)(labels.reshape(-1, L, L))
+    return model.apply(variables, method=model.network).local_energies(labels, terms)
 
 
 @connected_sum.dispatch
-def _(model: PEPDOOpenSketched, operator: AbstractOperator):
+def _(model: PEPDOOpen, operator: AbstractOperator):
     try:
         terms = patch_terms(operator, isqrt(operator.hilbert.size))
     except NotImplementedError:
         return None
-    return (HashablePartial(_pepdo, model=model), terms) if covers(terms) else None
+    return HashablePartial(_pepdo, model=model), terms
 
 
 def _electrons(variables, samples, terms, *, model):

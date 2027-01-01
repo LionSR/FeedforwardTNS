@@ -96,24 +96,4 @@ def compare(old: Positional[Path], new: Positional[Path], only: tuple[str, ...] 
     print(table(old, new, only))
 
 
-def svd(
-    batch: int = 1024,
-    dtype: Literal["float32", "float64"] = "float64",
-    bond_dims: tuple[int, ...] = (4, 6, 8),
-    conditions: tuple[float, ...] = (1e2, 1e8),
-    repeats: int = 5,
-    skip: tuple[str, ...] = (),
-    jacobi: bool = False,
-):
-    """Speed and accuracy of batched SVD routes at the PEPS truncation shapes.
-
-    ``jacobi`` selects the Jacobi eigensolver in the eigh-based routes, the
-    batched one on ROCm.
-    """
-    from .svd import run
-
-    for row in run(batch, dtype, bond_dims, conditions, repeats, skip, jacobi):
-        print(json.dumps(row), flush=True)
-
-
-tyro.extras.subcommand_cli_from_dict(dict(models=models, compare=compare, svd=svd))
+tyro.extras.subcommand_cli_from_dict(dict(models=models, compare=compare))

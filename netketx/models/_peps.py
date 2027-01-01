@@ -1,4 +1,4 @@
-"""Boundary contraction of an open square tensor network for one configuration.
+"""Exact boundary contraction of an open square tensor network for one configuration.
 
 The network is described by its site tensors with the physical index first
 and by a function that fixes that index. The same code then serves PEPS
@@ -23,10 +23,6 @@ from typing import NamedTuple
 
 import jax
 import jax.numpy as jnp
-
-from netketx.nn import STORE_FACTORS, svd, svd_eigh, tensor_svd
-
-SVD = {"eigh": svd_eigh, "builtin": svd}
 
 
 class Sites(NamedTuple):
@@ -58,73 +54,19 @@ def _absorb(pick, boundary, row):
     return left, right, middle.reshape(count, m * i, n * j, D)
 
 
-def _truncate(boundary, max_bond, svd_type):
-    """Compress the bonds of a boundary to ``max_bond``, sweeping left to right."""
-    if svd_type not in SVD:
-        raise ValueError(f"Invalid svd_type: {svd_type}")
-    decompose = partial(tensor_svd, decompose=SVD[svd_type])
-    left, right, middle = boundary
-
-    def pad(a, *sizes):
-        return jnp.pad(a, [(0, size - n) for n, size in zip(a.shape, sizes)])
-
-    def support(S, Vh):
-        # A bond below ``max_bond`` is padded with zeros, which leaves singular
-        # values that vanish. Their right vectors are arbitrary and would enter
-        # the next truncation as if they carried weight, so they are dropped.
-        keep = S[0] * len(S) * jnp.finfo(S.dtype).eps < S
-        return jnp.where(keep.reshape(-1, *(1,) * (Vh.ndim - 1)), Vh, 0)
-
-    two = jnp.einsum("mo,mnk->onk", left, middle[0])
-    U, S, Vh = decompose(two, [0], [1, 2])
-    D, bond = U.shape[0], Vh.shape[1]
-    left = pad((U * S).T, max_bond, D)
-    carry = pad(support(S, Vh), max_bond, bond, D)
-
-    @partial(jax.checkpoint, policy=STORE_FACTORS)
-    def step(carry, site):
-        two = jnp.einsum("mio,ijk->mojk", carry, site)
-        U, S, Vh = decompose(two, [0, 1], [2, 3], max_bond)
-        return support(S, Vh), jnp.einsum("moi,i->mio", U, S)
-
-    carry, compressed = jax.lax.scan(step, carry, middle[1:])
-
-    two = jnp.einsum("mo,nmk->onk", right, carry)
-    U, S, Vh = decompose(two, [0], [1, 2])
-    Vh = support(S, Vh)
-    right = pad((U * S).T, max_bond, D)
-    last = pad(Vh.swapaxes(0, 1), max_bond, max_bond, D)
-    return left, right, jnp.concatenate((compressed, last[None]))
-
-
-def _sweep(pick, boundary, rows, max_bond, svd_type):
+def _sweep(pick, boundary, rows):
     """Absorb ``rows`` (leading axis) into one boundary."""
-    count = rows[0].shape[0]
-    if max_bond is None:
-        # The bonds grow with every row, so the rows cannot share a scan body.
-        for k in range(count):
-            boundary = _absorb(pick, boundary, jax.tree.map(itemgetter(k), rows))
-        return boundary
-
-    def step(boundary, row):
-        boundary = _absorb(pick, boundary, row)
-        return _truncate(boundary, max_bond, svd_type), None
-
-    # The first row takes the bonds from D to ``max_bond``; from then on every
-    # row has the same shapes and the rest is a single scan.
-    if count > 0:
-        boundary, _ = step(boundary, jax.tree.map(itemgetter(0), rows))
-    if count > 1:
-        rest = jax.tree.map(lambda a: a[1:], rows)
-        boundary, _ = jax.lax.scan(step, boundary, rest)
+    # The bonds grow with every row, so the rows cannot share a scan body.
+    for k in range(rows[0].shape[0]):
+        boundary = _absorb(pick, boundary, jax.tree.map(itemgetter(k), rows))
     return boundary
 
 
 # An A100 or newer GPU multiplies single-precision matrices with about four digits
-# by default. The truncations can amplify that error to the size of an amplitude.
+# by default.
 @jax.default_matmul_precision("highest")
-def contract(pick, sites, qn, max_bond=None, svd_type="eigh"):
-    """Value of the network; exact when ``max_bond`` is None.
+def contract(pick, sites, qn):
+    """Value of the network.
 
     ``pick(tensor, *labels)`` fixes the physical index of one site tensor
     given one label per layer, and ``qn`` holds the labels of each layer as
@@ -157,9 +99,7 @@ def contract(pick, sites, qn, max_bond=None, svd_type="eigh"):
         both(sites.grid),
         tuple(both(q[inner]) for q in qn),
     )
-    halves = jax.vmap(
-        lambda boundary, rows: _sweep(pick, boundary, rows, max_bond, svd_type)
-    )(boundary, mirrored)
+    halves = jax.vmap(partial(_sweep, pick))(boundary, mirrored)
     top, bottom = (jax.tree.map(itemgetter(k), halves) for k in (0, 1))
     if sites.grid.shape[0] % 2:
         centre = slice(rows, rows + 1)
@@ -169,7 +109,7 @@ def contract(pick, sites, qn, max_bond=None, svd_type="eigh"):
             sites.grid[centre],
             tuple(q[inner][centre] for q in qn),
         )
-        top = _sweep(pick, top, row, max_bond, svd_type)
+        top = _sweep(pick, top, row)
 
     @jax.checkpoint
     def step(edge, pair):

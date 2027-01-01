@@ -11,7 +11,6 @@ import tyro
 
 import netketx as nkx
 from netketx import experiment as x
-from netketx.models.peps_env import patch_terms
 
 
 def _seconds(fn, *args, repeats):
@@ -27,10 +26,10 @@ def main(L: int = 6, D: int = 4, c: int = 2, batch: int = 32, repeats: int = 3):
     """Heisenberg local energies and sweeps of a freshly initialised open L x L PEPS.
 
     The local energies sum over connected configurations, or contract the terms
-    with reused environments. A sweep is one update per site: L x L Metropolis
-    proposals, each a full contraction, or one heat-bath pass through reused
-    environments. Both routes truncate the boundary to ``c * D``, with different
-    schemes, so their energies agree only up to the truncation error.
+    with reused environments. A sweep is L x L Metropolis proposals, each a full
+    contraction, or one heat-bath pass over all pairs of neighbours through reused
+    environments. Both routes truncate the boundary to ``c * D``, so their energies
+    agree up to the truncation error.
     """
     problem = x.Heisenberg(L=L, dim=2)
     hi = problem.hilbert()
@@ -44,9 +43,13 @@ def main(L: int = 6, D: int = 4, c: int = 2, batch: int = 32, repeats: int = 3):
         ψ = model.apply(variables, connected) - model.apply(variables, samples)[:, None]
         return jnp.sum(elements * jnp.exp(ψ), axis=-1)
 
+    terms = nkx.operator.NetworkOperator(operator).terms(model)
+
     @jax.jit
-    def by_environments(samples, terms):
-        return model.apply(variables, samples, terms, method=model.local_estimators)
+    def by_environments(samples):
+        network = model.apply(variables, method=model.network)
+        states = hi.states_to_local_indices(samples)
+        return network.local_energies(states, terms)
 
     def sweep_seconds(sampler):
         state = sampler.reset(model, variables, sampler.init_state(model, variables, 0))
@@ -57,12 +60,10 @@ def main(L: int = 6, D: int = 4, c: int = 2, batch: int = 32, repeats: int = 3):
     slow, reference = _seconds(
         by_connected, samples, connected, elements, repeats=repeats
     )
-    fast, energies = _seconds(
-        by_environments, samples, patch_terms(operator, L), repeats=repeats
-    )
+    fast, energies = _seconds(by_environments, samples, repeats=repeats)
     chains = dict(n_chains=batch, dtype=np.int8)
     metropolis = sweep_seconds(nk.sampler.MetropolisLocal(hi, **chains))
-    heat_bath = sweep_seconds(nkx.sampler.SweepSampler(hi, **chains))
+    heat_bath = sweep_seconds(nkx.sampler.MetropolisPEPS(hi, exchange=False, **chains))
     record = dict(
         L=L,
         D=D,

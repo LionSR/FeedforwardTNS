@@ -15,6 +15,7 @@ from netketx.driver.renyi_sr import renyi_sr
 from .ansatz import (
     MPDO,
     MPS,
+    PEPDO,
     PEPS,
     AnyAnsatz,
     LiftedSBDO,
@@ -104,11 +105,12 @@ class Sampling(Config):
     """Proposal. For density operators with log amplitudes prefer ``replica``, the
     paired ket/bra moves of :func:`netketx.sampler.renyi_samplers`; it and
     custom-local and local-exchange apply to density operators only. ``sweep``
-    applies to a PEPS with log amplitudes: heat-bath passes over the lattice and
-    local estimators that both reuse the boundary environments, exact up to the
-    truncation at ``c * bond_dim``. ``direct`` draws independent samples of an open
-    MPS or MPDO with log amplitudes, by :class:`netketx.sampler.DirectSampler`;
-    ``chains`` then only groups them. ``strings`` applies to log amplitudes of an MPS,
+    applies to a PEPS or PEPDO with log amplitudes: heat-bath passes over the pairs of
+    neighbours by :class:`netketx.sampler.MetropolisPEPS`, and local estimators that
+    reuse the boundary environments, truncated at ``c * bond_dim``. ``direct`` draws
+    independent samples of an open MPS or MPDO with log amplitudes, by
+    :class:`netketx.sampler.DirectSampler`; ``chains`` then only groups them.
+    ``strings`` applies to log amplitudes of an MPS,
     MPDO or string-bond state with matrices of its own on every string: passes of
     single-site moves, or of exchanges if the problem fixes ``total_sz``, by
     :class:`netketx.sampler.MetropolisStrings`. The moves, MinSR and the energies
@@ -140,7 +142,7 @@ class Sampling(Config):
             case "local":
                 return s.MetropolisLocal(hi, **common)
             case "sweep":
-                return nkx.sampler.SweepSampler(hi, **common)
+                return nkx.sampler.MetropolisPEPS(hi, exchange=hi.constrained, **common)
             case "direct":
                 return nkx.sampler.DirectSampler(model, **common)
             case "strings":
@@ -190,6 +192,11 @@ class Sampling(Config):
                 strings = partial(nkx.sampler.MetropolisStrings, graph=graph)
                 q = strings(doubled, **q_args)
                 p = strings(hi, diagonal_of=model, **p_args)
+            case "sweep":
+                q = nkx.sampler.MetropolisPEPS(
+                    doubled, exchange=hi.constrained, **q_args
+                )
+                p = q.diagonal(model).replace(n_chains=p_args["n_chains"])
             case "local-exchange":
                 pair = rules.CustomLocalExchangeRule(
                     graph=rules.DoubledGraphSym(lattice), d_max=2
@@ -222,7 +229,13 @@ def _doubled(ham, hi):
     return ket - bra.H
 
 
-class Adam(Choice):
+class _Descent(Choice):
+    """The step size of every optimizer.
+
+    The optimizers do not inherit from each other. If ``SR`` were an ``Adam``, the command line
+    would take the default ``SR()`` for the choice ``optimizer:adam``.
+    """
+
     lr: float = 0.03
     decay: int | None = None
     """Warm up for decay/10 steps, then cosine-decay to lr/10 over ``decay`` steps."""
@@ -241,33 +254,26 @@ class Adam(Choice):
 
     @property
     def transform(self) -> optax.GradientTransformation:
-        return optax.adam(self.rate)
+        return optax.sgd(self.rate)
 
     def preconditioner(self, *, log: bool, mixed: bool):
         return None
 
 
-class SGD(Adam):
+class Adam(_Descent):
     @property
     def transform(self):
-        return optax.sgd(self.rate)
+        return optax.adam(self.rate)
 
 
-class SR(SGD):
-    """Stochastic reconfiguration: SGD preconditioned by the quantum geometric tensor.
+class SGD(_Descent):
+    """Plain gradient descent."""
 
-    Log amplitudes use NetKet's ``VMC_SR`` for pure states and the paired
-    two-distribution SR for density operators; raw amplitudes solve with CG.
-    """
 
+class _Reconfiguration(_Descent):
     diag_shift: float = 0.01
     minsr: bool = False
     """Solve in sample space (MinSR, the neural tangent kernel); pure log states."""
-
-    def preconditioner(self, *, log, mixed):
-        if log and mixed:
-            return renyi_sr(self.diag_shift)
-        return self._doubled()
 
     def _doubled(self):
         return nk.optimizer.SR(
@@ -278,7 +284,20 @@ class SR(SGD):
         )
 
 
-class DoubledSR(SR):
+class SR(_Reconfiguration):
+    """Stochastic reconfiguration: SGD preconditioned by the quantum geometric tensor.
+
+    Log amplitudes use NetKet's ``VMC_SR`` for pure states and the paired
+    two-distribution SR for density operators; raw amplitudes solve with CG.
+    """
+
+    def preconditioner(self, *, log, mixed):
+        if log and mixed:
+            return renyi_sr(self.diag_shift)
+        return self._doubled()
+
+
+class DoubledSR(_Reconfiguration):
     """SR of a density operator with the metric of its doubled chain |ρ̃(s, s')|².
 
     The metric is the covariance of ∂ log ρ̃(s, s'). It also takes complex
@@ -347,7 +366,11 @@ class Experiment(Config):
             if isinstance(self.start, Fresh):
                 raise ValueError("ImaginaryTime needs an Identity or FromRun start.")
             opt = self.optimizer
-            if not isinstance(opt, SR) or opt.decay is not None or opt.minsr:
+            if (
+                not isinstance(opt, SR | DoubledSR)
+                or opt.decay is not None
+                or opt.minsr
+            ):
                 raise ValueError("ImaginaryTime requires fixed-step SR without MinSR.")
             if not (0 < opt.lr < float("inf") and 0 < opt.diag_shift < float("inf")):
                 raise ValueError(
@@ -357,9 +380,14 @@ class Experiment(Config):
             raise ValueError("Identity starts a density operator.")
         if isinstance(self.optimizer, DoubledSR) and not self.ansatz.mixed:
             raise ValueError("DoubledSR optimizes a density operator.")
-        swept = isinstance(self.ansatz, PEPS) and self.amplitudes == "log"
+        swept = self.amplitudes == "log" and (
+            isinstance(self.ansatz, PEPS)
+            or (isinstance(self.ansatz, PEPDO) and not self.ansatz.exact)
+        )
         if self.sampling.rule == "sweep" and not swept:
-            raise ValueError("The sweep rule samples a PEPS with log amplitudes.")
+            raise ValueError(
+                "The sweep rule samples a PEPS or a truncated PEPDO with log amplitudes."
+            )
         if self.sampling.rule == "direct" and not (
             isinstance(self.ansatz, MPS | MPDO)
             and self.amplitudes == "log"

@@ -14,20 +14,20 @@ from jax.nn.initializers import normal
 
 from netketx.driver import TDVP_PEPS, VMC_SR_PEPS, peps_sr
 from netketx.models import (
+    PEPDOOpen,
     PEPDOOpenExact,
-    PEPDOOpenSketched,
+    PEPSOpen,
     PEPSOpenExact,
     PEPSOpenRotated,
-    PEPSOpenSketched,
 )
 from netketx.operator import NetworkOperator, chiral_spin_liquid
 from netketx.peps import (
     Ket,
+    balance,
     local_energy,
     local_energy_and_derivative,
     patch_terms,
 )
-from netketx.peps.gauge import site_norms
 from netketx.peps.kernels import einsum, triton
 from netketx.sampler import MetropolisPEPS
 from netketx.vqs import MCMixedState
@@ -61,7 +61,7 @@ def test_sketched_amplitude_and_gradient(dtype, contraction_dtype, rtol):
     L, D = 4, 2
     hilbert, exact, variables, _, samples, _ = _random_peps(L, D, dtype)
     exact = exact.copy(log_mode=True)
-    sketched = PEPSOpenSketched(
+    sketched = PEPSOpen(
         hilbert,
         D,
         c=D ** (L - 2),
@@ -91,53 +91,33 @@ def test_sketched_density_matrix_and_gradient(dtype):
     exact = PEPDOOpenExact(hilbert, D, K, **options)
     pairs = nk.hilbert.DoubledHilbert(hilbert).random_state(jax.random.key(1), SAMPLES)
     variables = exact.init(jax.random.key(0), pairs)
-    sketched = PEPDOOpenSketched(hilbert, D, K, c=4, **options)
+    sketched = PEPDOOpen(hilbert, D, K, c=4, **options)
     _compare_derivatives(exact, sketched, variables, pairs, 1e-8)
-
-
-def _purified_chain(dtype=jnp.float64, D=2):
-    """A Heisenberg model on 2x2 spins with one ancilla each, and a PEPS for the purification."""
-    hilbert = nk.hilbert.Fock(n_max=3, N=4)
-    pauli = np.array([[[0, 1], [1, 0]], [[0, -1j], [1j, 0]], [[1, 0], [0, -1]]]) / 2
-    # The sign of the exchange on one sublattice makes the bond real and non-positive.
-    spin = [np.kron(p, np.eye(2)) for p in pauli]
-    bond = sum(c * np.kron(p, p) for c, p in zip((-1, -1, 1), spin)).real
-    graph = nk.graph.Grid([2, 2], pbc=False)
-    operator = nk.operator.LocalOperator(
-        hilbert, [bond] * graph.n_edges, [list(edge) for edge in graph.edges()]
-    )
-    model = PEPSOpenSketched(
-        hilbert, D, c=4, log_mode=True, param_dtype=dtype, kernel_init=normal(0.3)
-    )
-    return hilbert, operator, model
 
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 def test_balanced_tensors_give_the_same_state(dtype):
     """Balancing keeps the state, equalizes the norms and changes almost nothing the second time."""
     hilbert = nk.hilbert.Spin(0.5, 9)
-    model = PEPSOpenSketched(
+    model = PEPSOpen(
         hilbert, 3, c=6, log_mode=True, param_dtype=dtype, kernel_init=normal(0.4)
     )
     samples = hilbert.random_state(jax.random.key(1), 5)
-    parameters = model.init(jax.random.key(0), samples)["params"]
-    balanced = peps_sr._balanced(model, parameters, 20, parameters)
+    variables = model.init(jax.random.key(0), samples)
+    tensors = model.apply(variables, method=model.site_tensors)
+    balanced = balance(tensors, 20)
+    states = model.labels(samples)
     before, after = (
-        model.apply({"params": p}, samples) for p in (parameters, balanced)
+        jax.vmap(Ket.build(a, model.boundary_dim).log_amplitude)(states)
+        for a in (tensors, balanced)
     )
-    # The state is the same up to its scale, which changes with the norm of the sites.
-    ratio = jnp.exp(after - before)
-    np.testing.assert_allclose(ratio, ratio[0].real, rtol=1e-8)
-    again = peps_sr._balanced(model, balanced, 1, balanced)
-    jax.tree.map(
-        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-3), again, balanced
-    )
-    tensors = model.apply({"params": balanced}, method=model.site_tensors)
-    norms = jnp.linalg.norm(tensors.reshape(9, -1), axis=1)
+    np.testing.assert_allclose(jnp.exp(after - before), 1, rtol=1e-8)
+    np.testing.assert_allclose(balance(balanced), balanced, atol=1e-3)
+    norms = jnp.linalg.norm(balanced.reshape(9, -1), axis=1)
     np.testing.assert_allclose(norms, norms[0], rtol=1e-8)
     # The bond between the first two sites of the upper row.
-    left = jnp.moveaxis(tensors[0, 0], 3, 0).reshape(3, -1)
-    right = jnp.moveaxis(tensors[0, 1], 2, 0).reshape(3, -1)
+    left = jnp.moveaxis(balanced[0, 0], 3, 0).reshape(3, -1)
+    right = jnp.moveaxis(balanced[0, 1], 2, 0).reshape(3, -1)
     gram = left @ left.conj().T
     np.testing.assert_allclose(
         right.conj() @ right.T, gram, atol=1e-5 * jnp.abs(gram).max()
@@ -148,7 +128,7 @@ def test_a_weight_counts_a_sample_again():
     """A sample of weight 2 gives the update of the same sample drawn twice."""
     hilbert = nk.hilbert.Spin(0.5, 9)
     # The model returns the amplitude and not its logarithm.
-    model = PEPSOpenSketched(hilbert, 2, c=4, kernel_init=normal(0.3))
+    model = PEPSOpen(hilbert, 2, c=4, kernel_init=normal(0.3))
     samples = hilbert.random_state(jax.random.key(1), 6)
     parameters = model.init(jax.random.key(0), samples)["params"]
     log_psi = peps_sr.sampled_log_amplitudes(model, parameters, samples)
@@ -174,55 +154,6 @@ def test_a_weight_counts_a_sample_again():
         partial(np.testing.assert_allclose, rtol=1e-6, atol=1e-10),
         update(jnp.arange(6), weights),
         update(jnp.repeat(jnp.arange(6), weights)),
-    )
-
-
-@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
-def test_penalty_on_the_cancellation(dtype):
-    """The penalty adds its exact gradient to the force, also if ``max_change`` scales the update."""
-    shift, weight = 0.01, 0.3
-    hilbert, _, model = _purified_chain(dtype)
-    states = jnp.asarray(hilbert.all_states())
-    parameters = model.init(jax.random.key(0), states[:1])["params"]
-    flat, unravel = jax.flatten_util.ravel_pytree(parameters)
-
-    def log_psi(v):
-        return model.apply({"params": unravel(v)}, states)
-
-    def penalty(v):
-        tensors = model.apply({"params": unravel(v)}, method=model.site_tensors)
-        size = jnp.sum(jnp.abs(jnp.exp(log_psi(v))) ** 2)
-        return 2 * jnp.sum(jnp.log(site_norms(tensors))) - jnp.log(size)
-
-    p = jax.nn.softmax(2 * log_psi(flat).real)
-    holomorphic = dtype == jnp.complex128
-    jacobian = jax.jacfwd(log_psi, holomorphic=holomorphic)(flat)
-    jacobian = jnp.sqrt(p)[:, None] * (jacobian - p @ jacobian)
-    metric = jacobian.conj().T @ jacobian + shift * jnp.eye(len(flat))
-    values = jax.random.normal(jax.random.key(1), (len(states),))
-    _, environments = peps_sr.sampled_environments(model, parameters, states)
-
-    def update(**options):
-        out = peps_sr.sampled_srt(
-            model,
-            values,
-            environments,
-            parameters,
-            states,
-            diag_shift=shift,
-            solver_fn=nk.optimizer.solver.cholesky,
-            weights=p * len(p),
-            **options,
-        )[0]
-        return jax.flatten_util.ravel_pytree(out)[0]
-
-    plain, new = update(), update(cancellation=weight)
-    expected = weight * jax.grad(penalty)(flat).conj()
-    np.testing.assert_allclose(metric @ (new - plain), expected, atol=1e-6)
-    limited = update(cancellation=weight, max_change=0.1)
-    np.testing.assert_allclose(jnp.linalg.norm(jacobian @ limited), 0.1, rtol=1e-6)
-    np.testing.assert_allclose(
-        limited * jnp.vdot(new, new), new * jnp.vdot(new, limited), atol=1e-6
     )
 
 
@@ -260,7 +191,7 @@ def test_truncated_gradient_converges():
 
     reference = gradient(exact)
     errors = [
-        float(jnp.linalg.norm(gradient(PEPSOpenSketched(hilbert, D, c=c)) - reference))
+        float(jnp.linalg.norm(gradient(PEPSOpen(hilbert, D, c=c)) - reference))
         for c in (1, 2, 4)
     ]
     assert errors[2] < 1e-7 * float(jnp.linalg.norm(reference))
@@ -331,6 +262,28 @@ def test_local_energy_matches_connected_configurations(name):
     np.testing.assert_allclose(both(qn)[0], expected, rtol=1e-8)
 
 
+@pytest.mark.parametrize("L", [3, 5])
+def test_local_energy_of_an_exact_peps_on_odd_lattices(L):
+    """The boundary of an exact PEPS on 5 x 5 sites is narrower than some of the blocks it truncates."""
+    hilbert, model, variables, _, samples, qn = _random_peps(L, 2)
+    network = model.apply(variables, method=model.network)
+    states = qn.reshape(SAMPLES, -1)
+    graph = nk.graph.Square(L, pbc=False)
+    operator = nk.operator.Heisenberg(hilbert, graph) + 2.5
+    connected, elements = operator.get_conn_padded(samples)
+    amplitudes = model.apply(variables, samples)[:, None]
+    ratios = model.apply(variables, connected) / amplitudes
+    np.testing.assert_allclose(
+        network.local_energies(states, patch_terms(operator, L)),
+        jnp.sum(elements * ratios, axis=-1),
+        rtol=1e-8,
+    )
+    constant = nk.operator.LocalOperator(hilbert, constant=1.5)
+    np.testing.assert_allclose(
+        network.local_energies(states, patch_terms(constant, L)), 1.5
+    )
+
+
 def test_patch_terms_reject_distant_sites():
     hilbert = nk.hilbert.Spin(0.5, 16)
     distant = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 10)
@@ -351,7 +304,7 @@ def test_network_operator_in_a_variational_state(chunk_size):
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0)
     graph = nk.graph.Square(L, pbc=False)
     operator = nk.operator.Heisenberg(hilbert, graph) + 0.5
-    model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.3), log_mode=True)
+    model = PEPSOpen(hilbert, D, c=4, kernel_init=normal(0.3), log_mode=True)
     states = []
     for form in (operator, NetworkOperator(operator)):
         sampler = nk.sampler.MetropolisExchange(hilbert, graph=graph, n_chains=16)
@@ -373,7 +326,7 @@ def test_sampler_reproduces_the_distribution(exchange, chi):
     """Correlations of independent chains agree with the sum over all states."""
     L, D = 4, 2
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0 if exchange else None)
-    model = PEPSOpenSketched(hilbert, D, c=4, kernel_init=normal(0.5), log_mode=True)
+    model = PEPSOpen(hilbert, D, c=4, kernel_init=normal(0.5), log_mode=True)
     states = hilbert.all_states()
     variables = model.init(jax.random.key(3), states[:1])
     log_ψ = jax.lax.map(
@@ -418,7 +371,7 @@ def test_samplers_of_a_density_matrix():
     """The pairs follow |rho(s, s')|^2, and the diagonal, drawn from the purification, rho(s, s)."""
     L, chains = 3, 2048
     hilbert = nk.hilbert.Spin(0.5, L * L, total_sz=0.5)
-    model = PEPDOOpenSketched(hilbert, 2, 3, kernel_init=normal(0.4), log_mode=True)
+    model = PEPDOOpen(hilbert, 2, 3, kernel_init=normal(0.4), log_mode=True)
     states = np.asarray(hilbert.all_states())
     n = len(states)
     pairs = np.concatenate([np.repeat(states, n, 0), np.tile(states, (n, 1))], axis=1)
@@ -460,7 +413,7 @@ def test_sampler_of_many_local_states():
     """The label of a pair of 12 local states does not fit into the ``int8`` of the samples."""
     L, chains = 3, 4096
     hilbert = nk.hilbert.Fock(11, L * L)
-    model = PEPDOOpenSketched(hilbert, 1, 2, kernel_init=normal(0.5), log_mode=True)
+    model = PEPDOOpen(hilbert, 1, 2, kernel_init=normal(0.5), log_mode=True)
     # Without bonds the sites are independent: vary the first pair alone.
     pairs = np.zeros((144, 2 * L * L), np.int8)
     pairs[:, 0], pairs[:, L * L] = np.divmod(np.arange(144), 12)
@@ -484,7 +437,7 @@ def test_sampler_of_many_local_states():
 
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 @pytest.mark.parametrize("options", [{}, {"momentum": 0.8, "proj_reg": 1.0}])
-@pytest.mark.parametrize("family", [PEPSOpenSketched, PEPSOpenRotated])
+@pytest.mark.parametrize("family", [PEPSOpen, PEPSOpenRotated])
 def test_sampled_jacobian_gives_the_update_of_netket(family, dtype, options):
     """Two steps, so that the momentum enters."""
     L, D = 4, 2
@@ -522,7 +475,7 @@ def test_time_evolution_agrees_with_netket(dtype, propagation):
     hilbert = nk.hilbert.Spin(0.5, 9)
     graph = nk.graph.Grid([3, 3], pbc=False)
     operator = nk.operator.Ising(hilbert, graph, h=1.0).to_local_operator()
-    model = PEPSOpenSketched(
+    model = PEPSOpen(
         hilbert, 2, c=2, log_mode=True, param_dtype=dtype, kernel_init=normal(0.2)
     )
     options = dict(propagation_type=propagation)

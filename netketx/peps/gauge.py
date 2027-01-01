@@ -32,7 +32,7 @@ def _balance_bond(first, second):
 
 
 @partial(jax.jit, static_argnames="sweeps")
-def balance(tensors, sweeps=1, norm=None):
+def balance(tensors, sweeps=1):
     """The same PEPS with equal Gram matrices on both ends of every bond, and sites of equal norm.
 
     Changing one bond changes the Gram matrices of the others, so a few sweeps are needed at the start.
@@ -41,8 +41,9 @@ def balance(tensors, sweeps=1, norm=None):
     Args:
         tensors: (L, L, d, D, D, D, D) with the bonds up, left, right, down.
         sweeps: number of sweeps over all bonds.
-        norm: the norm of every site afterwards, which rescales the state. By default the state keeps its
-            scale.
+
+    Returns:
+        Tensors of the same shape and dtype. The state keeps its scale.
     """
     dtype = tensors.dtype
     A = tensors.astype(jnp.result_type(dtype, jnp.float64))
@@ -62,13 +63,7 @@ def balance(tensors, sweeps=1, norm=None):
     for _ in range(sweeps):
         A = along(A, 5, 4)
         A = along(A.swapaxes(0, 1), 6, 3).swapaxes(0, 1)
-    norms = site_norms(A)
-    if norm is None:
-        norm = jnp.exp(jnp.mean(jnp.log(norms)))
-    return (A / norms * norm).astype(dtype)
-
-
-def site_norms(tensors):
-    """The norm of every site tensor, with axes of length one for the other indices."""
-    axes = tuple(range(2, tensors.ndim))
-    return jnp.sqrt(jnp.sum(jnp.abs(tensors) ** 2, axis=axes, keepdims=True))
+    axes = tuple(range(2, A.ndim))
+    norms = jnp.sqrt(jnp.sum(jnp.abs(A) ** 2, axis=axes, keepdims=True))
+    mean = jnp.exp(jnp.mean(jnp.log(norms)))
+    return (A / norms * mean).astype(dtype)

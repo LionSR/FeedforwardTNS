@@ -7,13 +7,11 @@ from flax import linen as nn
 from jax import numpy as jnp
 from jax.nn.initializers import normal
 from netket.hilbert import HomogeneousHilbert
-from netket.hilbert.constraint import SumConstraint
 from netket.utils.types import NNInitFunc
 
 from netketx.peps import Ket
 from netketx.peps.boundary import rotate
 
-from . import peps_env as env
 from ._chain import finish, identity_offset
 from ._peps import Sites, contract
 from .utils import local_indices
@@ -37,7 +35,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
     def setup(self):
         d, D = self.hilbert.local_size, self.bond_dim
         L = self._L = isqrt(self.hilbert.size)
-        self._Dmax = self.boundary_dim
 
         def site_tensors(name, shape, n=D):
             offset = identity_offset(shape, n, self.param_dtype)
@@ -84,50 +81,6 @@ class AbstractPEPSOpen(nn.Module, ABC):
         ψ = jax.vmap(self.contract_peps)(labels.reshape(-1, self._L, self._L))
         return finish(ψ, 0.0, self.log_mode).reshape(batch_shape)
 
-    def local_estimators(self, x, terms):
-        r"""Local estimators :math:`\sum_{\sigma'} \langle\sigma|O|\sigma'\rangle \psi(\sigma')/\psi(\sigma)`.
-
-        The boundary environments of each configuration are contracted once and
-        shared by all terms, so no connected configuration is contracted again.
-        They are truncated to ``boundary_dim`` with their own scheme, and agree
-        with ``__call__`` up to the truncation error of both.
-
-        Args:
-            x: configurations [..., n].
-            terms: the operator as matrices per patch, from ``peps_env.patch_terms``.
-        """
-        labels, batch_shape = local_indices(self.hilbert, x)
-        tensors, chi = self.site_tensors(), self.boundary_dim
-        estimators = jax.vmap(lambda qn: env.local_energy(tensors, qn, chi, terms))
-        return estimators(labels.reshape(-1, self._L, self._L)).reshape(batch_shape)
-
-    def sweep(self, key, x):
-        r"""Configurations after one pass of heat-bath updates over the lattice.
-
-        Every site is drawn in turn from :math:`|\psi|^2` given the others. If the
-        Hilbert space fixes the sum of the local states, every pair of neighbours
-        is drawn instead, among the configurations with the sum it has; the local
-        states of a homogeneous space are evenly spaced, so indices are summed. The
-        environments are reused along the pass and truncated to ``boundary_dim``.
-
-        Args:
-            key: a PRNG key.
-            x: configurations [..., n].
-        """
-        constraint = self.hilbert.constraint
-        if not isinstance(constraint, SumConstraint | None):
-            raise NotImplementedError(f"No sweep preserves {constraint}.")
-        patches = ((1, 1),) if constraint is None else ((1, 2), (2, 1))
-        labels, _ = local_indices(self.hilbert, x)
-        tensors, chi = self.site_tensors(), self.boundary_dim
-        swept = jax.vmap(
-            lambda key, qn: env.sweep(
-                key, tensors, qn, chi, patches, conserve=constraint is not None
-            )
-        )(jax.random.split(key, len(labels)), labels.reshape(-1, self._L, self._L))
-        states = self.hilbert.local_indices_to_states(swept.reshape(labels.shape))
-        return states.reshape(jnp.shape(x)).astype(jnp.result_type(x))
-
     def sites(self):
         """The site tensors, grouped by their position on the lattice."""
         return _sites(self)
@@ -138,18 +91,9 @@ class AbstractPEPSOpen(nn.Module, ABC):
 
 
 class PEPSOpen(AbstractPEPSOpen):
-    """Boundary-MPS contraction with bonds truncated to ``c * bond_dim``."""
-
-    svd_type: str = "eigh"  # default to 'eigh', can also be 'builtin'
-
-    def contract_peps(self, qn):
-        return contract(_pick, self.sites(), (qn,), self._Dmax, self.svd_type)
-
-
-class PEPSOpenSketched(AbstractPEPSOpen):
     """Boundary-MPS contraction with random sketches, differentiated through environments.
 
-    It has the parameters of ``PEPSOpen`` and truncates the boundary to the same bond dimension.
+    The boundary is truncated to ``c * bond_dim``.
     """
 
     contraction_dtype: Any = None
@@ -177,13 +121,13 @@ class PEPSOpenSketched(AbstractPEPSOpen):
         return jnp.exp(self.network().log_amplitude(qn))
 
 
-class PEPSOpenRotated(PEPSOpenSketched):
-    r"""``PEPSOpenSketched`` with one tensor for the four sites that a rotation by 90 degrees relates.
+class PEPSOpenRotated(PEPSOpen):
+    r"""``PEPSOpen`` with one tensor for the four sites that a rotation by 90 degrees relates.
 
     The amplitude satisfies :math:`\psi(R\sigma) = \psi(\sigma)`. The parameters are the tensors of the
-    upper left quadrant, a quarter of those of ``PEPSOpen``, and the cost of an amplitude is the same.
-    The Hamiltonian has to be invariant, and its ground state too: with a Marshall sign rule this holds
-    for zero magnetization on a lattice of even length, the only lengths supported.
+    upper left quadrant, a quarter of those of ``PEPSOpen``, and the cost of an amplitude is the
+    same. The Hamiltonian has to be invariant, and its ground state too: with a Marshall sign rule this
+    holds for zero magnetization on a lattice of even length, the only lengths supported.
     """
 
     def setup(self):
@@ -191,7 +135,6 @@ class PEPSOpenRotated(PEPSOpenSketched):
         L = self._L = isqrt(self.hilbert.size)
         if L % 2:
             raise ValueError("The center of a lattice of odd length has no quadrant.")
-        self._Dmax = self.boundary_dim
         shape = (L // 2, L // 2, d, D, D, D, D)
         self.quadrant = self.param("quadrant", self._start, shape, self.param_dtype)
 

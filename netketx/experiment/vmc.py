@@ -13,6 +13,7 @@ import netketx as nkx
 from .config import dump
 from .spec import (
     SR,
+    DoubledSR,
     Experiment,
     FromRun,
     Identity,
@@ -40,8 +41,6 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
     if not experiment.ansatz.mixed:
         sampler = sampling.pure(hi, lattice, ham, log=log, model=model)
         state = nk.vqs.MCState if log else nkx.vqs.MCStatePsi
-        if sampling.rule == "sweep":
-            state = nkx.vqs.MCStatePEPS
         return state(sampler, model, **common)
     sampler, diagonal = sampling.mixed(hi, lattice, ham, log=log, model=model)
     state = nkx.vqs.MCMixedState if log else nkx.vqs.MCMixedStateRho
@@ -57,16 +56,16 @@ def variational_state(experiment: Experiment, hi, lattice, ham, resources=Resour
 
 
 def _reusing(experiment: Experiment, state, ham):
-    """``ham``, evaluated from the partial products of a pure state if possible.
+    """``ham``, evaluated from the partial contractions of a pure state if possible.
 
     Density operators do this by themselves.
     """
-    if experiment.sampling.rule != "strings" or experiment.ansatz.mixed:
+    if experiment.sampling.rule not in ("strings", "sweep") or experiment.ansatz.mixed:
         return ham
     fast = nkx.operator.NetworkOperator(ham)
     try:
         fast.terms(state.model)
-    except NotImplementedError:  # A term on more than two sites.
+    except NotImplementedError:  # A term that the network does not cover.
         return ham
     return fast
 
@@ -100,7 +99,7 @@ def driver(experiment: Experiment, state, ham):
             diag_shift=optimizer.diag_shift,
             **options,
         )
-    if isinstance(optimizer, SR) and optimizer.minsr:
+    if isinstance(optimizer, SR | DoubledSR) and optimizer.minsr:
         raise ValueError("MinSR applies to pure states with log amplitudes.")
     preconditioner = optimizer.preconditioner(log=log, mixed=mixed)
     common = dict(
@@ -165,7 +164,10 @@ def train(
         driver(experiment, state, ham).run(
             n_iter=experiment.steps,
             out=str(run.path / "history"),
-            obs=experiment.problem.observables(hi, lattice),
+            obs={
+                key: _reusing(experiment, state, op)
+                for key, op in experiment.problem.observables(hi, lattice).items()
+            },
             callback=callbacks,
             checkpointer=checkpointer,
         )
@@ -208,7 +210,7 @@ def evaluate(
                 values["Energy"], values["Entropy"]
             )
     for key, op in problem.observables(hi, lattice, complete=True).items():
-        values[key] = state.expect(op)
+        values[key] = state.expect(_reusing(experiment, state, op))
 
     result = {
         "step": run.step,

@@ -1,5 +1,6 @@
 """Sweeps of the density matrix of electrons from a purified PEPS."""
 
+from functools import partial
 from typing import Any
 
 import jax
@@ -84,17 +85,47 @@ def _redraw_row(tensors, s, t, strings, top, A, B, bottom, key, power):
     return s, t, jnp.sum(moved), log_abs
 
 
-def _exchange_row(tensors, s, t, strings, top, A, B, bottom, key, power):
-    """Draw the electrons of one spin on the pairs ``(x, x + 1)``, from left to right.
+def _electron_exchanges(key, old):
+    """States of a pair after moves of one random spin, in ``s`` and in ``t``.
 
-    The spin of every pair is random. Its four orbitals, two in ``s`` and two in ``t``, are drawn from their
-    distribution given all others and the difference between the numbers of electrons in ``s`` and ``t``.
+    The difference between the numbers of electrons in ``s`` and ``t`` stays as it is.
+    """
+    bits = jnp.arange(4, dtype=old.dtype)
+    in_s, in_t = bits % 2, bits // 2
+    spin = jax.random.randint(key, (), 0, 2, old.dtype)
+    # Bits ``spin`` and ``spin + 2`` are the orbitals of this spin in ``s`` and in ``t``.
+    others = old & ~(5 << spin)
+    first, second = others[:, None] | (in_s + 4 * in_t) << spin
+    difference = in_s - in_t
+    old_difference = jnp.sum((old >> spin & 1) - (old >> (spin + 2) & 1))
+    return first, second, difference[:, None] + difference == old_difference
+
+
+def _swaps(key, old, doubled):
+    """States of a pair after the two sites swap their down electrons, up electrons, or both.
+
+    The swap can happen in ``s``, in ``t`` and in both, or only in both if not ``doubled``. It conserves the
+    numbers of electrons in ``s`` and in ``t``. Equal occupations make some candidates the same, all equally
+    often, which changes no probability.
+    """
+    layers = jnp.array([0, 1, 4, 5] if doubled else [0, 5], old.dtype)
+    # Times the spins (1 to 3), these select their bits in no layer, in ``s``, in ``t``, or in both.
+    flips = (old[0] ^ old[1]) & layers * jax.random.randint(key, (), 1, 4, old.dtype)
+    return old[0] ^ flips, old[1] ^ flips, jnp.eye(len(flips), dtype=bool)
+
+
+def _update_row_pairs(
+    candidates, tensors, s, t, strings, top, A, B, bottom, key, power
+):
+    """Draw the states of the pairs ``(x, x + 1)`` from left to right, given those of all other sites.
+
+    ``candidates(key, old)`` returns states ``s + 4 t`` of the first and of the second site, and which
+    combinations of them are allowed. Every allowed combination conserves the charge of ``s + t`` on the pair.
+    Taken as ``old`` with the same key it allows the same combinations, so the draw is reversible.
     """
     end, rights = _rights(top, A, B, bottom)
     tensors = cut_row(tensors, top[0].shape[-1], bottom[0].shape[-1])
     _, row, above = strings
-    bits = jnp.arange(4, dtype=s.dtype)
-    in_s, in_t = bits % 2, bits // 2
     # The state of a site in both layers, and the charge of ``s + t`` on it.
     n = s + 4 * t
 
@@ -108,14 +139,11 @@ def _exchange_row(tensors, s, t, strings, top, A, B, bottom, key, power):
         return density.move_right(left, top[x], *site(x, n, Q), bottom[x])
 
     def visit(carry, inputs):
-        left, n, q, moved = carry
+        left, n, q, moved, total = carry
         x, key = inputs
-        key_spin, key_new = jax.random.split(key)
-        spin = jax.random.randint(key_spin, (), 0, 2, n.dtype)
+        key_candidates, key_new = jax.random.split(key)
         old = jnp.stack([n[x], n[x + 1]])
-        # Bits ``spin`` and ``spin + 2`` are the orbitals of this spin in ``s`` and in ``t``.
-        others = old & ~(5 << spin)
-        first, second = others[:, None] | (in_s + 4 * in_t) << spin
+        first, second, allowed = candidates(key_candidates, old)
         behind_pair = q ^ charge(old[0]) ^ charge(old[1])
 
         def close(n):
@@ -129,30 +157,32 @@ def _exchange_row(tensors, s, t, strings, top, A, B, bottom, key, power):
         opened = jax.vmap(lambda n: include(left, x, n, q))(first)
         behind = jax.vmap(close)(second)
         elements = jax.vmap(jax.vmap(overlap, (None, 0)), (0, None))(opened, behind)
-        difference = in_s - in_t
-        old_difference = jnp.sum((old >> spin & 1) - (old >> (spin + 2) & 1))
-        allowed = difference[:, None] + difference == old_difference
-        logits = jnp.where(allowed, power * jnp.log(jnp.abs(elements)), -jnp.inf)
-        i, j = jnp.divmod(jax.random.categorical(key_new, logits.ravel()), 4)
+        log_abs = jnp.log(jnp.abs(elements))
+        logits = jnp.where(allowed, power * log_abs, -jnp.inf)
+        drawn = jax.random.categorical(key_new, logits.ravel())
+        i, j = jnp.divmod(drawn, len(second))
         new = jnp.stack([first[i], second[j]])
-        left, _ = normalize(opened[i])
+        left, lognorm = normalize(opened[i])
         q = q ^ charge(new[0])
         n = n.at[x].set(new[0]).at[x + 1].set(new[1])
-        return (left, n, q, moved + jnp.any(new != old)), None
+        carry = left, n, q, moved + jnp.any(new != old), total + lognorm
+        return carry, total + log_abs[i, j]
 
     L = len(s)
     q, moved = jnp.zeros_like(n, shape=()), jnp.zeros_like(n, int, shape=())
-    start = end, n, q, moved
+    start = end, n, q, moved, _zero_log(tensors[0])
     steps = list(enumerate(jax.random.split(key, L - 1)))
-    (_, n, _, moved), _ = scan_columns(visit, start, steps)
-    return n % 4, n // 4, moved
+    (_, n, _, moved, _), values = scan_columns(visit, start, steps)
+    # Only behind the last pair is the environment not normalized, which gives ``ln|rho|`` of the row.
+    return n % 4, n // 4, moved, values[-1]
 
 
 def _update_pairs(tensors, s, t, strings, top, A, B, bottom, key, power):
     """Exchange electrons between neighbours, then draw every site. Only the exchanges count as moves."""
     key_exchange, key_draw = jax.random.split(key)
-    s, t, accepted = _exchange_row(
-        tensors, s, t, strings, top, A, B, bottom, key_exchange, power
+    s, t, accepted, _ = _update_row_pairs(
+        *(_electron_exchanges, tensors, s, t, strings),
+        *(top, A, B, bottom, key_exchange, power),
     )
     A, B = _row_layers(tensors, s, t, strings)
     s, t, _, log_abs = _redraw_row(
@@ -214,6 +244,9 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
 
     With ``diagonal_of`` a sweep draws every site from its distribution given all others.
 
+    If the space fixes the numbers of electrons of each spin, a sweep instead swaps the down electrons, the up
+    electrons, or both, between neighbours: in ``s``, in ``s'`` or in both.
+
     Args:
         hilbert: the Hilbert space.
         sweep_size: number of passes over the lattice.
@@ -228,6 +261,9 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
     def __init__(self, hilbert, *, sweep_size=1, chi=None, diagonal_of=None, **kwargs):
         self.chi = chi
         self.diagonal_of = diagonal_of
+        physical = getattr(hilbert, "physical", hilbert)
+        if hilbert.constrained and None in (physical.n_fermions_per_spin or (None,)):
+            raise ValueError("Fix the number of electrons of each spin, or none.")
         # The rule only draws the first states: equal ones of a pair.
         rule = LocalRule()
         if isinstance(hilbert, DoubledHilbert):
@@ -264,7 +300,14 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
         s, t = jnp.split(state.σ, 2, axis=-1) if doubled else (state.σ, state.σ)
         s, t = occupations(s), occupations(t)
         L = s.shape[-1]
-        networks = (tensors, _turn(tensors, 0)) if doubled else (tensors,)
+        fixed = self.hilbert.constrained
+        pairs = doubled or fixed
+        if fixed:
+            update = partial(_update_row_pairs, partial(_swaps, doubled=doubled))
+        else:
+            update = _update_pairs if doubled else _redraw_row
+        # Pairs are neighbours in a row, so those of the columns need the reflected lattice.
+        networks = (tensors, _turn(tensors, 0)) if pairs else (tensors,)
 
         def chain(networks, s, t, key):
             def once(carry, key):
@@ -273,7 +316,7 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
                     # The second network is that of the lattice reflected about its diagonal.
                     s, t = (s.T, t.T) if k else (s, t)
                     s, t, more, log_abs = _sweep_rows(
-                        _update_pairs if doubled else _redraw_row,
+                        update,
                         *(tensors, chi, s, t),
                         *(jax.random.fold_in(key, k), self.machine_pow),
                     )
@@ -293,7 +336,7 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
         parts = (s, t) if doubled else (s,)
         σ = jnp.concatenate([configurations(n) for n in parts], axis=1)
         σ = σ.reshape(state.σ.shape).astype(state.σ.dtype)
-        proposed = 2 * L * (L - 1) if doubled else L * L
+        proposed = 2 * L * (L - 1) if pairs else L * L
         state = state.replace(
             σ=σ,
             log_prob=(self.machine_pow * log_abs).astype(state.log_prob.dtype),

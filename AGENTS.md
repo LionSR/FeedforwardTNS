@@ -7,7 +7,7 @@
 | Packages in `netketx/`, in the order of their layers | Content |
 |---|---|
 | `_batch`, `_terms`, `_triton` | evaluation in chunks and on all devices, the local terms of NetKet's operators, calls of Triton kernels |
-| `jax`, `nn`, `observable` | derivatives of raw amplitudes, singular value decompositions with safe derivatives, entropies and free energies as observables |
+| `jax`, `nn`, `observable` | derivatives and arrays of raw amplitudes, entropies and free energies as observables |
 | `chains`, `peps`, `optimizer` | products of matrix product chains and contractions of open PEPS through boundary environments, both with their kernels, metrics of stochastic reconfiguration for raw amplitudes |
 | `models` | every ansatz as a Flax module |
 | `operator`, `sampler` | Hamiltonians, operators that reuse partial contractions (`NetworkOperator`), samplers and their rules |
@@ -41,7 +41,6 @@ A package imports only packages that stand before it in this table, and never in
 - `chunk_size` counts samples per device. Evaluate many configurations with `_batch.in_chunks`, which works with and without a chunk size and on several devices. The function given to it must not close over arrays.
 - For real parameters and a complex output `netket.jax.vjp` makes separate backward passes for the real and the imaginary part. If only the real part is needed, differentiate only the real part.
 - Read a tensor at a physical index with `models._chain.pick`, and an array that also has an axis of samples with `pick` of `chains/kernels/einsum.py`. The transpose of plain indexing is slow on a GPU.
-- Differentiate singular value decompositions with those of `netketx.nn`, and use the policy `STORE_FACTORS` under `jax.checkpoint`. Otherwise a GPU can repeat the decomposition with other phases, and the gradient is wrong.
 - Code runs on a CPU, on CUDA and on ROCm. A kernel for one of them, such as those in Triton, stands next to an implementation for all (`chains/kernels`). gaussianx lists [further differences between CPUs and GPUs](https://github.com/LionSR/gaussianx/blob/main/AGENTS.md#precision-devices-and-dependencies).
 - Look for a better algorithm first, then measure, and only then tune a kernel.
 

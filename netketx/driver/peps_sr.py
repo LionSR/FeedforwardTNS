@@ -17,26 +17,20 @@ single precision.
 
 import math
 from functools import partial
-from typing import Any
 
 import jax
 import jax.numpy as jnp
 import optax
-from netket._src.driver.vmc_sr import _MCMC_DIAGNOSTICS_MAX_LAG
-from netket.driver import VMC_SR
-from netket.stats import online_statistics, statistics
-from netket.utils import struct
+from netket.stats import statistics
 
 from netketx._batch import map_samples
-from netketx.models.fermionic_peps import FermionicPEPS
 from netketx.models.peps import PEPSOpenRotated
 from netketx.peps.boundary import rotate
-from netketx.peps.gauge import balance, site_norms
 from netketx.peps.kernels.einsum import wide
 
 from ._contrasts import Contrasts
 from ._overlaps import lower_product, site_overlaps, split_sites
-from ._srt import energies_and_jacobian
+from ._srt import SampledSR, energies_and_jacobian
 
 
 @partial(jax.jit, static_argnames=("model", "chunk_size", "dtype"))
@@ -131,7 +125,7 @@ def weighted_statistics(values, weights):
     return statistics(_reweighted(values, weights)).replace(variance=variance)
 
 
-@partial(jax.jit, static_argnames=("model", "solver_fn", "cancellation"))
+@partial(jax.jit, static_argnames=("model", "solver_fn"))
 def sampled_srt(
     model,
     local_energies,
@@ -143,10 +137,7 @@ def sampled_srt(
     solver_fn,
     momentum=None,
     old_updates=None,
-    clip=None,
-    max_change=None,
     weights=None,
-    cancellation=0,
 ):
     """The update of ``netket``'s minSR and SPRING from sampled environments.
 
@@ -156,7 +147,6 @@ def sampled_srt(
         environments: from ``sampled_environments``, in any precision.
         parameters: the parameters of the model, all real or all complex.
         samples: (n_samples, L * L).
-        clip, max_change, cancellation: see ``VMC_SR_PEPS``.
         weights: from ``sample_weights``.
 
     Returns:
@@ -171,45 +161,17 @@ def sampled_srt(
     prepare = _one_orbit if isinstance(model, PEPSOpenRotated) else _one_site
     kernel = site_overlaps(prepare, environments, states, used, double)
     contrasts = Contrasts(jnp.diagonal(kernel).real, p)
-    metric = contrasts.congruence(kernel)
-    kernel = metric + diag_shift * jnp.eye(n - 1)
+    kernel = contrasts.congruence(kernel) + diag_shift * jnp.eye(n - 1)
 
-    local_energies = local_energies.reshape(-1)
-    if clip is not None:
-        local_energies = _clip(local_energies, clip, p)
-    rhs = 2 * contrasts(local_energies)
+    rhs = 2 * contrasts(local_energies.reshape(-1))
 
     if momentum is not None:
         rhs = rhs - momentum * contrasts(along(old_updates))
-    penalty_change, scale = 0, 1
-    if cancellation:
-        # (S + shift) x = F + g has the solution x = g / shift + y, (S + shift) y = F - S g / shift.
-        full, back = jax.vjp(
-            lambda p: model.apply({"params": p}, method=model.site_tensors), parameters
-        )
-        (grown,) = back(full / site_norms(full) ** 2)
-        penalty = jax.tree.map(
-            lambda a, b: (2 * cancellation / diag_shift * (a - b)).astype(a.dtype),
-            grown,
-            pull(p),
-        )
-        penalty_change = contrasts(along(penalty))
-        rhs = rhs - penalty_change
     rhs = rhs if jnp.iscomplexobj(kernel) else rhs.real
 
     solution = solver_fn(kernel, rhs)
     solution, info = solution if isinstance(solution, tuple) else (solution, None)
-    if max_change is not None:
-        # The change of ln(psi) along the update, without the momentum.
-        change = metric @ solution + penalty_change
-        scale = jnp.minimum(1, max_change / jnp.linalg.norm(change))
-        solution = solution * scale
-
     update = pull(contrasts.transpose(solution))
-    if cancellation:
-        update = jax.tree.map(
-            lambda a, b: a + (scale * b).astype(a.dtype), update, penalty
-        )
     if momentum is not None:
         update = jax.tree.map(
             lambda new, old: new + momentum * old, update, old_updates
@@ -471,33 +433,7 @@ def _fold(array):
     return jnp.concatenate(folded, 2)
 
 
-@partial(jax.jit, static_argnames=("model", "sweeps"))
-def _balanced(model, parameters, sweeps, like):
-    """The parameters of the balanced tensors, whose sites have the mean norm of those of ``like``."""
-
-    def build(p):
-        return model.apply({"params": p}, method=model.site_tensors)
-
-    # The tensors are the parameters in another order plus a fixed offset.
-    tensors, to_parameters = jax.vjp(build, parameters)
-    norm = jnp.exp(jnp.mean(jnp.log(site_norms(build(like)))))
-    (change,) = to_parameters(balance(tensors, sweeps, norm) - tensors)
-    return jax.tree.map(jnp.add, parameters, change)
-
-
-def _clip(values, width, p):
-    """Move values further than ``width`` mean absolute deviations from the median to that distance.
-
-    The deviations are averaged with the probabilities ``p``; the median is that of the samples.
-    """
-    if jnp.iscomplexobj(values):
-        return _clip(values.real, width, p) + 1j * _clip(values.imag, width, p)
-    center = jnp.median(values)
-    bound = width * (p @ jnp.abs(values - center))
-    return jnp.clip(values, center - bound, center + bound)
-
-
-class VMC_SR_PEPS(VMC_SR):
+class VMC_SR_PEPS(SampledSR):
     r"""``netket.driver.VMC_SR`` for open PEPS, with the Jacobian stored for the sampled states only.
 
     It takes the arguments of ``VMC_SR``. ``momentum`` selects SPRING. ``proj_reg`` has no effect: the mean of
@@ -510,78 +446,9 @@ class VMC_SR_PEPS(VMC_SR):
     driver weights its averages: ``state.expect`` and the observables of ``run(obs=...)`` do not.
 
     Args:
-        clip: bound the local energies in the gradient to this many mean absolute deviations from their
-            median. A truncated amplitude is now and then far too small, and one such sample can spoil a
-            step. The reported energies are not clipped.
-        max_change: bound the root mean square change of :math:`\ln\psi` per unit of the learning rate.
         jacobian_dtype: precision of the stored environments, by default that of the model. If a
             ``NetworkOperator`` has the same, energies and derivatives share their boundaries.
-        balance: number of sweeps of ``netketx.peps.balance`` after every step, which changes the tensors
-            and keeps the state up to its scale. The mean norm of the sites stays that of the start.
-            Otherwise every step would increase it, and with it the weight of ``diag_shift``. It needs a
-            tensor for every site and no ``momentum``, neither here nor in the optimizer.
-        cancellation: weight of a penalty on :math:`\sum_i \ln |A_i|^2 - \ln \sum_\sigma |\psi(\sigma)|^2`
-            for the site tensors :math:`A_i`. This difference grows when the terms of the contraction cancel, and
-            then the truncation and the rounding lose the result. The gradient of the penalty needs no
-            further contraction. ``diag_shift`` must not be zero.
     """
-
-    _jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
-    _clip: float | None = struct.field(pytree_node=False, serialize=False)
-    _max_change: float | None = struct.field(pytree_node=False, serialize=False)
-    _balance: int = struct.field(pytree_node=False, serialize=False)
-    _cancellation: float = struct.field(pytree_node=False, serialize=False)
-
-    def __init__(
-        self,
-        *args,
-        clip=None,
-        max_change=None,
-        jacobian_dtype=None,
-        balance=0,
-        cancellation=0,
-        **kwargs,
-    ):
-        super().__init__(*args, use_ntk=True, on_the_fly=True, **kwargs)
-        self._jacobian_dtype = jacobian_dtype
-        self._clip = clip
-        self._max_change = max_change
-        self._balance = balance
-        self._cancellation = float(cancellation)
-        if balance and isinstance(self.state.model, PEPSOpenRotated):
-            raise ValueError("The sites share tensors, so they cannot be balanced.")
-        if balance and isinstance(self.state.model, FermionicPEPS):
-            raise ValueError("Tensors in blocks of parities cannot be balanced yet.")
-        if balance and self.momentum is not None:
-            raise ValueError("The momentum belongs to the tensors before balancing.")
-        if self.momentum is not None:
-            self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
-
-    def _update_statistics(self, values, weights):
-        """The statistics of this step, and the moving average that ``VMC_SR`` logs next to them.
-
-        With weights, the variance and ``R_hat`` of the moving average are those of the reweighted values, not
-        of the local values.
-        """
-        self._loss_stats = weighted_statistics(values, weights)
-        decay = self._mcmc_convergence_diagnostics_ema_decay
-        if decay is None:
-            return
-        old = self._loss_stats_online
-        self._loss_stats_online = online_statistics(
-            _reweighted(values, weights),
-            old_estimator=None if old is None or old.n_samples == 0 else old,
-            decay=decay,
-            max_lag=_MCMC_DIAGNOSTICS_MAX_LAG,
-        )
-
-    def update_parameters(self, dp):
-        before = self.state.parameters
-        super().update_parameters(dp)
-        if self._balance:
-            self.state.parameters = _balanced(
-                self.state.model, self.state.parameters, self._balance, before
-            )
 
     def compute_loss_and_update(self):
         state = self.state
@@ -592,10 +459,11 @@ class VMC_SR_PEPS(VMC_SR):
             dtype=self._jacobian_dtype,
         )
         weights = sample_weights(state, samples, chunk_size=self.chunk_size_bwd)
-        self._update_statistics(local_energies, weights)
-
-        def now(value):
-            return value(self.step_count) if callable(value) else value
+        # With weights, the variance and ``R_hat`` of the moving average are those of the reweighted values.
+        self._update_statistics(
+            weighted_statistics(local_energies, weights),
+            _reweighted(local_energies, weights),
+        )
 
         self._dp, self._old_updates, self.info = sampled_srt(
             state.model,
@@ -603,13 +471,7 @@ class VMC_SR_PEPS(VMC_SR):
             environments,
             state.parameters,
             samples,
-            diag_shift=now(self.diag_shift),
-            solver_fn=self._linear_solver,
-            momentum=now(self.momentum),
-            old_updates=self._old_updates,
-            clip=self._clip,
-            max_change=self._max_change,
+            **self._solver_options(),
             weights=weights,
-            cancellation=self._cancellation,
         )
         return self._loss_stats, self._dp

@@ -11,10 +11,13 @@ import numpy as np
 import pytest
 
 from netketx import experiment as x
+from netketx.experiment import __main__ as cli
 from netketx.experiment import replace, vmc
 from netketx.experiment.__main__ import main
+from netketx.experiment.config import dump
 from netketx.experiment.store import OrbaxCheckpointer
 from netketx.operator import NetworkOperator
+from netketx.vqs import annealed_entropy
 
 SMALL = x.Sampling(chains=4, samples=32, diagonal_samples=32)
 CHAIN = x.Ising(L=4)
@@ -409,10 +412,120 @@ def test_strings_rule(ansatz, problem, optimizer, tmp_path):
     )
 
 
+@pytest.mark.parametrize("problem", [x.Heisenberg, x.XY])
+def test_observables_in_a_sector(problem):
+    """Those of a fixed magnetization are the blocks of those of the whole space."""
+    fixed, free = problem(L=2, dim=2, total_sz=0.0), problem(L=2, dim=2)
+    _, sector, lattice = fixed.build()
+    _, space, _ = free.build()
+    states = space.states_to_numbers(sector.all_states())
+    blocks = fixed.observables(sector, lattice, complete=True)
+    whole = free.observables(space, lattice, complete=True)
+    assert {"cxx", "czz", "mx_squared", "mz_staggered_squared"} <= set(blocks)
+    for key, op in whole.items():
+        block = op.to_dense()[np.ix_(states, states)]
+        if key in blocks:
+            # No connected configuration may leave the sector.
+            connected, elements = blocks[key].get_conn_padded(sector.all_states())
+            assert np.all(connected.sum(axis=-1)[elements != 0] == 0)
+            np.testing.assert_allclose(blocks[key].to_dense(), block, atol=1e-12)
+        elif key in ("mx", "mx_staggered"):
+            np.testing.assert_allclose(block, 0, atol=1e-12)
+
+
+@pytest.mark.parametrize("total_sz", [None, 0.0])
+def test_sweep_rule(total_sz, tmp_path):
+    """Trained and resumed with the environments, which give the exact values of a wide boundary."""
+    e = experiment(
+        x.PEPS(bond_dim=2, c=4),
+        problem=x.Heisenberg(L=4, dim=2, total_sz=total_sz),
+        sampling=x.Sampling(rule="sweep", chains=64, samples=256),
+        steps=1,
+    )
+    assert x.train(e, root=tmp_path).step == 1
+    run = x.train(replace(e, steps=2), root=tmp_path)
+    assert run.step == 2
+    ham, hi, lattice = e.problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham)
+    state.parameters = run.variables()["params"]
+    exact = nk.vqs.FullSumState(hi, state.model, variables=state.variables)
+    values = x.evaluate(run, samples=8192)["values"]
+    observables = e.problem.observables(hi, lattice)
+    for key, op in dict(
+        Energy=ham, czz=observables["czz"], cxx=observables["cxx"]
+    ).items():
+        error = values[key]["Sigma"]
+        assert abs(values[key]["Mean"] - exact.expect(op).mean.real) < 5 * error
+
+
+def test_sweep_rule_of_a_density_matrix():
+    """The chains keep the magnetization, and the means are those of all states with it."""
+    e = experiment(
+        x.PEPDO(bond_dim=2, kraus_dim=2, c=4, dtype="complex128"),
+        problem=x.ChiralSpinLiquid(L=3, dim=2, total_sz=0.5),
+        objective=x.Renyi(beta=0.5),
+        sampling=x.Sampling(rule="sweep", chains=64, samples=64, diagonal_samples=4096),
+    )
+    ham, hi, lattice = e.problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham)
+    pairs = jnp.asarray(nk.hilbert.DoubledHilbert(hi).all_states())
+    rho = jnp.exp(
+        nk.jax.apply_chunked(state.model.apply, (None, 0), chunk_size=2048)(
+            state.variables, pairs
+        )
+    )
+    rho = np.asarray(rho).reshape(hi.n_states, hi.n_states)
+    rho = rho / np.trace(rho)
+    exact = dict(
+        Energy=np.trace(ham.to_dense() @ rho).real,
+        Entropy=-np.log(np.sum(np.abs(rho) ** 2)),
+    )
+    found = dict(Energy=state.expect(ham), Entropy=annealed_entropy(state, bridges=64))
+    for key, value in exact.items():
+        assert abs(found[key].mean.real - value) < 5 * found[key].error_of_mean
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        dict(ansatz=x.MPS(bond_dim=2)),
+        dict(ansatz=x.PEPS(), amplitudes="raw"),
+        dict(ansatz=x.PEPDO(exact=True), objective=x.Renyi(beta=1.0)),
+    ],
+)
+def test_sweep_rule_needs_a_peps_with_log_amplitudes(changes):
+    with pytest.raises(ValueError, match="sweep"):
+        x.Experiment(sampling=x.Sampling(rule="sweep"), **changes)
+
+
 def test_strings_rule_needs_strings():
     for changes in (dict(ansatz=x.DiagMPS()), dict(amplitudes="raw")):
         with pytest.raises(ValueError, match="strings rule"):
             experiment(sampling=x.Sampling(rule="strings"), **changes)
+
+
+@pytest.mark.parametrize("kind", [x.Adam, x.SGD, x.SR, x.DoubledSR])
+@pytest.mark.parametrize("default", [x.Adam, x.SGD, x.SR, x.DoubledSR])
+def test_command_line_takes_the_optimizer(default, kind, tmp_path, monkeypatch):
+    chosen = []
+
+    class Stop(Exception):
+        pass
+
+    def train(experiment, **_):
+        chosen.append(experiment.optimizer)
+        raise Stop
+
+    monkeypatch.setattr(cli, "train", train)
+    file = tmp_path / "default.json"
+    dump(
+        file,
+        x.Experiment(ansatz=x.MPDO(), objective=x.Renyi(beta=1), optimizer=default()),
+    )
+    flag = {x.Adam: "adam", x.SGD: "sgd", x.SR: "sr", x.DoubledSR: "doubled-sr"}[kind]
+    with pytest.raises(Stop):
+        main(["train", str(file), f"optimizer:{flag}", "--optimizer.lr", "0.5"])
+    assert chosen == [kind(lr=0.5)]
 
 
 def test_command_line(tmp_path, capsys):

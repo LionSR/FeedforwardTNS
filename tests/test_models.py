@@ -488,19 +488,16 @@ def test_peps(L, dtype):
     # truncated, so the function and its gradient are the exact ones, also
     # through the logarithm.
     c = 2 ** ((L + 1) // 2 - 1)
-    for svd_type in ("eigh", "builtin"):
-        model = nkx.models.PEPSOpen(
-            hi, bond_dim=2, c=c, svd_type=svd_type, param_dtype=dtype
+    model = nkx.models.PEPSOpen(hi, bond_dim=2, c=c, param_dtype=dtype)
+    np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
+    for log_mode in (False, True):
+        got, wanted = (
+            jax.grad(total(m.clone(log_mode=log_mode), x))(params)
+            for m in (model, exact)
         )
-        np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
-        for log_mode in (False, True):
-            got, wanted = (
-                jax.grad(total(m.clone(log_mode=log_mode), x))(params)
-                for m in (model, exact)
-            )
-            scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
-            close = partial(np.testing.assert_allclose, atol=1e-8 * scale)
-            jax.tree.map(close, got, wanted)
+        scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
+        close = partial(np.testing.assert_allclose, atol=1e-8 * scale)
+        jax.tree.map(close, got, wanted)
 
 
 def total(model, x):
@@ -511,87 +508,6 @@ def total(model, x):
         return jnp.sum(out.real) + jnp.sum(out.imag)
 
     return loss
-
-
-@pytest.mark.parametrize("dtype", DTYPES)
-@pytest.mark.parametrize("svd_type", ["eigh", "builtin"])
-@pytest.mark.parametrize("c", [1, 2, 3])
-def test_truncated_peps_gradient(c, svd_type, dtype):
-    """Truncating, exactly filled and padded boundary bonds on a 6 x 6 lattice.
-
-    With c = 3 the bond after the first row (4) is below the limit (6) and is
-    padded; the second row is then truncated from 12 to 6.
-    """
-    hi = nk.hilbert.Spin(0.5, 36)
-    model = nkx.models.PEPSOpen(
-        hi, bond_dim=2, c=c, svd_type=svd_type, param_dtype=dtype
-    )
-    params, x, _ = setup(model, 36, batch=2)
-    loss = total(model, x)
-    rng = np.random.default_rng(3)
-
-    def random_like(p):
-        step = rng.normal(size=p.shape)
-        if jnp.iscomplexobj(p):
-            step = step + 1j * rng.normal(size=p.shape)
-        return jnp.asarray(step, p.dtype)
-
-    direction = jax.tree.map(random_like, params)
-
-    def moved(h):
-        return jax.tree.map(lambda p, d: p + h * d, params, direction)
-
-    # The amplitude must not depend on how the decomposition fills a null space.
-    np.testing.assert_allclose(loss(moved(1e-9)), loss(params), rtol=1e-6)
-    slope = (loss(moved(1e-6)) - loss(moved(-1e-6))) / 2e-6
-    gradient = jax.grad(loss)(params)
-    # jax.grad returns the conjugate of the gradient of a real function.
-    along = sum(
-        jnp.sum(g * d).real
-        for g, d in zip(jax.tree.leaves(gradient), jax.tree.leaves(direction))
-    )
-    np.testing.assert_allclose(along, slope, rtol=1e-5)
-
-
-@pytest.mark.parametrize("svd_type", ["eigh", "builtin"])
-def test_gradient_with_random_phases(svd_type, monkeypatch):
-    """The phases of singular vectors are free and must not enter the gradient.
-
-    A GPU that repeats a decomposition in the backward pass can return other
-    ones than in the forward pass. Here every decomposition draws new ones.
-    """
-    hi = nk.hilbert.Spin(0.5, 36)
-    model = nkx.models.PEPSOpen(
-        hi, bond_dim=2, c=2, svd_type=svd_type, param_dtype=complex
-    )
-    params, x, _ = setup(model, 36, batch=2)
-    expected = jax.grad(total(model, x))(params)
-
-    eigh, svd = jnp.linalg.eigh, jnp.linalg.svd
-    rng = np.random.default_rng(4)
-
-    def draw(s):
-        return np.exp(2j * np.pi * rng.random(s.shape))
-
-    def phases(s):
-        like = jax.ShapeDtypeStruct(s.shape, complex)
-        return jax.pure_callback(draw, like, s, vmap_method="expand_dims")
-
-    def turned_eigh(a):
-        w, v = eigh(a)
-        return w, v * phases(w)
-
-    def turned_svd(a, **kw):
-        u, s, vh = svd(a, **kw)
-        z = phases(s)
-        return u * z, s, z.conj()[:, None] * vh
-
-    monkeypatch.setattr(jnp.linalg, "eigh", turned_eigh)
-    monkeypatch.setattr(jnp.linalg, "svd", turned_svd)
-    got = jax.jit(jax.grad(total(model, x)))(params)
-    scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(expected))
-    close = partial(np.testing.assert_allclose, atol=1e-8 * scale)
-    jax.tree.map(close, got, expected)
 
 
 def test_truncated_peps_multiplies_in_full_precision():
@@ -637,16 +553,13 @@ def test_pepdo(L):
     # c * bond_dim**2 = 16: the boundary bonds of at most two rows are not truncated.
     wanted = jax.grad(total(exact, x))(params)
     scale = max(np.abs(leaf).max() for leaf in jax.tree.leaves(wanted))
-    for svd_type in ("eigh", "builtin"):
-        model = nkx.models.PEPDOOpen(
-            hi, bond_dim=2, kraus_dim=K, c=4, svd_type=svd_type
-        )
-        np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
-        jax.tree.map(
-            lambda a, b: np.testing.assert_allclose(a, b, atol=1e-7 * scale),
-            jax.grad(total(model, x))(params),
-            wanted,
-        )
+    model = nkx.models.PEPDOOpen(hi, bond_dim=2, kraus_dim=K, c=4)
+    np.testing.assert_allclose(model.apply(params, x), expected, rtol=1e-8)
+    jax.tree.map(
+        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-7 * scale),
+        jax.grad(total(model, x))(params),
+        wanted,
+    )
 
 
 @pytest.mark.parametrize("name", ["RBM", "NDM", "Jastrow"])
