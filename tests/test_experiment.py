@@ -17,6 +17,7 @@ from netketx.experiment.__main__ import main
 from netketx.experiment.config import dump
 from netketx.experiment.store import OrbaxCheckpointer
 from netketx.operator import NetworkOperator
+from netketx.vqs import annealed_entropy
 
 SMALL = x.Sampling(chains=4, samples=32, diagonal_samples=32)
 CHAIN = x.Ising(L=4)
@@ -457,9 +458,40 @@ def test_sweep_rule(total_sz, tmp_path):
         assert abs(values[key]["Mean"] - exact.expect(op).mean.real) < 5 * error
 
 
+def test_sweep_rule_of_a_density_matrix():
+    """The chains keep the magnetization, and the means are those of all states with it."""
+    e = experiment(
+        x.PEPDO(bond_dim=2, kraus_dim=2, c=4, dtype="complex128"),
+        problem=x.ChiralSpinLiquid(L=3, dim=2, total_sz=0.5),
+        objective=x.Renyi(beta=0.5),
+        sampling=x.Sampling(rule="sweep", chains=64, samples=64, diagonal_samples=4096),
+    )
+    ham, hi, lattice = e.problem.build()
+    state = vmc.variational_state(e, hi, lattice, ham)
+    pairs = jnp.asarray(nk.hilbert.DoubledHilbert(hi).all_states())
+    rho = jnp.exp(
+        nk.jax.apply_chunked(state.model.apply, (None, 0), chunk_size=2048)(
+            state.variables, pairs
+        )
+    )
+    rho = np.asarray(rho).reshape(hi.n_states, hi.n_states)
+    rho = rho / np.trace(rho)
+    exact = dict(
+        Energy=np.trace(ham.to_dense() @ rho).real,
+        Entropy=-np.log(np.sum(np.abs(rho) ** 2)),
+    )
+    found = dict(Energy=state.expect(ham), Entropy=annealed_entropy(state, bridges=64))
+    for key, value in exact.items():
+        assert abs(found[key].mean.real - value) < 5 * found[key].error_of_mean
+
+
 @pytest.mark.parametrize(
     "changes",
-    [dict(ansatz=x.MPS(bond_dim=2)), dict(ansatz=x.PEPS(), amplitudes="raw")],
+    [
+        dict(ansatz=x.MPS(bond_dim=2)),
+        dict(ansatz=x.PEPS(), amplitudes="raw"),
+        dict(ansatz=x.PEPDO(exact=True), objective=x.Renyi(beta=1.0)),
+    ],
 )
 def test_sweep_rule_needs_a_peps_with_log_amplitudes(changes):
     with pytest.raises(ValueError, match="sweep"):
