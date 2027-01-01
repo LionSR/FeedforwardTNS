@@ -1,13 +1,19 @@
 """Thermal Rényi measurements in nats. Not used by the VMC force."""
 
 from functools import cache, partial
+from math import isqrt
 
 import jax
 import jax.numpy as jnp
 import netket as nk
 from jax.scipy.special import logsumexp
 
-from netketx.sampler import MetropolisStrings, UniformExchangeRule, renyi_samplers
+from netketx.sampler import (
+    MetropolisPEPS,
+    MetropolisStrings,
+    UniformExchangeRule,
+    renyi_samplers,
+)
 
 from .cycle import cycle_pairs
 from .state import MCMixedState, entropy, purity
@@ -101,15 +107,18 @@ def _bridge_machine(apply, chunk_size, parameters, pairs):
 
 def _any_machine(sampler):
     """A sampler with the moves of ``sampler`` for amplitudes that are a function."""
-    if not isinstance(sampler, MetropolisStrings):
+    if not isinstance(sampler, MetropolisStrings | MetropolisPEPS):
         return sampler
-    if sampler.exchange:
+    physical = sampler.hilbert.physical
+    if not sampler.exchange:
+        rule = nk.sampler.rules.LocalRule()
+    elif isinstance(sampler, MetropolisStrings):
         rule = UniformExchangeRule(nk.graph.Graph(edges=list(sampler.moves)))
     else:
-        rule = nk.sampler.rules.LocalRule()
-    # ``MetropolisStrings`` counts passes and NetKet moves, by default one per label.
+        L = isqrt(physical.size)
+        rule = UniformExchangeRule(nk.graph.Grid([L, L], pbc=False))
+    # These samplers count passes and NetKet moves, by default one per label.
     sweep_size = sampler.sweep_size * sampler.hilbert.size
-    physical = sampler.hilbert.physical
     generic, _ = renyi_samplers(physical, rule=rule, sweep_size=sweep_size)
     return generic.replace(dtype=sampler.dtype)
 
@@ -136,7 +145,8 @@ def annealed_entropy(
     carry most of the weight, the entropy tends to be too high and its error too low.
 
     The sweeps are those of ``state.sampler``. π_λ is not a product of chains, so for
-    ``MetropolisStrings`` a sampler of the same kind of moves evaluates the model.
+    ``MetropolisStrings`` and ``MetropolisPEPS`` a sampler of the same kind of moves
+    evaluates the model.
     """
     bridges = bridges or 64 * state.diagonal.hilbert.size
     # Every device holds the same number of chains.

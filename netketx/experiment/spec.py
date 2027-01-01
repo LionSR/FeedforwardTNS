@@ -15,6 +15,7 @@ from netketx.driver.renyi_sr import renyi_sr
 from .ansatz import (
     MPDO,
     MPS,
+    PEPDO,
     PEPS,
     AnyAnsatz,
     LiftedSBDO,
@@ -104,7 +105,7 @@ class Sampling(Config):
     """Proposal. For density operators with log amplitudes prefer ``replica``, the
     paired ket/bra moves of :func:`netketx.sampler.renyi_samplers`; it and
     custom-local and local-exchange apply to density operators only. ``sweep``
-    applies to a PEPS with log amplitudes: heat-bath passes over the pairs of
+    applies to a PEPS or PEPDO with log amplitudes: heat-bath passes over the pairs of
     neighbours by :class:`netketx.sampler.MetropolisPEPS`, and local estimators that
     reuse the boundary environments, truncated at ``c * bond_dim``. ``direct`` draws
     independent samples of an open MPS or MPDO with log amplitudes, by
@@ -191,6 +192,11 @@ class Sampling(Config):
                 strings = partial(nkx.sampler.MetropolisStrings, graph=graph)
                 q = strings(doubled, **q_args)
                 p = strings(hi, diagonal_of=model, **p_args)
+            case "sweep":
+                q = nkx.sampler.MetropolisPEPS(
+                    doubled, exchange=hi.constrained, **q_args
+                )
+                p = q.diagonal(model).replace(n_chains=p_args["n_chains"])
             case "local-exchange":
                 pair = rules.CustomLocalExchangeRule(
                     graph=rules.DoubledGraphSym(lattice), d_max=2
@@ -374,9 +380,14 @@ class Experiment(Config):
             raise ValueError("Identity starts a density operator.")
         if isinstance(self.optimizer, DoubledSR) and not self.ansatz.mixed:
             raise ValueError("DoubledSR optimizes a density operator.")
-        swept = isinstance(self.ansatz, PEPS) and self.amplitudes == "log"
+        swept = self.amplitudes == "log" and (
+            isinstance(self.ansatz, PEPS)
+            or (isinstance(self.ansatz, PEPDO) and not self.ansatz.exact)
+        )
         if self.sampling.rule == "sweep" and not swept:
-            raise ValueError("The sweep rule samples a PEPS with log amplitudes.")
+            raise ValueError(
+                "The sweep rule samples a PEPS or a truncated PEPDO with log amplitudes."
+            )
         if self.sampling.rule == "direct" and not (
             isinstance(self.ansatz, MPS | MPDO)
             and self.amplitudes == "log"
