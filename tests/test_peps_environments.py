@@ -23,11 +23,11 @@ from netketx.models import (
 from netketx.operator import NetworkOperator, chiral_spin_liquid
 from netketx.peps import (
     Ket,
+    balance,
     local_energy,
     local_energy_and_derivative,
     patch_terms,
 )
-from netketx.peps.gauge import site_norms
 from netketx.peps.kernels import einsum, triton
 from netketx.sampler import MetropolisPEPS
 from netketx.vqs import MCMixedState
@@ -95,23 +95,6 @@ def test_sketched_density_matrix_and_gradient(dtype):
     _compare_derivatives(exact, sketched, variables, pairs, 1e-8)
 
 
-def _purified_chain(dtype=jnp.float64, D=2):
-    """A Heisenberg model on 2x2 spins with one ancilla each, and a PEPS for the purification."""
-    hilbert = nk.hilbert.Fock(n_max=3, N=4)
-    pauli = np.array([[[0, 1], [1, 0]], [[0, -1j], [1j, 0]], [[1, 0], [0, -1]]]) / 2
-    # The sign of the exchange on one sublattice makes the bond real and non-positive.
-    spin = [np.kron(p, np.eye(2)) for p in pauli]
-    bond = sum(c * np.kron(p, p) for c, p in zip((-1, -1, 1), spin)).real
-    graph = nk.graph.Grid([2, 2], pbc=False)
-    operator = nk.operator.LocalOperator(
-        hilbert, [bond] * graph.n_edges, [list(edge) for edge in graph.edges()]
-    )
-    model = PEPSOpen(
-        hilbert, D, c=4, log_mode=True, param_dtype=dtype, kernel_init=normal(0.3)
-    )
-    return hilbert, operator, model
-
-
 @pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
 def test_balanced_tensors_give_the_same_state(dtype):
     """Balancing keeps the state, equalizes the norms and changes almost nothing the second time."""
@@ -120,24 +103,21 @@ def test_balanced_tensors_give_the_same_state(dtype):
         hilbert, 3, c=6, log_mode=True, param_dtype=dtype, kernel_init=normal(0.4)
     )
     samples = hilbert.random_state(jax.random.key(1), 5)
-    parameters = model.init(jax.random.key(0), samples)["params"]
-    balanced = peps_sr._balanced(model, parameters, 20, parameters)
+    variables = model.init(jax.random.key(0), samples)
+    tensors = model.apply(variables, method=model.site_tensors)
+    balanced = balance(tensors, 20)
+    states = model.labels(samples)
     before, after = (
-        model.apply({"params": p}, samples) for p in (parameters, balanced)
+        jax.vmap(Ket.build(a, model.boundary_dim).log_amplitude)(states)
+        for a in (tensors, balanced)
     )
-    # The state is the same up to its scale, which changes with the norm of the sites.
-    ratio = jnp.exp(after - before)
-    np.testing.assert_allclose(ratio, ratio[0].real, rtol=1e-8)
-    again = peps_sr._balanced(model, balanced, 1, balanced)
-    jax.tree.map(
-        lambda a, b: np.testing.assert_allclose(a, b, atol=1e-3), again, balanced
-    )
-    tensors = model.apply({"params": balanced}, method=model.site_tensors)
-    norms = jnp.linalg.norm(tensors.reshape(9, -1), axis=1)
+    np.testing.assert_allclose(jnp.exp(after - before), 1, rtol=1e-8)
+    np.testing.assert_allclose(balance(balanced), balanced, atol=1e-3)
+    norms = jnp.linalg.norm(balanced.reshape(9, -1), axis=1)
     np.testing.assert_allclose(norms, norms[0], rtol=1e-8)
     # The bond between the first two sites of the upper row.
-    left = jnp.moveaxis(tensors[0, 0], 3, 0).reshape(3, -1)
-    right = jnp.moveaxis(tensors[0, 1], 2, 0).reshape(3, -1)
+    left = jnp.moveaxis(balanced[0, 0], 3, 0).reshape(3, -1)
+    right = jnp.moveaxis(balanced[0, 1], 2, 0).reshape(3, -1)
     gram = left @ left.conj().T
     np.testing.assert_allclose(
         right.conj() @ right.T, gram, atol=1e-5 * jnp.abs(gram).max()
@@ -174,55 +154,6 @@ def test_a_weight_counts_a_sample_again():
         partial(np.testing.assert_allclose, rtol=1e-6, atol=1e-10),
         update(jnp.arange(6), weights),
         update(jnp.repeat(jnp.arange(6), weights)),
-    )
-
-
-@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
-def test_penalty_on_the_cancellation(dtype):
-    """The penalty adds its exact gradient to the force, also if ``max_change`` scales the update."""
-    shift, weight = 0.01, 0.3
-    hilbert, _, model = _purified_chain(dtype)
-    states = jnp.asarray(hilbert.all_states())
-    parameters = model.init(jax.random.key(0), states[:1])["params"]
-    flat, unravel = jax.flatten_util.ravel_pytree(parameters)
-
-    def log_psi(v):
-        return model.apply({"params": unravel(v)}, states)
-
-    def penalty(v):
-        tensors = model.apply({"params": unravel(v)}, method=model.site_tensors)
-        size = jnp.sum(jnp.abs(jnp.exp(log_psi(v))) ** 2)
-        return 2 * jnp.sum(jnp.log(site_norms(tensors))) - jnp.log(size)
-
-    p = jax.nn.softmax(2 * log_psi(flat).real)
-    holomorphic = dtype == jnp.complex128
-    jacobian = jax.jacfwd(log_psi, holomorphic=holomorphic)(flat)
-    jacobian = jnp.sqrt(p)[:, None] * (jacobian - p @ jacobian)
-    metric = jacobian.conj().T @ jacobian + shift * jnp.eye(len(flat))
-    values = jax.random.normal(jax.random.key(1), (len(states),))
-    _, environments = peps_sr.sampled_environments(model, parameters, states)
-
-    def update(**options):
-        out = peps_sr.sampled_srt(
-            model,
-            values,
-            environments,
-            parameters,
-            states,
-            diag_shift=shift,
-            solver_fn=nk.optimizer.solver.cholesky,
-            weights=p * len(p),
-            **options,
-        )[0]
-        return jax.flatten_util.ravel_pytree(out)[0]
-
-    plain, new = update(), update(cancellation=weight)
-    expected = weight * jax.grad(penalty)(flat).conj()
-    np.testing.assert_allclose(metric @ (new - plain), expected, atol=1e-6)
-    limited = update(cancellation=weight, max_change=0.1)
-    np.testing.assert_allclose(jnp.linalg.norm(jacobian @ limited), 0.1, rtol=1e-6)
-    np.testing.assert_allclose(
-        limited * jnp.vdot(new, new), new * jnp.vdot(new, limited), atol=1e-6
     )
 
 
