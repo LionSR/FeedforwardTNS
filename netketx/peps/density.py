@@ -4,7 +4,7 @@ The row layer ``A[s]`` and the column layer ``conj(A[t])`` meet in the Kraus leg
 that of ``boundary``, with the contractions of ``kernels.two_layers``.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 import jax
@@ -37,6 +37,20 @@ class Density(Network):
         """Complex logarithm of the element between the states ``rows`` and ``cols`` (L, L)."""
         layers = select(self.tensors, rows), select(self.tensors, cols).conj()
         return log_amplitude(layers, self.chi, self.kernel)
+
+    def local_energy(self, qn, terms):
+        """See ``energy.local_energy``."""
+        if terms.coupled is None:
+            # Only the row layer changes its state, so the states of a site start with its own.
+            d = self.tensors.shape[2]
+            states = (jnp.arange(d)[:, None] + jnp.arange(d)) % d
+            terms = replace(terms, coupled=states)
+        return super().local_energy(qn, terms)
+
+    def replaced(self, states):
+        """The row layer in all ``states``, the column layer in the current one."""
+        y, x = jnp.indices(states.shape[:2])[..., None]
+        return self.tensors[y, x, states], self.tensors[y, x, states[..., :1]].conj()
 
     def _row(self, y, states):
         x = jnp.arange(len(states))

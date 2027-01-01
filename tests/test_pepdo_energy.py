@@ -10,6 +10,7 @@ from jax.nn.initializers import normal
 
 from netketx.models import PEPDOOpen
 from netketx.observable import FreeEnergy
+from netketx.operator import chiral_spin_liquid
 from netketx.peps.kernels import two_layers
 from netketx.sampler import renyi_samplers
 from netketx.vqs import MCMixedState, energy_and_grad
@@ -28,12 +29,18 @@ def _system(dtype, field=0.7):
     return hilbert, graph, operator, PEPDOOpen(hilbert, 2, 2, c=4, **options)
 
 
-@pytest.mark.parametrize("dtype", [jnp.float64, jnp.complex128])
-def test_energy_and_derivative(dtype, monkeypatch):
+@pytest.mark.parametrize(
+    ("dtype", "chiral"),
+    [(jnp.float64, False), (jnp.complex128, False), (jnp.complex128, True)],
+)
+def test_energy_and_derivative(dtype, chiral, monkeypatch):
+    """The terms on pairs, and those on three sites of a plaquette, which need the pairs on its diagonals."""
     # Without truncation the derivative is exact up to the damping of small singular values. With 1e-4 some
     # random vectors of the sketch give an error above the tolerance.
     monkeypatch.setattr(two_layers, "CUT", 1e-5)
     hilbert, _, operator, model = _system(dtype)
+    if chiral:
+        operator = chiral_spin_liquid(L, total_sz=None)[0]
     s = hilbert.random_state(jax.random.key(2), 3)
     variables = model.init(jax.random.key(1), jnp.concatenate([s, s], -1))
     flat, unravel = ravel_pytree(variables)
@@ -77,8 +84,8 @@ def test_mixed_state_uses_the_environments(monkeypatch):
 
 def test_other_operators_use_the_explicit_elements():
     hilbert, _, _, model = _system(float)
-    corner = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 4)
-    assert connected.connected_sum(model, corner) is None
+    corners = nk.operator.spin.sigmaz(hilbert, 0) @ nk.operator.spin.sigmaz(hilbert, 8)
+    assert connected.connected_sum(model, corners) is None
 
 
 def test_basis_of_nearly_lower_rank():
