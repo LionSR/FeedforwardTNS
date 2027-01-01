@@ -423,12 +423,20 @@ def local_energy(network, qn, terms):
         The local estimator of the configuration.
     """
     sites, qn, upright, rotated = _prepare(network, qn, terms)
-    total = terms.constant
-    if upright:
-        total = total + _energy(network, sites, qn, upright)[0]
-    if rotated:
-        total = total + _rotated_energy(network, sites, qn, rotated)
-    return total
+    if not rotated:
+        return terms.constant + _energy(network, sites, qn, upright)[0]
+    if not upright:
+        return terms.constant + _rotated_energy(network, sites, qn, rotated)
+    # One batch for both orientations takes less time than one after the other.
+    both = upright | rotated
+    upright, rotated = (
+        {patch: part.get(patch, jnp.zeros_like(both[patch])) for patch in both}
+        for part in (upright, rotated)
+    )
+    turned = jax.tree.map(rotate, sites), jnp.rot90(qn), rotated
+    stacked = jax.tree.map(lambda *a: jnp.stack(a), (sites, qn, upright), turned)
+    energies = jax.vmap(lambda *args: _energy(network, *args)[0])(*stacked)
+    return terms.constant + jnp.sum(energies)
 
 
 def local_energy_and_derivative(network, qn, terms):
