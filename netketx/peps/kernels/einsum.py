@@ -79,18 +79,17 @@ def hole(site, left, top, right, bottom):
 
 
 def orthonormal(Y):
-    """Orthonormal basis of the columns of ``Y``, by two Cholesky factorizations.
+    """Orthonormal basis of the columns of ``Y``, by three Cholesky factorizations (shifted CholeskyQR3).
 
-    The second one removes the rounding error of the first, so single precision suffices. The shift
-    keeps a rank-deficient ``Y`` finite. That of the first is larger: with 5 instead of 100, one in 20000
-    to 100000 samples of an 8x8 PEPS with ``chi = 48`` was not finite. It loses no accuracy, because the
-    second factorization restores the norms. The shift of the second follows the number of columns, whose
-    norms are at most 1 after the first. For a ``Y`` of nearly rank one the trace is then so small that a
-    shift in proportion to it is lost in the rounding errors. A zero ``Y`` gives zero.
+    The shifts keep a rank-deficient ``Y`` finite. That of the first is larger: with 5 instead of 100, one in
+    20000 to 100000 samples of an 8x8 PEPS with ``chi = 48`` was not finite. The later ones follow the number
+    of columns, whose norms are at most 1 after the first. For a ``Y`` of nearly rank one the trace is then so
+    small that a shift in proportion to it is lost in the rounding errors. A shift shortens the weak columns,
+    and the third factorization restores their norms, so single precision suffices. A zero ``Y`` gives zero.
     """
     dtype, (Y, _) = Y.dtype, unit_scale(wide(Y))
     eps, one = jnp.finfo(Y.dtype).eps, jnp.eye(Y.shape[1], dtype=Y.dtype)
-    for step in range(2):
+    for step in range(3):
         # A rounded Gram matrix is not positive: keep full precision if the default is TF32.
         gram = jnp.matmul(Y.conj().T, Y, precision="highest")
         if step == 0:

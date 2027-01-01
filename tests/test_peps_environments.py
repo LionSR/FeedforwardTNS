@@ -623,3 +623,11 @@ def test_triton_kernels(chi):
             expected = _batch(getattr(einsum, name), exact, outer, inner)
             error = jnp.linalg.norm(got - expected) / jnp.linalg.norm(expected)
             assert error < 2e-3, (name, outer, inner, error)
+
+
+def test_basis_keeps_weak_directions():
+    """In single precision a basis holds directions that are 1e-5 of the largest one."""
+    sizes = jnp.array([1] + [1e-5] * 31, jnp.float32)
+    sketch = jnp.zeros((256, 32), jnp.float32).at[jnp.arange(32), jnp.arange(32)]
+    basis = einsum.orthonormal(sketch.set(sizes))
+    np.testing.assert_allclose(basis.T @ basis, np.eye(32), atol=1e-4)

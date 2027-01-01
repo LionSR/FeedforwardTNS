@@ -310,7 +310,7 @@ if jax_triton is not None:
         y_ptr, out,
         CHI: tl.constexpr, ROWS: tl.constexpr, PAD: tl.constexpr, R: tl.constexpr, PRECISION: tl.constexpr,
     ):  # fmt: skip
-        """Two passes of ``einsum.orthonormal`` on (ROWS, CHI), with R rows at a time."""
+        """The three passes of ``einsum.orthonormal`` on (ROWS, CHI), with R rows at a time."""
         sample = tl.program_id(0)
         y_ptr = y_ptr + sample * ROWS * CHI
         out = out + sample * ROWS * CHI
@@ -318,8 +318,8 @@ if jax_triton is not None:
         r = tl.arange(0, R)
         inside = n < CHI
         eye = (n[:, None] == n[None, :]).to(tl.float32)
-        first = eye
-        for turn in range(2):
+        first = second = eye
+        for turn in range(3):
             gram = tl.zeros((PAD, PAD), dtype=tl.float32)
             for k in range(ROWS // R):
                 y = tl.load(
@@ -329,6 +329,8 @@ if jax_triton is not None:
                 ).to(tl.float32)
                 if turn > 0:
                     y = tl.dot(y, first, input_precision=PRECISION)
+                if turn > 1:
+                    y = tl.dot(y, second, input_precision=PRECISION)
                 gram += tl.dot(tl.trans(y), y, input_precision=PRECISION)
             trace = tl.sum(tl.sum(gram * eye, axis=1), axis=0)
             shift = tl.where(turn == 0, 100.0 * trace, 5.0 * CHI)
@@ -350,6 +352,8 @@ if jax_triton is not None:
             step = tl.trans(inverse * scale[:, None])
             if turn == 0:
                 first = step
+            elif turn == 1:
+                second = step
             else:
                 for k in range(ROWS // R):
                     y = tl.load(
@@ -357,11 +361,9 @@ if jax_triton is not None:
                         mask=inside[None, :],
                         other=0.0,
                     ).to(tl.float32)
-                    y = tl.dot(
-                        tl.dot(y, first, input_precision=PRECISION),
-                        step,
-                        input_precision=PRECISION,
-                    )
+                    y = tl.dot(y, first, input_precision=PRECISION)
+                    y = tl.dot(y, second, input_precision=PRECISION)
+                    y = tl.dot(y, step, input_precision=PRECISION)
                     tl.store(
                         out + (k * R + r)[:, None] * CHI + n[None, :],
                         y.to(tl.float16),
