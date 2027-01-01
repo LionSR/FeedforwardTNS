@@ -16,7 +16,6 @@ from .boundary import (
     log_derivative,
     project_back,
     reflect,
-    rotate,
     select,
     trivial_boundary,
 )
@@ -29,7 +28,9 @@ class Network:
     dimension ``chi`` of the boundary, the ``kernel``, the number of its ``layers``, and
 
     - ``_row(y, states)``: the sites of a row in the given states, one array for every layer,
-    - ``_variants(y)``: the sites of a row in all states.
+    - ``_variants(y)``: the sites of a row in all states,
+    - ``replaced(states)``: all sites in the states (L, L, r) that ``energy`` puts in place of their own. The
+      first one is the current state.
     """
 
     def truncated(self, chi):
@@ -72,6 +73,17 @@ class Network:
     def closed(self):
         """The environment beyond the end of a row."""
         return closed(self.tensors.dtype, self.layers)
+
+    def local_energy(self, qn, terms):
+        """See ``energy.local_energy``."""
+        return energy.local_energy(self, qn, terms)
+
+    def local_energies(self, states, terms):
+        """``local_energy`` of many configurations (samples, L * L)."""
+        L = len(self.tensors)
+        return jax.vmap(lambda qn: self.local_energy(qn, terms))(
+            states.reshape(-1, L, L)
+        )
 
     def _site(self, top, y, x, bottom):
         """All states of the site ``x`` of the row ``y``, with the bonds that it has."""
@@ -125,24 +137,13 @@ class Ket(Network):
         """``log_amplitude``, and its derivatives with respect to the tensors of the states ``qn``."""
         return log_derivative(select(self.tensors, qn), self.chi, self.kernel)
 
-    def local_energy(self, qn, terms):
-        """See ``energy.local_energy``."""
-        return energy.local_energy(self, qn, terms)
-
-    def local_energies(self, states, terms):
-        """``local_energy`` of many configurations (samples, L * L)."""
-        L = len(self.tensors)
-        return jax.vmap(lambda qn: self.local_energy(qn, terms))(
-            states.reshape(-1, L, L)
-        )
-
     def local_energy_and_derivative(self, qn, terms):
         """See ``energy.local_energy_and_derivative``."""
         return energy.local_energy_and_derivative(self, qn, terms)
 
-    def rotated(self):
-        """The network on the lattice rotated by 90 degrees."""
-        return replace(self, tensors=rotate(self.tensors))
+    def replaced(self, states):
+        y, x = jnp.indices(states.shape[:2])[..., None]
+        return self.tensors[y, x, states]
 
     def _row(self, y, states):
         return self.tensors[y, jnp.arange(len(states)), states]
