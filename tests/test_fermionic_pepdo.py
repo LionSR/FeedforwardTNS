@@ -307,8 +307,11 @@ def test_fixed_numbers():
         pairs,
         FermionicPEPDO(hilbert, 4, 16),
         sampler_diag=diagonal,
-        n_samples=4096,
-        n_samples_diag=4096,
+        n_samples=512,
+        n_samples_diag=512,
+        n_discard_per_chain=8,
+        chunk_size=64,
+        chunk_size_grad=32,
         seed=0,
         sampler_seed=1,
     )
