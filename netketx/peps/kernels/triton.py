@@ -318,7 +318,8 @@ if jax_triton is not None:
         r = tl.arange(0, R)
         inside = n < CHI
         eye = (n[:, None] == n[None, :]).to(tl.float32)
-        first = second = eye
+        first = eye
+        second = eye
         for turn in range(3):
             gram = tl.zeros((PAD, PAD), dtype=tl.float32)
             for k in range(ROWS // R):
