@@ -228,6 +228,10 @@ class MetropolisFermionicPEPDO(MetropolisSampler):
     def __init__(self, hilbert, *, sweep_size=1, chi=None, diagonal_of=None, **kwargs):
         self.chi = chi
         self.diagonal_of = diagonal_of
+        if hilbert.constrained:
+            raise ValueError(
+                "MetropolisFermionicPEPDO changes the numbers of electrons. Use renyi_samplers if they are fixed."
+            )
         # The rule only draws the first states: equal ones of a pair.
         rule = LocalRule()
         if isinstance(hilbert, DoubledHilbert):
