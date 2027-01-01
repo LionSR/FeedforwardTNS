@@ -1,5 +1,14 @@
 """What the drivers with a factorized Jacobian share."""
 
+from typing import Any
+
+import jax
+import jax.numpy as jnp
+from netket._src.driver.vmc_sr import _MCMC_DIAGNOSTICS_MAX_LAG
+from netket.driver import VMC_SR
+from netket.stats import online_statistics
+from netket.utils import struct
+
 from netketx.operator import NetworkOperator
 
 
@@ -28,3 +37,48 @@ def energies_and_jacobian(state, operator, dtype, sample):
         local_energies = state.local_estimators(operator)
         local_energies = getattr(local_energies, "data", local_energies)
     return samples, local_energies, jacobian
+
+
+class SampledSR(VMC_SR):
+    """``netket.driver.VMC_SR`` for a Jacobian that a subclass keeps in a compressed form.
+
+    A subclass defines ``compute_loss_and_update``. The system is always solved in the space of samples.
+    """
+
+    _jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
+
+    def __init__(self, *args, jacobian_dtype=None, **kwargs):
+        super().__init__(*args, use_ntk=True, on_the_fly=True, **kwargs)
+        self._jacobian_dtype = jacobian_dtype
+        if self.momentum is not None:
+            self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
+
+    def _update_statistics(self, statistics, values):
+        """Keep the statistics of this step, and the moving average that ``VMC_SR`` logs next to them.
+
+        The average takes the ``values``, whose plain mean is the energy.
+        """
+        self._loss_stats = statistics
+        decay = self._mcmc_convergence_diagnostics_ema_decay
+        if decay is None:
+            return
+        old = self._loss_stats_online
+        self._loss_stats_online = online_statistics(
+            values,
+            old_estimator=None if old is None or old.n_samples == 0 else old,
+            decay=decay,
+            max_lag=_MCMC_DIAGNOSTICS_MAX_LAG,
+        )
+
+    def _solver_options(self):
+        """The arguments of the solution that ``VMC_SR`` defines, at this step."""
+
+        def now(value):
+            return value(self.step_count) if callable(value) else value
+
+        return dict(
+            diag_shift=now(self.diag_shift),
+            solver_fn=self._linear_solver,
+            momentum=now(self.momentum),
+            old_updates=self._old_updates,
+        )

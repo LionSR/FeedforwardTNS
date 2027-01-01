@@ -16,14 +16,11 @@ closed chain the derivative has rank :math:`D` and is formed for the selected ma
 """
 
 from functools import partial
-from typing import Any
 
 import jax
 import jax.numpy as jnp
 import numpy as np
-from netket._src.driver.vmc_sr import _MCMC_DIAGNOSTICS_MAX_LAG
-from netket.driver import VMC_SR
-from netket.stats import online_statistics, statistics
+from netket.stats import statistics
 from netket.utils import struct
 
 from netketx._batch import in_chunks
@@ -31,7 +28,7 @@ from netketx.chains import local_energy_and_factors
 from netketx.models.utils import local_indices
 
 from ._contrasts import Contrasts
-from ._srt import energies_and_jacobian
+from ._srt import SampledSR, energies_and_jacobian
 
 
 @partial(jax.jit, static_argnames=("model", "chunk_size", "dtype", "impl"))
@@ -164,7 +161,7 @@ def _check_separate_tensors(model, parameters):
         )
 
 
-class VMC_SR_Strings(VMC_SR):
+class VMC_SR_Strings(SampledSR):
     r"""``netket.driver.VMC_SR`` for products of chains, with the Jacobian in factorized form.
 
     It takes the arguments of ``VMC_SR``. ``momentum`` selects SPRING. ``proj_reg`` has no effect: the mean of
@@ -178,16 +175,12 @@ class VMC_SR_Strings(VMC_SR):
         impl: implementation of the contractions, see ``netketx.chains.kernels``.
     """
 
-    _jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
     _impl: str = struct.field(pytree_node=False, serialize=False)
 
-    def __init__(self, *args, jacobian_dtype=None, impl="auto", **kwargs):
-        super().__init__(*args, use_ntk=True, on_the_fly=True, **kwargs)
+    def __init__(self, *args, impl="auto", **kwargs):
+        super().__init__(*args, **kwargs)
         _check_separate_tensors(self.state.model, self.state.parameters)
-        self._jacobian_dtype = jacobian_dtype
         self._impl = impl
-        if self.momentum is not None:
-            self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
 
     def compute_loss_and_update(self):
         state, operator = self.state, self._ham
@@ -206,31 +199,14 @@ class VMC_SR_Strings(VMC_SR):
         samples, local_energies, factors = energies_and_jacobian(
             state, operator, self._jacobian_dtype, sample
         )
-        self._loss_stats = statistics(local_energies)
-        # The moving average over the steps that ``VMC_SR`` logs next to the energy.
-        decay = self._mcmc_convergence_diagnostics_ema_decay
-        if decay is not None:
-            old = self._loss_stats_online
-            self._loss_stats_online = online_statistics(
-                local_energies,
-                old_estimator=None if old is None or old.n_samples == 0 else old,
-                decay=decay,
-                max_lag=_MCMC_DIAGNOSTICS_MAX_LAG,
-            )
-
-        def now(value):
-            return value(self.step_count) if callable(value) else value
-
+        self._update_statistics(statistics(local_energies), local_energies)
         self._dp, self._old_updates, self.info = sampled_srt(
             state.model,
             local_energies,
             factors,
             state.parameters,
             samples,
-            diag_shift=now(self.diag_shift),
-            solver_fn=self._linear_solver,
-            momentum=now(self.momentum),
-            old_updates=self._old_updates,
+            **self._solver_options(),
             impl=self._impl,
         )
         return self._loss_stats, self._dp

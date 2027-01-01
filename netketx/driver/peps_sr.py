@@ -17,14 +17,11 @@ single precision.
 
 import math
 from functools import partial
-from typing import Any
 
 import jax
 import jax.numpy as jnp
 import optax
-from netket._src.driver.vmc_sr import _MCMC_DIAGNOSTICS_MAX_LAG
-from netket.driver import VMC_SR
-from netket.stats import online_statistics, statistics
+from netket.stats import statistics
 from netket.utils import struct
 
 from netketx._batch import map_samples
@@ -36,7 +33,7 @@ from netketx.peps.kernels.einsum import wide
 
 from ._contrasts import Contrasts
 from ._overlaps import lower_product, site_overlaps, split_sites
-from ._srt import energies_and_jacobian
+from ._srt import SampledSR, energies_and_jacobian
 
 
 @partial(jax.jit, static_argnames=("model", "chunk_size", "dtype"))
@@ -497,7 +494,7 @@ def _clip(values, width, p):
     return jnp.clip(values, center - bound, center + bound)
 
 
-class VMC_SR_PEPS(VMC_SR):
+class VMC_SR_PEPS(SampledSR):
     r"""``netket.driver.VMC_SR`` for open PEPS, with the Jacobian stored for the sampled states only.
 
     It takes the arguments of ``VMC_SR``. ``momentum`` selects SPRING. ``proj_reg`` has no effect: the mean of
@@ -526,7 +523,6 @@ class VMC_SR_PEPS(VMC_SR):
             further contraction. ``diag_shift`` must not be zero.
     """
 
-    _jacobian_dtype: Any = struct.field(pytree_node=False, serialize=False)
     _clip: float | None = struct.field(pytree_node=False, serialize=False)
     _max_change: float | None = struct.field(pytree_node=False, serialize=False)
     _balance: int = struct.field(pytree_node=False, serialize=False)
@@ -537,13 +533,11 @@ class VMC_SR_PEPS(VMC_SR):
         *args,
         clip=None,
         max_change=None,
-        jacobian_dtype=None,
         balance=0,
         cancellation=0,
         **kwargs,
     ):
-        super().__init__(*args, use_ntk=True, on_the_fly=True, **kwargs)
-        self._jacobian_dtype = jacobian_dtype
+        super().__init__(*args, **kwargs)
         self._clip = clip
         self._max_change = max_change
         self._balance = balance
@@ -554,26 +548,6 @@ class VMC_SR_PEPS(VMC_SR):
             raise ValueError("Tensors in blocks of parities cannot be balanced yet.")
         if balance and self.momentum is not None:
             raise ValueError("The momentum belongs to the tensors before balancing.")
-        if self.momentum is not None:
-            self._old_updates = jax.tree.map(jnp.zeros_like, self.state.parameters)
-
-    def _update_statistics(self, values, weights):
-        """The statistics of this step, and the moving average that ``VMC_SR`` logs next to them.
-
-        With weights, the variance and ``R_hat`` of the moving average are those of the reweighted values, not
-        of the local values.
-        """
-        self._loss_stats = weighted_statistics(values, weights)
-        decay = self._mcmc_convergence_diagnostics_ema_decay
-        if decay is None:
-            return
-        old = self._loss_stats_online
-        self._loss_stats_online = online_statistics(
-            _reweighted(values, weights),
-            old_estimator=None if old is None or old.n_samples == 0 else old,
-            decay=decay,
-            max_lag=_MCMC_DIAGNOSTICS_MAX_LAG,
-        )
 
     def update_parameters(self, dp):
         before = self.state.parameters
@@ -592,10 +566,11 @@ class VMC_SR_PEPS(VMC_SR):
             dtype=self._jacobian_dtype,
         )
         weights = sample_weights(state, samples, chunk_size=self.chunk_size_bwd)
-        self._update_statistics(local_energies, weights)
-
-        def now(value):
-            return value(self.step_count) if callable(value) else value
+        # With weights, the variance and ``R_hat`` of the moving average are those of the reweighted values.
+        self._update_statistics(
+            weighted_statistics(local_energies, weights),
+            _reweighted(local_energies, weights),
+        )
 
         self._dp, self._old_updates, self.info = sampled_srt(
             state.model,
@@ -603,10 +578,7 @@ class VMC_SR_PEPS(VMC_SR):
             environments,
             state.parameters,
             samples,
-            diag_shift=now(self.diag_shift),
-            solver_fn=self._linear_solver,
-            momentum=now(self.momentum),
-            old_updates=self._old_updates,
+            **self._solver_options(),
             clip=self._clip,
             max_change=self._max_change,
             weights=weights,
