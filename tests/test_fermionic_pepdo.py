@@ -21,8 +21,10 @@ from netketx.vqs import MCMixedState
 from netketx.vqs.mc_mixed_state.connected import connected_sum
 
 
-def _model(L, D=4, chi=16, dtype=float):
-    hilbert = nk.hilbert.SpinOrbitalFermions(L * L, s=1 / 2)
+def _model(L, D=4, chi=16, dtype=float, numbers=None):
+    hilbert = nk.hilbert.SpinOrbitalFermions(
+        L * L, s=1 / 2, n_fermions_per_spin=numbers
+    )
     model = FermionicPEPDO(hilbert, D, chi, param_dtype=dtype)
     zeros = jnp.zeros((1, 4 * L * L))
     return hilbert, model, model.init(jax.random.key(0), zeros)
@@ -122,8 +124,8 @@ def test_derivative():
     np.testing.assert_allclose(jax.grad(energy)(0.0), difference, rtol=1e-6)
 
 
-def _mixed_state(n_samples, L=2, n_chains=128, **options):
-    hilbert, model, variables = _model(L)
+def _mixed_state(n_samples, L=2, n_chains=128, numbers=None, **options):
+    hilbert, model, variables = _model(L, numbers=numbers)
     space = nk.hilbert.DoubledHilbert(hilbert)
     sampler = MetropolisFermionicPEPDO(space, n_chains=n_chains)
     options = {"n_samples": n_samples, "n_samples_diag": n_samples, **options}
@@ -141,11 +143,18 @@ def _pairs_of_equal_numbers():
     return first, second, jnp.concatenate([x[first], x[second]], axis=1)
 
 
+@pytest.mark.parametrize("numbers", [None, (2, 1)])
 @pytest.mark.parametrize("doubled", [True, False])
-def test_sampler(doubled):
+def test_sampler(doubled, numbers):
     """The samples follow ``|rho(s, t)|^2`` at equal numbers of electrons, and ``rho(s, s)``."""
-    _, state = _mixed_state(128 * 40, n_discard_per_chain=8)
+    _, state = _mixed_state(128 * 40, numbers=numbers, n_discard_per_chain=8)
     first, second, pairs = _pairs_of_equal_numbers()
+    if numbers is not None:
+        # The down electrons come first.
+        block = np.all(
+            pairs[:, :8].reshape(-1, 2, 4).sum(2) == np.array(numbers), axis=1
+        )
+        first, second, pairs = first[block], second[block], pairs[block]
     if not doubled:
         same = first == second
         first, second, pairs = first[same], second[same], pairs[same]
@@ -179,14 +188,18 @@ def test_sampler(doubled):
     )
 
 
+@pytest.mark.parametrize("numbers", [None, (4, 3)])
 @pytest.mark.parametrize("doubled", [True, False])
-def test_probabilities_of_samples(doubled):
+def test_probabilities_of_samples(doubled, numbers):
     """A sweep over several pairs per row knows the probabilities of the samples that it returns."""
-    _, state = _mixed_state(64, L=3, n_chains=64, n_discard_per_chain=0)
+    _, state = _mixed_state(64, 3, n_chains=64, numbers=numbers, n_discard_per_chain=0)
     sampled = state if doubled else state.diagonal
     # Few pairs of this state differ, so start from a permutation of the sites in s'.
     rng = np.random.default_rng(0)
-    s = rng.integers(0, 4, (64, 9))
+    if numbers is None:
+        s = rng.integers(0, 4, (64, 9))
+    else:
+        s = rng.permuted(np.tile([3, 3, 1, 1, 2, 0, 0, 0, 0], (64, 1)), axis=1)
     t = rng.permuted(s, axis=1) if doubled else s
     x = jnp.concatenate([_orbitals(s), _orbitals(t)], axis=1)[:, : 18 * (1 + doubled)]
     σ = sampled.sampler_state.σ
@@ -300,8 +313,9 @@ def test_fixed_numbers():
     hilbert = nk.hilbert.SpinOrbitalFermions(4, s=1 / 2, n_fermions_per_spin=(2, 1))
     graph = nk.graph.Grid([2, 2], pbc=False)
     hamiltonian = nk.operator.FermiHubbardJax(hilbert, graph=graph, t=1.0, U=8.0)
-    with pytest.raises(ValueError, match="numbers of electrons"):
-        MetropolisFermionicPEPDO(nk.hilbert.DoubledHilbert(hilbert))
+    total = nk.hilbert.SpinOrbitalFermions(4, s=1 / 2, n_fermions=3)
+    with pytest.raises(ValueError, match="number of electrons"):
+        MetropolisFermionicPEPDO(nk.hilbert.DoubledHilbert(total))
     pairs, diagonal = renyi_samplers(hilbert, graph, n_chains=256)
     state = MCMixedState(
         pairs,

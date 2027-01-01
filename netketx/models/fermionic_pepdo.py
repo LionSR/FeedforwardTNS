@@ -26,9 +26,8 @@ class FermionicPEPDO(nn.Module):
     ``netketx.peps.simple_update``.
 
     On a Hilbert space with fixed numbers of electrons of each spin this is the block of these numbers. Use
-    it with ``FermiHubbardJax`` of NetKet and ``netketx.sampler.renyi_samplers``. On the space with all
-    numbers the Hamiltonian needs a chemical potential, and ``netketx.sampler.MetropolisFermionicPEPDO`` draws
-    the samples.
+    it with ``FermiHubbardJax`` of NetKet. On the space with all numbers the Hamiltonian needs a chemical
+    potential. In both cases ``netketx.sampler.MetropolisFermionicPEPDO`` draws the samples.
     """
 
     hilbert: SpinOrbitalFermions
